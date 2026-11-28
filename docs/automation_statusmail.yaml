@@ -22,7 +22,8 @@
 # Antwort der Aktion: `response_variable: b` (https://www.home-assistant.io/docs/automation/action/). Die Aktion hat kein Entitätsziel,
 # daher liegt die Antwort direkt in `b` (b.ampel, b.abdeckung …) und nicht nach entity_id verschachtelt [nicht geprüft].
 # Felder ohne Wert sind null (z. B. kein Probelauf, Datenquelle nicht lesbar); der Jinja-Filter `default` greift bei None nicht, deshalb
-# die Hilfsfunktion `z()` unten. `stichtag_setzen: true` merkt sich den Zeitpunkt; „neu seit dem letzten Bericht“ zählt ab diesem Stichtag.
+# die Hilfsfunktion `z()` unten. „Neu seit …“ vergleicht ab 0.6.3b2 mit dem Tagesstand, den die App nach jeder Analyse selbst ablegt
+# (14 Tage Verlauf, Basis = Stand von vor `zeitraum_tage` Tagen). `stichtag_setzen` ist dafür nicht mehr nötig und hat keine Wirkung.
 #
 # Der Nachtlauf kann bis zu gut 3 Stunden dauern; `mode: queued` verhindert, dass Bericht oder Alarm in dieser Zeit verworfen werden.
 alias: RS DB Hygiene – Nachtlauf, Statusbericht und Alarm
@@ -132,7 +133,6 @@ actions:
               zeitraum_tage: 7
               top_n: 5
               details: zahlen
-              stichtag_setzen: true
             response_variable: b
           # Aktion fehlgeschlagen (App nicht erreichbar, Zeitüberschreitung): kurzer Hinweis statt Bericht, dann Ende dieses Laufs
           - if:
@@ -171,7 +171,7 @@ actions:
                 - Aktive Entitäten: {{ z(b.abdeckung.entitaeten) }}
                 - Mit eigener Regel: {{ z(b.abdeckung.eigene_regel) }} ({{ z(b.abdeckung.eigene_regel_pct) }} %)
                 - Nur Standard: {{ z(b.abdeckung.nur_standard) }}
-                - Neu seit dem letzten Bericht: {{ z(b.abdeckung.neu_seit_stichtag) }}, davon ohne Regel: {{ z(b.abdeckung.neu_ohne_regel) }}
+                - Neu seit {% if b.stand.vergleich_zeit is number %}{{ b.stand.vergleich_zeit | timestamp_custom('%d.%m.') }} ({{ b.stand.vergleich_tage }} {{ 'Tag' if b.stand.vergleich_tage == 1 else 'Tagen' }}){% else %}–{% endif %}: {{ z(b.abdeckung.neu_seit_stichtag) }}, davon ohne Regel: {{ z(b.abdeckung.neu_ohne_regel) }}
                 Drift
                 - Tote Regelmuster: {{ z(b.drift.tote_muster) }}
                 - Regeln ohne Treffer: {{ z(b.drift.regeln_ohne_treffer) }}
@@ -219,7 +219,7 @@ actions:
                 <tr><td>Aktive Entitäten</td><td align="right">{{ z(b.abdeckung.entitaeten) }}</td></tr>
                 <tr><td>Mit eigener Regel</td><td align="right">{{ z(b.abdeckung.eigene_regel) }} ({{ z(b.abdeckung.eigene_regel_pct) }} %)</td></tr>
                 <tr><td>Nur Standard</td><td align="right">{{ z(b.abdeckung.nur_standard) }}</td></tr>
-                <tr><td>Neu seit dem letzten Bericht</td><td align="right">{{ z(b.abdeckung.neu_seit_stichtag) }}</td></tr>
+                <tr><td>Neu seit {% if b.stand.vergleich_zeit is number %}{{ b.stand.vergleich_zeit | timestamp_custom('%d.%m.') }} ({{ b.stand.vergleich_tage }} {{ 'Tag' if b.stand.vergleich_tage == 1 else 'Tagen' }}){% else %}–{% endif %}</td><td align="right">{{ z(b.abdeckung.neu_seit_stichtag) }}</td></tr>
                 <tr><td>davon ohne Regel</td><td align="right">{{ z(b.abdeckung.neu_ohne_regel) }}</td></tr>
                 </table>
                 <h3>Drift</h3>

@@ -160,7 +160,8 @@ actions:
 
 From version 0.6.2 the app can summarise how well your rules still work while entities change: a traffic light (green/yellow/red) with reasons, coverage (entities with their own rule, new entities without one), drift (dead rule patterns, suspected renames, write-rate jumps), effect (database size, growth versus forecast, deleted rows), runs and recommendations. The app computes it after every analysis and never sends anything to the network. Home Assistant sends the mail itself through the [SMTP integration](https://www.home-assistant.io/integrations/smtp/) (action `smtp.send_message`).
 
-- Integration action `rs_db_hygiene.bericht_erstellen` returns the report as response data (`zeitraum_tage`, `top_n`, `details`, `stichtag_setzen`).
+- Integration action `rs_db_hygiene.bericht_erstellen` returns the report as response data (`zeitraum_tage`, `top_n`, `details`; `stichtag_setzen` has no effect since 0.6.3b2).
+- Comparison ("new since …"): after every analysis the app stores a daily snapshot in its data folder (last 14 days). A report compares against the snapshot from `zeitraum_tage` days ago, or the oldest one if the history is shorter. Beta and release app each keep their own history.
 - Sensors for alarms: `sensor.rs_db_hygiene_tote_muster`, `sensor.rs_db_hygiene_regelcheck_rot`, `sensor.rs_db_hygiene_neu_ohne_regel`, `sensor.rs_db_hygiene_ampel`.
 - A complete example (nightly run, Monday mail, alarm in one automation) is in [`docs/automation_statusmail.yaml`](docs/automation_statusmail.yaml). Thresholds are optional app options `bericht_*`.
 - Privacy: the content of the mail reaches your mail provider. The default `details: zahlen` contains numbers and rule names only, no entity IDs or rule patterns.

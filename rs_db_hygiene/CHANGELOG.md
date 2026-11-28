@@ -4,6 +4,10 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.6.3b2 (Beta)
+- **Statusbericht vergleicht ohne Stichtag-Flag (Punkt 379):** Bisher verglich der Bericht („Neu seit dem letzten Bericht“, Verdacht auf Umbenennung) nur gegen einen Stichtag, den ausschließlich ein Abruf mit `stichtag_setzen: true` setzte; ohne ihn stand dauerhaft „Erster Bericht – Vergleich ab dem nächsten.“ Jetzt legt die App nach jeder erfolgreichen Analyse selbst einen Tagesstand im Datenordner ab (`bericht_staende/`, eine Datei je Tag, die 14 jüngsten bleiben). Jeder Bericht vergleicht gegen den Stand von vor `zeitraum_tage` Tagen; ist der Verlauf kürzer, gegen den ältesten und mit dem Hinweis „Vergleich nur über n statt 7 Tage“. Neue Felder `stand.vergleich_zeit` und `stand.vergleich_tage`. Test-, Alarm- und Wochenbericht zeigen denselben Vergleich, der Sensor „neu ohne Regel“ ist ein gleitender Wert über 7 Tage und springt nicht mehr auf 0. `stichtag_setzen` wird weiter angenommen, hat aber keine Wirkung. Eine vorhandene `bericht_stichtag.json` wird einmal übernommen und bleibt liegen. Beta- und Release-App führen je einen eigenen Verlauf.
+- Die Integration ändert sich nicht
+
 ## 0.6.3b1 (Beta)
 - **Zähler-Schutz in der Entitätentabelle sichtbar (Punkt 378):** Bei Zählern (`state_class: total` bzw. `total_increasing`) greifen Integrations-, Muster-, Klassen-, unbenutzt- und Vielschreiber-Regeln nie. Bisher sah man in der Kurzzeit-Spalte dann nur „HA:standard“ und der Hinweis „!“ an der Entität verschwand bei langen IDs durch das Abschneiden. Jetzt zeigt die Kurzzeit-Zelle hinter dem Regel-Chip einen Chip „Z“; sein Tooltip nennt die übersprungenen Regeln und die Abhilfe (entity-Regel oder eigene Vorhaltezeit `E:`). Fehlt der Platz, wird in diesen Zellen der Regel-Chip mit „…“ gekürzt (volle Regel-ID im Tooltip, Klickverhalten unverändert). Der Tooltip am Hinweis „!“ nennt den Zähler-Schutz ausdrücklich, die Hilfe ist ergänzt.
 - Die Integration ändert sich nicht

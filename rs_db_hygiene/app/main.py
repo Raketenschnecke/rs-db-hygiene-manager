@@ -51,9 +51,10 @@ REGELN = os.path.join(DATA, "regeln.json")
 HALTEN = os.path.join(DATA, "vielschreiber_halten.json")   # Punkt 201: Hysterese der vielschreiber-Regeln
 UNBENUTZT_HALTEN = os.path.join(DATA, "unbenutzt_halten.json")   # Punkt 372: Karenz der unbenutzt-Regeln
 LAEUFE = os.path.join(DATA, "laeufe")
-BERICHT = os.path.join(DATA, "bericht.json")                    # Punkt 376: letzter Statusbericht (nach stichtag_setzen der neu gerechnete Standardbericht)
+BERICHT = os.path.join(DATA, "bericht.json")                    # Punkt 376: letzter Statusbericht
 BERICHT_BASIS = os.path.join(DATA, "bericht_basis.json")        # vorberechnete teure Bausteine (Vorschläge, Regelcheck-Zusammenfassung)
-BERICHT_STICHTAG = os.path.join(DATA, "bericht_stichtag.json")  # Stichtag für „neu seit dem letzten Bericht“
+BERICHT_STICHTAG = os.path.join(DATA, "bericht_stichtag.json")  # bis 0.6.3b1 der Stichtag; ab Punkt 379 nur noch Migrationsquelle
+BERICHT_STAENDE = os.path.join(DATA, "bericht_staende")          # Punkt 379: Tagesstände als Vergleichsbasis des Berichts
 LAEUFE_SUMME = os.path.join(DATA, "laeufe_summe.json")
 VORLAGE = os.path.join(APP_DIR, "regeln_vorlage.json")
 SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")   # Punkt 123
@@ -1479,8 +1480,18 @@ async def _db_bytes_bericht():
     return await asyncio.to_thread(analyse.db_belegt_bytes, db) if os.path.exists(db) else None
 
 
-async def _bericht_eingabe(pl, vorschlaege=None, frisch=False):
-    """Eingabe-Dict für bericht.baue. Jeder Baustein für sich: Fehler → Eintrag None, nie ein Abbruch."""
+def _vergleich_laden(zeitraum):
+    """Punkt 379: einmalig alten Stichtag übernehmen, dann den Vergleichsstand für den Zeitraum wählen (Dateizugriff, im Thread)."""
+    try:
+        bericht.migriere_stichtag(BERICHT_STICHTAG, BERICHT_STAENDE)
+    except Exception:  # noqa: BLE001 – eine kaputte Altdatei darf den Vergleich nicht verhindern
+        _LOG.exception("Statusbericht: alter Stichtag nicht übernommen")
+    return bericht.vergleich_waehlen(BERICHT_STAENDE, zeitraum)
+
+
+async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None):
+    """Eingabe-Dict für bericht.baue. Jeder Baustein für sich: Fehler → Eintrag None, nie ein Abbruch.
+    zeitraum bestimmt den Vergleichsstand (Punkt 379), ohne Angabe der des Standardberichts."""
     e = {"probelauf": pl, "zuwachs_pfad": ZUWACHS, "app_version": APP["version"]}
     e["vorschlaege"] = vorschlaege if vorschlaege is not None else await _bericht_vorschlaege(pl, frisch)
 
@@ -1512,7 +1523,7 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False):
         return await asyncio.to_thread(_lts_ohne_anzahl)
 
     async def stichtag_f():
-        return await asyncio.to_thread(bericht.lies_json, BERICHT_STICHTAG)
+        return await asyncio.to_thread(_vergleich_laden, zeitraum or STANDARD_BERICHT[0])
 
     async def prog_b():
         return (pl.get("summe") or {}).get("prognose_bytes")
@@ -1547,7 +1558,13 @@ async def _bericht_vorberechnung():
                 if pl:
                     vs = await _bericht_vorschlaege(pl, True)
                     async with _bericht_lock():
-                        await _standardbericht(pl, vs)
+                        e = await _bericht_eingabe(pl, vs)
+                        # Punkt 379: Tagesstand nach jeder erfolgreichen Analyse; die Vergleichsbasis (vor heute) ist schon gewählt
+                        try:
+                            await asyncio.to_thread(bericht.stand_sichern, BERICHT_STAENDE, bericht.stichtag_neu(e))
+                        except Exception:  # noqa: BLE001 – ohne Tagesstand fehlt nur der spätere Vergleich
+                            _LOG.exception("Statusbericht: Tagesstand nicht gespeichert")
+                        await _standardbericht(pl, e=e)
             except Exception:  # noqa: BLE001 – Vorberechnung ist Zusatz, die Analyse bleibt gültig
                 _LOG.exception("Statusbericht: Vorberechnung fehlgeschlagen")
             if not _BERICHT["nochmal"]:
@@ -1566,7 +1583,8 @@ def _bericht_vorberechnen():
 
 
 def _bericht_parameter(q):
-    """(zeitraum_tage, top_n, details, stichtag_setzen) aus der Query; ValueError mit Text bei ungültigen Werten."""
+    """(zeitraum_tage, top_n, details, stichtag_setzen) aus der Query; ValueError mit Text bei ungültigen Werten.
+    stichtag_setzen wird seit Punkt 379 nur noch geprüft und nicht mehr ausgewertet (still ignoriert, Kompatibilität)."""
     def zahl(name, vorgabe, lo, hi):
         roh = q.get(name)
         if roh is None or roh == "":
@@ -1590,7 +1608,7 @@ def _bericht_parameter(q):
 async def auto_bericht(request):
     """Punkt 376: Statusbericht für die wöchentliche Mail der Integration (Schlüsselschutz über nur_ingress)."""
     try:
-        zeitraum, top_n, details, setzen = _bericht_parameter(request.query)
+        zeitraum, top_n, details, _setzen = _bericht_parameter(request.query)    # Punkt 379: _setzen ohne Wirkung
     except ValueError as f:
         return web.json_response({"fehler": str(f)}, status=400)
     t = _BERICHT["task"]
@@ -1604,14 +1622,9 @@ async def auto_bericht(request):
             pl = await asyncio.to_thread(Z.probelauf, _prognose_ziel(), False)
             if not pl:
                 return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=409)
-            e = await _bericht_eingabe(pl)
+            e = await _bericht_eingabe(pl, zeitraum=zeitraum)
             b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()))
-            await _bericht_speichern(b, (zeitraum, top_n, details) == STANDARD_BERICHT and not setzen)
-            if setzen:
-                await asyncio.to_thread(bericht.schreibe_json, BERICHT_STICHTAG, bericht.stichtag_neu(e))
-                # Standardbericht gegen den neuen Stichtag rechnen, damit die Zähler (neu_ohne_regel) zum Stand passen
-                e["stichtag"] = await asyncio.to_thread(bericht.lies_json, BERICHT_STICHTAG)
-                await _standardbericht(pl, e=e)
+            await _bericht_speichern(b, (zeitraum, top_n, details) == STANDARD_BERICHT)
     except Exception as f:  # noqa: BLE001 – klare Antwort statt 500 ohne Text
         _LOG.exception("Statusbericht fehlgeschlagen")
         return web.json_response({"fehler": f"Statusbericht fehlgeschlagen: {f}"}, status=500)

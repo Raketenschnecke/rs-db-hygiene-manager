@@ -1,6 +1,6 @@
 """Statusbericht zum Regelwerk für die wöchentliche Mail – liest nur, rechnet eine reine Funktion.
 
-Herkunft: Punkt 376 (0.6.2b1): Statusbericht. Die Anbindung (Endpunkt, Datenbeschaffung, Mailversand) liegt in main.py;
+Herkunft: Punkt 376 (0.6.2b1): Statusbericht. Punkt 379 (0.6.3b2): Vergleich über Tagesstände statt Stichtag-Flag. Die Anbindung (Endpunkt, Datenbeschaffung, Mailversand) liegt in main.py;
 dieses Modul bekommt ein Eingabe-Dict `e` und liefert ein Ergebnis-Dict. Es fragt nie die Recorder-Datenbank ab und öffnet
 zuwachs.db ausschließlich lesend (mode=ro). Nur Standardbibliothek plus die App-Module probelauf, regeln und tote.
 baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Felder null und ampel_gruende nennt den Grund.
@@ -8,8 +8,14 @@ baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Fel
 Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werden null, der Grund steht in ampel_gruende):
   probelauf, tote, regelcheck, vorschlaege, laeufe, zuwachs_pfad, registry, stichtag, db_bytes, prognose_bytes,
   prognose_tage, lts_ohne, app_version, regeln
+  stichtag = der Vergleichsstand (Punkt 379: von main.py per vergleich_waehlen aus den Tagesständen gewählt)
 
 Festlegungen
+  Vergleichsstand  Punkt 379: Nach jeder erfolgreichen Analyse legt main.py einen Tagesstand ab (stand_sichern, Ordner
+                    bericht_staende, eine Datei je Kalendertag Ortszeit, eine spätere Analyse am selben Tag überschreibt sie,
+                    die STAENDE_BEHALTEN jüngsten bleiben). Verglichen wird gegen den jüngsten Stand, der mindestens
+                    zeitraum_tage alt ist; fehlt er, gegen den ältesten Stand vor heute (dann Hinweis „nur über n Tage“).
+                    Ein Stand von heute ist nie Vergleichsbasis.
   Eigene Regel      Der wirksame Kurzzeit-Wert einer aktiven Entität stammt aus einer Regel (werte.kurzzeit.regel gesetzt), die
                     weder den App-Standard (keine Regel-ID) noch die Regel HA-Standard (Typ ha_standard, ID HA:standard) ist.
                     Verwaiste und deaktivierte Entitäten zählen für die Abdeckung nicht.
@@ -48,12 +54,14 @@ Festlegungen
                     "ids": alles.
 """
 import datetime
+import gzip
 import json
 import os
 import re
 import sqlite3
 import tempfile
 import time
+import zlib
 
 import probelauf
 import regeln as rg
@@ -80,6 +88,9 @@ _ID_MUSTER = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 STATUS_OK, STATUS_FEHLER, STATUS_ABBRUCH = ("fertig",), ("Fehler",), ("abgebrochen", "unterbrochen")
 OHNE_ZUORDNUNG = "ohne_zuordnung"
 GRUENDE = ("geloescht", "unbekannt", "verwaist")
+STAENDE_BEHALTEN = 14         # Punkt 379: so viele Tagesstände bleiben (Entscheidung Andreas 28.11.2026)
+_STAND_MUSTER = re.compile(r"^stand_(\d{8})\.json\.gz$")
+MIGRIERT = ".stichtag_migriert"   # Marker im Ordner der Tagesstände: alte bericht_stichtag.json einmalig übernommen
 
 
 def schwellen_aus_optionen(opt):
@@ -119,6 +130,123 @@ def schreibe_json(pfad, daten):
         except OSError:
             pass
         raise
+
+
+def _stand_name(datum):
+    return f"stand_{datum:%Y%m%d}.json.gz"
+
+
+def staende(ordner):
+    """[(datum, pfad)] der Tagesstände, älteste zuerst; fehlender Ordner → []."""
+    try:
+        namen = os.listdir(ordner)
+    except OSError:
+        return []
+    out = []
+    for n in namen:
+        m = _STAND_MUSTER.match(n)
+        if m:
+            try:
+                out.append((datetime.datetime.strptime(m.group(1), "%Y%m%d").date(), os.path.join(ordner, n)))
+            except ValueError:
+                continue
+    return sorted(out)
+
+
+def lies_stand(pfad):
+    try:
+        with gzip.open(pfad, "rt", encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError, TypeError, EOFError, zlib.error):
+        return None
+
+
+def _schreibe_gz(pfad, daten):
+    """Atomar wie schreibe_json, aber gzip-komprimiert."""
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(pfad) + ".", suffix=".tmp", dir=os.path.dirname(pfad) or ".")
+    try:
+        with os.fdopen(fd, "wb") as roh, gzip.GzipFile(fileobj=roh, mode="wb", mtime=0) as f:
+            f.write(json.dumps(daten, ensure_ascii=False).encode("utf-8"))
+        os.replace(tmp, pfad)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def staende_aufraeumen(ordner, behalten=STAENDE_BEHALTEN):
+    """Nur die `behalten` jüngsten Tagesstände lassen; gibt die Zahl der gelöschten zurück. Andere Dateien bleiben."""
+    alle = staende(ordner)
+    weg = 0
+    for _d, p in alle[:max(0, len(alle) - behalten)]:
+        try:
+            os.remove(p)
+            weg += 1
+        except OSError:
+            pass
+    return weg
+
+
+def _vollstaendig(st):
+    return isinstance(st, dict) and isinstance(st.get("entitaeten"), list) and isinstance(st.get("registry"), dict)
+
+
+def stand_sichern(ordner, stand, behalten=STAENDE_BEHALTEN):
+    """Tagesstand des Tages von stand["zeit"] schreiben (überschreibt den des Tages), danach aufräumen. Wirft bei Schreibfehlern.
+    Ein unvollständiger Stand (Entitäten oder Registry fehlen) überschreibt keinen vollständigen desselben Tages."""
+    os.makedirs(ordner, exist_ok=True)
+    pfad = os.path.join(ordner, _stand_name(_datum(stand["zeit"])))
+    if not _vollstaendig(stand) and os.path.exists(pfad) and _vollstaendig(lies_stand(pfad)):
+        return pfad
+    _schreibe_gz(pfad, stand)
+    staende_aufraeumen(ordner, behalten)
+    return pfad
+
+
+def migriere_stichtag(alt_pfad, ordner):
+    """Einmalig: alte bericht_stichtag.json (Punkt 376) als Tagesstand ihres Datums übernehmen. Die alte Datei bleibt liegen.
+    Ein Marker im Ordner verhindert, dass sie nach dem Aufräumen erneut übernommen wird. Gibt True zurück, wenn übernommen."""
+    marker = os.path.join(ordner, MIGRIERT)
+    if os.path.exists(marker) or not os.path.exists(alt_pfad):
+        return False
+    alt = lies_json(alt_pfad)
+    os.makedirs(ordner, exist_ok=True)
+    neu = False
+    try:
+        if alt and _zahl_ok(alt.get("zeit")) and isinstance(alt.get("entitaeten"), list):
+            try:
+                name = _stand_name(_datum(alt["zeit"]))
+            except (OverflowError, OSError, ValueError):
+                name = None               # unbrauchbare Zeit: nicht übernehmen
+            if name and not os.path.exists(os.path.join(ordner, name)):
+                stand_sichern(ordner, alt)
+                neu = True
+    finally:
+        with open(marker, "w", encoding="utf-8") as f:   # auch nach einem Fehler: nie bei jedem Bericht neu versuchen
+            f.write(str(time.time()))
+    return neu
+
+
+def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None):
+    """Vergleichsstand für einen Bericht: jüngster Tagesstand mit Datum ≤ heute − zeitraum_tage, sonst der älteste vor heute.
+    None, wenn es keinen Stand vor heute gibt oder er nicht lesbar ist (dann der nächstältere lesbare)."""
+    jetzt = time.time() if not _zahl_ok(jetzt) else jetzt
+    heute = _datum(jetzt)
+    try:
+        grenze = heute - datetime.timedelta(days=max(1, int(zeitraum_tage or 7)))
+    except (TypeError, ValueError):
+        grenze = heute - datetime.timedelta(days=7)
+    vor_heute = [x for x in staende(ordner) if x[0] < heute]
+    passend = [x for x in vor_heute if x[0] <= grenze]
+    reihenfolge = list(reversed(passend)) + [x for x in vor_heute if x[0] > grenze]   # bevorzugt passend, sonst ältester
+    for _d, p in reihenfolge:
+        st = lies_stand(p)
+        if st is not None and _zahl_ok(st.get("zeit")):
+            return st
+    return None
 
 
 def _datum(ts):
@@ -271,7 +399,8 @@ def _unkritisch(text, kritisch):
 
 
 def _leer():
-    return {"stand": {"analyse_zeit": None, "erstellt": None, "zeitraum_tage": None, "stichtag": None, "app_version": None},
+    return {"stand": {"analyse_zeit": None, "erstellt": None, "zeitraum_tage": None, "stichtag": None, "vergleich_zeit": None,
+                      "vergleich_tage": None, "app_version": None},
             "ampel": None, "ampel_gruende": [],
             "abdeckung": {"entitaeten": None, "eigene_regel": None, "eigene_regel_pct": None, "nur_standard": None,
                           "neu_seit_stichtag": None, "neu_ohne_regel": None, "neu_ohne_regel_top": []},
@@ -309,6 +438,13 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     st = e.get("stichtag") if isinstance(e.get("stichtag"), dict) else None
     out["stand"].update(analyse_zeit=((pl or {}).get("stand") or {}).get("analyse_zeit"), erstellt=jetzt,
                         zeitraum_tage=zeitraum, stichtag=(st or {}).get("zeit"), app_version=e.get("app_version"))
+    if st is not None and _zahl_ok(st.get("zeit")):
+        try:
+            out["stand"].update(vergleich_zeit=st["zeit"], vergleich_tage=heute - _tag(st["zeit"]))
+        except (OverflowError, OSError, ValueError):
+            st = None
+    elif st is not None:
+        st = None                     # Stand ohne gültige Zeit taugt nicht als Vergleich
     typ_von = {r.get("id"): r.get("typ") for r in (regeldaten or {}).get("regeln", []) if isinstance(r, dict)}
     akt = _aktive(pl) if pl else []
     kritisch = {x["entity_id"] for x in (pl or {}).get("entitaeten", []) if isinstance(x, dict) and x.get("entity_id")}
@@ -340,7 +476,11 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if treffer:
                 gelb.append(f"{len(treffer)} neue Entität(en) ohne Regel gehören zu den {s['top_n_ohne_regel']} stärksten Schreibern.")
         else:
-            gr.append("Erster Bericht – Vergleich ab dem nächsten.")
+            gr.append("Noch kein älterer Vergleichsstand – die App legt nach jeder Analyse einen Tagesstand an, "
+                      "verglichen wird ab dem Folgetag.")
+        if st is not None and out["stand"]["vergleich_tage"] is not None and 0 < out["stand"]["vergleich_tage"] < zeitraum:
+            gr.append(f"Vergleich nur über {out['stand']['vergleich_tage']} statt {zeitraum} Tage "
+                      f"(Verlauf beginnt am {_datum(st['zeit']):%d.%m.%Y}).")
         out["drift"]["verwaist"] = sum(1 for x in pl.get("entitaeten") or [] if isinstance(x, dict) and rg.ist_verwaist(x.get("status")))
         if ab["eigene_regel_pct"] is not None and ab["eigene_regel_pct"] < s["abdeckung_gelb_pct"]:
             gelb.append(f"Nur {ab['eigene_regel_pct']:g} % der aktiven Entitäten haben eine eigene Regel "
@@ -376,9 +516,9 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             gr.append("Umbenennungen nicht geprüft (Registry nicht lesbar).")
             return
         if st is None:
-            return                      # Grund „erster Bericht“ steht schon bei der Abdeckung
+            return                      # Grund „kein Vergleichsstand“ steht schon bei der Abdeckung
         if not isinstance(st.get("registry"), dict):
-            gr.append("Stichtag ohne Registry – Umbenennungen sind erst ab dem nächsten Bericht prüfbar.")
+            gr.append("Vergleichsstand ohne Registry – Umbenennungen sind erst mit einem neueren Stand prüfbar.")
             return
         alt = {k: v for k, v in st["registry"].items() if isinstance(v, (list, tuple)) and len(v) >= 3}
         nach_pu = {(v[1], v[2]): v[0] for v in alt.values() if v[2]}
