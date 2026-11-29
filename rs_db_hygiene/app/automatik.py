@@ -56,7 +56,8 @@ def melde_discovery(key, versuche=10, pause=15):
         try:
             host = _supervisor("/addons/self/info")["data"]["hostname"]
             antwort = _supervisor("/discovery", {"service": "rs_db_hygiene", "config": {"host": host, "port": PORT, "schluessel": key}})
-            _LOG.info("Discovery an HA gemeldet (Host %s, Port %s): %s", host, PORT, (antwort.get("data") or {}).get("uuid"))
+            # Punkt 384: ohne die UUID der Discovery-Meldung – Nutzer stellen ihr Log ins Forum, die ID braucht dort niemand
+            _LOG.info("Discovery an HA gemeldet (Host %s, Port %s)%s", host, PORT, "" if (antwort.get("data") or {}).get("uuid") else " – ohne Bestätigung")
             return True
         except Exception as e:  # noqa: BLE001 – HA evtl. noch nicht bereit, erneut versuchen
             _LOG.warning("Discovery nicht gemeldet (Versuch %d): %s", i + 1, e)

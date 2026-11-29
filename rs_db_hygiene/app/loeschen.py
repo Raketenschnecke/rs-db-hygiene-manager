@@ -371,12 +371,15 @@ def plan_b(pl, pkd, nur_regel=None, exakt=False):
         # Punkt 254: Attribute früher als die States abtrennen (Attribut-Wert kürzer als die Kurzzeit) – auch bei Schutz-Entitäten,
         # deren Schutz die Attribute nicht umfasst; die States bleiben, nur der Verweis auf die Attribute fällt weg
         at, kz = werte.get("attribute") or {}, werte.get("kurzzeit") or {}
+        # Punkt 382: maßgeblich sind die Attributzeilen, die beim Abtrennen frei werden („attr_frei“); ältere Attribut-Analysen
+        # kennen sie nicht, dann wie bisher alle zuletzt vor der Grenze benutzten
+        at_frei = lo_.get("attr_frei") if lo_.get("attr_frei") is not None else lo_.get("attr_zeilen")
         if (at.get("tage") is not None and kz.get("tage") is not None and 0 < at["tage"] < kz["tage"] and at["tage"] < pkd
-                and lo_.get("attr_zeilen") and at["tage"] <= MAX_KEEP_DAYS_B):
+                and at_frei and at["tage"] <= MAX_KEEP_DAYS_B):
             rid = at.get("regel") or ATTR_STANDARD_ID
             if not nur_regel or nur_regel == rid:
                 out.append({"art": "attr", "name": e["entity_id"], "regel": rid, "status": e["status"], "wert": at.get("wert"),
-                            "keep_days": at["tage"], "alle": False, "mit_meta": False, "zeilen": lo_["attr_zeilen"],
+                            "keep_days": at["tage"], "alle": False, "mit_meta": False, "zeilen": at_frei,
                             "hinweis": "Attribute getrennt – States bleiben"})
         if e.get("schutz"):                  # Punkt 111
             continue
@@ -491,7 +494,7 @@ def attr_cache_bereinigen(attr_pfad, cache_pfad, eintraege):
         for eid, tage in eintraege:
             mid = mid_von.get(eid)
             if mid is not None and tage is not None:
-                n += ac.execute("DELETE FROM attr_tage WHERE metadata_id = ? AND art = 'letzt' AND tag < ?", (mid, heute - int(tage))).rowcount
+                n += ac.execute("DELETE FROM attr_tage WHERE metadata_id = ? AND art IN ('letzt', 'frei') AND tag < ?", (mid, heute - int(tage))).rowcount
         ac.commit()
         ac.close()
         return n
@@ -1082,8 +1085,10 @@ class Lauf:
                             rest = self._nachziehen(eid, mid[eid], d, rest)
                         continue
                     self._warte_auf_backup(f"Paket keep_days {d}")     # Punkt 110
-                    _LOG.info("%s für %d Entitäten (%d Zeilen)", f"purge_states vor {time.strftime('%d.%m.%Y %H:%M', time.localtime(grenze_ts))} (keep_days {d})"
-                              if self.exakt else f"purge_entities keep_days={d}", len(auswahl), summe)
+                    # Punkt 385: die ersten Entitäten nennen (wie bei den Verwaisten), damit das Log zeigt, wen das Paket betrifft
+                    _LOG.info("%s für %d Entitäten (%d Zeilen): %s%s", f"purge_states vor {time.strftime('%d.%m.%Y %H:%M', time.localtime(grenze_ts))} (keep_days {d})"
+                              if self.exakt else f"purge_entities keep_days={d}", len(auswahl), summe,
+                              ", ".join(auswahl[:5]), f" und {len(auswahl) - 5} weitere" if len(auswahl) > 5 else "")
                     mids = [mid[e] for e in auswahl]
                     try:
                         attr_kand = _attr_kandidaten(self.db, mids, grenze_ts)

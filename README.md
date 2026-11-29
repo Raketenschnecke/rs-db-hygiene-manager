@@ -16,7 +16,7 @@ The repository consists of two parts that share one version number:
 
 > **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
 
-Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite.
+Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite, 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
 
 Note: the app's user interface is currently in German.
 
@@ -26,16 +26,16 @@ Click an image to open it in full size. The version shown is noted under each im
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png" alt="Cockpit with tiles and data volume by integration, device and entity"></a><br><sub>Cockpit: stock, immediate deletion and forecast per table; data volume by integration, device and entity (0.6.3 beta)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png" alt="Cockpit with tiles and data volume by integration, device and entity"></a><br><sub>Cockpit: stock, immediate deletion and forecast per table; data volume by integration, device and entity (0.7.0)</sub></td>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png" alt="Recommendations with suggested rules"></a><br><sub>Recommendations with suggested rules (0.5.5)</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png" alt="Events tab with retention times and breakdown per event type"></a><br><sub>Events tab: retention times, growth and breakdown per event type (0.6.3 beta)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png" alt="Rules tab with rule-set check, retention times, hits and recommendations"></a><br><sub>Rules with rule-set check (“Regelwerk-Check”), retention times, hits and recommendations (0.6.3 beta)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png" alt="Events tab with retention times and breakdown per event type"></a><br><sub>Events tab: retention times, growth and breakdown per event type (0.7.0)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png" alt="Rules tab with rule-set check, retention times, hits and recommendations"></a><br><sub>Rules with rule-set check (“Regelwerk-Check”), retention times, hits and recommendations (0.7.0)</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule (0.5.5)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png" alt="Growth forecast of the database (2 years); marked: period since the RS DB Hygiene Manager has been active (10 Oct 2026)"></a><br><sub>Growth forecast (2 years, 0.6.3 beta). Marked: since 10 Oct 2026 the Hygiene Manager has been deleting – from about 22 GB to 4 GB</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png" alt="Growth forecast of the database (2 years); marked: period since the RS DB Hygiene Manager has been active (10 Oct 2026)"></a><br><sub>Growth forecast (2 years, 0.7.0). Marked: since 10 Oct 2026 the Hygiene Manager has been deleting – from about 22 GB to 4 GB</sub></td>
   </tr>
 </table>
 
@@ -160,9 +160,11 @@ actions:
 
 From version 0.6.2 the app can summarise how well your rules still work while entities change: a traffic light (green/yellow/red) with reasons, coverage (entities with their own rule, new entities without one), drift (dead rule patterns, suspected renames, write-rate jumps), effect (database size, growth versus forecast, deleted rows), runs and recommendations. The app computes it after every analysis and never sends anything to the network. Home Assistant sends the mail itself through the [SMTP integration](https://www.home-assistant.io/integrations/smtp/) (action `smtp.send_message`).
 
-- Integration action `rs_db_hygiene.bericht_erstellen` returns the report as response data (`zeitraum_tage`, `top_n`, `details`, `stichtag_setzen`).
+- Integration action `rs_db_hygiene.bericht_erstellen` returns the report as response data (`zeitraum_tage`, `top_n`, `details`; `stichtag_setzen` has no effect since 0.7.0).
+- From 0.7.0 the response also contains the finished mail in `mail.betreff`, `mail.text` and `mail.html` (German). The automation only sends it, e.g. `smtp.send_message` with `title: "{{ b.mail.betreff }}"`, `message: "{{ b.mail.text }}"`, `html: "{{ b.mail.html }}"`. The report is never stored in sensor attributes.
+- Comparison ("new since …"): after every analysis the app stores a daily snapshot in its data folder (last 14 days): active entities, registry, active rule IDs and (from 0.7.0) the report figures. A report compares against the snapshot from `zeitraum_tage` days ago, or the oldest one if the history is shorter, and shows a short summary plus a table "then – now – change" (block `vergleich`). Beta and release app each keep their own history.
 - Sensors for alarms: `sensor.rs_db_hygiene_tote_muster`, `sensor.rs_db_hygiene_regelcheck_rot`, `sensor.rs_db_hygiene_neu_ohne_regel`, `sensor.rs_db_hygiene_ampel`.
-- A complete example (nightly run, Monday mail, alarm in one automation) is in [`docs/automation_statusmail.yaml`](docs/automation_statusmail.yaml). Thresholds are optional app options `bericht_*`.
+- A complete example (nightly run, Sunday mail after the repack, alarm in one automation) is in [`docs/automation_statusmail.yaml`](docs/automation_statusmail.yaml). Thresholds are optional app options `bericht_*`.
 - Privacy: the content of the mail reaches your mail provider. The default `details: zahlen` contains numbers and rule names only, no entity IDs or rule patterns.
 
 ## Updates
@@ -175,6 +177,16 @@ From version 0.6.2 the app can summarise how well your rules still work while en
 
 - Deletion runs are only possible with the main switch enabled in the app configuration. Without it, the app deletes nothing.
 - The value `purge_keep_days` in `configuration.yaml` determines the maximum retention time of states and 5-minute values in the database. If you switch off `auto_purge`, the manager or an automation takes over managing HA's SQLite data.
+
+## Hardware
+
+The app runs on `amd64` and `aarch64` (64-bit ARM). 32-bit systems (`armv7`, `armhf`, `i386`) are not supported, as Home Assistant itself no longer supports them. The `aarch64` build is tested automatically on GitHub (build, start, web interface), but not on real devices such as a Raspberry Pi.
+
+Whether a small device is up to the job is your decision. Points to consider:
+
+- Analysis, deletion runs and the repack read and write large parts of the recorder database. On a Raspberry Pi with an SD card and 1–4 GB RAM this can take much longer than on an x86 machine and slow down Home Assistant while it runs.
+- A repack (`recorder.purge` with `repack: true`) needs free disk space of about the size of the database.
+- With a large database, start with smaller limits per run (`loeschen_max_zeilen`, `loeschen_max_zeilen_b`, `loeschen_max_zeilen_attr`) and schedule runs at night.
 
 ## License
 

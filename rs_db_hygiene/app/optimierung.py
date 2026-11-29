@@ -76,9 +76,10 @@ _STATES_KLAMMER = re.compile(r"""\bstates\.([a-z_][a-z0-9_]*)\[\s*['"]([a-z0-9_]
 _HEX32 = re.compile(r"\b[0-9a-f]{32}\b", re.IGNORECASE)
 # Bereichs-/Label-/Etagen-Ziele: Wert hinter dem Schlüssel als Einzelwert, YAML-Block- oder Flow-Liste bzw. JSON-Liste (Kommentar hinter dem
 # Doppelpunkt und Leer-/Kommentarzeilen vor oder zwischen den Listenelementen erlaubt); „area“ ist der Schlüssel der Dashboard-Karte
-# Bereich [Fachwissen, nicht geprüft]
-_ZIEL_SCHLUESSEL = re.compile(r"""["']?\b(area_id|area|label_id|floor_id)["']?[ \t]*:[ \t]*(?:\#[^\n]*)?"""
-                              r"""(\[[^\]]*\]|"[^"\n]*"|'[^'\n]*'|(?:(?:\r?\n[ \t]*(?:\#[^\n]*)?)*\r?\n[ \t]*-[ \t]*[^\n]+)+|[^\s,#\]\[}{]+)""")
+# Bereich [Fachwissen, nicht geprüft]. Kommentar-, Zitat- und Elementteile schließen \r aus: sonst kann ein \r sowohl zum Kommentar als
+# auch zum nächsten Zeilenumbruch gehören, und Folgen wie „\r\n#\r\n#…“ führen zu exponentiellem Backtracking (CodeQL py/redos)
+_ZIEL_SCHLUESSEL = re.compile(r"""["']?\b(area_id|area|label_id|floor_id)["']?[ \t]*:[ \t]*(?:\#[^\r\n]*)?"""
+                              r"""(\[[^\]]*\]|"[^"\r\n]*"|'[^'\r\n]*'|(?:(?:\r?\n[ \t]*(?:\#[^\r\n]*)?)*\r?\n[ \t]*-[ \t]*[^\r\n]+)+|[^\s,#\]\[}{]+)""")
 _ZIEL_SCHLUESSEL_NAMEN = ("area_id", "area", "label_id", "floor_id")
 # Template-Funktionen mit Bereichs-/Etagen-/Label-/Integrationsnamen als Zeichenkette (area_entities('x'), 'x' | area_entities); area_id('x')
 # usw. stehen oft verschachtelt (area_entities(area_id('x'))) [Fachwissen, nicht geprüft: Funktionsumfang der Templates]

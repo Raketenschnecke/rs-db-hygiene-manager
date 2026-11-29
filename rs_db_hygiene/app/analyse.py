@@ -49,7 +49,8 @@ CREATE TABLE ev_tage (event_type TEXT, tag INTEGER, n INTEGER, PRIMARY KEY (even
 
 ATTR_SCHEMA = """
 CREATE TABLE info (schluessel TEXT PRIMARY KEY, wert TEXT);
--- art 'erst' = Tag der ersten Verwendung (Zuwachs), 'letzt' = Tag der letzten Verwendung (löschbar ab)
+-- art 'erst' = Tag der ersten Verwendung (Zuwachs), 'letzt' = Tag der letzten Verwendung (löschbar ab),
+-- 'frei' (Punkt 382) = wie 'letzt', aber nur Attributzeilen, die beim Abtrennen wirklich frei werden
 CREATE TABLE attr_tage (metadata_id INTEGER, tag INTEGER, art TEXT, zeilen INTEGER, bytes INTEGER,
                         PRIMARY KEY (metadata_id, tag, art));
 """
@@ -451,25 +452,46 @@ def attribut_analyse(db_pfad, attr_pfad):
     abschnitte = _abschnitte_fuer(ha, time.time())          # Punkt 121: lokale Kalendertage wie die Analyse
     cur = ha.execute(
         f"SELECT s.metadata_id, {tag_sql('MIN(s.last_updated_ts)', abschnitte)}, "
-        f"{tag_sql('MAX(s.last_updated_ts)', abschnitte)}, LENGTH(a.shared_attrs) "
+        f"{tag_sql('MAX(s.last_updated_ts)', abschnitte)}, LENGTH(a.shared_attrs), s.attributes_id "
         "FROM states s JOIN state_attributes a ON a.attributes_id = s.attributes_id "
         "GROUP BY s.attributes_id, s.metadata_id")
     agg = {}
     anzahl = 0
-    for mid, erst, letzt, laenge in cur:
+    # Punkt 382: Merker für die Art „frei“ – wie oft wird eine Attributzeile von verschiedenen Entitäten benutzt?
+    nutzer, letzte = {}, []
+
+    def zaehle(k, laenge):
+        z = agg.get(k)
+        if z:
+            z[0] += 1
+            z[1] += laenge
+        else:
+            agg[k] = [1, laenge]
+
+    for mid, erst, letzt, laenge, aid in cur:
         anzahl += 1
         if anzahl % 20000 == 0:
             FORTSCHRITT.update(zeilen=anzahl, schritt="Zuordnungen auswerten")
         laenge = laenge or 0
         for art, tag in (("erst", erst), ("letzt", letzt)):
-            k = (mid, tag, art)
-            z = agg.get(k)
-            if z:
-                z[0] += 1
-                z[1] += laenge
-            else:
-                agg[k] = [1, laenge]
+            zaehle((mid, tag, art), laenge)
+        nutzer[aid] = nutzer.get(aid, 0) + 1
+        letzte.append((mid, letzt, laenge, aid))
+    # Punkt 382: Das Abtrennen der Integration (kern.kuerze_attribute) lässt dem neuesten State jeder Entität seine Attribute
+    # und trennt nur ab, was danach kein State mehr benutzt (Punkt 295). „frei“ zählt deshalb nur Attributzeilen, die genau
+    # eine Entität benutzt und die nicht am neuesten State dieser Entität hängen. Sonst stünden Entitäten jeden Lauf mit
+    # Attribut-Aufträgen im Plan, die nichts abtrennen können (z. B. selten schreibende Entitäten, geteilte Attribute).
+    FORTSCHRITT.update(zeilen=anzahl, schritt="Neueste States je Entität lesen")
+    neueste = {}
+    for (mid,) in ha.execute("SELECT DISTINCT metadata_id FROM states_meta"):
+        z = ha.execute("SELECT attributes_id FROM states WHERE metadata_id = ? ORDER BY last_updated_ts DESC LIMIT 1", (mid,)).fetchone()
+        if z and z[0] is not None:
+            neueste[mid] = z[0]
     ha.close()
+    for mid, letzt, laenge, aid in letzte:
+        if nutzer.get(aid) == 1 and neueste.get(mid) != aid:
+            zaehle((mid, letzt, "frei"), laenge)
+    del letzte, nutzer
     FORTSCHRITT.update(zeilen=anzahl, schritt="Ergebnis speichern")
 
     neu = attr_pfad + ".neu"
@@ -480,7 +502,8 @@ def attribut_analyse(db_pfad, attr_pfad):
     c.executemany("INSERT INTO attr_tage VALUES (?,?,?,?,?)", ((k[0], k[1], k[2], v[0], v[1]) for k, v in agg.items()))
     dauer = time.time() - start
     c.executemany("INSERT INTO info VALUES (?,?)", [
-        ("analyse_zeit", str(time.time())), ("analyse_dauer_s", str(round(dauer, 1))), ("zuordnungen", str(anzahl))])
+        ("analyse_zeit", str(time.time())), ("analyse_dauer_s", str(round(dauer, 1))), ("zuordnungen", str(anzahl)),
+        ("mit_frei", "1")])   # Punkt 382: Art „frei“ vorhanden
     c.commit()
     c.close()
     _ersetze_datei(neu, attr_pfad)

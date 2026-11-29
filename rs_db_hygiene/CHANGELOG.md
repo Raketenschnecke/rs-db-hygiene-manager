@@ -4,6 +4,45 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.0
+Release mit den Betas seit 0.6.2 (0.6.3b1 bis 0.6.3b6); Einzelheiten in deren Abschnitten unten. Die Integration ändert sich nicht und bleibt 0.6.2; ein Update der Integration und ein HA-Neustart sind nicht nötig.
+- **Neu:** Die App läuft auch auf 64-Bit-ARM (`aarch64`): Raspberry Pi 4/5 mit 64-Bit-HA-OS, Home Assistant Green/Yellow, Macs mit Apple Silicon (HA OS in einer VM). Hinweise zu kleinen Geräten im README (Abschnitt Hardware). 32-Bit-Systeme bleiben ausgeschlossen.
+- **Neu:** Statusbericht mit Abschnitt „Veränderung zum Vergleichsstand“ (Kurzfazit und Tabelle) und als fertige Mail aus der App (`mail.betreff`, `mail.text`, `mail.html`); der Vergleich läuft über tägliche Stände statt über einen Stichtag.
+- **Behoben:** keine wirkungslosen Attribut-Aufträge mehr im Löschlauf (bei vielen Entitäten Hunderte je Lauf); der Löschplan wird nicht mehr mehrfach gleichzeitig berechnet; Suchausdruck der Verwendungsanalyse ohne exponentielle Laufzeit (CodeQL); Zähler-Schutz in der Entitätentabelle sichtbar.
+- **Achtung:** Die Beispiel-Automation für die Statusmail versendet jetzt nur noch `b.mail`; wer eine eigene Automation auf Basis der alten Vorlage nutzt, sollte sie prüfen. `stichtag_setzen` hat keine Wirkung mehr.
+- Technisch: Basis-Image im Dockerfile statt `build.yaml` (die App wird beim Update neu gebaut); neue GitHub-Aktion baut und testet die App auf amd64 und aarch64.
+
+## 0.6.3b6 (Beta)
+- **Keine wirkungslosen Attribut-Aufträge mehr (Punkt 382):** Der Löschlauf plante bei vielen Entitäten Attribut-Aufträge, die nie etwas abtrennten (bei Andreas 684 je Lauf, rund 39 s und 1.370 Logzeilen). Die Attribut-Analyse zählte jede Attributzeile, die die Entität zuletzt vor der Grenze benutzt hat; die Integration lässt aber dem neuesten State jeder Entität seine Attribute und trennt nur ab, was danach kein State mehr braucht – auch keiner einer anderen Entität (Attribute werden geteilt). Die Attribut-Analyse zählt diese frei werdenden Zeilen jetzt eigens, der Plan nimmt Attribut-Aufträge nur noch damit auf. Wirkt ab der nächsten Attribut-Analyse; bis dahin wie bisher.
+- **Löschplan nur einmal gleichzeitig (Punkt 383):** Fragten die App-Oberfläche, der Status der Integration und der Start des Laufs gleichzeitig nach dem Plan, rechnete jede Anfrage für sich (nach einer Analyse je 10–20 s, zwei bis drei auf einmal). Jetzt rechnet die erste, die anderen warten auf dasselbe Ergebnis.
+- Log: Die Discovery-Meldung nennt ihre UUID nicht mehr (Punkt 384); „purge_states … für n Entitäten“ nennt die ersten fünf Entitäten (Punkt 385).
+- Die Integration ändert sich nicht
+
+## 0.6.3b5 (Beta)
+- **Auch auf 64-Bit-ARM installierbar (Punkt 381):** Die App lief bisher nur auf `amd64`; auf Raspberry Pi 4/5 (64-Bit-HA-OS), Home Assistant Green/Yellow und Macs mit Apple Silicon (HA OS in einer VM) bot der Supervisor sie gar nicht erst an. Jetzt `arch: aarch64, amd64`. 32-Bit-Systeme bleiben ausgeschlossen, Home Assistant selbst unterstützt sie nicht mehr. Ob ein kleines Gerät die Analyse und die Löschläufe trägt, entscheidet jeder selbst; Hinweise dazu im README (Abschnitt Hardware).
+- Das Basis-Image steht jetzt im Dockerfile (Multi-Arch-Image `ghcr.io/home-assistant/base:3.24`, weiter per Digest festgelegt); `build.yaml` entfällt, sie ist laut HA-Doku veraltet. Gleiche Alpine-Pakete wie bisher (`python3`, `py3-aiohttp`).
+- Neue GitHub-Aktion „Build app“: baut das Image auf echten amd64- und aarch64-Runnern und prüft, dass die App startet und antwortet.
+- Die Integration ändert sich nicht
+
+## 0.6.3b4 (Beta)
+- **Verwendungsanalyse kann nicht mehr hängen (CodeQL-Warnung „Inefficient regular expression“):** Der Suchausdruck für Bereichs-, Label- und Etagenziele (`area_id`, `area`, `label_id`, `floor_id`) konnte bei Texten mit vielen Kommentarzeilen und Windows-Zeilenumbrüchen (CR LF) ohne folgendes Listenelement exponentiell lange rechnen; betroffen waren nur Zeichenketten aus `.storage`. Der Ausdruck schließt das Wagenrücklaufzeichen jetzt in Kommentaren, Zitaten und Listenelementen aus. Die Ergebnisse bleiben gleich.
+- Die Integration ändert sich nicht
+
+## 0.6.3b3 (Beta)
+- **Statusbericht als fertige Mail aus der App (Punkt 380):** Die Antwort der Aktion `rs_db_hygiene.bericht_erstellen` enthält jetzt das Feld `mail` mit `betreff`, `text` und `html`. Die App setzt den kompletten Bericht zusammen; die Automation versendet ihn nur noch (`smtp.send_message` mit `title: "{{ b.mail.betreff }}"`, `message: "{{ b.mail.text }}"`, `html: "{{ b.mail.html }}"`). Die Jinja-Vorlagen in der Automation entfallen, Änderungen am Aussehen kommen künftig mit App-Updates. Die App sendet weiterhin nichts ins Netz, der Bericht liegt nie in Sensor-Attributen. Sprache der Mail vorerst Deutsch; Zahlen mit Dezimalkomma.
+- **Abschnitt „Veränderung zum Vergleichsstand“ (Punkt 380):** Oben ein Kurzfazit „Was hat sich seit … verändert?“ (nur Auffälliges: neue und weggefallene Entitäten, neue und entfernte Regeln, tote Regelmuster, Abdeckung ab 1 Prozentpunkt, Datenbank, Prognose ab 1 %, Zuwachs ab 20 %), darunter eine Tabelle Vergleichsstand – heute – Veränderung für Abdeckung, Regeln, Drift und Wirkung (grün = besser, rot = schlechter). Dafür sichert der Tagesstand jetzt auch die Kennzahlen des Berichts und die IDs der aktiven Regeln. Neuer Block `vergleich` in der Antwort. Stände älterer Versionen liefern nur die Entitäten; volle Vergleichswerte gibt es 7 Tage nach dem Update. Hat sich der Prognosezeitraum geändert, wird die Prognose nicht verglichen.
+- Hinweis „Vergleich mit dem Tagesstand nur über n statt 7 Tage …“ nennt jetzt, dass Schreibratensprünge und Zuwachs unabhängig davon über volle Tage rechnen. Zeile „Neu seit TT.MM.JJJJ (n Tage)“ statt „Neu seit dem letzten Bericht“.
+- Beispiel-Automation: Statusbericht sonntags 07:00 (nach Nachtlauf und Repack; `mode: queued` lässt ihn erst nach dem Nachtlauf laufen), Versand nur noch über `b.mail`.
+- Die Integration ändert sich nicht
+
+## 0.6.3b2 (Beta)
+- **Statusbericht vergleicht ohne Stichtag-Flag (Punkt 379):** Bisher verglich der Bericht („Neu seit dem letzten Bericht“, Verdacht auf Umbenennung) nur gegen einen Stichtag, den ausschließlich ein Abruf mit `stichtag_setzen: true` setzte; ohne ihn stand dauerhaft „Erster Bericht – Vergleich ab dem nächsten.“ Jetzt legt die App nach jeder erfolgreichen Analyse selbst einen Tagesstand im Datenordner ab (`bericht_staende/`, eine Datei je Tag, die 14 jüngsten bleiben). Jeder Bericht vergleicht gegen den Stand von vor `zeitraum_tage` Tagen; ist der Verlauf kürzer, gegen den ältesten und mit dem Hinweis „Vergleich nur über n statt 7 Tage“. Neue Felder `stand.vergleich_zeit` und `stand.vergleich_tage`. Test-, Alarm- und Wochenbericht zeigen denselben Vergleich, der Sensor „neu ohne Regel“ ist ein gleitender Wert über 7 Tage und springt nicht mehr auf 0. `stichtag_setzen` wird weiter angenommen, hat aber keine Wirkung. Eine vorhandene `bericht_stichtag.json` wird einmal übernommen und bleibt liegen. Beta- und Release-App führen je einen eigenen Verlauf.
+- Die Integration ändert sich nicht
+
+## 0.6.3b1 (Beta)
+- **Zähler-Schutz in der Entitätentabelle sichtbar (Punkt 378):** Bei Zählern (`state_class: total` bzw. `total_increasing`) greifen Integrations-, Muster-, Klassen-, unbenutzt- und Vielschreiber-Regeln nie. Bisher sah man in der Kurzzeit-Spalte dann nur „HA:standard“ und der Hinweis „!“ an der Entität verschwand bei langen IDs durch das Abschneiden. Jetzt zeigt die Kurzzeit-Zelle hinter dem Regel-Chip einen Chip „Z“; sein Tooltip nennt die übersprungenen Regeln und die Abhilfe (entity-Regel oder eigene Vorhaltezeit `E:`). Fehlt der Platz, wird in diesen Zellen der Regel-Chip mit „…“ gekürzt (volle Regel-ID im Tooltip, Klickverhalten unverändert). Der Tooltip am Hinweis „!“ nennt den Zähler-Schutz ausdrücklich, die Hilfe ist ergänzt.
+- Die Integration ändert sich nicht
+
 ## 0.6.2
 Release mit den Betas seit 0.6.0 (0.5.8b4, 0.6.1b2, 0.6.2b1); Einzelheiten in deren Abschnitten unten. Nach dem Update der Integration (HACS) HA neu starten.
 - **Neu:** Statusbericht zum Regelwerk mit Beispiel-Automation für eine wöchentliche Mail aus HA (die App sendet nichts ins Netz); Löschen pausiert, wenn ein HA-Update den Aufbau der Datenbank ändert (Meldung in App, Status-Sensor und HA-Reparaturen); dynamische Regel „unbenutzt“ mit erweiterter Erkennung der Verwendung; Events-Tabelle mit Drilldown je Event-Typ; Zeitverlauf mit Auffälligkeiten je Eintrag und ein-/ausblendbaren Serien.
