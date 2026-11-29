@@ -1,12 +1,14 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.6.3b3"
+version: "0.6.3b5"
 slug: rs_db_hygiene
 stage: experimental
 description: >-
   BETA-VERSION zum Testen, nicht für den normalen Betrieb. Vorhaltezeiten pro Entität (Kurzzeit samt Attributen, Langzeit) und je Event-Typ für die Recorder-Datenbank.
   Löschlauf manuell oder aus HA (Automatik), jeweils nur mit Hauptschalter: Kurzzeit-States per recorder.purge_entities, mit der Integration RS DB Hygiene auch 5-Min-Statistik, Langzeit und Events.
 url: https://github.com/Raketenschnecke/rs-db-hygiene-manager
+# Punkt 381: 64-Bit-ARM (Raspberry Pi 4/5, Apple Silicon, Green/Yellow) und x86-64; 32 Bit unterstützt HA nicht mehr
 arch:
+  - aarch64
   - amd64
 init: false
 startup: application

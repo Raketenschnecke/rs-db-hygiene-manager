@@ -16,7 +16,7 @@ The repository consists of two parts that share one version number:
 
 > **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
 
-Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite.
+Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite, 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
 
 Note: the app's user interface is currently in German.
 
@@ -177,6 +177,16 @@ From version 0.6.2 the app can summarise how well your rules still work while en
 
 - Deletion runs are only possible with the main switch enabled in the app configuration. Without it, the app deletes nothing.
 - The value `purge_keep_days` in `configuration.yaml` determines the maximum retention time of states and 5-minute values in the database. If you switch off `auto_purge`, the manager or an automation takes over managing HA's SQLite data.
+
+## Hardware
+
+The app runs on `amd64` and `aarch64` (64-bit ARM). 32-bit systems (`armv7`, `armhf`, `i386`) are not supported, as Home Assistant itself no longer supports them. The `aarch64` build is tested automatically on GitHub (build, start, web interface), but not on real devices such as a Raspberry Pi.
+
+Whether a small device is up to the job is your decision. Points to consider:
+
+- Analysis, deletion runs and the repack read and write large parts of the recorder database. On a Raspberry Pi with an SD card and 1–4 GB RAM this can take much longer than on an x86 machine and slow down Home Assistant while it runs.
+- A repack (`recorder.purge` with `repack: true`) needs free disk space of about the size of the database.
+- With a large database, start with smaller limits per run (`loeschen_max_zeilen`, `loeschen_max_zeilen_b`, `loeschen_max_zeilen_attr`) and schedule runs at night.
 
 ## License
 

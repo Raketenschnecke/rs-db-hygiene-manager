@@ -4,6 +4,16 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.6.3b5 (Beta)
+- **Auch auf 64-Bit-ARM installierbar (Punkt 381):** Die App lief bisher nur auf `amd64`; auf Raspberry Pi 4/5 (64-Bit-HA-OS), Home Assistant Green/Yellow und Macs mit Apple Silicon (HA OS in einer VM) bot der Supervisor sie gar nicht erst an. Jetzt `arch: aarch64, amd64`. 32-Bit-Systeme bleiben ausgeschlossen, Home Assistant selbst unterstützt sie nicht mehr. Ob ein kleines Gerät die Analyse und die Löschläufe trägt, entscheidet jeder selbst; Hinweise dazu im README (Abschnitt Hardware).
+- Das Basis-Image steht jetzt im Dockerfile (Multi-Arch-Image `ghcr.io/home-assistant/base:3.24`, weiter per Digest festgelegt); `build.yaml` entfällt, sie ist laut HA-Doku veraltet. Gleiche Alpine-Pakete wie bisher (`python3`, `py3-aiohttp`).
+- Neue GitHub-Aktion „Build app“: baut das Image auf echten amd64- und aarch64-Runnern und prüft, dass die App startet und antwortet.
+- Die Integration ändert sich nicht
+
+## 0.6.3b4 (Beta)
+- **Verwendungsanalyse kann nicht mehr hängen (CodeQL-Warnung „Inefficient regular expression“):** Der Suchausdruck für Bereichs-, Label- und Etagenziele (`area_id`, `area`, `label_id`, `floor_id`) konnte bei Texten mit vielen Kommentarzeilen und Windows-Zeilenumbrüchen (CR LF) ohne folgendes Listenelement exponentiell lange rechnen; betroffen waren nur Zeichenketten aus `.storage`. Der Ausdruck schließt das Wagenrücklaufzeichen jetzt in Kommentaren, Zitaten und Listenelementen aus. Die Ergebnisse bleiben gleich.
+- Die Integration ändert sich nicht
+
 ## 0.6.3b3 (Beta)
 - **Statusbericht als fertige Mail aus der App (Punkt 380):** Die Antwort der Aktion `rs_db_hygiene.bericht_erstellen` enthält jetzt das Feld `mail` mit `betreff`, `text` und `html`. Die App setzt den kompletten Bericht zusammen; die Automation versendet ihn nur noch (`smtp.send_message` mit `title: "{{ b.mail.betreff }}"`, `message: "{{ b.mail.text }}"`, `html: "{{ b.mail.html }}"`). Die Jinja-Vorlagen in der Automation entfallen, Änderungen am Aussehen kommen künftig mit App-Updates. Die App sendet weiterhin nichts ins Netz, der Bericht liegt nie in Sensor-Attributen. Sprache der Mail vorerst Deutsch; Zahlen mit Dezimalkomma.
 - **Abschnitt „Veränderung zum Vergleichsstand“ (Punkt 380):** Oben ein Kurzfazit „Was hat sich seit … verändert?“ (nur Auffälliges: neue und weggefallene Entitäten, neue und entfernte Regeln, tote Regelmuster, Abdeckung ab 1 Prozentpunkt, Datenbank, Prognose ab 1 %, Zuwachs ab 20 %), darunter eine Tabelle Vergleichsstand – heute – Veränderung für Abdeckung, Regeln, Drift und Wirkung (grün = besser, rot = schlechter). Dafür sichert der Tagesstand jetzt auch die Kennzahlen des Berichts und die IDs der aktiven Regeln. Neuer Block `vergleich` in der Antwort. Stände älterer Versionen liefern nur die Entitäten; volle Vergleichswerte gibt es 7 Tage nach dem Update. Hat sich der Prognosezeitraum geändert, wird die Prognose nicht verglichen.
