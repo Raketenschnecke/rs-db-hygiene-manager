@@ -1,6 +1,6 @@
 # RS DB Hygiene Manager
 
-[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Raketenschnecke&repository=rs-db-hygiene-manager&category=integration)
 [![Release](https://img.shields.io/github/v/release/Raketenschnecke/rs-db-hygiene-manager)](https://github.com/Raketenschnecke/rs-db-hygiene-manager/releases/latest)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202026.10.0-18BCF2.svg)](https://www.home-assistant.io/)
 [![Validate](https://img.shields.io/github/actions/workflow/status/Raketenschnecke/rs-db-hygiene-manager/validate.yml?branch=main&label=validate)](https://github.com/Raketenschnecke/rs-db-hygiene-manager/actions/workflows/validate.yml)
@@ -14,28 +14,28 @@ The repository consists of two parts that share one version number:
 - **App** `rs_db_hygiene/`: web interface (Ingress) with analysis, rules, dry run and deletion run.
 - **Integration** `custom_components/rs_db_hygiene/`: device “RS DB Hygiene” with sensors, buttons and services. It deletes statistics and events through the recorder queue.
 
-> **Important – two installations needed:** HACS can only install the **integration**. The **app** (the actual web interface and analysis) is not available through HACS; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
+> **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
 
 Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite.
 
 Note: the app's user interface is currently in German.
 
-## Screenshots (version 0.5.5)
+## Screenshots
 
-Click an image to open it in full size.
+Click an image to open it in full size. The version shown is noted under each image.
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-entities.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-entities.png" alt="Entities tab with tiles, filters and column groups"></a><br><sub>Entities tab with tiles, filters and column groups</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png" alt="Recommendations with suggested rules"></a><br><sub>Recommendations with suggested rules</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png" alt="Cockpit with tiles and data volume by integration, device and entity"></a><br><sub>Cockpit: stock, immediate deletion and forecast per table; data volume by integration, device and entity (0.6.3 beta)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png" alt="Recommendations with suggested rules"></a><br><sub>Recommendations with suggested rules (0.5.5)</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-top-writers.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-top-writers.png" alt="Who writes the most? Top N and savings"></a><br><sub>Who writes the most? Top N and savings</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules.png" alt="Rules with rank, retention times and hits"></a><br><sub>Rules with rank, retention times and hits</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png" alt="Events tab with retention times and breakdown per event type"></a><br><sub>Events tab: retention times, growth and breakdown per event type (0.6.3 beta)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules.png" alt="Rules with rank, retention times and hits"></a><br><sub>Rules with rank, retention times and hits (0.5.5)</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png" alt="Growth forecast of the database (5 years)"></a><br><sub>Growth forecast of the database (5 years)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule (0.5.5)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png" alt="Growth forecast of the database (2 years); marked: period since the RS DB Hygiene Manager has been active (10 Oct 2026)"></a><br><sub>Growth forecast (2 years, 0.6.3 beta). Marked: since 10 Oct 2026 the Hygiene Manager has been deleting – from about 22 GB to 4 GB</sub></td>
   </tr>
 </table>
 
@@ -45,26 +45,26 @@ Both parts are installed in different places. Install the app first, then the in
 
 | Part | Installed via | Purpose |
 |---|---|---|
-| **App** “RS DB Hygiene Manager” | Home Assistant **App Store** (add the repository URL below) – **not** HACS | Web interface, analysis, rules, deletion run |
-| **Integration** “RS DB Hygiene” | **HACS** | Device with sensors, buttons and services for automations |
+| **App** “RS DB Hygiene Manager” | Home Assistant **App Store** (add the repository URL below) – **not** the Marketplace | Web interface, analysis, rules, deletion run |
+| **Integration** “RS DB Hygiene” | **Marketplace** (formerly HACS) | Device with sensors, buttons and services for automations |
 
-1. **App (via the App Store, not HACS):** Settings → Apps → App Store → ⋮ → Repositories → add `https://github.com/Raketenschnecke/rs-db-hygiene-manager`. Then install and start the app “RS DB Hygiene Manager”.
+1. **App (via the App Store, not the Marketplace):** Settings → Apps → App Store → ⋮ → Repositories → add `https://github.com/Raketenschnecke/rs-db-hygiene-manager`. Then install and start the app “RS DB Hygiene Manager”.
 
    Or use this button:
 
    [![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FRaketenschnecke%2Frs-db-hygiene-manager)
 
-2. **Integration (via HACS):** search for “RS DB Hygiene Manager” in HACS and download it. HACS installs only the integration, not the app. If it does not show up in the search yet, add it manually: HACS → ⋮ → Custom repositories → the same URL, type “Integration”. Restart Home Assistant after the download. As soon as the app is running, it announces itself via discovery; confirm the integration under Settings → Devices & services.
+2. **Integration (via the Marketplace):** open Settings → Marketplace, search for “RS DB Hygiene Manager” and download it. The Marketplace installs only the integration, not the app. Restart Home Assistant after the download. As soon as the app is running, it announces itself via discovery; confirm the integration under Settings → Devices & services. On Home Assistant 2026.10 (before the Marketplace) the same works through HACS.
 
    Or use this button:
 
-   [![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Raketenschnecke&repository=rs-db-hygiene-manager&category=integration)
+   [![Open the repository in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Raketenschnecke&repository=rs-db-hygiene-manager&category=integration)
 
 
 ## Quick start
 
 **Manual mode:**
-Let the Hygiene Manager analyse the Home Assistant database → review the results in the tabs “Entitäten” (entities) and “Events” and derive deletion rules (or adopt suggestions from the tab “Empfehlungen”, recommendations) → assess the forecast deletion results in the tab “Prognosen je Regel” (forecasts per rule) → start the manual deletion run in the tab “Löschen” (delete) → done.
+Let the Hygiene Manager analyse the Home Assistant database → review the results in the tabs “Entitäten” (entities) and “Events” and derive deletion rules (or adopt suggestions from the tab “Empfehlungen”, recommendations) → assess the forecast deletion results in the tab “Prognose” (forecast, sub-tab “Tabelle”) → start the manual deletion run in the tab “Löschen” (delete) → done.
 
 **Automatic mode:**
 Create an automation in HA that starts a deletion run through the RS DB Hygiene integration (action `rs_db_hygiene.loeschlauf_starten`) → done.
@@ -168,7 +168,7 @@ From version 0.6.2 the app can summarise how well your rules still work while en
 ## Updates
 
 - **App:** appears as an update in the App Store or under Settings → Updates.
-- **Integration:** appears in HACS or under Settings → Updates; restart Home Assistant afterwards.
+- **Integration:** appears in the Marketplace or under Settings → Updates; restart Home Assistant afterwards.
 - Changes are listed in [`rs_db_hygiene/CHANGELOG.md`](rs_db_hygiene/CHANGELOG.md) (German).
 
 ## Notes
