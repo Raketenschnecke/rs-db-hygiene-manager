@@ -18,6 +18,7 @@ from aiohttp import web
 import analyse
 import automatik
 import bericht
+import bericht_mail
 import bestand
 import eventsplit
 import herkunft
@@ -1559,12 +1560,17 @@ async def _bericht_vorberechnung():
                     vs = await _bericht_vorschlaege(pl, True)
                     async with _bericht_lock():
                         e = await _bericht_eingabe(pl, vs)
-                        # Punkt 379: Tagesstand nach jeder erfolgreichen Analyse; die Vergleichsbasis (vor heute) ist schon gewählt
                         try:
-                            await asyncio.to_thread(bericht.stand_sichern, BERICHT_STAENDE, bericht.stichtag_neu(e))
+                            b = await _standardbericht(pl, e=e)
+                        except Exception:  # noqa: BLE001 – Tagesstand trotzdem sichern, dann ohne Kennzahlen
+                            _LOG.exception("Statusbericht: Standardbericht fehlgeschlagen")
+                            b = None
+                        # Punkt 379: Tagesstand nach jeder erfolgreichen Analyse; die Vergleichsbasis (vor heute) ist schon gewählt.
+                        # Punkt 380: erst nach dem Standardbericht, damit dessen Kennzahlen im Stand landen.
+                        try:
+                            await asyncio.to_thread(bericht.stand_sichern, BERICHT_STAENDE, bericht.stichtag_neu(e, b=b))
                         except Exception:  # noqa: BLE001 – ohne Tagesstand fehlt nur der spätere Vergleich
                             _LOG.exception("Statusbericht: Tagesstand nicht gespeichert")
-                        await _standardbericht(pl, e=e)
             except Exception:  # noqa: BLE001 – Vorberechnung ist Zusatz, die Analyse bleibt gültig
                 _LOG.exception("Statusbericht: Vorberechnung fehlgeschlagen")
             if not _BERICHT["nochmal"]:
@@ -1624,6 +1630,8 @@ async def auto_bericht(request):
                 return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=409)
             e = await _bericht_eingabe(pl, zeitraum=zeitraum)
             b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()))
+            # Punkt 380: fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch
+            b["mail"] = await asyncio.to_thread(bericht_mail.mail, b)
             await _bericht_speichern(b, (zeitraum, top_n, details) == STANDARD_BERICHT)
     except Exception as f:  # noqa: BLE001 – klare Antwort statt 500 ohne Text
         _LOG.exception("Statusbericht fehlgeschlagen")
