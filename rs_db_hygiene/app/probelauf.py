@@ -113,18 +113,26 @@ def _lade(cache_pfad, attr_pfad):
     con.close()
 
     attr_letzt, attr_zuwachs, attr_zuwachs_z, attr_stand = {}, {}, {}, None
+    attr_frei = None     # Punkt 382: None = Attribut-Analyse vor 0.6.3b6 (ohne Art „frei“)
     if attr_pfad and os.path.exists(attr_pfad):
         ac = sqlite3.connect(f"file:{attr_pfad}?mode=ro", uri=True)
-        attr_stand = dict(ac.execute("SELECT schluessel, wert FROM info")).get("analyse_zeit")
+        ainfo = dict(ac.execute("SELECT schluessel, wert FROM info"))
+        attr_stand = ainfo.get("analyse_zeit")
+        if ainfo.get("mit_frei"):
+            attr_frei = {}
         for mid, tag, art, z, b in ac.execute("SELECT metadata_id, tag, art, zeilen, bytes FROM attr_tage"):
             if art == "letzt":
                 attr_letzt.setdefault(mid, []).append((tag, b, z))
+            elif art == "frei":
+                if attr_frei is not None:
+                    attr_frei.setdefault(mid, []).append((tag, b, z))
             elif heute - 8 <= tag < heute - 1:      # 7 volle Tage
                 attr_zuwachs[mid] = attr_zuwachs.get(mid, 0) + b / 7
                 attr_zuwachs_z[mid] = attr_zuwachs_z.get(mid, 0) + z / 7    # Punkt 86: Attributzeilen je Tag
         ac.close()
     return {"info": info, "heute": heute, "pkd": pkd, "st": st, "lts": lts, "kurz": kurz, "ents": ents, "ev": ev,
-            "attr_letzt": attr_letzt, "attr_zuwachs": attr_zuwachs, "attr_zuwachs_z": attr_zuwachs_z, "attr_stand": attr_stand}
+            "attr_letzt": attr_letzt, "attr_zuwachs": attr_zuwachs, "attr_zuwachs_z": attr_zuwachs_z, "attr_stand": attr_stand,
+            "attr_frei": attr_frei}
 
 
 def _unbenutzt_je_regel(regel_daten, u):
@@ -165,6 +173,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
     unbenutzt = {**unbenutzt, "regeln": _unbenutzt_je_regel(regel_daten, unbenutzt),
                  "lesen": {k: v for k, v in (verwendet_info or {}).items() if k != "grund"}}
     attr_letzt, attr_zuwachs, attr_zuwachs_z, attr_stand = (d[k] for k in ("attr_letzt", "attr_zuwachs", "attr_zuwachs_z", "attr_stand"))
+    attr_frei = d.get("attr_frei")
     ziel = int(ziel_tage or pkd)
     zb = min(pkd, ziel)    # Punkt 102: ohne Regeln bleibt höchstens purge_keep_days, im Prognosezeitraum höchstens ziel
     mit_attr = bool(attr_letzt)
@@ -198,6 +207,8 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             "attr_bytes": _aelter_bytes(attr_letzt, mid, heute - al) * B_ATTR_FAKTOR if mit_attr else None,
             # Punkt 63: Anzahl Attributzeilen, die mit den States wegfallen (zuletzt vor der Grenze benutzt)
             "attr_zeilen": _aelter_zeilen(attr_letzt, mid, heute - al) if mit_attr else None,
+            # Punkt 382: davon beim Abtrennen wirklich frei (ohne Attribute des neuesten States und geteilte); None = alte Attribut-Analyse
+            "attr_frei": _aelter_zeilen(attr_frei, mid, heute - al) if mit_attr and attr_frei is not None else None,
             "lts": (_aelter(lts, lid, heute - lz) if lz is not None else 0) if lid else 0,
         }
         # Wer in den letzten 7 vollen Tagen nichts schreibt (z. B. vom Recorder ausgeschlossen; Punkt 192), erzeugt auch keine neuen Attribute –

@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.6.3b6 (Beta)
+- **Keine wirkungslosen Attribut-Aufträge mehr (Punkt 382):** Der Löschlauf plante bei vielen Entitäten Attribut-Aufträge, die nie etwas abtrennten (bei Andreas 684 je Lauf, rund 39 s und 1.370 Logzeilen). Die Attribut-Analyse zählte jede Attributzeile, die die Entität zuletzt vor der Grenze benutzt hat; die Integration lässt aber dem neuesten State jeder Entität seine Attribute und trennt nur ab, was danach kein State mehr braucht – auch keiner einer anderen Entität (Attribute werden geteilt). Die Attribut-Analyse zählt diese frei werdenden Zeilen jetzt eigens, der Plan nimmt Attribut-Aufträge nur noch damit auf. Wirkt ab der nächsten Attribut-Analyse; bis dahin wie bisher.
+- **Löschplan nur einmal gleichzeitig (Punkt 383):** Fragten die App-Oberfläche, der Status der Integration und der Start des Laufs gleichzeitig nach dem Plan, rechnete jede Anfrage für sich (nach einer Analyse je 10–20 s, zwei bis drei auf einmal). Jetzt rechnet die erste, die anderen warten auf dasselbe Ergebnis.
+- Log: Die Discovery-Meldung nennt ihre UUID nicht mehr (Punkt 384); „purge_states … für n Entitäten“ nennt die ersten fünf Entitäten (Punkt 385).
+- Die Integration ändert sich nicht
+
 ## 0.6.3b5 (Beta)
 - **Auch auf 64-Bit-ARM installierbar (Punkt 381):** Die App lief bisher nur auf `amd64`; auf Raspberry Pi 4/5 (64-Bit-HA-OS), Home Assistant Green/Yellow und Macs mit Apple Silicon (HA OS in einer VM) bot der Supervisor sie gar nicht erst an. Jetzt `arch: aarch64, amd64`. 32-Bit-Systeme bleiben ausgeschlossen, Home Assistant selbst unterstützt sie nicht mehr. Ob ein kleines Gerät die Analyse und die Löschläufe trägt, entscheidet jeder selbst; Hinweise dazu im README (Abschnitt Hardware).
 - Das Basis-Image steht jetzt im Dockerfile (Multi-Arch-Image `ghcr.io/home-assistant/base:3.24`, weiter per Digest festgelegt); `build.yaml` entfällt, sie ist laut HA-Doku veraltet. Gleiche Alpine-Pakete wie bisher (`python3`, `py3-aiohttp`).

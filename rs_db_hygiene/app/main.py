@@ -4,6 +4,7 @@ Ab 0.2.0 Löschlauf Stufe A: Kurzzeit-States per recorder.purge_entities, nur ma
 (loeschen.py). Die App selbst schreibt nie in die HA-Datenbank; sie ist nur lesend eingebunden.
 """
 import asyncio
+import copy
 import csv
 import hashlib
 import io
@@ -1177,10 +1178,32 @@ def _aktuelle_pkd():
     return _pkd_wirksam()
 
 
+_PLAN_LAUFEND = {}     # Punkt 383: laufende Plan-Berechnungen je Schlüssel
+
+
 async def _loesch_plan(request_or_regel, ausnahme=None):
+    """Löschplan; Punkt 383: Fragen App-Oberfläche, Status der Integration und Start des Laufs gleichzeitig nach demselben Plan
+    (gleiche Regel und Ausnahme, gleicher Stand von Analyse, Regeln, Optionen und Job), rechnet nur die erste Anfrage; die übrigen
+    warten auf dasselbe Ergebnis und bekommen eine eigene Kopie. Bisher rechneten nach jeder Analyse zwei bis drei Berechnungen
+    zu je 10–20 s gleichzeitig und bremsten sich gegenseitig."""
     regel = request_or_regel if isinstance(request_or_regel, (str, type(None))) else (request_or_regel.query.get("regel") or None)
     if ausnahme is None:   # Punkt 53: einmalige Ausnahme über der Obergrenze, vom Nutzer bestätigt
         ausnahme = not isinstance(request_or_regel, (str, type(None))) and request_or_regel.query.get("ausnahme") == "1"
+    schl = (regel, bool(ausnahme), Z.mtime(CACHE), Z.mtime(ATTR), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD), (Z.job or {}).get("art"), bool(Z.lauf))
+    laufend = _PLAN_LAUFEND.get(schl)
+    if laufend is not None:
+        laufend["mit"] += 1
+        p = await asyncio.shield(laufend["aufgabe"])
+        return copy.deepcopy(p)     # eigene Kopie: Aufrufer ergänzen den Plan teils (z. B. analyse_vorher)
+    eintrag = {"aufgabe": asyncio.ensure_future(_loesch_plan_rechnen(regel, ausnahme)), "mit": 0}
+    _PLAN_LAUFEND[schl] = eintrag
+    eintrag["aufgabe"].add_done_callback(lambda _t: _PLAN_LAUFEND.pop(schl, None) if _PLAN_LAUFEND.get(schl) is eintrag else None)
+    p = await asyncio.shield(eintrag["aufgabe"])
+    # Haben andere mitgewartet, bekommt auch die erste Anfrage eine Kopie – das Original bleibt für deren Kopien unverändert
+    return copy.deepcopy(p) if eintrag["mit"] else p
+
+
+async def _loesch_plan_rechnen(regel, ausnahme):
     uhr = _Stoppuhr("Plan")                                   # Punkt 108: langsame Schritte ins Log
     pl = await asyncio.to_thread(Z.probelauf, None, False)   # ohne passive Regeln, Zeitraum = purge_keep_days
     uhr("Probelauf")
