@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b4 (Beta)
+- **Englisch auch für Meldungen aus dem Python-Teil (Punkt 394):** Vorschläge und Tooltips im Reiter Empfehlungen, Hinweise des Regelwerk-Checks, Herkunftsangaben, Prüf- und Fehlermeldungen beim Speichern von Regeln und Meldungen im Reiter Löschen erscheinen in der englischen Ansicht auf Englisch. Der Python-Code bleibt deutsch und unverändert; übersetzt wird wie bisher nur die Anzeige im Browser. Log, Löschprotokolle und Statusmail bleiben deutsch.
+- **Zahlen in der englischen Ansicht:** Zahlen, die der Python-Teil deutsch formatiert („1.016 Entitäten“, „2,5 MB“), erscheinen auf Englisch („1,016 entities“, „2.5 MB“). Datum und Versionsnummern bleiben unverändert.
+- Weitere Lücken der englischen Ansicht geschlossen: gekürzte Gruppennamen in den Diagrammen („weitere Gerä…“), „am 30/11/26“ beim Erstauftreten, verschachtelte Dauerangaben („7,300 days (20 years)“), Kurzangaben wie „global/1J“, Fehlübersetzung „Lumpensammler“ (jetzt „catch-all“).
+- Korrektur auch für Deutsch: Der Vielschreiber-Grund lautete „Ø 7 volle Tage. ≈ alle 18 s“ (Punkt statt Komma) – jetzt „Ø 7 volle Tage, ≈ alle 18 s“.
+- Technisch: Das Prüfskript `tools/i18n_pruefen.py` liest zusätzlich die Python-Module der App (ohne Log-Aufrufe, SQL und Statusmail) und meldet fehlende Übersetzungen auch dort. Drei Erkennungslücken behoben (Texte mit Semikolon, mit „:“ am Ende oder am Anfang wurden übersehen).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b3 (Beta)
 - **Sprache folgt Home Assistant (Punkt 391):** Die App-Oberfläche nimmt die Sprache, die im HA-Profil eingestellt ist (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch). Wechselt die Sprache im Profil, lädt die App-Seite neu. Der Knopf DE/EN und die App-Option `sprache` aus 0.7.1b2 entfallen; steht `sprache` noch in der Konfiguration, ignoriert der Supervisor sie mit einer Warnung im Log. Ohne HA-Rahmen (direkter Aufruf) gilt die Sprache von HA, sonst die des Browsers.
 - **Englisch vollständiger:** In 0.7.1b2 blieben Texte deutsch oder halb übersetzt, in die die App Werte einsetzt (z. B. „5 Entitäten getroffen“, „Typ automatisch: … – von Hand wählbar“, Kachel-Tooltips), Zählwörter („4 Einträge“), Texte direkt nach Auswahlfeldern und Häkchen („aktiv (sonst passiv)“, „Dauer …“) und die Kürzel der Dauer-Knöpfe („7 T“). Rund 600 Texte sind neu übersetzt; einige grobe Fehlübersetzungen sind korrigiert (u. a. „Karenz“ = grace period).

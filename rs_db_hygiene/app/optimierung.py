@@ -895,7 +895,8 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
             gruende.append("in HA deaktiviert – schreibt nichts mehr, Altdaten bleiben sonst bis purge_keep_days")
             tage.append(TAGE["deaktiviert"])
         if n >= VIEL_PRO_TAG:
-            gruende.append(f"Vielschreiber: {n:,} Zeilen je Tag (Ø 7 volle Tage, ≈ alle {max(1, round(86400 / n))} s)".replace(",", "."))
+            zeilen = f"{n:,}".replace(",", ".")      # nur die Zahl mit Tausenderpunkt, nicht das Komma im Satz (Punkt 394)
+            gruende.append(f"Vielschreiber: {zeilen} Zeilen je Tag (Ø 7 volle Tage, ≈ alle {max(1, round(86400 / n))} s)")
             tage.append(TAGE["viel_sehr" if n >= VIEL_SEHR else "viel"])
         if unbenutzt and n >= UNBENUTZT_PRO_TAG:
             gruende.append("nirgends verwendet (nicht in Dashboards, Automationen, Skripten, Templates, Helfern, Energie)")

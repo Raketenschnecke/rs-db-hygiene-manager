@@ -6293,7 +6293,7 @@ const Vorh = (() => {
     gross.forEach(c => { c.up = knoten; });
     if (klein.length === 1) { klein[0].up = knoten; gross.push(klein[0]); }
     else if (klein.length > 1) {
-      const g = { id: "g:" + knoten.id, art: "gruppe", name: `${GRUPPENNAME[klein[0].art]} (${klein.length})`, m: NM.map(i => klein.reduce((a, c) => a + c.m[i], 0)),
+      const g = { id: "g:" + knoten.id, art: "gruppe", name: `${I18N.t(GRUPPENNAME[klein[0].art])} (${klein.length})`, m: NM.map(i => klein.reduce((a, c) => a + c.m[i], 0)),
         n: klein.reduce((a, c) => a + c.n, 0), ids: klein.flatMap(c => c.ids), kinder: klein, farbe: "var(--dd-grau)", up: knoten, detail: klein.map(c => c.name).join(", ") };
       klein.forEach(c => { c.up = g; }); gross.push(g);
     }
@@ -6541,7 +6541,7 @@ const Donut = (() => {
     gross.forEach(c => { c.up = knoten; });
     if (klein.length === 1) { klein[0].up = knoten; gross.push(klein[0]); }
     else if (klein.length > 1) {
-      const g = { id: "g:" + knoten.id, art: "gruppe", name: `${GRUPPENNAME[klein[0].art]} (${klein.length})`, wert: klein.reduce((a, c) => a + c.wert, 0), zb: klein.reduce((a, c) => a + c.zb, 0),
+      const g = { id: "g:" + knoten.id, art: "gruppe", name: `${I18N.t(GRUPPENNAME[klein[0].art])} (${klein.length})`, wert: klein.reduce((a, c) => a + c.wert, 0), zb: klein.reduce((a, c) => a + c.zb, 0),
         bb: klein.reduce((a, c) => a + c.bb, 0), n: klein.reduce((a, c) => a + c.n, 0), ids: klein.flatMap(c => c.ids), kinder: klein, farbe: "var(--dd-grau)", up: knoten, detail: klein.map(c => c.name).join(", ") };
       klein.forEach(c => { c.up = g; });
       gross.push(g);

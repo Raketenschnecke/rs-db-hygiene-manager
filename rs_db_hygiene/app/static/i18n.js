@@ -62,7 +62,7 @@
     }).sort((a, b) => b.laenge - a.laenge);
   }
   let vorlagen = [];
-  const DE_WOERTER = "[äöüßÄÖÜ]|\\b(?:der|die|das|den|dem|des|und|oder|mit|von|bei|für|nicht|ist|sind|wird|werden|ein|eine|einer|auf|aus|nach|im|zu|zur|zum|letzten|vollen|noch|nur|alle|keine?|Zeilen|Tage|Tagen|Regel|Regeln|Muster|Lauf|Kurzzeit|Langzeit|Stand|bleibt|wie|als|sich|oder|bzw)\\b";
+  const DE_WOERTER = "[äöüßÄÖÜ]|\\b(?:der|die|das|den|dem|des|und|oder|mit|von|bei|für|nicht|ist|sind|wird|werden|ein|eine|einer|auf|aus|nach|im|zu|zur|zum|am|letzten|vollen|noch|nur|alle|keine?|Zeilen|Tage|Tagen|Regel|Regeln|Muster|Lauf|Kurzzeit|Langzeit|Stand|bleibt|wie|als|sich|oder|bzw)\\b";
   const DEUTSCH = new RegExp(DE_WOERTER), DEUTSCH_G = new RegExp(DE_WOERTER, "g");
 
   // Punkt 391: Satzweise Rückfallstufe. Manche Texte zerlegt die Seite selbst (z. B. Kachel-Tooltips nur mit ihrem Teil
@@ -134,7 +134,7 @@
       const werte = m.slice(1).map(w => zeile(w, tiefe + 1));
       if (m.slice(1).some((w, j) => werte[j] === w && (DEUTSCH.test(w) || w.length > 80))) continue;
       let i = 0;
-      return v.ziel.replace(/\{x\}/g, () => werte[i++] ?? "");
+      return v.ziel.replace(/\{x\}/g, () => zahlenEN(werte[i++] ?? ""));
     }
     return undefined;
   }
@@ -148,12 +148,17 @@
 
   // Zeilen mit Zahlen: Einträge mit {n} je Zahl, z. B. „{n} Tsd. Zeilen“ → „{n}k rows“ (Zahlen in Reihenfolge eingesetzt)
   const ZAHL = /\d+(?:[.,:/\u202f\u00a0]\d+)*/g;   // auch Datum und Uhrzeit (01.12.26, 01/12/2026, 17:50) als eine Zahl
+  // Punkt 394: Zahlen im deutschen Format (Tausenderpunkt „1.016“, Dezimalkomma „2,5“) – kommen aus dem Python-Teil der App –
+  // in eingesetzten Werten auf Englisch umstellen („1,016“, „2.5“). Datum (30.11.2026), Version (0.7.1) und englisch
+  // formatierte Zahlen der Seite („1,016“, „0.125“) passen nicht ins Muster und bleiben, wie sie sind.
+  const ZAHL_DE = /(?<![\d.,])(?:[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?|\d+,\d{1,2})(?![\d]|[.,]\d)/g;
+  const zahlenEN = s => s.replace(ZAHL_DE, z => z.replace(/\./g, "\u0000").replace(",", ".").replace(/\u0000/g, ","));
   function muster(schluessel) {
     if (!/\d/.test(schluessel)) return undefined;
     const zahlen = schluessel.match(ZAHL), ziel = woerter[schluessel.replace(ZAHL, "{n}")];
     if (ziel === undefined) return undefined;
     let i = 0;
-    return ziel.replace(/\{n\}/g, () => zahlen[i++] ?? "");
+    return ziel.replace(/\{n\}/g, () => zahlenEN(zahlen[i++] ?? ""));
   }
 
   // „Text.“ oder „Text:“, wenn nur „Text“ im Wörterbuch steht (der Punkt wird beim Zusammensetzen angehängt)
@@ -269,7 +274,7 @@
         const r = await fetch("i18n/en.json");
         if (!r.ok) throw new Error(String(r.status));
         const d = await r.json();
-        woerter = Object.fromEntries(Object.entries(d).filter(([k, v]) => !k.startsWith("_") && typeof v === "string"));
+        woerter = Object.fromEntries(Object.entries(d).filter(([k, v]) => !/^_[a-z]/.test(k) && typeof v === "string"));   // „_hinweis“ ist Kommentar, „__alle …“ ein Text
         teile = teilMusterRe = teilMuster();
         vorlagen = vorlagenBauen();
         saetze = satzIndexBauen();
