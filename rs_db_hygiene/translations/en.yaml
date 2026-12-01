@@ -1,52 +1,52 @@
 configuration:
   db_pfad:
-    name: Pfad der Recorder-Datenbank
-    description: Wird nur lesend geöffnet.
+    name: Path of the recorder database
+    description: Opened read-only.
   analyse_uhrzeit:
-    name: Uhrzeit der nächtlichen Analyse
-    description: Format HH:MM. Die Analyse liest nur; der Nachtlauf löscht nichts.
+    name: Time of the nightly analysis
+    description: Format HH:MM. The analysis only reads; the nightly run deletes nothing.
   purge_keep_days:
-    name: purge_keep_days (Vorgabe)
-    description: 0 = Wert aus der configuration.yaml (empfohlen). Die configuration.yaml hat Vorrang – ein eigener Wert wirkt nur, wenn er kleiner ist, und nur in der App, nicht in Home Assistant.
+    name: purge_keep_days (default)
+    description: 0 = value from configuration.yaml (recommended). configuration.yaml takes precedence – a value of your own only takes effect if it is smaller, and only in the app, not in Home Assistant.
   loeschen_freigegeben:
-    name: Löschen freigegeben (Hauptschalter)
-    description: Erst wenn eingeschaltet, kann ein Löschlauf starten – im Tab „Löschen“ auf Knopfdruck oder aus HA, wenn zusätzlich „Automatik freigegeben“ an ist.
+    name: Deletion enabled (main switch)
+    description: Only when switched on can a deletion run start – in the “Delete” tab at the push of a button, or from HA if “Automation enabled” is also on.
   loeschen_max_zeilen:
-    name: Höchstens gelöschte Zeilen pro Lauf
-    description: Obergrenze für States-Zeilen je Löschlauf; der Rest folgt im nächsten Lauf.
+    name: Maximum rows deleted per run
+    description: Upper limit for states rows per deletion run; the rest follows in the next run.
   loeschen_max_zeilen_b:
-    name: Höchstens gelöschte Zeilen pro Lauf (Statistik und Events)
-    description: Eigene Obergrenze für 5-Min-Statistik, Langzeit und Events (Stufe B, über die Integration RS DB Hygiene). Sie gilt zusätzlich zur Obergrenze der States; Stufe B läuft zuerst.
+    name: Maximum rows deleted per run (statistics and events)
+    description: Separate upper limit for 5-minute statistics, long-term statistics and events (stage B, via the RS DB Hygiene integration). It applies in addition to the limit for states; stage B runs first.
   loeschen_max_zeilen_attr:
-    name: Höchstens abgetrennte States pro Lauf (Attribute)
-    description: Eigene Obergrenze für Attribut-Regeln (Attribute kürzer als die States). Gezählt werden States, deren Verweis auf eine Attributzeile entfernt wird; abgetrennt werden nur States, deren Attributzeile danach frei wird. Die Attribute laufen nach den States.
+    name: Maximum states detached per run (attributes)
+    description: Separate upper limit for attribute rules (attributes shorter than the states). Counted are states whose reference to an attributes row is removed; only states whose attributes row becomes unused afterwards are detached. Attributes run after the states.
   protokoll_tage:
-    name: Aufbewahrung Löschprotokoll (Tage)
-    description: Ältere Läufe werden gelöscht; 0 = unbegrenzt. Die Monatssumme je Entität bleibt immer erhalten.
+    name: Deletion log retention (days)
+    description: Older runs are deleted; 0 = unlimited. The monthly total per entity is always kept.
   zuwachs_monate:
-    name: Speicherung Zuwachsdaten (Monate)
-    description: So viele Monate bleiben die Tageswerte der Zuwachs-Charts (neue Zeilen pro Tag) gespeichert; ältere werden nach jeder Analyse entfernt. Erlaubt sind 1 bis 240, Vorgabe 24. Die Werte für gelöschte Tage lassen sich nicht wiederherstellen.
+    name: Growth data retention (months)
+    description: The daily values of the growth charts (new rows per day) are kept for this many months; older ones are removed after each analysis. Allowed are 1 to 240, default 24. Values for deleted days cannot be restored.
   bericht_abdeckung_gelb_pct:
-    name: "Statusbericht: Schwelle Abdeckung (Prozent)"
-    description: Der Statusbericht färbt die Ampel gelb, wenn weniger als dieser Anteil der aktiven Entitäten (in Prozent) eine eigene Regel hat. Erlaubt sind 0 bis 100, Vorgabe 80.
+    name: "Status report: coverage threshold (percent)"
+    description: The status report turns the traffic light yellow if less than this share of the active entities (in percent) has a rule of its own. Allowed are 0 to 100, default 80.
   bericht_schreibrate_faktor:
-    name: "Statusbericht: Schwelle Schreibratensprung (Faktor)"
-    description: Eine Entität gilt im Statusbericht als Schreibratensprung, wenn sie mindestens so viel mal häufiger schreibt wie im Zeitraum davor. Erlaubt sind 1 bis 100, Vorgabe 3.
+    name: "Status report: write rate jump threshold (factor)"
+    description: In the status report an entity counts as a write rate jump if it writes at least this many times more often than in the period before. Allowed are 1 to 100, default 3.
   bericht_zuwachs_prognose_pct:
-    name: "Statusbericht: Schwelle Zuwachs gegen Prognose (Prozent)"
-    description: Der Statusbericht färbt die Ampel gelb, wenn der tatsächliche Zuwachs über diesem Prozentsatz des prognostizierten Zuwachses liegt. Erlaubt sind 100 bis 1000, Vorgabe 120.
+    name: "Status report: growth versus forecast threshold (percent)"
+    description: The status report turns the traffic light yellow if the actual growth exceeds this percentage of the forecast growth. Allowed are 100 to 1000, default 120.
   bericht_top_n_ohne_regel:
-    name: "Statusbericht: Rangliste der stärksten Schreiber (Anzahl)"
-    description: Gehört eine neue Entität ohne eigene Regel zu dieser Anzahl der stärksten Schreiber, färbt der Statusbericht die Ampel gelb. Erlaubt sind 1 bis 100, Vorgabe 10.
+    name: "Status report: ranking of the heaviest writers (count)"
+    description: If a new entity without a rule of its own is among this many heaviest writers, the status report turns the traffic light yellow. Allowed are 1 to 100, default 10.
   bericht_tote_muster_rot:
-    name: "Statusbericht: Schwelle tote Muster (Anzahl)"
-    description: Ab dieser Anzahl toter Regelmuster färbt der Statusbericht die Ampel rot. Erlaubt sind 1 bis 10000, Vorgabe 1.
+    name: "Status report: dead patterns threshold (count)"
+    description: From this number of dead rule patterns on, the status report turns the traffic light red. Allowed are 1 to 10000, default 1.
   bericht_regelcheck_rot:
-    name: "Statusbericht: Schwelle Regelcheck rot (Anzahl)"
-    description: Ab dieser Anzahl Regelcheck-Befunde der Stufe rot färbt der Statusbericht die Ampel rot. Erlaubt sind 1 bis 10000, Vorgabe 1.
+    name: "Status report: rules check red threshold (count)"
+    description: From this number of red rules check findings on, the status report turns the traffic light red. Allowed are 1 to 10000, default 1.
   prognose_jahre:
-    name: "Prognosezeitraum für Sensor und Statusbericht (Jahre)"
-    description: "Über so viele Jahre rechnen der Sensor „Prognose“ der Integration und der Statusbericht die Prognose der Datenbankgröße (im Bericht auch die Ersparnis der Empfehlungen). Erlaubt sind 0,5 bis 20, Vorgabe 1. Die Kacheln der App rechnen weiter mit dem Feld „Prognosezeitraum“ oben in der App (im Browser gemerkt)."
+    name: "Forecast period for sensor and status report (years)"
+    description: "The “Forecast” sensor of the integration and the status report calculate the database size forecast over this many years (the report also the savings of the recommendations). Allowed are 0.5 to 20, default 1. The app's tiles keep using the “Forecast period” field at the top of the app (remembered in the browser)."
   automatik_freigegeben:
-    name: Automatik freigegeben
-    description: Erlaubt Löschläufe aus Home Assistant heraus (Knopf, Dienst rs_db_hygiene.loeschlauf_starten, Automation) über die Integration RS DB Hygiene. Zusätzlich muss „Löschen freigegeben“ an sein.
+    name: Automation enabled
+    description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on.

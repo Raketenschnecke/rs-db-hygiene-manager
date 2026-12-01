@@ -1546,7 +1546,7 @@ if ($("#fLimit").value !== String(S.limit)) { S.limit = 100; $("#fLimit").value 
 // Prognosezeitraum in Jahren (Punkt 24); die API rechnet in Tagen, 1 Jahr = 365 Tage wie bei den Regeln
 const zielJahre = () => { const v = parseFloat(String($("#ziel").value).replace(",", ".")); return v > 0 ? v : 1; };
 const zielTage = () => Math.round(zielJahre() * 365);
-const jahreText = j => `${String(j).replace(".", ",")} ${j === 1 ? "Jahr" : "Jahre"}`;
+const jahreText = j => `${I18N.zahl(j)} ${j === 1 ? "Jahr" : "Jahre"}`;
 const mb = b => b == null ? "–" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 2 : 0, minimumFractionDigits: b < 1e7 ? 2 : 0 }) + " MB";
 function par() {
   return new URLSearchParams({ ziel: String(zielTage()), passiv: $("#passiv").checked ? "1" : "0" });
@@ -4645,7 +4645,7 @@ function zeigeRegelCheckKasten() {
   const el = $("#regelCheck"), d = S.check;
   if (!d || d.fehler) { el.hidden = true; return; }
   const z = d.zusammenfassung, filter = st => `<span class="chip check ${CHECK_STUFE[st][0]}" data-rc-filter="${st}" title="Filter: nur Regeln mit diesem Befund
-Klick: Tabelle filtern">${zahl(z[st])} ${CHECK_STUFE[st][1]}</span>`;
+Klick: Tabelle filtern">${zahl(z[st])} ${I18N.t(CHECK_STUFE[st][1])}</span>`;   // Punkt 394: Name einzeln übersetzen („5 Verdichtung“)
   // Chips und Haken nur, wenn es Werte gibt; ohne jeden Eintrag verschwindet das ganze Banner. Reihenfolge: rot, magenta (tote Muster, Punkt 281), gelb, grau
   const teile = [
     z.rot ? filter("rot") : "",
@@ -4656,7 +4656,7 @@ Klick: Tabelle filtern">${zahl(z[st])} ${CHECK_STUFE[st][1]}</span>`;
   el.hidden = !teile.length;
   if (!teile.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<b>Regelwerk-Check</b>` + teile.join("") +
-    `<span class="sub" style="margin-left:auto">${d.dauer_s >= 0.1 ? `gerechnet in ${String(d.dauer_s).replace(".", ",")} s` : ""}</span>`;
+    `<span class="sub" style="margin-left:auto">${d.dauer_s >= 0.1 ? `gerechnet in ${I18N.zahl(d.dauer_s)} s` : ""}</span>`;
 }
 // Punkt 281: tote Muster – Liste über alle Regeln, Auswahl, Entfernen mit Sicherung
 async function toteDialog() {
@@ -6904,7 +6904,7 @@ const Zeit = (() => {
           const a = b.auff && b.auff[s.key];   // Punkt 373: ▲ vor der Serie, die an diesem Tag über ihrem eigenen Median liegt
           return `${a ? "▲ " : ""}${s.name}: ${fmtW(b.werte[s.key])} (${fmtP(100 * b.werte[s.key] / b.summe)})${a ? (a.faktor != null ? ` · ${fach(a.faktor)}-fach` : " · sonst kein Zuwachs") : ""}`; }));
       if (aus.size) zeilen.push(`sichtbar: ${fmtW(sichtSumme(b))} – ${aus.size === 1 ? "eine Serie" : aus.size + " Serien"} ausgeblendet`);
-      if (b.auffaellig) zeilen.push(`! ▲ auffällig: mehr als das ${String(2.5).replace(".", ",")}-Fache des Tagesmedians (${fmtW(D.median)})`);
+      if (b.auffaellig) zeilen.push(`! ▲ auffällig: mehr als das ${I18N.zahl(2.5)}-Fache des Tagesmedians (${fmtW(D.median)})`);
       zeilen.push(NAECHSTE[D.aufl] ? "Klick: hineinzoomen" : "Klick: Aufschlüsselung nur für diesen Tag");
       const hit = el("rect", { class: "dz-hit", x: x0, y: T, width: bw, height: H - T - B });
       hit.dataset.tipFarben = JSON.stringify([null, ...zeig.filter(s => b.werte[s.key]).reverse().map(serienFarbe)]);   // Farbmarke je Serienzeile (Legendenfarbe)

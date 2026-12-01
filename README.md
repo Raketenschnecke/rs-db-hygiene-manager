@@ -69,7 +69,7 @@ Let the Hygiene Manager analyse the Home Assistant database → review the resul
 **Automatic mode:**
 Create an automation in HA that starts a deletion run through the RS DB Hygiene integration (action `rs_db_hygiene.loeschlauf_starten`) → done.
 
-Data is only deleted if “Löschen freigegeben” (deletion enabled, the main switch) is switched on in the app configuration; for control by an automation, “Automatik freigegeben” (automation enabled) must be switched on as well.
+Data is only deleted if “Deletion enabled” (the main switch; German: „Löschen freigegeben“) is switched on in the app configuration; for control by an automation, “Automation enabled” („Automatik freigegeben“) must be switched on as well.
 
 ## Recommended setup
 

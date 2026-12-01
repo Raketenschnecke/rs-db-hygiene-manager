@@ -30,6 +30,9 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(WURZEL, "rs_db_hygiene", "app", "static", "index.html")
 EN = os.path.join(WURZEL, "rs_db_hygiene", "app", "static", "i18n", "en.json")
 PY = os.path.join(WURZEL, "rs_db_hygiene", "app", "*.py")
+# Punkt 392: Texte der App-Konfiguration in HA (Einstellungen → Apps → … → Konfiguration)
+KONFIG = os.path.join(WURZEL, "rs_db_hygiene", "config.yaml")
+KONFIG_UE = os.path.join(WURZEL, "rs_db_hygiene", "translations", "{}.yaml")
 PY_OHNE = ("bericht.py", "bericht_mail.py")   # Statusmail: vorerst nur deutsch
 ACORN = shlex.split(os.environ.get("ACORN", "npx --yes acorn@8.15.0"))
 
@@ -185,6 +188,41 @@ def sammle_py(quelle, werte):
     werte.update(t for t in roh if t not in PY_KEIN_TEXT and not PY_CODE.search(t))
 
 
+def konfig_texte(pfad):
+    """Option → {name, description} aus translations/<sprache>.yaml (ohne PyYAML: feste Einrückung 2/4 Leerzeichen)."""
+    werte, option = {}, None
+    with open(pfad, encoding="utf-8") as f:
+        for zeile in f:
+            m = re.match(r"^  ([a-z0-9_]+):\s*$", zeile)
+            if m:
+                option = m.group(1)
+                werte[option] = {}
+                continue
+            m = re.match(r"^    (name|description):\s*(.+?)\s*$", zeile)
+            if m and option:
+                werte[option][m.group(1)] = m.group(2).strip('"')
+    return werte
+
+
+def konfig_pruefen():
+    """Jede Option aus dem Schema hat in de.yaml und en.yaml Name und Beschreibung; en.yaml ist nicht die deutsche Kopie."""
+    with open(KONFIG, encoding="utf-8") as f:
+        text = f.read()
+    schema = re.findall(r"^  ([a-z0-9_]+):", text.split("\nschema:", 1)[1], re.M)
+    de, en = konfig_texte(KONFIG_UE.format("de")), konfig_texte(KONFIG_UE.format("en"))
+    meldungen = []
+    for opt in schema:
+        for sprache, w in (("de", de), ("en", en)):
+            if not w.get(opt, {}).get("name") or not w.get(opt, {}).get("description"):
+                meldungen.append(f"KONFIG {sprache}.yaml: Name oder Beschreibung fehlt für {opt}")
+        if en.get(opt) and en.get(opt) == de.get(opt):
+            meldungen.append(f"KONFIG en.yaml: {opt} ist noch deutsch")
+    for opt in set(de) | set(en):
+        if opt not in schema:
+            meldungen.append(f"KONFIG: {opt} steht in den Übersetzungen, aber nicht im Schema")
+    return len(schema), meldungen
+
+
 def main():
     with open(INDEX, encoding="utf-8") as f:
         texte = sammle(f.read())
@@ -207,7 +245,11 @@ def main():
         print("FEHLT:", t)
     for t in leer:
         print("LEER ODER PLATZHALTER FALSCH:", t)
-    return 1 if fehlt or leer else 0
+    n_konfig, konfig = konfig_pruefen()
+    print(f"{n_konfig} Optionen der App-Konfiguration, {len(konfig)} Befunde in translations/de.yaml und en.yaml")
+    for t in konfig:
+        print(t)
+    return 1 if fehlt or leer or konfig else 0
 
 
 if __name__ == "__main__":
