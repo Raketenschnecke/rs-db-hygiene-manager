@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.1b2"
+version: "0.7.1b3"
 slug: rs_db_hygiene
 stage: experimental
 description: >-
@@ -69,7 +69,5 @@ schema:
   prognose_jahre: float(0.5,20)?
   # Punkt 376: Statusbericht: Ampel rot ab so vielen Regelcheck-Befunden der Stufe rot (Vorgabe 1)
   bericht_regelcheck_rot: int(1,10000)?
-  # Punkt 390: Sprache der Oberfläche: auto = Sprache von Home Assistant (Deutsch bleibt Deutsch, sonst Englisch); optional (?)
-  sprache: list(auto|de|en)?
   # Läufe aus HA heraus (Knopf, Dienst, Automation) zulassen – zusätzlich zum Hauptschalter
   automatik_freigegeben: bool

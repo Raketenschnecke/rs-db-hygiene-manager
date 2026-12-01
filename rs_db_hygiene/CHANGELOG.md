@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b3 (Beta)
+- **Sprache folgt Home Assistant (Punkt 391):** Die App-Oberfläche nimmt die Sprache, die im HA-Profil eingestellt ist (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch). Wechselt die Sprache im Profil, lädt die App-Seite neu. Der Knopf DE/EN und die App-Option `sprache` aus 0.7.1b2 entfallen; steht `sprache` noch in der Konfiguration, ignoriert der Supervisor sie mit einer Warnung im Log. Ohne HA-Rahmen (direkter Aufruf) gilt die Sprache von HA, sonst die des Browsers.
+- **Englisch vollständiger:** In 0.7.1b2 blieben Texte deutsch oder halb übersetzt, in die die App Werte einsetzt (z. B. „5 Entitäten getroffen“, „Typ automatisch: … – von Hand wählbar“, Kachel-Tooltips), Zählwörter („4 Einträge“), Texte direkt nach Auswahlfeldern und Häkchen („aktiv (sonst passiv)“, „Dauer …“) und die Kürzel der Dauer-Knöpfe („7 T“). Rund 600 Texte sind neu übersetzt; einige grobe Fehlübersetzungen sind korrigiert (u. a. „Karenz“ = grace period).
+- Die Namen der mitgelieferten Startregeln (z. B. „Geräte-Diagnose“) erscheinen auf Englisch übersetzt; gespeichert bleibt der Name unverändert, eigene Regelnamen werden nicht übersetzt.
+- Bewusst deutsch bleiben vorerst die Namen der App-Optionen („Löschen freigegeben“, bis die Optionstexte der App-Konfiguration übersetzt sind), zitierte Logzeilen (bis die App-Protokolle übersetzt sind), die Einträge der Löschprotokolle, das Log der App und die Statusmail.
+- Technisch: Das Prüfskript `tools/i18n_pruefen.py` setzt Texte mit eingesetzten Werten jetzt als Ganzes zusammen (Platzhalter `{x}`) und erkennt damit diese Lücken in der GitHub-Prüfung.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b2 (Beta)
 - **Oberfläche auf Englisch (Punkt 390):** Oben neben „Analyse starten“ wählt der Knopf DE/EN die Sprache der App-Oberfläche (im Browser gemerkt). Ohne Wahl gilt die neue App-Option `sprache`: `auto` (Vorgabe) folgt der Sprache von Home Assistant (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch), `de` oder `en` legen sie fest. Bei Englisch auch Zahlen und Datum im englischen Format.
 - Übersetzt werden Beschriftungen, Hilfetexte, Tooltips und Dialoge. Vorerst deutsch bleiben die Einträge der Löschprotokolle, das Log der App, die Statusmail, Namen von Regeln und Meldungen, die die App selbst zusammensetzt.

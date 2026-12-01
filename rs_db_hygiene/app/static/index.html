@@ -124,9 +124,6 @@ h1 { margin: 0; line-height: 0; flex: none; }
 #btnAnalyse:hover:not(:disabled), #btnAnalyse:focus-visible { background: color-mix(in srgb, var(--zf-ana) 14%, var(--panel)); }
 .kopf-job { display: flex; align-items: center; gap: 10px; flex: none; }
 /* Punkt 390: Sprachwahl DE/EN im Kopf */
-.kopf-sprache { display: inline-flex; border: 1px solid var(--reiter-rand); border-radius: 6px; overflow: hidden; }
-.kopf-sprache button { border: 0; border-radius: 0; padding: 3px 8px; font-size: 12px; background: var(--panel); color: var(--muted); cursor: pointer; }
-.kopf-sprache button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 /* Punkt 216 (0.5.5b12): eigene Tooltip-Anzeige – „Thema:“ fett, Inhalt normal; Popover liegt auch über Dialogen */
 #tip { position: fixed; inset: auto; margin: 0; max-width: min(460px, 92vw); padding: 7px 10px; border-radius: 6px;
   /* hebt sich ab: Fläche etwas heller als die Panels (im hellen Design leicht getönt), Rahmen und Schein neutral –
@@ -842,7 +839,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
     <text class="lg-t" x="212" y="96" font-weight="600" font-size="50">DB Hygiene</text>
     <text class="lg-t" x="213" y="152" font-weight="400" font-size="44">Manager</text>
   </svg></h1><span id="kennung" class="kennung" hidden></span></div>
-  <div class="kopf-job"><span class="kopf-sprache" role="group" aria-label="Sprache" data-no-i18n><button data-sprache="de" title="Deutsch">DE</button><button data-sprache="en" title="English">EN</button></span><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
+  <div class="kopf-job"><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
 </header>
 <div class="sub kopf-fehler" id="stand"></div>
 <!-- Punkt 164 (0.5.4): Verbindungswächter -->

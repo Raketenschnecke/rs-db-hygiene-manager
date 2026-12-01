@@ -380,12 +380,9 @@ def ha_sprache(pfad=HA_CORE_CONFIG):
         return None
 
 
-def sprache(opt=None, ha=None):
-    """Wirksame Sprache „de“ oder „en“: App-Option „sprache“ (de/en), bei „auto“ (Vorgabe) die Sprache von HA –
-    Deutsch bleibt Deutsch, jede andere Sprache wird Englisch; ist sie nicht lesbar, Deutsch."""
-    opt = (optionen() if opt is None else opt).get("sprache") or "auto"
-    if opt in ("de", "en"):
-        return opt
+def sprache(ha=None):
+    """Sprache von Home Assistant als „de“ oder „en“: Deutsch bleibt Deutsch, jede andere Sprache wird Englisch; nicht lesbar → Deutsch.
+    Punkt 391: nur noch Rückfall für die Oberfläche – vorrangig folgt sie der Profilsprache im HA-Frontend (siehe i18n.js)."""
     ha = ha_sprache() if ha is None else ha
     if not ha:
         return "de"
@@ -393,9 +390,8 @@ def sprache(opt=None, ha=None):
 
 
 async def sprache_lesen(_request):
-    opt = optionen().get("sprache") or "auto"
     ha = await asyncio.to_thread(ha_sprache)
-    return web.json_response({"sprache": sprache({"sprache": opt}, ha or ""), "option": opt, "ha": ha})
+    return web.json_response({"sprache": sprache(ha or ""), "ha": ha})
 
 
 async def status(_request):

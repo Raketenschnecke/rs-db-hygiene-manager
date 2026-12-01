@@ -15,27 +15,128 @@
  *    Zeilen der Löschprotokolle (Inhalte bleiben vorerst deutsch).
  * Geschrieben wird nur über Textknoten (node.data) und setAttribute – nie innerHTML.
  *
- * Sprache: Knopf DE/EN oben (im Browser gemerkt) > App-Option „sprache“ (de/en) > bei „auto“ die Sprache von Home Assistant.
+ * Sprache (Punkt 391, ohne Knopf und ohne App-Option): die Sprache, die der Benutzer im HA-Profil eingestellt hat.
+ * Die App-Seite läuft unter Ingress als iframe im selben Ursprung wie das HA-Frontend; dieses setzt <html lang> auf die
+ * aktive Sprache (Profil, vom Server abgeglichen). Reihenfolge: lang der HA-Seite > localStorage „selectedLanguage“ des
+ * HA-Frontends > Sprache von HA (.storage/core.config, über api/sprache) > Browsersprache > Deutsch.
+ * „de…“ ergibt Deutsch, jede andere Sprache Englisch. Wechselt die Sprache im Profil, lädt die Seite neu.
+ * Texte mit eingesetzten Werten: Einträge mit {x} (siehe vorlage()).
  */
 (() => {
   "use strict";
-  const SPEICHER = "dbh_sprache";
-  const gemerkt = () => { try { const s = localStorage.getItem(SPEICHER); return s === "de" || s === "en" ? s : null; } catch { return null; } };
-  const merke = s => { try { if (s) localStorage.setItem(SPEICHER, s); else localStorage.removeItem(SPEICHER); } catch { /* optional */ } };
+  try { localStorage.removeItem("dbh_sprache"); } catch { /* Knopf aus 0.7.1b2 entfällt */ }
+  const zuSprache = s => typeof s === "string" && s.trim() ? (s.trim().toLowerCase().startsWith("de") ? "de" : "en") : null;
+  // HA-Frontend im übergeordneten Fenster (nur unter Ingress; anderer Ursprung oder kein Rahmen → null)
+  const haSeite = () => { try { return window.parent !== window ? window.parent.document.documentElement : null; } catch { return null; } };
+  const haProfil = () => zuSprache(haSeite()?.lang);
+  const haGespeichert = () => { try { return zuSprache(JSON.parse(localStorage.getItem("selectedLanguage") || "null")); } catch { return null; } };
 
-  let sprache = gemerkt() || "de";
-  let woerter = {}, teile = null;
+  let sprache = "de";
+  let woerter = {}, teile = null, teilMusterRe = null;
   const cache = new Map();
   const norm = s => s.replace(/\s+/g, " ").trim();
   const BUCHSTABE = /[A-Za-zÄÖÜäöüß]/;
 
+  const WORT = /[\p{L}\p{N}_]/u;
   function teilMuster() {
-    // Einträge mit mindestens zwei Wörtern, längste zuerst (an einer Stelle gewinnt der längste Treffer)
-    const k = Object.keys(woerter).filter(s => s.length >= 8 && /\s/.test(s) && BUCHSTABE.test(s) && woerter[s] !== s)
+    // Einträge mit mindestens zwei Wörtern, längste zuerst (an einer Stelle gewinnt der längste Treffer).
+    // Wortgrenze nur an Enden, die ein Buchstabe oder eine Ziffer sind (Punkt 391: „) – von Hand wählbar“ nach „IDs“)
+    const k = Object.keys(woerter).filter(s => s.length >= 8 && /\s/.test(s) && BUCHSTABE.test(s) && woerter[s] !== s && !s.includes("{"))
       .sort((a, b) => b.length - a.length);
     if (!k.length) return null;
     const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(?<![\\p{L}\\p{N}_])(?:${k.map(esc).join("|")})(?![\\p{L}\\p{N}_])`, "gu");
+    const teil = s => (WORT.test(s[0]) ? "(?<![\\p{L}\\p{N}_])" : "") + esc(s) + (WORT.test(s.at(-1)) ? "(?![\\p{L}\\p{N}_])" : "");
+    return new RegExp(k.map(teil).join("|"), "gu");
+  }
+
+  // Punkt 391: Texte mit eingesetzten Werten, z. B. „Typ automatisch: {x} ({x}) – von Hand wählbar“.
+  // Jeder Wert wird für sich übersetzt (Zahlen und IDs bleiben, „genaue IDs“ → „exact IDs“) und in derselben Reihenfolge eingesetzt.
+  function vorlagenBauen() {
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // zu allgemein: vorn und hinten ein Wert und weniger als zwei feste Wörter (z. B. „{x} Zeilen{x}“) – würde fremde Sätze treffen
+    const allgemein = k => k.startsWith("{x}") && k.endsWith("{x}") && (k.replace(/\{x\}/g, " ").match(/\p{L}{2,}/gu) || []).length < 2;
+    return Object.keys(woerter).filter(k => k.includes("{x}") && !allgemein(k)).map(k => {
+      const fest = k.split("{x}");
+      return { re: new RegExp("^" + fest.map(esc).join("(.*?)") + "$", "u"), ziel: woerter[k],
+               laenge: fest.join("").length, stueck: fest.reduce((a, b) => b.length > a.length ? b : a, "") };
+    }).sort((a, b) => b.laenge - a.laenge);
+  }
+  let vorlagen = [];
+  const DE_WOERTER = "[äöüßÄÖÜ]|\\b(?:der|die|das|den|dem|des|und|oder|mit|von|bei|für|nicht|ist|sind|wird|werden|ein|eine|einer|auf|aus|nach|im|zu|zur|zum|letzten|vollen|noch|nur|alle|keine?|Zeilen|Tage|Tagen|Regel|Regeln|Muster|Lauf|Kurzzeit|Langzeit|Stand|bleibt|wie|als|sich|oder|bzw)\\b";
+  const DEUTSCH = new RegExp(DE_WOERTER), DEUTSCH_G = new RegExp(DE_WOERTER, "g");
+
+  // Punkt 391: Satzweise Rückfallstufe. Manche Texte zerlegt die Seite selbst (z. B. Kachel-Tooltips nur mit ihrem Teil
+  // „Bestand: …“) oder setzt Sätze neu zusammen; dann gibt es keinen Eintrag für die ganze Zeile, wohl aber für den Absatz,
+  // aus dem sie stammt. Aus jedem Eintrag mit gleicher Satzzahl in Deutsch und Englisch entsteht eine Satz-Zuordnung.
+  // Satzende: Punkt nach einem Wort aus mindestens drei Buchstaben (nicht „z. B.“, „ca.“, „bzw.“, „inkl.“) oder nach Klammer/Zahl
+  const SATZ = /(?<=(?<!\b(?:bzw|inkl|evtl|max|min|akt|Std|ggf|usw|vgl|Nr))\p{L}{3}[.!?…]|[)”“"\d%][.!?])\s+(?=[\p{Lu}„“"(•⚠▲])|(?<=\S)\s+(?=(?:Bestand|Löschmenge sofort|Prognose|Stock|Deletable now|Forecast):\s)/u;
+  let saetze = new Map();
+  function satzIndexBauen() {
+    const m = new Map();
+    for (const [k, v] of Object.entries(woerter)) {
+      if (k.includes("{") || k.length < 20) continue;
+      const a = k.split(SATZ), b = v.split(SATZ);
+      if (a.length < 2 || a.length !== b.length) continue;
+      a.forEach((s, i) => { if (!m.has(s) && !(s in woerter)) m.set(s, b[i]); });
+    }
+    return m;
+  }
+  function satzweise(text, tiefe) {
+    const teile = text.split(SATZ);
+    let treffer = 0;
+    const neu = teile.map(s => {
+      const e = woerter[s] ?? saetze.get(s) ?? (teile.length > 1 ? zeile(s, tiefe + 1) : undefined);
+      if (e !== undefined && e !== s) { treffer++; return e; }
+      return s;
+    });
+    return treffer ? neu.join(" ") : undefined;
+  }
+
+  // von zwei Kandidaten den mit weniger deutschen Resten (bei Gleichstand den ersten)
+  const reste = s => (s.match(DEUTSCH_G) || []).length;
+  const besser = (a, b) => a === undefined ? b : b === undefined ? a : reste(b) < reste(a) ? b : a;
+
+  // Punkt 391: zusammengesetzte Zeilen („Thema: Text“, „A · B“, „A – B“, „A (B)“) – Teile einzeln übersetzen.
+  // Greift erst, wenn es für die ganze Zeile keinen Eintrag gibt; Teile ohne Eintrag bleiben, wie sie sind.
+  const TRENNER = [/^([^:]{1,60}?):\s(.+)$/su, /^(.+?)\s·\s(.+)$/su, /^(.+?)\s–\s(.+)$/su, /^(.+?);\s(.+)$/su, /^(.+?),\s(.+)$/su];
+  const ZEICHEN = [": ", " · ", " – ", "; ", ", "];
+  function zerlegen(text, tiefe) {
+    if (tiefe > 12) return undefined;
+    let best;
+    for (let i = 0; i < TRENNER.length; i++) {
+      if (i === 4 && text.length > 160) continue;      // Komma nur in kurzen Zeilen (Listen), nicht in langen Sätzen
+      const m = TRENNER[i].exec(text);
+      if (!m) continue;
+      const a = zeile(m[1], tiefe + 1), b = zeile(m[2], tiefe + 1);
+      if (a !== m[1] || b !== m[2]) {
+        best = besser(best, a + ZEICHEN[i] + b);
+        if (!reste(best)) return best;                   // ohne deutsche Reste: nicht weiter suchen
+      }
+    }
+    if (best !== undefined) return best;
+    const k = /^(.+?)\s\(([^()]+)\)([.:]?)$/su.exec(text);     // „Text (Zusatz)“
+    if (k) {
+      const a = zeile(k[1], tiefe + 1), b = zeile(k[2], tiefe + 1);
+      if (a !== k[1] || b !== k[2]) return `${a} (${b})${k[3]}`;
+    }
+    return undefined;
+  }
+  function vorlage(text, tiefe) {
+    if (tiefe > 12) return undefined;
+    const lang = text.length > 120;
+    for (const v of vorlagen) {
+      if (lang && v.laenge < text.length * 0.3) continue;      // lange Zeilen: nur Vorlagen, die einen guten Teil abdecken
+      if (!text.includes(v.stueck)) continue;
+      const m = v.re.exec(text);
+      if (!m) continue;
+      // ein eingesetzter Wert, der deutscher Satzteil (oder ein langer Text) ist und sich nicht übersetzen lässt → falscher
+      // Treffer, z. B. „{x} Tage“ auf „Mittel der letzten 7 vollen Tage“
+      const werte = m.slice(1).map(w => zeile(w, tiefe + 1));
+      if (m.slice(1).some((w, j) => werte[j] === w && (DEUTSCH.test(w) || w.length > 80))) continue;
+      let i = 0;
+      return v.ziel.replace(/\{x\}/g, () => werte[i++] ?? "");
+    }
+    return undefined;
   }
 
   function t(text) {
@@ -55,12 +156,25 @@
     return ziel.replace(/\{n\}/g, () => zahlen[i++] ?? "");
   }
 
-  function zeile(text) {
+  // „Text.“ oder „Text:“, wenn nur „Text“ im Wörterbuch steht (der Punkt wird beim Zusammensetzen angehängt)
+  function ohnePunkt(s) {
+    const m = /^(.+?)([.:])$/s.exec(s);
+    const e = m && woerter[m[1]];
+    return e === undefined || e === null ? undefined : e.endsWith(m[2]) ? e : e + m[2];
+  }
+
+  function zeile(text, tiefe = 0) {
     if (!BUCHSTABE.test(text)) return text;
     const schluessel = norm(text);
     let erg = cache.get(schluessel);
     if (erg === undefined) {
-      erg = woerter[schluessel] ?? muster(schluessel);
+      erg = woerter[schluessel] ?? ohnePunkt(schluessel) ?? muster(schluessel) ?? (() => {
+        // Vorlage zuerst; bleiben darin deutsche Reste, gewinnt die Zerlegung mit weniger Resten
+        const v = vorlage(schluessel, tiefe);
+        if (v !== undefined && !reste(v)) return v;
+        const z = besser(v, zerlegen(schluessel, tiefe));
+        return z !== undefined && !reste(z) ? z : besser(z, satzweise(schluessel, tiefe));
+      })();
       if (erg === undefined) erg = teile ? schluessel.replace(teile, m => woerter[m] ?? m) : schluessel;
       if (cache.size > 20000) cache.clear();
       cache.set(schluessel, erg);
@@ -129,24 +243,26 @@
     }
   }
 
-  function knoepfe() {
-    document.querySelectorAll("[data-sprache]").forEach(b => {
-      b.setAttribute("aria-pressed", String(b.dataset.sprache === sprache));
-      b.addEventListener("click", () => {
-        if (b.dataset.sprache === sprache) return;
-        merke(b.dataset.sprache);
-        location.reload();
-      });
-    });
+  // Sprache im HA-Profil geändert → neu laden (die Inhalte werden ohnehin aus den Daten neu gezeichnet)
+  function profilBeobachten() {
+    const html = haSeite();
+    if (!html) return;
+    try {
+      new MutationObserver(() => { if (haProfil() && haProfil() !== sprache) location.reload(); })
+        .observe(html, { attributes: true, attributeFilter: ["lang"] });
+    } catch { /* ohne Beobachter gilt die Sprache bis zum nächsten Laden */ }
   }
 
   async function start() {
-    let option = null;
-    try {
-      const r = await fetch("api/sprache", { cache: "no-store" });
-      if (r.ok) option = (await r.json()).sprache;
-    } catch { /* App nicht erreichbar: Deutsch bzw. gemerkte Sprache */ }
-    sprache = gemerkt() || (option === "en" ? "en" : "de");
+    let gewaehlt = haProfil() || haGespeichert();
+    if (!gewaehlt) {
+      try {
+        const r = await fetch("api/sprache", { cache: "no-store" });
+        if (r.ok) gewaehlt = zuSprache((await r.json()).ha);
+      } catch { /* App nicht erreichbar */ }
+    }
+    sprache = gewaehlt || zuSprache(navigator.language) || "de";
+    profilBeobachten();
     document.documentElement.lang = sprache;
     if (sprache === "en") {
       try {
@@ -154,7 +270,9 @@
         if (!r.ok) throw new Error(String(r.status));
         const d = await r.json();
         woerter = Object.fromEntries(Object.entries(d).filter(([k, v]) => !k.startsWith("_") && typeof v === "string"));
-        teile = teilMuster();
+        teile = teilMusterRe = teilMuster();
+        vorlagen = vorlagenBauen();
+        saetze = satzIndexBauen();
       } catch {
         sprache = "de";                 // ohne Wörterbuch bleibt die Seite deutsch
         document.documentElement.lang = "de";
@@ -171,5 +289,4 @@
     // Zahlen- und Datumsformat; en-GB: Tag.Monat-Reihenfolge, Dezimalpunkt
     get loc() { return sprache === "en" ? "en-GB" : "de-DE"; },
   };
-  document.addEventListener("DOMContentLoaded", () => bereit.finally(knoepfe));
 })();
