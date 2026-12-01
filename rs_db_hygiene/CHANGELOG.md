@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b7 (Beta)
+- **Englische Ansicht, Befunde der Gesamtprüfung (Punkt 394):**
+  - Platzhalter der GB-Filter zeigt das Dezimalzeichen des Profils („>0.5“ statt „>0,5“).
+  - „2 von 5“ (z. B. im Dialog „Regel aus Auswahl“) jetzt „2 of 5“.
+  - Bei HA-Sprachen außer Deutsch und Englisch (Oberfläche englisch) gelten für Datum und Zahlen britische Standards (Tag vor Monat, 24 h, englische Monatsnamen) statt der Formate der fremden Sprache; Datums-, Zeit- und Zahlenformat des Profils gelten weiter.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b6 (Beta)
 - **Englische Ansicht, Restbefunde vom Test mit echten Daten (Punkt 394):**
   - „Nach den aktiven Regeln gibt es nichts zu löschen.“ im Reiter Löschen jetzt vollständig englisch (vorher halb übersetzt).

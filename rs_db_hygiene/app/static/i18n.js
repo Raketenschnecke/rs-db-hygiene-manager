@@ -312,8 +312,11 @@
   function formate() {
     if (fmt && fmt.sprache === sprache) return fmt;
     const l = haLocale() || {};
-    // Grundsprache für Datum und Zahlen: die HA-Sprache (z. B. en oder en-GB), wenn sie zur Oberfläche passt, sonst deren Standard
-    const basis = typeof l.language === "string" && zuSprache(l.language) === sprache ? l.language : (sprache === "en" ? "en" : "de-DE");
+    // Grundsprache für Datum und Zahlen: die HA-Sprache (z. B. en oder en-GB), wenn sie zur Oberfläche passt. Bei anderen
+    // HA-Sprachen (z. B. fr, nl – Oberfläche dann englisch) en-GB: Tag vor Monat und 24 h wie in den meisten Ländern,
+    // aber englische Monatsnamen passend zur Oberfläche; Zahlen- und Datumsformat des Profils gelten trotzdem
+    const lang = typeof l.language === "string" ? l.language : "";
+    const basis = lang.toLowerCase().startsWith(sprache) ? lang : (sprache === "en" ? (lang ? "en-GB" : "en") : "de-DE");
     let zahl = l.number_format === "system" ? undefined : ZAHLFORMAT[l.number_format] ?? basis;
     try { new Intl.NumberFormat(zahl); } catch { zahl = basis; }
     let datum = l.date_format === "system" ? undefined : basis;

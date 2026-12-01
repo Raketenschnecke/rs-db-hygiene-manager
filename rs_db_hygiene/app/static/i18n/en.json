@@ -3648,5 +3648,6 @@
  "Nach den aktiven Regeln gibt es nichts zu löschen.": "According to the active rules there is nothing to delete.",
  "Entität {x} auswählen": "Select entity {x}",
  "z. B. <1.9.2026, >=8.10.2026, 8.10.2026, 1.9.2026-30.9.2026 – oder 📅 für den Kalender": "e.g. <1.9.2026, >=8.10.2026, 8.10.2026, 1.9.2026-30.9.2026 – or 📅 for the calendar",
- "mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist.": "values marked “fixed” are the fixed values from 10.10.2026, because the measurement is missing or implausible."
+ "mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist.": "values marked “fixed” are the fixed values from 10.10.2026, because the measurement is missing or implausible.",
+ "{n} von {n}": "{n} of {n}"
 }
