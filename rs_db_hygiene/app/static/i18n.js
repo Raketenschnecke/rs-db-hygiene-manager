@@ -121,18 +121,22 @@
     }
     return undefined;
   }
+  const DATENLISTE = /^[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*)+$/;       // jedes Glied mit . * oder |
+  const DATENLISTE_G = /[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*){2,}/g;
   function vorlage(text, tiefe) {
     if (tiefe > 12) return undefined;
-    const lang = text.length > 120;
+    // Listen von Entity-IDs/Mustern („a.b_*, c.d, …“) sind Daten: sie zählen weder zur Länge noch als langer Text (Punkt 394)
+    const kern = text.replace(DATENLISTE_G, "#").length;
+    const lang = kern > 120;
     for (const v of vorlagen) {
-      if (lang && v.laenge < text.length * 0.3) continue;      // lange Zeilen: nur Vorlagen, die einen guten Teil abdecken
+      if (lang && v.laenge < kern * 0.3) continue;      // lange Zeilen: nur Vorlagen, die einen guten Teil abdecken
       if (!text.includes(v.stueck)) continue;
       const m = v.re.exec(text);
       if (!m) continue;
       // ein eingesetzter Wert, der deutscher Satzteil (oder ein langer Text) ist und sich nicht übersetzen lässt → falscher
       // Treffer, z. B. „{x} Tage“ auf „Mittel der letzten 7 vollen Tage“
       const werte = m.slice(1).map(w => zeile(w, tiefe + 1));
-      if (m.slice(1).some((w, j) => werte[j] === w && (DEUTSCH.test(w) || w.length > 80))) continue;
+      if (m.slice(1).some((w, j) => werte[j] === w && (DEUTSCH.test(w) || (w.length > 80 && !DATENLISTE.test(w))))) continue;
       let i = 0;
       return v.ziel.replace(/\{x\}/g, () => zahlenEN(werte[i++] ?? ""));
     }

@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b5 (Beta)
+- **Englische Ansicht nachgebessert (Punkt 394, Befunde aus dem Test mit echten Daten):**
+  - Neue Regel: vorbelegter Name und Notiz erscheinen in der Sprache der Oberfläche (gespeichert wird, was im Feld steht). Das Dauer-Suffix „– 14T/∞“ bleibt unverändert, weil die App es beim Speichern daran wiedererkennt.
+  - Regeltypen werden in der englischen Ansicht überall mit ihrem Anzeigenamen gezeigt (protection, class, unused, heavy writer, orphaned, integration) statt mit dem internen Schlüssel – in Tabellen, Rangangaben, Filtern und Hilfetexten. Gespeichert wird weiter der Schlüssel; Prüfmeldungen zur Regeldatei nennen ihn weiterhin.
+  - Einheitlich „heavy writer“ statt teils „prolific writer“.
+  - Lange Listen von Entity-IDs oder Mustern in einer Meldung verhindern die Übersetzung des Satzes nicht mehr („66 entity IDs can be written as 18 patterns: …“).
+  - Weitere fehlende Texte ergänzt („Events without their own rule“, Vorrang-Hinweis im Regel-Dialog).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b4 (Beta)
 - **Englisch auch für Meldungen aus dem Python-Teil (Punkt 394):** Vorschläge und Tooltips im Reiter Empfehlungen, Hinweise des Regelwerk-Checks, Herkunftsangaben, Prüf- und Fehlermeldungen beim Speichern von Regeln und Meldungen im Reiter Löschen erscheinen in der englischen Ansicht auf Englisch. Der Python-Code bleibt deutsch und unverändert; übersetzt wird wie bisher nur die Anzeige im Browser. Log, Löschprotokolle und Statusmail bleiben deutsch.
 - **Zahlen in der englischen Ansicht:** Zahlen, die der Python-Teil deutsch formatiert („1.016 Entitäten“, „2,5 MB“), erscheinen auf Englisch („1,016 entities“, „2.5 MB“). Datum und Versionsnummern bleiben unverändert.

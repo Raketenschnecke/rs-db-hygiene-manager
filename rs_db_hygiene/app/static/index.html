@@ -3283,7 +3283,7 @@ function regelRang(id) {
   return m.get(id) || null;
 }
 const rangTip = g => g.stufe === 99 ? "Rang 99: HA-Standard – immer der niedrigste Rang"
-  : `Rang ${g.text}: Stufe ${g.stufe} (${RANG_NAME[g.stufe]}), ${g.pos}. Regel dieser Stufe in der Liste` + (g.stufe === 9 ? " – bei Event-Regeln geht ein genauer Name vor Platzhaltern" : "");
+  : `Rang ${g.text}: Stufe ${g.stufe} (${I18N.t(RANG_NAME[g.stufe])}), ${g.pos}. Regel dieser Stufe in der Liste` + (g.stufe === 9 ? " – bei Event-Regeln geht ein genauer Name vor Platzhaltern" : "");
 const rangChip = id => { const g = regelRang(id); return g ? `<span class="rang" title="${esc(rangTip(g))}">${g.text}</span>` : ""; };
 const trefferVon = r => { const x = (S.probe?.regeln || []).find(p => p.regel === r.id); return x ? x.entitaeten : (r.aktiv || S.probe?.stand?.mit_vorgemerkten ? 0 : null); };
 // Punkt 372: Regeln vom Typ unbenutzt – Zu-/Abgänge seit der vorigen Analyse und Entitäten in Karenz (Block „unbenutzt“ des Probelaufs,
@@ -3345,7 +3345,7 @@ T.regeln = new LokaleTabelle({
     // Punkt 199: Rang „Stufe.Position“ – Sortierung nach Rang zeigt die tatsächliche Vorrangfolge; ▲ tauscht mit der vorigen Regel derselben Stufe
     { k: "rang", titel: "Rang", typ: "auswahl", breite: 90, mitte: 1, wert: r => regelRang(r.id)?.sort ?? regelIndex(r),
       // Filter auf die Stufe (Zahl vor dem Punkt): nur die Stufen, die in der Regelliste vorkommen
-      optionen: l => [...new Set(l.map(r => regelRang(r.id)?.stufe).filter(s => s != null))].sort((a, b) => a - b).map(s => [String(s), `${s} – ${RANG_NAME[s] ?? "?"}`]),
+      optionen: l => [...new Set(l.map(r => regelRang(r.id)?.stufe).filter(s => s != null))].sort((a, b) => a - b).map(s => [String(s), `${s} – ${I18N.t(RANG_NAME[s] ?? "?")}`]),
       passt: (r, w) => String(regelRang(r.id)?.stufe) === w,
       hilfe: "Stufe.Position: Stufe nach Typ (0 Schutz, 1 E:, 2 entity, 3 glob, 4 klasse, 5 integration, 6 unbenutzt, 7 vielschreiber, 8 verwaist, 9 event, 99 HA-Standard), Position innerhalb der Stufe. Kleinere Zahl = höherer Rang. Je Wert gewinnt unter den passenden aktiven Regeln die mit dem höchsten Rang.",
       zelle: r => {
@@ -3356,7 +3356,7 @@ T.regeln = new LokaleTabelle({
       },
       csv: r => regelRang(r.id)?.text ?? "",
       summe: (g, a) => [zahl(g.length), zahl(a.length), `Anzahl Regeln – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)
-je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - y).map(st => `${st} ${RANG_NAME[st] ?? "?"} ${zahl(g.filter(r => regelRang(r.id)?.stufe === st).length)}`).join(" · ")}`] },
+je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - y).map(st => `${st} ${I18N.t(RANG_NAME[st] ?? "?")} ${zahl(g.filter(r => regelRang(r.id)?.stufe === st).length)}`).join(" · ")}`] },
     { k: "id", titel: "ID", typ: "text", fest: 1, breite: 110, wert: r => r.id, zelle: r => `<span class="mono">${esc(r.id)}</span>`, csv: r => r.id, summe: (g, a) => [zahl(g.length), zahl(a.length), "Anzahl Regeln – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)"] },
     { k: "name", titel: "Name", typ: "text", breite: 220, wert: r => r.name, csv: r => r.name,
       zelle: r => {
@@ -5017,6 +5017,13 @@ function bearbeiteRegel(i, vorlage) {
   const vorschlagId = naechsteId();
   const r = neu ? { id: vorschlagId, name: "", typ: "glob", muster: [], aktiv: true, kurzzeit: null, attribute: null, langzeit: null, notiz: "", ...(vorlage || {}) }
                 : S.regeln.regeln[i];
+  // Punkt 394: vorbelegter Name und Notiz einer neuen Regel in der Sprache der Oberfläche (gespeichert wird, was im Feld steht);
+  // das Dauer-Suffix („– 14T/∞“) bleibt unübersetzt, weil App und Python es beim Speichern daran wiedererkennen
+  if (neu && I18N.sprache !== "de") {
+    const m = SUFFIX_RE.exec(r.name || "");
+    if (r.name) r.name = m ? I18N.t(r.name.slice(0, m.index).trim()) + r.name.slice(m.index) : I18N.t(r.name);
+    if (r.notiz) r.notiz = I18N.t(r.notiz);
+  }
   // Punkt 175: Typ-Automatik nur bei neuen Regeln, deren Typ nicht vorgegeben oder von Hand gewählt ist
   let typManuell = !neu || !!r.typManuell || ["verwaist", "event", "schutz", "herkunft", "unbenutzt", "vielschreiber"].includes(r.typ);
   dialog(neu ? "Neue Regel" : "Regel " + r.id, `<div id="rMaske" style="display:contents">
