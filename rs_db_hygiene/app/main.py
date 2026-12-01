@@ -342,7 +342,8 @@ async def nur_ingress(request, handler):
         antwort = web.json_response({"fehler": str(e)}, status=400)
     # Punkt 332: die Seite fragt der Browser bei jedem Laden nach (304 ohne Änderung, sonst sofort die neue Fassung nach einem
     # Update, ohne Strg+F5); API-Antworten sind Live-Daten und werden nie zwischengespeichert
-    antwort.headers.setdefault("Cache-Control", "no-cache" if request.path == "/" else "no-store")
+    # Punkt 390: Sprachdateien wie die Seite (304 ohne Änderung)
+    antwort.headers.setdefault("Cache-Control", "no-cache" if request.path in ("/", "/i18n.js", "/i18n/en.json") else "no-store")
     return antwort
 
 
@@ -355,6 +356,46 @@ def _parameter(request):
 
 async def index(_request):
     return web.FileResponse(os.path.join(APP_DIR, "static", "index.html"))
+
+
+# Punkt 390: Sprache der Oberfläche. Nur diese beiden Dateien werden ausgeliefert, nicht der ganze Ordner static.
+async def i18n_skript(_request):
+    return web.FileResponse(os.path.join(APP_DIR, "static", "i18n.js"))
+
+
+async def i18n_en(_request):
+    return web.FileResponse(os.path.join(APP_DIR, "static", "i18n", "en.json"))
+
+
+HA_CORE_CONFIG = f"{HA_CONFIG}/.storage/core.config"
+
+
+def ha_sprache(pfad=HA_CORE_CONFIG):
+    """Sprache von Home Assistant aus .storage/core.config (Feld data.language, z. B. „de“, „en-GB“); None, wenn nicht lesbar."""
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            s = (json.load(f).get("data") or {}).get("language")
+        return s if isinstance(s, str) and s else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def sprache(opt=None, ha=None):
+    """Wirksame Sprache „de“ oder „en“: App-Option „sprache“ (de/en), bei „auto“ (Vorgabe) die Sprache von HA –
+    Deutsch bleibt Deutsch, jede andere Sprache wird Englisch; ist sie nicht lesbar, Deutsch."""
+    opt = (optionen() if opt is None else opt).get("sprache") or "auto"
+    if opt in ("de", "en"):
+        return opt
+    ha = ha_sprache() if ha is None else ha
+    if not ha:
+        return "de"
+    return "de" if ha.lower().split("-")[0] == "de" else "en"
+
+
+async def sprache_lesen(_request):
+    opt = optionen().get("sprache") or "auto"
+    ha = await asyncio.to_thread(ha_sprache)
+    return web.json_response({"sprache": sprache({"sprache": opt}, ha or ""), "option": opt, "ha": ha})
 
 
 async def status(_request):
@@ -1862,6 +1903,9 @@ def erstelle_app():
     app = web.Application(middlewares=[nur_ingress], client_max_size=4 * 1024 * 1024)
     app.add_routes([
         web.get("/", index),
+        web.get("/i18n.js", i18n_skript),
+        web.get("/i18n/en.json", i18n_en),
+        web.get("/api/sprache", sprache_lesen),
         web.get("/api/status", status),
         web.post("/api/job/{art}", job_starten),
         web.get("/api/probelauf", probelauf_summe),

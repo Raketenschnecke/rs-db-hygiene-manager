@@ -47,6 +47,9 @@ configuration:
   prognose_jahre:
     name: "Prognosezeitraum für Sensor und Statusbericht (Jahre)"
     description: "Über so viele Jahre rechnen der Sensor „Prognose“ der Integration und der Statusbericht die Prognose der Datenbankgröße (im Bericht auch die Ersparnis der Empfehlungen). Erlaubt sind 0,5 bis 20, Vorgabe 1. Die Kacheln der App rechnen weiter mit dem Feld „Prognosezeitraum“ oben in der App (im Browser gemerkt)."
+  sprache:
+    name: Sprache der Oberfläche
+    description: "auto = Sprache von Home Assistant (Deutsch, sonst Englisch), de = Deutsch, en = Englisch. Der Knopf DE/EN oben in der App geht im jeweiligen Browser vor. Protokolle und Statusmail bleiben vorerst deutsch."
   automatik_freigegeben:
     name: Automatik freigegeben
     description: Erlaubt Löschläufe aus Home Assistant heraus (Knopf, Dienst rs_db_hygiene.loeschlauf_starten, Automation) über die Integration RS DB Hygiene. Zusätzlich muss „Löschen freigegeben“ an sein.

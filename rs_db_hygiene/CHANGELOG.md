@@ -4,10 +4,18 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b2 (Beta)
+- **Oberfläche auf Englisch (Punkt 390):** Oben neben „Analyse starten“ wählt der Knopf DE/EN die Sprache der App-Oberfläche (im Browser gemerkt). Ohne Wahl gilt die neue App-Option `sprache`: `auto` (Vorgabe) folgt der Sprache von Home Assistant (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch), `de` oder `en` legen sie fest. Bei Englisch auch Zahlen und Datum im englischen Format.
+- Übersetzt werden Beschriftungen, Hilfetexte, Tooltips und Dialoge. Vorerst deutsch bleiben die Einträge der Löschprotokolle, das Log der App, die Statusmail, Namen von Regeln und Meldungen, die die App selbst zusammensetzt.
+- Bei Deutsch ändert sich an der Oberfläche nichts.
+- Die englischen Texte beruhen zum Teil auf der Übersetzung aus dem Fork „UGSo MariaDB Hygiene Manager“ (MIT, © 2026 UGSo / Uwe Grimm); danke dafür.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b1 (Beta)
 - **Nur Aufräumen im Code, keine neue Funktion:** Rechnung, Zahlen, Oberfläche und Mail bleiben gleich (Vorher-nachher-Vergleich aller lesenden Schnittstellen auf einer Test-Datenbank).
 - Die Bytes je Zeile, mit denen Prognose, Löschmenge, Empfehlungen, Verursacher und Statusbericht rechnen, stehen jetzt in einem eigenen Modul `bytewerte.py` statt in `probelauf.py`.
 - Module rufen keine internen Hilfsfunktionen (`_…`) anderer Module mehr auf; die 14 betroffenen Funktionen haben öffentliche Namen bekommen.
+- **Beispiel-Automation (Punkt 389):** `docs/automation_statusmail.yaml` startet nicht mehr jede Nacht nach dem Purge eine Analyse und Attribut-Analyse; das macht die App selbst (Zeitplan `analyse_uhrzeit` und nach jedem Löschlauf). Die doppelte Anfrage konnte mit „Es läuft bereits ein Job“ abgelehnt werden und den Nachtlauf-Zweig abbrechen. Nur sonntags nach dem Repack startet die Automation noch eine Analyse (neue Dateigröße für den Statusbericht), mit Wartezeit und `continue_on_error`. Wer eine eigene Automation nach der alten Vorlage nutzt, kann die tägliche Analyse dort ebenso entfernen.
 - Die Integration ändert sich nicht und bleibt 0.6.2
 
 ## 0.7.0

@@ -1,7 +1,7 @@
 # Beispiel-Automation „RS DB Hygiene – Nachtlauf, Statusbericht und Alarm“ (Punkt 376) – zum Einfügen unter
 # Einstellungen → Automationen (YAML-Modus) oder in automations.yaml. Eine Automation für das Gerät „RS DB Hygiene“ mit drei Zweigen
 # (Auswahl über trigger_id):
-#   nachtlauf  03:00           Löschlauf, Purge, Repack, Analyse (bisherige Nachtlauf-Automation, vollständig enthalten)
+#   nachtlauf  03:00           Löschlauf, Purge, sonntags Repack mit anschließender Analyse (Analysen sonst durch die App selbst)
 #   bericht    sonntags 07:00  Statusbericht zum Regelwerk (Aktion rs_db_hygiene.bericht_erstellen) und Versand per Mail
 #                              (nach Nachtlauf und Repack; wegen mode: queued erst, wenn der Nachtlauf-Zweig fertig ist)
 #   alarm      tote Regelmuster > 0 seit 24 h oder Ampel „rot“ seit 1 h → kurze Benachrichtigung
@@ -57,8 +57,9 @@ actions:
           - condition: trigger
             id: nachtlauf
         sequence:
-          # Ablauf: Analyse der App zur eingestellten Uhrzeit (Option analyse_uhrzeit, Vorgabe 00:05) → 03:00 Löschlauf → warten bis fertig → 10 min Pause →
-          #         recorder.purge (ersetzt auto_purge) → sonntags zusätzlich Repack (ersetzt auto_repack) → Analyse und Attribut-Analyse.
+          # Ablauf: Analyse der App zur eingestellten Uhrzeit (Option analyse_uhrzeit, Vorgabe 00:05) → 03:00 Löschlauf → warten bis fertig
+          #         (danach analysiert die App selbst) → 10 min Pause → recorder.purge (ersetzt auto_purge) → sonntags zusätzlich Repack
+          #         (ersetzt auto_repack) und danach eine Analyse für die neue Dateigröße.
           # Erst wenn dieser Zweig zuverlässig läuft: in configuration.yaml unter recorder: auto_purge: false und auto_repack: false
           # setzen (mit Backup und ha core check), danach HA neu starten.
           - if:
@@ -105,16 +106,14 @@ actions:
                 data:
                   keep_days: 7300
                   repack: true
-          # Dateigröße, Bestand und Prognose der App nach Purge/Repack neu erfassen
-          - wait_template: "{{ is_state('sensor.rs_db_hygiene_status', 'bereit') }}"
-            timeout: "00:05:00"
-            continue_on_timeout: true
-          - action: rs_db_hygiene.analyse_starten
-          - delay: "00:01:00"      # Status muss auf „analyse“ gesprungen sein, bevor auf „bereit“ gewartet wird
-          - wait_template: "{{ is_state('sensor.rs_db_hygiene_status', 'bereit') }}"
-            timeout: "00:05:00"
-            continue_on_timeout: true
-          - action: rs_db_hygiene.attribut_analyse_starten
+              # Dateigröße nach dem Repack neu erfassen (Basis für den Statusbericht um 07:00). Nach dem Löschlauf analysiert die
+              # App schon selbst (Analyse und Attribut-Analyse); deshalb erst warten, bis sie wieder bereit ist. Ist sie noch
+              # beschäftigt, lehnt sie ab („Es läuft bereits ein Job“) – das soll den Zweig nicht abbrechen.
+              - wait_template: "{{ states('sensor.rs_db_hygiene_status') in ['bereit', 'nichts_zu_tun'] }}"
+                timeout: "01:00:00"
+                continue_on_timeout: true
+              - action: rs_db_hygiene.analyse_starten
+                continue_on_error: true
 
       # ------------------------------------------------------------------ Zweig 2: wöchentlicher Statusbericht (sonntags 07:00)
       - conditions:
