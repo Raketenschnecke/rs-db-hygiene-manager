@@ -121,7 +121,7 @@
     }
     return undefined;
   }
-  const DATENLISTE = /^[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*)+$/;       // jedes Glied mit . * oder |
+  const DATENLISTE = /^[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*)*$/;       // eine ID oder Liste, jedes Glied mit . * oder |
   const DATENLISTE_G = /[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*){2,}/g;
   function vorlage(text, tiefe) {
     if (tiefe > 12) return undefined;
@@ -144,19 +144,29 @@
   }
 
   function t(text) {
-    if (sprache === "de" || typeof text !== "string" || !BUCHSTABE.test(text)) return text;
+    if (sprache === "de" || typeof text !== "string") return text;
+    // Punkt 396: deutsche Datumsangaben (auch in Beispielen wie „<1.9.2026“ und in Texten ohne Wörterbucheintrag) im Format des HA-Profils
+    if (!BUCHSTABE.test(text)) return HAT_DATUM_DE.test(text) ? datumEN(text) : text;
     // mehrzeilige Texte (title mit Zeilenumbrüchen) zeilenweise – die Schlüssel sind einzelne Zeilen
-    if (text.includes("\n")) return text.split("\n").map(zeile).join("\n");
-    return zeile(text);
+    const neu = text.includes("\n") ? text.split("\n").map(zeile).join("\n") : zeile(text);
+    return HAT_DATUM_DE.test(neu) ? datumEN(neu) : neu;
   }
+  const HAT_DATUM_DE = /\d\.\d{1,2}\.\d{2}/;
 
   // Zeilen mit Zahlen: Einträge mit {n} je Zahl, z. B. „{n} Tsd. Zeilen“ → „{n}k rows“ (Zahlen in Reihenfolge eingesetzt)
   const ZAHL = /\d+(?:[.,:/\u202f\u00a0]\d+)*/g;   // auch Datum und Uhrzeit (01.12.26, 01/12/2026, 17:50) als eine Zahl
   // Punkt 394: Zahlen im deutschen Format (Tausenderpunkt „1.016“, Dezimalkomma „2,5“) – kommen aus dem Python-Teil der App –
-  // in eingesetzten Werten auf Englisch umstellen („1,016“, „2.5“). Datum (30.11.2026), Version (0.7.1) und englisch
+  // in eingesetzten Werten auf Englisch umstellen („1,016“, „2.5“). Version (0.7.1) und englisch
   // formatierte Zahlen der Seite („1,016“, „0.125“) passen nicht ins Muster und bleiben, wie sie sind.
   const ZAHL_DE = /(?<![\d.,])(?:[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?|\d+,\d{1,2})(?![\d]|[.,]\d)/g;
-  const zahlenEN = s => s.replace(ZAHL_DE, z => z.replace(/\./g, "\u0000").replace(",", ".").replace(/\u0000/g, ","));
+  // Punkt 395: deutsches Datum aus dem Python-Teil („30.11.2026“, „30.11.26“) im Format des HA-Profils
+  const DATUM_DE = /(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?![\d]|\.\d)/g;
+  const datumEN = s => s.replace(DATUM_DE, (z, t, m, j) => {
+    if (+t < 1 || +t > 31 || +m < 1 || +m > 12) return z;
+    const d = new Date(j.length === 2 ? 2000 + +j : +j, +m - 1, +t);
+    return datumText(d, { day: "numeric", month: "numeric", year: j.length === 2 ? "2-digit" : "numeric" }, "datum");
+  });
+  const zahlenEN = s => datumEN(s).replace(ZAHL_DE, z => z.replace(/\./g, "\u0000").replace(",", ".").replace(/\u0000/g, ","));
   function muster(schluessel) {
     if (!/\d/.test(schluessel)) return undefined;
     const zahlen = schluessel.match(ZAHL), ziel = woerter[schluessel.replace(ZAHL, "{n}")];
@@ -290,12 +300,115 @@
     if (sprache === "en") { baum(document.body); beobachten(); }
   }
 
+  // Punkt 395: Zahlen-, Datums- und Uhrzeitformat wie im HA-Profil (Sprache, Zahlenformat, Datumsformat, Zeitformat).
+  // HA hält die Einstellungen in hass.locale (FrontendLocaleData: language, number_format, date_format, time_format);
+  // unter Ingress ist die HA-Seite same-origin und lesbar. Ohne sie gilt die Sprache der Oberfläche mit ihren Standards.
+  function haLocale() {
+    try { const l = window.parent !== window ? window.parent.document.querySelector("home-assistant")?.hass?.locale : null;
+          return l && typeof l.language === "string" ? l : null; } catch { return null; }
+  }
+  const ZAHLFORMAT = { comma_decimal: "en-US", decimal_comma: "de", space_comma: "fr", quote_decimal: "de-CH" };   // wie HA (numberFormatToLocale)
+  let fmt = null;
+  function formate() {
+    if (fmt && fmt.sprache === sprache) return fmt;
+    const l = haLocale() || {};
+    // Grundsprache für Datum und Zahlen: die HA-Sprache (z. B. en oder en-GB), wenn sie zur Oberfläche passt, sonst deren Standard
+    const basis = typeof l.language === "string" && zuSprache(l.language) === sprache ? l.language : (sprache === "en" ? "en" : "de-DE");
+    let zahl = l.number_format === "system" ? undefined : ZAHLFORMAT[l.number_format] ?? basis;
+    try { new Intl.NumberFormat(zahl); } catch { zahl = basis; }
+    let datum = l.date_format === "system" ? undefined : basis;
+    try { new Intl.DateTimeFormat(datum); } catch { datum = basis; }
+    const h12 = l.time_format === "12" ? true : l.time_format === "24" ? false
+      : new Intl.DateTimeFormat(l.time_format === "system" ? undefined : datum, { hour: "numeric" }).resolvedOptions().hour12 ?? false;
+    const ordnung = { DMY: ["day", "month", "year"], MDY: ["month", "day", "year"], YMD: ["year", "month", "day"] }[l.date_format] || null;
+    // Reihenfolge, in der das Datum tatsächlich erscheint (für die Eingabe in Filtern)
+    const reihe = ordnung || new Intl.DateTimeFormat(datum, { day: "numeric", month: "numeric", year: "numeric" })
+      .formatToParts(new Date(2026, 8, 1)).map(x => x.type).filter(x => ["day", "month", "year"].includes(x));
+    // Zeitzone „Server“: Zeitpunkte in der Zeitzone von HA statt der des Browsers (wie HA resolveTimeZone)
+    let zone;
+    try { zone = l.time_zone === "server" ? window.parent.document.querySelector("home-assistant")?.hass?.config?.time_zone : undefined;
+          if (zone) new Intl.DateTimeFormat("en", { timeZone: zone }); } catch { zone = undefined; }
+    const teileZ = new Intl.NumberFormat(zahl).formatToParts(12345.5);
+    const dezimal = teileZ.find(x => x.type === "decimal")?.value || ".";
+    return fmt = { sprache, zahl, datum, h12, ordnung, reihe, zone, dezimal, ohneGruppen: l.number_format === "none" };
+  }
+  // Datum/Uhrzeit formatieren; bei DMY/MDY/YMD werden Tag, Monat und Jahr umgestellt, solange der Monat als Zahl erscheint
+  // (wie HA formatDateNumeric) – Monatsnamen („1 December 2026“) folgen der Sprache
+  function datumText(d, opt, art) {
+    const f = formate();
+    const o = { ...(opt || {}) };
+    if (art === "datum" && !o.dateStyle && !o.day && !o.month && !o.year && !o.weekday) Object.assign(o, { day: "numeric", month: "numeric", year: "numeric" });
+    if (art === "uhr" && !o.timeStyle && !o.hour) Object.assign(o, { hour: "numeric", minute: "2-digit", second: "2-digit" });
+    if (art === "zeit" && !o.dateStyle && !o.timeStyle && !o.hour && !o.day) Object.assign(o, { dateStyle: "short", timeStyle: "short" });
+    if (f.ordnung && o.dateStyle === "short") {      // feste Reihenfolge: Jahr vierstellig, sonst ist z. B. „26/12/1“ mehrdeutig
+      delete o.dateStyle; Object.assign(o, { day: "numeric", month: "numeric", year: "numeric" });
+      if (o.timeStyle === "short") { delete o.timeStyle; Object.assign(o, { hour: "numeric", minute: "2-digit" }); }
+    }
+    if (o.hour || o.timeStyle) o.hour12 = f.h12;
+    // Zeitzone „Server“ nur für Zeitpunkte; reine Kalendertage (lokal Mitternacht oder Mittag, z. B. aus „2026-11-30“) bleiben, sonst kippt der Tag
+    if (f.zone && (art !== "datum" || (d.getMinutes() || d.getSeconds() || (d.getHours() !== 0 && d.getHours() !== 12)))) o.timeZone = f.zone;
+    const df = new Intl.DateTimeFormat(f.datum, o);
+    if (!f.ordnung) return df.format(d);
+    const teile = df.formatToParts(d);
+    const monat = teile.find(x => x.type === "month");
+    if (!monat || !/^\d+$/.test(monat.value)) return teile.map(x => x.value).join("");
+    const plaetze = teile.map((x, i) => ["day", "month", "year"].includes(x.type) ? i : -1).filter(i => i >= 0);
+    const werte = Object.fromEntries(plaetze.map(i => [teile[i].type, teile[i].value]));
+    const reihe = f.ordnung.filter(t => t in werte);
+    plaetze.forEach((i, j) => { teile[i] = { type: reihe[j], value: werte[reihe[j]] }; });
+    return teile.map(x => x.value).join("");
+  }
+
+  // Punkt 396: Filtereingaben im Format des HA-Profils in die interne Schreibweise der Filter (wie spaltenfilter.py) umsetzen:
+  // Datum → T.M.JJJJ, Zahl → Dezimalkomma ohne Tausendertrennzeichen. Ein Datum mit Punkt (1.9.2026) gilt immer als T.M.J,
+  // eines mit vierstelliger Zahl vorn als J-M-T (ISO); sonst gilt die Reihenfolge des Profils.
+  function filterKanon(typ, a) {
+    if (typeof a !== "string" || !a.trim()) return a;
+    const f = formate();
+    if (typ === "datum") {
+      return a.replace(/(?<!\d)(\d{1,4})([./-])(\d{1,2})\2(\d{1,4})(?!\d)/g, (z, x, tr, y, w) => {
+        if (tr === "." && x.length <= 2) return z;                       // 1.9.2026: schon die interne Schreibweise
+        let t, m, j;
+        if (x.length > 2) [j, m, t] = [x, y, w];                         // Jahr vorn (ISO, JMT)
+        else {
+          const tm = f.reihe.filter(r => r !== "year");                  // Tag und Monat in der Reihenfolge des Profils
+          const wert = w.length > 2 || f.reihe[2] === "year" ? { [tm[0]]: x, [tm[1]]: y, year: w }
+                                                           : { [f.reihe[0]]: x, [f.reihe[1]]: y, [f.reihe[2]]: w };
+          [t, m, j] = [wert.day, wert.month, wert.year];
+        }
+        return `${+t}.${+m}.${j}`;
+      });
+    }
+    if (typ === "zahl" || typ === "gb" || typ === "min") {
+      // je Zahl: Dezimal- und Tausendertrennzeichen erkennen; eindeutig ist das letzte von zwei verschiedenen Zeichen,
+      // ein einzelnes Zeichen vor genau drei Ziffern gilt wie im Profil, sonst als Dezimalzeichen
+      return a.replace(/\d[\d.,'\u2019\u00a0\u202f]*\d|\d/g, z => {
+        const roh = z.replace(/['\u2019\u00a0\u202f]/g, "");
+        const zeichen = [...new Set(roh.match(/[.,]/g) || [])];
+        let dez = null;
+        if (zeichen.length === 2) dez = roh.lastIndexOf(".") > roh.lastIndexOf(",") ? "." : ",";
+        else if (zeichen.length === 1) {
+          const c = zeichen[0], n = roh.split(c).length - 1, nach = roh.slice(roh.lastIndexOf(c) + 1);
+          dez = n > 1 ? null : nach.length !== 3 ? c : f.dezimal === c ? c : null;
+        }
+        const [ganz, rest] = dez ? [roh.slice(0, roh.lastIndexOf(dez)), roh.slice(roh.lastIndexOf(dez) + 1)] : [roh, null];
+        return ganz.replace(/[.,]/g, "") + (rest !== null ? "," + rest : "");
+      });
+    }
+    return a;
+  }
+
   const bereit = start();
   window.I18N = {
     t,
     bereit,
     get sprache() { return sprache; },
-    // Zahlen- und Datumsformat; en-GB: Tag.Monat-Reihenfolge, Dezimalpunkt
-    get loc() { return sprache === "en" ? "en-GB" : "de-DE"; },
+    // Zahlenformat (Locale für toLocaleString); folgt dem Zahlenformat im HA-Profil
+    get loc() { return formate().zahl; },
+    zahl: (n, opt) => Number(n).toLocaleString(formate().zahl, formate().ohneGruppen ? { ...(opt || {}), useGrouping: false } : opt),
+    datum: (d, opt) => datumText(d, opt, "datum"),
+    zeit: (d, opt) => datumText(d, opt, "zeit"),
+    uhr: (d, opt) => datumText(d, opt, "uhr"),
+    filter: filterKanon,
   };
 })();

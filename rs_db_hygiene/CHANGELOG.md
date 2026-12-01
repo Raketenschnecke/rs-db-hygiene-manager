@@ -4,6 +4,19 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b6 (Beta)
+- **Englische Ansicht, Restbefunde vom Test mit echten Daten (Punkt 394):**
+  - „Nach den aktiven Regeln gibt es nichts zu löschen.“ im Reiter Löschen jetzt vollständig englisch (vorher halb übersetzt).
+  - Auswahlkästchen bei sehr langen Entity-IDs (über 80 Zeichen) werden jetzt auch übersetzt; Vorlesetext jetzt „Entität … auswählen“ statt nur „… auswählen“.
+  - Regeltyp-Auswahl einheitlich: Gedankenstrich statt Bindestrich, „rows per day“ statt „lines per day“.
+- **Datum, Uhrzeit und Zahlen wie im HA-Profil (Punkt 395):** Die App übernimmt Sprache, Datumsformat (Sprache, System, TMJ, MTJ, JMT), Zeitformat (12/24 h) und Zahlenformat aus dem eigenen HA-Profil. Mit Sprache „English“ erscheint ein Datum also wie in HA als 12/1/2026, 8:22 PM, mit „English (GB)“ als 01/12/2026, 20:22. Daten aus dem Python-Teil („am 30.11.26“) werden in der englischen Ansicht ebenso umgestellt. Die deutsche Ansicht bleibt bei Standardeinstellungen unverändert.
+- **Filter und restliche Profiloptionen (Punkt 396):**
+  - Datumsfilter nehmen das Datum im Format des HA-Profils an (z. B. <9/1/2026 bei „English“), außerdem immer ISO (2026-09-01) und wie bisher 1.9.2026. Der Kalender schreibt das Datum im Profilformat ins Filterfeld; Beispiele und Platzhalter zeigen es ebenso.
+  - Zahlenfilter nehmen Dezimalpunkt oder Dezimalkomma wie im Profil an (>0.5 bzw. >0,5, >1,000 bzw. >1.000). Auch in der deutschen Ansicht wird „0.5“ jetzt als 0,5 gelesen (bisher als 5).
+  - Zahlenformat „Keine“ (ohne Tausendertrennzeichen) und Zeitzone „Server“ (Zeitpunkte in der Zeitzone von HA) aus dem Profil werden berücksichtigt.
+  - Kleinere Übersetzungsfehler: „e.g. B.“ → „e.g.“, „(solid)“ → „(fixed)“.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b5 (Beta)
 - **Englische Ansicht nachgebessert (Punkt 394, Befunde aus dem Test mit echten Daten):**
   - Neue Regel: vorbelegter Name und Notiz erscheinen in der Sprache der Oberfläche (gespeichert wird, was im Feld steht). Das Dauer-Suffix „– 14T/∞“ bleibt unverändert, weil die App es beim Speichern daran wiedererkennt.

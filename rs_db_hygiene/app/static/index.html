@@ -1422,7 +1422,9 @@ actions:
 <script>
 "use strict";
 // Punkt 390: ohne i18n.js (Datei fehlt oder lädt nicht) bleibt die Seite deutsch und läuft weiter
-window.I18N ??= { t: s => s, bereit: Promise.resolve(), sprache: "de", loc: "de-DE" };
+window.I18N ??= { t: s => s, bereit: Promise.resolve(), sprache: "de", loc: "de-DE",
+  datum: (d, o) => d.toLocaleDateString("de-DE", o), zeit: (d, o) => d.toLocaleString("de-DE", o), uhr: (d, o) => d.toLocaleTimeString("de-DE", o),
+  zahl: (n, o) => Number(n).toLocaleString("de-DE", o), filter: (typ, a) => a };
 const $ = s => document.querySelector(s);
 // Punkt 164 (0.5.4): Verbindungswächter – Netzfehler oder 502/503/504 (App gestoppt, Neustart) = keine Verbindung
 const OFFLINE_TEXT = "Keine Verbindung zur App – nicht gespeichert";
@@ -1445,13 +1447,13 @@ const api = (p, o) => {
       return j;
     });
 };
-const zahl = n => n == null ? "–" : Number(n).toLocaleString(I18N.loc);
+const zahl = n => n == null ? "–" : I18N.zahl(Number(n));
 // Punkt 79: Tage mit Jahresangabe ab einem Jahr, z. B. „7.300 Tage (20 Jahre)“
 const tageJahre = n => { if (n == null) return "–"; const j = n / 365;
-  return n >= 365 ? `${zahl(n)} Tage (${Number.isInteger(j) ? "" : "≈ "}${j.toLocaleString(I18N.loc, { maximumFractionDigits: 1 })} ${j === 1 ? "Jahr" : "Jahre"})` : `${zahl(n)} Tage`; };
-const gb = b => b == null ? "–" : (b / 1e9).toLocaleString(I18N.loc, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB";
-const datum = ts => ts ? new Date(ts * 1000).toLocaleDateString(I18N.loc) : "–";
-const zeit = ts => ts ? new Date(ts * 1000).toLocaleString(I18N.loc, { dateStyle: "short", timeStyle: "short" }) : "–";
+  return n >= 365 ? `${zahl(n)} Tage (${Number.isInteger(j) ? "" : "≈ "}${I18N.zahl(j, { maximumFractionDigits: 1 })} ${j === 1 ? "Jahr" : "Jahre"})` : `${zahl(n)} Tage`; };
+const gb = b => b == null ? "–" : I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB";
+const datum = ts => ts ? I18N.datum(new Date(ts * 1000)) : "–";
+const zeit = ts => ts ? I18N.zeit(new Date(ts * 1000), { dateStyle: "short", timeStyle: "short" }) : "–";
 // Punkt 319: auch ' und ` maskiert (Werte in einfach gequoteten Attributen)
 const esc = s => String(s ?? "").replace(/[&<>"'`]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
 // Punkt 211 (0.5.5b12): Notiz der Empfehlungen kurz „RS DB HM“, im Tooltip ausgeschrieben
@@ -1545,7 +1547,7 @@ if ($("#fLimit").value !== String(S.limit)) { S.limit = 100; $("#fLimit").value 
 const zielJahre = () => { const v = parseFloat(String($("#ziel").value).replace(",", ".")); return v > 0 ? v : 1; };
 const zielTage = () => Math.round(zielJahre() * 365);
 const jahreText = j => `${String(j).replace(".", ",")} ${j === 1 ? "Jahr" : "Jahre"}`;
-const mb = b => b == null ? "–" : (b / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: b < 1e7 ? 2 : 0, minimumFractionDigits: b < 1e7 ? 2 : 0 }) + " MB";
+const mb = b => b == null ? "–" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 2 : 0, minimumFractionDigits: b < 1e7 ? 2 : 0 }) + " MB";
 function par() {
   return new URLSearchParams({ ziel: String(zielTage()), passiv: $("#passiv").checked ? "1" : "0" });
 }
@@ -1635,7 +1637,7 @@ const griff = (k) => `<span class="griff" data-k="${k}" title="ziehen: Breite ä
 // ---- Filter im Browser (gleiche Syntax wie auf dem Server)
 const zahlWert = s => Number(s.replace(/\./g, "").replace(",", "."));
 function jsFilter(typ, ausdruck) {
-  const a = ausdruck.trim();
+  const a = I18N.filter(typ, ausdruck.trim());   // Punkt 396: Eingabe im Format des HA-Profils
   if (!a) return null;
   if (typ === "text") {
     const t = a.toLowerCase();
@@ -1674,10 +1676,11 @@ function jsFilter(typ, ausdruck) {
 // ---- Kalender für Datumsfilter (Punkt 14), jetzt für jede Tabelle nutzbar
 const DATUM_RE = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})/;
 const isoAus = m => m ? `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
-const deAus = iso => { const [j, mo, t] = iso.split("-"); return `${+t}.${+mo}.${j}`; };
+// Punkt 396: Ausgabe im Datumsformat des HA-Profils (deutsch wie bisher 1.9.2026); I18N.filter liest es wieder ein
+const deAus = iso => { const [j, mo, t] = iso.split("-"); return I18N.datum(new Date(+j, mo - 1, +t)); };
 function oeffneKalender(titel, alt, uebernehmen) {
   const d = $("#kalender");
-  alt = alt || "";
+  alt = I18N.filter("datum", alt || "");
   const bereich = /^\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\s*-\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\s*$/.exec(alt);
   const einzel = /^\s*(<=|>=|<|>|=)?\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\s*$/.exec(alt);
   $("#kalTitel").textContent = `Filter „${titel}“`;
@@ -2214,16 +2217,16 @@ const RZEILEN = [["ist", "Bestand", "Best.", "r-ist"], ["loesch", "Löschmenge s
 const RSPALTEN = [["zeilen", "Daten gesamt", "Daten"], ["states", "States", "States"], ["kurz", "5-Min", "5-Min"],
   ["attr", "Attribute", "Attr."], ["lts", "Langzeit", "LZ"], ["events", "Events", "Ev."], ["verwaist", "Verwaist", "Verw."]];   // Punkt 285: Folge wie in den Löschtabellen
 // Kurzform für schmale Kacheln: 4.998.362 → „5,0 Mio.“ (die lange Form steht im Tooltip)
-const kzahl = n => n == null ? "–" : Math.abs(n) >= 1e9 ? (n / 1e9).toLocaleString(I18N.loc, { maximumFractionDigits: 1 }) + " Mrd."
-  : Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: 1 }) + " Mio."
-  : Math.abs(n) >= 1e4 ? (n / 1e3).toLocaleString(I18N.loc, { maximumFractionDigits: 0 }) + " Tsd." : zahl(Math.round(n));
-const kgb = b => b == null ? "–" : (b / 1e9).toLocaleString(I18N.loc, { maximumFractionDigits: b < 1e11 ? 1 : 0 }) + " GB";
+const kzahl = n => n == null ? "–" : Math.abs(n) >= 1e9 ? I18N.zahl((n / 1e9), { maximumFractionDigits: 1 }) + " Mrd."
+  : Math.abs(n) >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 1 }) + " Mio."
+  : Math.abs(n) >= 1e4 ? I18N.zahl((n / 1e3), { maximumFractionDigits: 0 }) + " Tsd." : zahl(Math.round(n));
+const kgb = b => b == null ? "–" : I18N.zahl((b / 1e9), { maximumFractionDigits: b < 1e11 ? 1 : 0 }) + " GB";
 const summeOk = (...w) => w.some(x => x == null) ? null : w.reduce((a, x) => a + x, 0);
 
 // Punkt 316: Kacheln zeigen den Speicherbedarf (Bytes, aus Zeilen × gemessener Zeilengröße); die Zeilenzahlen stehen nur noch im Tooltip.
 // Werte je Zelle: {w: Zahl, gb: true bei Bytes (DB-Größe), b: true bei Bytes (übrige Kacheln), u: Zusatz (Untertitel nur bei DB-Größe, sonst im Tooltip), fehlt: Text statt Wert}
-const pb = b => b == null ? "–" : b === 0 ? "0 MB" : Math.abs(b) >= 1e9 ? (b / 1e9).toLocaleString(I18N.loc, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB"
-  : Math.abs(b) >= 1e6 ? (b / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " MB" : Math.round(b / 1e3).toLocaleString(I18N.loc) + " KB";
+const pb = b => b == null ? "–" : b === 0 ? "0 MB" : Math.abs(b) >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB"
+  : Math.abs(b) >= 1e6 ? I18N.zahl((b / 1e6), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " MB" : I18N.zahl(Math.round(b / 1e3)) + " KB";
 function rasterWerte(s, st) {
   const mitAttr = !!st.attribut_analyse, n = v => v || 0, g = st.zeilengroessen?.werte || {};
   const BS = g.B_STATE || 181, BK = g.B_KURZ || 82, BL = g.B_LTS || 79, BE = g.B_EVENT || 145;
@@ -2376,7 +2379,7 @@ function vlAchse(r) {
   const h = VL_AUS.has("hist") ? [] : vlHist(r), t = r.tage, von = h.length ? Math.min(h[0][0], 0) : 0, bis = t[t.length - 1] || 1;
   return { h, von, bis, x: tag => VL_MASS.L + (VL_MASS.W - VL_MASS.L - VL_MASS.R) * (tag - von) / (bis - von) };
 }
-const vlTagDatum = (st, tag, jahr4) => new Date(st.analyse_zeit * 1000 + tag * 864e5).toLocaleDateString(I18N.loc, { day: "2-digit", month: "2-digit", year: jahr4 ? "numeric" : "2-digit" });
+const vlTagDatum = (st, tag, jahr4) => I18N.datum(new Date(st.analyse_zeit * 1000 + tag * 864e5), { day: "2-digit", month: "2-digit", year: jahr4 ? "numeric" : "2-digit" });
 
 function verlaufHtml(r) {
   const st = r.stand, t = r.tage, n = t.length - 1, { W, H, L, R, O, U } = VL_MASS;
@@ -2390,7 +2393,7 @@ function verlaufHtml(r) {
   let svg = "";
   for (let v = 0; v <= oben + 1; v += schritt) {
     svg += `<line class="${v ? "gitter" : "achse"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>
-      <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${(v / 1e9).toLocaleString(I18N.loc)} GB</text>`;
+      <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${I18N.zahl((v / 1e9))} GB</text>`;
   }
   // Monatsmarken: Vergangenheit in Monatsschritten rückwärts, Zukunft auf den Prognosepunkten; „heute“ immer beschriftet
   const zurueck = Math.floor(-von / MONAT + 1e-9), jede = Math.max(1, Math.ceil((n + zurueck) / 12));   // höchstens ~12 Beschriftungen
@@ -2475,7 +2478,7 @@ const ZW_MASS = { W: 1000, H: 220, L: 60, R: 12, O: 10, U: 28 };
 const ZW_AUS = new Set();
 let zwTage = 90;
 // Achsenbeschriftung: ab einer Million „2 Mio.“, sonst die volle Zahl
-const zwAchse = v => v >= 1e6 ? `${(v / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: 1 })} Mio.` : zahl(v);
+const zwAchse = v => v >= 1e6 ? `${I18N.zahl((v / 1e6), { maximumFractionDigits: 1 })} Mio.` : zahl(v);
 const zwDatum = iso => `${iso.slice(8)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}`;
 
 async function zuwachsLaden(box, eid, ohneStat) {
@@ -2563,7 +2566,7 @@ function werteZeichnen(box, eid, r) {
   const rohSchritt = (hi - lo) / 4, pot = 10 ** Math.floor(Math.log10(rohSchritt)), schritt = [1, 2, 2.5, 5, 10].map(m => m * pot).find(s => s >= rohSchritt);
   const unten = Math.floor(lo / schritt) * schritt, oben = Math.ceil(hi / schritt) * schritt;
   const t0 = Math.min(...sicht.map(([k]) => r.reihen[k].punkte[0][0]), r.von), t1 = r.bis;
-  const dez = schritt >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(schritt)) + 1), fmt = v => v.toLocaleString(I18N.loc, { maximumFractionDigits: dez });
+  const dez = schritt >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(schritt)) + 1), fmt = v => I18N.zahl(v, { maximumFractionDigits: dez });
   const ein = r.einheit ? " " + r.einheit : "";   // Einheit an der Y-Achse und im Tooltip; der linke Rand wächst mit der längsten Beschriftung
   const L = Math.max(ZW_MASS.L, Math.round(14 + 6.4 * Math.max(...[unten, oben].map(v => (fmt(v) + ein).length))));
   const x = t => L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0), y = v => O + (H - O - U) * (1 - (v - unten) / (oben - unten));
@@ -2573,7 +2576,7 @@ function werteZeichnen(box, eid, r) {
   const tage = (t1 - t0) / 86400, kurz = tage <= 3;
   for (let i = 0; i <= 6; i++) {
     const t = t0 + (t1 - t0) * i / 6, d = dt(t);
-    svg += `<text x="${x(t)}" y="${H - U + 16}" text-anchor="${i === 6 ? "end" : i === 0 ? "start" : "middle"}">${kurz ? d.toLocaleString(I18N.loc, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : zwDatum(d.toISOString().slice(0, 10))}</text>`;
+    svg += `<text x="${x(t)}" y="${H - U + 16}" text-anchor="${i === 6 ? "end" : i === 0 ? "start" : "middle"}">${kurz ? I18N.zeit(d, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : zwDatum(d.toISOString().slice(0, 10))}</text>`;
   }
   for (const [k] of sicht) {   // Lücken (mehr als 3 Fenster ohne Wert) unterbrechen die Linie
     let teil = [], zuletzt = null;
@@ -2608,13 +2611,13 @@ function werteZeichnen(box, eid, r) {
       const p = r.reihen[k].punkte.reduce((b, q) => !b || Math.abs(q[0] - t) < Math.abs(b[0] - t) ? q : b, null);
       return `<i style="--c: var(--zw-${k})"></i>${esc(name)}: <b>${p && Math.abs(p[0] - t) <= r.fenster * 1.5 ? fmt2(p[1]) + esc(ein) : "–"}</b>`;
     });
-    tip.innerHTML = `<b>${dt(t).toLocaleString(I18N.loc, { dateStyle: "short", timeStyle: "short" })}</b><br>` + zeilen.join("<br>");
+    tip.innerHTML = `<b>${I18N.zeit(dt(t), { dateStyle: "short", timeStyle: "short" })}</b><br>` + zeilen.join("<br>");
     tip.hidden = false;
     const links = px * bx.width / W;
     tip.style.top = "8px";
     tip.style.left = (links > bx.width / 2 ? links - tip.offsetWidth - 12 : links + 12) + "px";
   });
-  const fmt2 = v => v.toLocaleString(I18N.loc, { maximumFractionDigits: Math.max(dez, 3) });
+  const fmt2 = v => I18N.zahl(v, { maximumFractionDigits: Math.max(dez, 3) });
   svgEl.addEventListener("mouseleave", () => { tip.hidden = true; kreuz.setAttribute("visibility", "hidden"); });
 }
 
@@ -2771,7 +2774,7 @@ const SPALTEN_ROH = [   // Definitionen; Reihenfolge und Gruppen legt SPALTENGRU
 function verhaeltnis(st, kz) {
   if (!st) return kz ? "nur 5-Min" : "–";
   if (!kz) return "nur States";
-  const q = kz / st, z = v => v.toLocaleString(I18N.loc, { maximumFractionDigits: v < 10 ? 1 : 0 });
+  const q = kz / st, z = v => I18N.zahl(v, { maximumFractionDigits: v < 10 ? 1 : 0 });
   return q < 1 ? z(1 / q) + " : 1" : "1 : " + z(q);
 }
 const SPALTENGRUPPEN = [
@@ -2934,7 +2937,7 @@ function baueKopf() {
 function zeigeSortierung() {
   $("#tEntKopf").querySelectorAll("th[data-sort]").forEach(th => th.querySelector(".pfeil").textContent = pfeilText(S.sortierung, th.dataset.sort));
 }
-const prozent = v => v == null ? "–" : v.toLocaleString(I18N.loc, { maximumFractionDigits: 1 }) + " %";
+const prozent = v => v == null ? "–" : I18N.zahl(v, { maximumFractionDigits: 1 }) + " %";
 // Punkt 139 (0.5.3): je Zelle nur ein Wert – oben gefiltert (fett), darunter „(gesamt)“, nur wenn gefiltert ist;
 // Texte und Einheiten entfallen (Einheiten stehen im Spaltenkopf), die Bedeutung und weitere Zahlen nennt der Tooltip
 function zeigeSummen(su) {
@@ -3141,7 +3144,7 @@ const ZELLEN = {
   attr_anteil: e => attrTd(e.attr_anteil, prozent),
 };
 function zeileHtml(e) {
-  const w = `<td class="mitte wahlzelle gr gr-stamm fix fix0"><input type="checkbox" class="wahl" data-wahl-ent="${esc(e.entity_id)}" ${S.auswahlEnt.has(e.entity_id) ? "checked" : ""} aria-label="${esc(e.entity_id)} auswählen"></td>`;
+  const w = `<td class="mitte wahlzelle gr gr-stamm fix fix0"><input type="checkbox" class="wahl" data-wahl-ent="${esc(e.entity_id)}" ${S.auswahlEnt.has(e.entity_id) ? "checked" : ""} aria-label="Entität ${esc(e.entity_id)} auswählen"></td>`;
   const sp = sichtbareSpalten();   // Punkt 132: Gruppenfarbe je Zelle
   return `<tr class="klick" data-eid="${esc(e.entity_id)}">${w}${sp.map((s, i) => mitKlasse(ZELLEN[s[0]](e), gruppenKlasse(sp, i))).join("")}</tr>`;
 }
@@ -3189,7 +3192,8 @@ async function ladeEntitaeten() {
   Object.entries({ domain: $("#fDomain").value, regel: $("#fRegel").value,
     sort: S.sortierung.map(s => (s.desc ? "-" : "") + s.k).join(","), offset: S.offset, limit: S.limit }).forEach(([k, v]) => v !== "" && p.set(k, v));
   const aus = new Set(unsichtbareFilter());
-  Object.entries(S.f).forEach(([k, v]) => v && !aus.has(k) && p.set("f_" + k, v));
+  // Punkt 396: Datum und Zahl im Format des HA-Profils → Schreibweise des Servers (spaltenfilter.py)
+  Object.entries(S.f).forEach(([k, v]) => v && !aus.has(k) && p.set("f_" + k, I18N.filter(SPALTEN_ROH.find(s => s[0] === k)?.[3], v)));
   const csv = new URLSearchParams(p); csv.delete("offset"); csv.delete("limit");
   $("#csv").href = "api/export.csv?" + csv;
   S.entFilter = csv.toString();   // Punkt 91: für „alle N gefilterten auswählen“
@@ -3435,7 +3439,7 @@ T.probe = new LokaleTabelle({
       typ: "zahl", n: 1, breite: 120, wert: r => r.pz_states ? r.pz_kurz / r.pz_states : (r.pz_kurz ? 1e12 : 0),      zelle: r => {
         if (!r.pz_states) return r.pz_kurz ? "nur 5-Min" : "–";
         if (!r.pz_kurz) return "nur States";
-        const q = r.pz_kurz / r.pz_states, z = v => v.toLocaleString(I18N.loc, { maximumFractionDigits: v < 10 ? 1 : 0 });
+        const q = r.pz_kurz / r.pz_states, z = v => I18N.zahl(v, { maximumFractionDigits: v < 10 ? 1 : 0 });
         return q < 1 ? z(1 / q) + " : 1" : "1 : " + z(q);
       },
       csv: r => r.pz_states ? +(r.pz_kurz / r.pz_states).toFixed(2) : "" },
@@ -3859,7 +3863,7 @@ function evAbweichung(z) {
   const d = z.gestern - z.davor_pro_tag;
   if (z.davor_pro_tag === 0 && z.gestern >= EV_DIFF_MIN) return `<span class="chip warn" title="gestern ${zahl(z.gestern)} Events, an den Tagen davor keine">neu</span>`;
   if (z.davor_pro_tag > 0 && z.gestern / z.davor_pro_tag >= EV_FAKTOR_MIN && d >= EV_DIFF_MIN)
-    return `<span class="chip warn" title="gestern ${zahl(z.gestern)} gegenüber Ø ${zahl(z.davor_pro_tag)} pro Tag an den Tagen davor">× ${(z.gestern / z.davor_pro_tag).toLocaleString(I18N.loc, { maximumFractionDigits: 1 })}</span>`;
+    return `<span class="chip warn" title="gestern ${zahl(z.gestern)} gegenüber Ø ${zahl(z.davor_pro_tag)} pro Tag an den Tagen davor">× ${I18N.zahl((z.gestern / z.davor_pro_tag), { maximumFractionDigits: 1 })}</span>`;
   if (z.davor_pro_tag >= EV_DIFF_MIN * 5 && z.gestern / z.davor_pro_tag <= 1 / EV_FAKTOR_MIN)
     return `<span class="chip" title="gestern ${zahl(z.gestern)} gegenüber Ø ${zahl(z.davor_pro_tag)} pro Tag an den Tagen davor">▼</span>`;
   return "";
@@ -3886,7 +3890,7 @@ function evUnterHtml(typ) {
   const a = S.evAuf[typ];
   if (!a.daten && !a.fehler) return `<span class="sub">wird berechnet …</span>`;
   if (a.fehler) return `<span class="sub">${esc(a.fehler)}</span> <button data-ev-neu="${esc(typ)}">Neu laden</button>`;
-  const d = a.daten, g = d.gesamt, stand = new Date(d.stand * 1000).toLocaleString(I18N.loc, { dateStyle: "short", timeStyle: "short" });
+  const d = a.daten, g = d.gesamt, stand = I18N.zeit(new Date(d.stand * 1000), { dateStyle: "short", timeStyle: "short" });
   return `<table class="evunter"><thead><tr><th>${d.hat_stufe2 ? "Dienst (Klick: Parameter)" : "Untergruppe"}</th>
       <th title="Mittel der noch vorhandenen vollen Tage, höchstens 7 (hier: ${d.tage})">Ø pro Tag (${d.tage} d)</th><th title="Gestern, voller Kalendertag">gestern</th>
       <th title="Mittel der vollen Tage vor gestern, soweit die Vorhaltezeit des Event-Typs sie noch hält (${Math.max(0, d.tage - 1)} Tage)">Ø davor pro Tag</th><th title="gestern gegenüber den 7 Tagen davor">Auffälligkeit</th></tr></thead>
@@ -5218,7 +5222,7 @@ function bearbeiteRegel(i, vorlage) {
         const letzte = r.tage.slice(-7), proTag = letzte.length ? Math.round(letzte.reduce((a, t) => a + (t.events || 0), 0) / letzte.length) : 0;
         info.innerHTML = n ? `${zahl(n)} ${n === 1 ? "Event-Typ passt" : "Event-Typen passen"}${n > 1 ? `: <span title="${esc(r.typen.map(t => t.event_type).join("\n"))}">${esc(r.typen.slice(0, 4).map(t => t.event_type).join(", "))}${n > 4 ? " …" : ""}</span>` : ""} ·
           Ø ${zahl(proTag)} Events/Tag (letzte ${letzte.length} Tage)${n > 1 ? " · die Linie zeigt die Summe; ob bei einzelnen Typen eine andere Regel Vorrang hat, steht in der Vorschau unten" : ""}` : "";
-        if (!n) { box.innerHTML = `<p class="sub">Kein erfasster Event-Typ passt auf diese Muster (Zuwachs-Statistik vom ${r.stand ? new Date(r.stand * 1000).toLocaleDateString(I18N.loc) : "–"}).</p>`; return; }
+        if (!n) { box.innerHTML = `<p class="sub">Kein erfasster Event-Typ passt auf diese Muster (Zuwachs-Statistik vom ${r.stand ? I18N.datum(new Date(r.stand * 1000)) : "–"}).</p>`; return; }
         evZeichnen(box, { ...r, summeName: genau ? r.typen[0].event_type : "Summe der passenden Event-Typen" });
       } catch (e) {
         if (nr === zNr) box.innerHTML = `<p class="sub">${esc(/keine Zuwachs/i.test(e.message) ? "Noch keine Zuwachs-Statistik – sie entsteht mit der nächsten Analyse." : e.message)}</p>`;
@@ -5497,7 +5501,7 @@ const LART_TEXT = {
 };
 const tageText = d => `${zahl(d)} ${d === 1 ? "Tag" : "Tage"}`;
 // Punkt 121 (0.4.12): Grenze = lokale Mitternacht von „heute − keep_days“ (Integration ≥ 0.4.5), sonst jetzt − keep_days
-const grenzTag = d => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - d); return x.toLocaleDateString(I18N.loc); };
+const grenzTag = d => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - d); return I18N.datum(x); };
 const grenzText = (d, exakt) => exakt ? `vor dem ${grenzTag(d)}, 0:00 (${d ? `${tageText(d)} voll + heute` : "alles bis auf heute"})` : `älter als ${tageText(d)}`;
 function teilText(t, mitStatus) {
   // Punkt 230: zusammengefasster Teil Kurzzeit (States + 5-Min-Statistik)
@@ -5953,7 +5957,7 @@ $("#lRegel").addEventListener("change", ladeLoeschen);
 $("#lNeu").onclick = async () => {
   const b = $("#lNeu"); b.disabled = true; b.textContent = "berechne …";
   await ladeLoeschen();
-  b.disabled = false; b.textContent = "✓ neu berechnet · " + new Date().toLocaleTimeString(I18N.loc);
+  b.disabled = false; b.textContent = "✓ neu berechnet · " + I18N.uhr(new Date());
   setTimeout(() => { const x = $("#lNeu"); if (x) x.textContent = "Plan neu laden"; }, 4000);
 };
 
@@ -5962,9 +5966,9 @@ $("#lNeu").onclick = async () => {
 const D_ZWEIG = { st: "var(--d-st)", ev: "var(--d-ev)", lt: "var(--d-lt)", adm: "var(--d-adm)" };
 const D_TAB_ZWEIG = { states_meta: "st", states: "st", state_attributes: "st", event_types: "ev", events: "ev", event_data: "ev",
   statistics_meta: "lt", statistics: "lt", statistics_short_term: "lt" };
-const dMio = n => n == null ? "–" : n >= 1e6 ? (n / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: n >= 1e8 ? 0 : n >= 1e7 ? 1 : 2 }) + " Mio" : zahl(n);
-const dDatum = ts => ts ? new Date(ts * 1000).toLocaleDateString(I18N.loc) : "–";
-const dProz = (a, b) => b ? (100 * a / b).toLocaleString(I18N.loc, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " %" : "–";
+const dMio = n => n == null ? "–" : n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: n >= 1e8 ? 0 : n >= 1e7 ? 1 : 2 }) + " Mio" : zahl(n);
+const dDatum = ts => ts ? I18N.datum(new Date(ts * 1000)) : "–";
+const dProz = (a, b) => b ? I18N.zahl((100 * a / b), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " %" : "–";
 const dDelta = (neu, alt, fmt) => {
   if (alt == null || neu == null || neu === alt) return "";
   return ` · <span class="${neu > alt ? "d-plus" : "d-minus"}">${neu > alt ? "▲ +" : "▼ −"}${fmt(Math.abs(neu - alt))}</span> seit dem Stand davor`;
@@ -5978,7 +5982,7 @@ function dashRing(s, name, cx, cy) {
   const platz = t.daten + t.indizes, belegt = Object.values(b).reduce((a, e) => a + e.daten + e.indizes, 0);
   const zeilenGes = Object.values(z).reduce((a, n) => a + (n || 0), 0);
   const ant = belegt ? platz / belegt : 0, r = 12, u = 2 * Math.PI * r;
-  const text = ant >= 0.1 ? `${Math.round(ant * 100)}%` : ant >= 0.01 ? `${(ant * 100).toLocaleString(I18N.loc, { maximumFractionDigits: 1 })}%` : "<1%";
+  const text = ant >= 0.1 ? `${Math.round(ant * 100)}%` : ant >= 0.01 ? `${I18N.zahl((ant * 100), { maximumFractionDigits: 1 })}%` : "<1%";
   const tip = `Anteil am Speicherplatz: ${dProz(platz, belegt)} der belegten ${gb(belegt)}\n`
     + `Platz: ${mb(platz)} (Daten ${mb(t.daten)}, Indizes ${mb(t.indizes)})\n`
     + `Zum Vergleich: ${dMio(z[name])} Zeilen = ${dProz(z[name] || 0, zeilenGes)} aller Datenzeilen\n`
@@ -5993,7 +5997,7 @@ function dashRing(s, name, cx, cy) {
 // Quelle: Stichprobe der jüngsten Zeilen × Zeilenzahl (struktur.py) – ohne Indizes und Datensatzköpfe, daher kleiner als der Platz im Ring.
 function dashSpaltenBalken(tab, spalte, bytes, max, zeilen, bx, by, bb) {
   const w = bytes > 0 ? Math.max(1.5, bb * bytes / max) : 0;
-  const tip = `${tab}.${spalte}: ca. ${gbmb(bytes)} Spaltenwerte` + (zeilen ? ` (ca. ${(bytes / zeilen).toLocaleString(I18N.loc, { maximumFractionDigits: 1 })} Byte je Zeile)` : "")
+  const tip = `${tab}.${spalte}: ca. ${gbmb(bytes)} Spaltenwerte` + (zeilen ? ` (ca. ${I18N.zahl((bytes / zeilen), { maximumFractionDigits: 1 })} Byte je Zeile)` : "")
     + `\nGeschätzt aus einer Stichprobe der jüngsten Zeilen, ohne Indizes. Maßstab: größte Spalte dieser Tabelle.`;
   return `<g class="d-sp" title="${esc(tip)}"><rect x="${bx}" y="${by}" width="${bb}" height="9" class="d-sp-grund"/>`
     + (w ? `<rect x="${(bx + bb - w).toFixed(1)}" y="${by}" width="${w.toFixed(1)}" height="9" rx="1.5" class="d-sp-bar"/>` : "") + `</g>`;
@@ -6086,7 +6090,7 @@ function dashGroessen(g) {
   const teil = (k, name, fmt) => `${name} <b>${fmt(w[k])}</b>${fest.has(k) ? " (fest)" : ""}`;
   const b = v => `${zahl(Math.round(v))} B`;
   const liste = [teil("B_STATE", "States", b), teil("B_KURZ", "5-Min", b), teil("B_LTS", "Langzeit", b), teil("B_EVENT", "Events", b),
-    teil("B_ATTR_FAKTOR", "Attribute", v => "×" + Number(v).toLocaleString(I18N.loc, { maximumFractionDigits: 2 }))].join(" · ");
+    teil("B_ATTR_FAKTOR", "Attribute", v => "×" + I18N.zahl(Number(v), { maximumFractionDigits: 2 }))].join(" · ");
   const quelle = g.quelle === "gemessen" ? `gemessen am ${dDatum(g.zeit)}${fest.size ? "; mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist" : ""}`
     : "Festwerte vom 10.10.2026 – noch keine Messung";
   return `<p class="d-sub" title="${esc("Größe je Zeile: Platz der Tabelle samt Indizes ÷ Zeilen. Events: events und event_data je Event-Zeile. Attribute: Faktor Platz samt Index ÷ Nutzdaten (JSON-Länge), angewandt auf die Bytes der Attribut-Analyse.")}">Prognose, Löschmenge und Empfehlungen rechnen mit diesen Größen je Zeile (samt Indizes): ${liste} – ${quelle}.</p>`;
@@ -6191,7 +6195,7 @@ async function ladeDash() {
   const belegt = Object.values(s.bytes || {}).reduce((a, t) => a + t.daten + t.indizes, 0);
   const st = s.bytes?.states, stAnteil = st ? dProz(st.daten + st.indizes, belegt) : "–";
   $("#dashKopf").innerHTML = `
-      <span>Stand <b>${new Date(s.zeit * 1000).toLocaleString(I18N.loc, { dateStyle: "medium", timeStyle: "short" })}</b></span>
+      <span>Stand <b>${I18N.zeit(new Date(s.zeit * 1000), { dateStyle: "medium", timeStyle: "short" })}</b></span>
       <span>Datei <b>${gb(datei)}</b>, davon frei <b>${gb(frei)}</b></span>
       <span>Zustände <b>${dMio(z.states)}</b></span>
       <span>Entitäten <b>${zahl(z.states_meta)}</b></span>`;
@@ -6239,18 +6243,18 @@ const Vorh = (() => {
   const aussen = true;   // Außenring (Aufteilung nach Tabelle) ist immer an
   let D = null, wurzel = null, pfad = [], fokusKette = [], aktuell = null, geladenFuer = null;
 
-  const fmtZ = n => n >= 1e6 ? (n / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: 2 }) + " Mio" : Math.round(n).toLocaleString(I18N.loc);
-  const fmtB = b => b >= 1e9 ? (b / 1e9).toLocaleString(I18N.loc, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : (b / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
-  const fmtP = p => (p * 100).toLocaleString(I18N.loc, { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
+  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
+  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
+  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
   const fmtW = (n, m) => m === "platz" ? fmtB(n) : fmtZ(n) + " Zeilen";
-  const faktor = k => k.m[1] ? "×" + (k.m[2] / k.m[1]).toLocaleString(I18N.loc, { maximumFractionDigits: k.m[2] / k.m[1] < 1 ? 2 : k.m[2] / k.m[1] < 10 ? 1 : 0 }) : (k.m[2] ? "nur 5-Min" : "–");   // 5-Min-Zeilen je State
+  const faktor = k => k.m[1] ? "×" + I18N.zahl((k.m[2] / k.m[1]), { maximumFractionDigits: k.m[2] / k.m[1] < 1 ? 2 : k.m[2] / k.m[1] < 10 ? 1 : 0 }) : (k.m[2] ? "nur 5-Min" : "–");   // 5-Min-Zeilen je State
   const zmass = m => m[1] + m[2] + m[3];   // Zeilen: States + 5-Min + Attribute
   const wert = k => mass === "platz" ? k.m[0] : zmass(k.m);
   const kurz = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
   const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
   const TON = [0, -26, 24, -12, 38, -38, 12];
   const ton = (c, id) => { const p = TON[hash(id) % TON.length]; return p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`; };
-  const tageTxt = t => t === 0 ? "keine Kurzzeit (heute 0:00)" : t === 1 ? "1 Tag" : t.toLocaleString(I18N.loc) + " Tage";
+  const tageTxt = t => t === 0 ? "keine Kurzzeit (heute 0:00)" : t === 1 ? "1 Tag" : I18N.zahl(t) + " Tage";
   // Eintrag einer Entität: [id, Integration, Tage, Regel, States, 5-Min, Attribute, Platz]
   const emess = e => [e[7], e[4], e[5], e[6], Math.max(0, e[5] - e[4]), e[8], e[9], e[10]];   // Platz, States, 5-Min, Attribute (Zeilen), Überhang, dann Platz je Tabelle (States, 5-Min, Attribute)
   const NM = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -6364,7 +6368,7 @@ const Vorh = (() => {
   }
   function standard() {
     const F = fokus();
-    zeigeMitte(kurz(F.name, 28), fmtW(wert(F), mass), `${F.n.toLocaleString(I18N.loc)} ${F.n === 1 ? "Entität" : "Entitäten"}`, pfad.length ? "↑ Klick: eine Ebene zurück" : "Segment anklicken zum Hineinzoomen");
+    zeigeMitte(kurz(F.name, 28), fmtW(wert(F), mass), `${I18N.zahl(F.n)} ${F.n === 1 ? "Entität" : "Entitäten"}`, pfad.length ? "↑ Klick: eine Ebene zurück" : "Segment anklicken zum Hineinzoomen");
   }
   function zoomZu(k) { pfad = kette(k).map(x => x.id); render(); }
   function zeichnePfad() {
@@ -6410,11 +6414,11 @@ const Vorh = (() => {
     if (aussen) { const k = document.createElement("div"); k.className = "dd-hint"; k.style.marginTop = "0"; k.style.marginBottom = "8px";
       k.innerHTML = `Außenring (${mass === "platz" ? "Platz" : "Zeilen"} je Tabelle): ` + TEILE.map(([n, id]) => `<svg width="16" height="12" style="vertical-align:-2px"><rect width="16" height="12" rx="2" fill="var(--dd-grau)"/><rect width="16" height="12" rx="2" fill="url(#${id})"/></svg> ${n}`).join(" &nbsp; "); L.appendChild(k); }
     const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", F.farbe);
-    box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${fmtB(F.m[0])} · ${fmtZ(F.m[1])} States · ${fmtZ(F.m[2])} 5-Min (${faktor(F)})<br>${F.n.toLocaleString(I18N.loc)} Entitäten · ${fmtP(wert(F) / wert(wurzel))} gesamt</small></h3>`;
+    box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${fmtB(F.m[0])} · ${fmtZ(F.m[1])} States · ${fmtZ(F.m[2])} 5-Min (${faktor(F)})<br>${I18N.zahl(F.n)} Entitäten · ${fmtP(wert(F) / wert(wurzel))} gesamt</small></h3>`;
     r1.forEach(k => {
       const r = document.createElement("div"); r.className = "dd-row" + (zoombar(k) ? " dd-zoom" : ""); r.dataset.k = k.id;
       if (zoombar(k)) { r.tabIndex = 0; r.setAttribute("role", "button"); r.onclick = () => zoomZu(k); r.onkeydown = e => { if (e.key === "Enter") zoomZu(k); }; }
-      r.innerHTML = `<span class="dd-sw" style="background:${k.farbe}"></span><span class="dd-n" title="${esc(k.detail || k.name)}">${esc(k.name)}</span><span class="dd-v">${fmtW(wert(k), mass)} · ${fmtP(wert(k) / wert(wurzel))} · ${fmtP(wert(k) / wert(F))} der Gruppe · ${k.n.toLocaleString(I18N.loc)} Ent.</span>`;
+      r.innerHTML = `<span class="dd-sw" style="background:${k.farbe}"></span><span class="dd-n" title="${esc(k.detail || k.name)}">${esc(k.name)}</span><span class="dd-v">${fmtW(wert(k), mass)} · ${fmtP(wert(k) / wert(wurzel))} · ${fmtP(wert(k) / wert(F))} der Gruppe · ${I18N.zahl(k.n)} Ent.</span>`;
       r.onmouseenter = () => hover(k); r.onmouseleave = () => hover(null);
       box.appendChild(r);
     });
@@ -6432,7 +6436,7 @@ const Vorh = (() => {
     const F = fokus(), r1 = sichtbar(F, wert(F));
     aktuell = { F, r1 };
     zeichnePfad(); zeichne(r1, F); zeichneLegende(r1, F); passe(); standard();
-    const ob = $("#vhOeffne"); ob.hidden = !F.ids || !F.ids.length; if (!ob.hidden) { ob.textContent = `↗ ${kurz(F.name, 30)} in Entitäten öffnen`; ob.title = `In Entitäten öffnen: zeigt die ${F.ids.length.toLocaleString(I18N.loc)} Entitäten von „${F.name}“ im Tab Entitäten`; }
+    const ob = $("#vhOeffne"); ob.hidden = !F.ids || !F.ids.length; if (!ob.hidden) { ob.textContent = `↗ ${kurz(F.name, 30)} in Entitäten öffnen`; ob.title = `In Entitäten öffnen: zeigt die ${I18N.zahl(F.ids.length)} Entitäten von „${F.name}“ im Tab Entitäten`; }
     svg.setAttribute("aria-label", `Donut: ${MASS[mass][0]}, ${F.name}`);
   }
   function schalter(ziel, werte, get, set, schl) {
@@ -6500,10 +6504,10 @@ const Donut = (() => {
   let D = null, wurzel = null, fokusKette = [], aktuell = null, geladenFuer = null;
 
   // ---- Formate ----
-  const fmtZ = n => n >= 1e6 ? (n / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: 2 }) + " Mio" : Math.round(n).toLocaleString(I18N.loc);
-  const fmtB = b => b >= 1e9 ? (b / 1e9).toLocaleString(I18N.loc, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB"
-    : (b / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
-  const fmtP = p => (p * 100).toLocaleString(I18N.loc, { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
+  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
+  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB"
+    : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
+  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
   const einheit = () => sicht === "z" ? "Zeilen/Tag" : "Zeilen";
   const platz = k => fmtB(sicht === "z" ? k.zb : k.bb) + (sicht === "z" ? "/Tag" : "");
   const wertTxt = k => fmtZ(k.wert) + " " + einheit();
@@ -6689,7 +6693,7 @@ const Donut = (() => {
   }
   function standard() {
     const F = fokus();
-    zeigeMitte(kurz(F.name, 28), fmtZ(F.wert), einheit() + " · " + SICHTEN[sicht], platz(F) + " · " + F.n.toLocaleString(I18N.loc) + (F.n === 1 ? " Entität" : " Entitäten"),
+    zeigeMitte(kurz(F.name, 28), fmtZ(F.wert), einheit() + " · " + SICHTEN[sicht], platz(F) + " · " + I18N.zahl(F.n) + (F.n === 1 ? " Entität" : " Entitäten"),
       pfad.length ? "↑ Klick: eine Ebene zurück" : "Segment anklicken zum Hineinzoomen");
   }
 
@@ -6720,13 +6724,13 @@ const Donut = (() => {
     };
     if (!neu.hatAussen) {   // Blattebene: eine Liste
       const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", F.farbe);
-      box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${wertTxt(F)} · ${fmtP(F.wert / wurzel.wert)}<br>${platz(F)} · ${F.n.toLocaleString(I18N.loc)} Entitäten</small></h3>`;
+      box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${wertTxt(F)} · ${fmtP(F.wert / wurzel.wert)}<br>${platz(F)} · ${I18N.zahl(F.n)} Entitäten</small></h3>`;
       neu.r1.forEach(k => box.appendChild(zeile(k, F)));
       L.appendChild(box);
     } else neu.r1.forEach((c, i) => {
       const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", c.farbe);
       const h = document.createElement("h3"); h.dataset.k = c.id; if (zoombar(c)) h.className = "dd-zoom";
-      h.innerHTML = `<span>${esc(c.name)}</span><small>${wertTxt(c)} · ${fmtP(c.wert / wurzel.wert)}<br>${platz(c)} · ${c.n.toLocaleString(I18N.loc)} Entitäten</small>`;
+      h.innerHTML = `<span>${esc(c.name)}</span><small>${wertTxt(c)} · ${fmtP(c.wert / wurzel.wert)}<br>${platz(c)} · ${I18N.zahl(c.n)} Entitäten</small>`;
       if (zoombar(c)) h.onclick = () => zoomZu(c);
       h.onmouseenter = () => hover(c, neu.z.find(x => x.id === c.id)); h.onmouseleave = () => hover(null);
       box.appendChild(h);
@@ -6799,10 +6803,10 @@ const Zeit = (() => {
   let sicht = "zuwachs";   // Punkt 334: dieselbe Ansicht zeigt den Zuwachs (Summe je Zeitraum) oder den Bestand (Stand am Ende des Zeitraums)
   const bestandSicht = () => sicht === "bestand";
 
-  const fmtZ = n => n >= 1e6 ? (n / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: 2 }) + " Mio" : Math.round(n).toLocaleString(I18N.loc);
-  const fmtB = b => b >= 1e9 ? (b / 1e9).toLocaleString(I18N.loc, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : (b / 1e6).toLocaleString(I18N.loc, { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
+  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
+  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
   const fmtW = v => mass === "platz" ? fmtB(v) : fmtZ(v);
-  const fmtP = p => p.toLocaleString(I18N.loc, { maximumFractionDigits: 1 }) + " %";
+  const fmtP = p => I18N.zahl(p, { maximumFractionDigits: 1 }) + " %";
   const dt = iso => new Date(iso + "T12:00:00");
   const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
   const TON = [0, -26, 24, -12, 38, -38, 12];
@@ -6829,10 +6833,10 @@ const Zeit = (() => {
   const sichtbar = () => D.serien.filter(s => !aus.has(s.key));
   const sichtSumme = b => aus.size ? sichtbar().reduce((n, s) => n + (b.werte[s.key] || 0), 0) : b.summe;
   // Punkt 373: Text zum Warnsymbol eines Eintrags (a = {median, faktor, wert, anzahl?, tage?} aus verlauf.py)
-  const fach = f => f.toLocaleString(I18N.loc, { maximumFractionDigits: 1 });
+  const fach = f => I18N.zahl(f, { maximumFractionDigits: 1 });
   const auffMass = a => a.faktor != null ? `das ${fach(a.faktor)}-Fache des eigenen Tagesmedians (${fmtW(a.median)})` : "an den übrigen Tagen kein Zuwachs";
   const auffText = a => a.tage
-    ? `▲ auffällig an ${a.anzahl === 1 ? "einem Tag" : zahl(a.anzahl) + " Tagen"}: ${a.tage.map(t => dt(t).toLocaleDateString(I18N.loc, { day: "2-digit", month: "2-digit" })).join(", ")}${a.anzahl > a.tage.length ? " …" : ""} – größter Wert ${fmtW(a.wert)}, ${auffMass(a)}`
+    ? `▲ auffällig an ${a.anzahl === 1 ? "einem Tag" : zahl(a.anzahl) + " Tagen"}: ${a.tage.map(t => I18N.datum(dt(t), { day: "2-digit", month: "2-digit" })).join(", ")}${a.anzahl > a.tage.length ? " …" : ""} – größter Wert ${fmtW(a.wert)}, ${auffMass(a)}`
     : `▲ auffällig: ${a.wert != null ? fmtW(a.wert) + " an diesem Tag – " : ""}${auffMass(a)}`;
   const schalte = key => { if (aus.has(key)) aus.delete(key); else aus.add(key); zeichne(); zeichneListe(); };
   // Punkt 375: nur diese Serie zeigen; steht sie schon allein, wieder alle einblenden
@@ -6861,11 +6865,11 @@ const Zeit = (() => {
   const montag = iso => addTage(iso, -((dt(iso).getDay() + 6) % 7));
   const kw = iso => { const d = dt(iso); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const j = d.getFullYear(), e = new Date(j, 0, 4);   // Donnerstag der Woche bestimmt Jahr und Nummer
     return { kw: 1 + Math.round(((d - e) / 864e5 - 3 + ((e.getDay() + 6) % 7)) / 7), jahr: j }; };
-  const kurzDat = iso => dt(iso).toLocaleDateString(I18N.loc, { day: "2-digit", month: "2-digit" });
+  const kurzDat = iso => I18N.datum(dt(iso), { day: "2-digit", month: "2-digit" });
   const zeitLabel = (b, aufl, lang) => aufl === "jahr" ? b.key
-    : aufl === "woche" ? (lang ? `KW ${kw(b.von).kw}/${kw(b.von).jahr} (${kurzDat(b.von)}–${dt(b.bis).toLocaleDateString(I18N.loc)})` : "KW" + kw(b.von).kw)
-    : aufl === "monat" ? dt(b.von).toLocaleDateString(I18N.loc, lang ? { month: "long", year: "numeric" } : { month: "short", year: "2-digit" })
-    : lang ? dt(b.von).toLocaleDateString(I18N.loc, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) + ` · KW ${kw(b.von).kw}` : String(dt(b.von).getDate());
+    : aufl === "woche" ? (lang ? `KW ${kw(b.von).kw}/${kw(b.von).jahr} (${kurzDat(b.von)}–${I18N.datum(dt(b.bis))})` : "KW" + kw(b.von).kw)
+    : aufl === "monat" ? I18N.datum(dt(b.von), lang ? { month: "long", year: "numeric" } : { month: "short", year: "2-digit" })
+    : lang ? I18N.datum(dt(b.von), { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) + ` · KW ${kw(b.von).kw}` : String(dt(b.von).getDate());
   const nice = m => { const e = Math.pow(10, Math.floor(Math.log10(m))), f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
 
   // ---- Diagramm ----
@@ -6894,7 +6898,7 @@ const Zeit = (() => {
         const h = ph * v / top; unten -= h;
         g.append(el("rect", { class: "dz-b" + (b.voll ? "" : " dz-teil"), x, y: unten, width: w, height: h, fill: serienFarbe(s) }));
       });
-      const zusatz = bestandSicht() ? (b.stand ? ` · Stand ${dt(b.stand).toLocaleDateString(I18N.loc)}${b.geschaetzt ? ", zurückgerechnet (geschätzt)" : ", gemessen"}` : " · keine Messung") : (b.voll ? "" : " · nicht vollständig erfasst");
+      const zusatz = bestandSicht() ? (b.stand ? ` · Stand ${I18N.datum(dt(b.stand))}${b.geschaetzt ? ", zurückgerechnet (geschätzt)" : ", gemessen"}` : " · keine Messung") : (b.voll ? "" : " · nicht vollständig erfasst");
       const zeilen = [`# ${zeitLabel(b, D.aufl, true)}: ${fmtW(b.summe)}${zusatz}`]
         .concat(zeig.filter(s => b.werte[s.key]).reverse().map(s => {   // oberstes Segment zuerst, wie der Balkenstapel von oben gelesen
           const a = b.auff && b.auff[s.key];   // Punkt 373: ▲ vor der Serie, die an diesem Tag über ihrem eigenen Median liegt
@@ -6968,14 +6972,14 @@ const Zeit = (() => {
       bis = monatsEnde(e.getFullYear(), e.getMonth() + r * n);
       const b2 = dt(von), e2 = dt(bis);
       label = n === 12 && b2.getMonth() === 0 ? String(b2.getFullYear())
-        : `${b2.toLocaleDateString(I18N.loc, { month: "short", year: "2-digit" })} – ${e2.toLocaleDateString(I18N.loc, { month: "short", year: "2-digit" })}`;
+        : `${I18N.datum(b2, { month: "short", year: "2-digit" })} – ${I18N.datum(e2, { month: "short", year: "2-digit" })}`;
     } else {
       const n = Math.round((dt(v.bis) - dt(v.von)) / 864e5) + 1, lo = randWoche({ aufl: v.aufl }, -1), hi = randWoche({ aufl: v.aufl }, 1);
       von = addTage(v.von, r * n); bis = addTage(v.bis, r * n);
       if (von < lo) { bis = addTage(bis, (dt(lo) - dt(von)) / 864e5); von = lo; }
       if (bis > hi) { von = addTage(von, -(dt(bis) - dt(hi)) / 864e5); bis = hi; }
       label = v.aufl === "woche" ? `${Math.round(((dt(bis) - dt(von)) / 864e5 + 1) / 7)} Wochen ab KW ${kw(von).kw}/${kw(von).jahr}`
-        : `${kurzDat(von)}–${dt(bis).toLocaleDateString(I18N.loc)}`;
+        : `${kurzDat(von)}–${I18N.datum(dt(bis))}`;
     }
     return { aufl: v.aufl, von, bis, label, fokus: v.fokus };
   }
@@ -7014,7 +7018,7 @@ const Zeit = (() => {
     const kopf = document.createElement("div"); kopf.className = "dz-kopfz";
     const ebeneName = { plattform: "Integrationen", geraet: "Geräte", entitaet: "Entitäten" }[D.ebene];
     const stB = bestandSicht() && (D.buckets.find(b => b.key === sel) || [...D.buckets].reverse().find(b => b.stand));   // Bestand: Stand des gewählten bzw. letzten Zeitraums
-    kopf.textContent = `${ebeneName} ${stB ? `– Stand ${dt(stB.stand).toLocaleDateString(I18N.loc)}${stB.geschaetzt ? " (geschätzt)" : ""}` : `in „${wo}“`}: ${fmtW(a.summe)}${a.knoten_gesamt > a.knoten.length ? ` · die größten ${a.knoten.length} von ${zahl(a.knoten_gesamt)}` : ""}${D.ebene !== "entitaet" ? " · Klick auf einen Eintrag filtert die Balken" : ""}`;
+    kopf.textContent = `${ebeneName} ${stB ? `– Stand ${I18N.datum(dt(stB.stand))}${stB.geschaetzt ? " (geschätzt)" : ""}` : `in „${wo}“`}: ${fmtW(a.summe)}${a.knoten_gesamt > a.knoten.length ? ` · die größten ${a.knoten.length} von ${zahl(a.knoten_gesamt)}` : ""}${D.ebene !== "entitaet" ? " · Klick auf einen Eintrag filtert die Balken" : ""}`;
     if (aus.size) {   // Punkte 374/375: ausgeblendete Serien mit einem Klick zurückholen
       const alle = document.createElement("button"); alle.type = "button"; alle.className = "dd-sg"; alle.style.marginLeft = "10px";
       alle.textContent = `alle einblenden (${aus.size} ausgeblendet)`; alle.onclick = () => { aus = new Set(); zeichne(); zeichneListe(); };
@@ -7087,7 +7091,7 @@ const Zeit = (() => {
     const g1 = $("#dzGrp button"); if (g1) g1.textContent = { plattform: "nach Integration", geraet: "nach Gerät", entitaet: "nach Entität" }[D.ebene];   // folgt der Auswahl
     aus = new Set([...aus].filter(k => D.serien.some(s => s.key === k)));   // Punkt 374
     baueFarben(); zeichnePfade(); zeichne(); zeichneListe();
-    const attr = D.abdeckung.attr, tag = iso => dt(iso).toLocaleDateString(I18N.loc);
+    const attr = D.abdeckung.attr, tag = iso => I18N.datum(dt(iso));
     const deckung = [];
     if (D.fruehester < D.erster) deckung.push(`Die Stundenstatistik reicht bis ${tag(D.fruehester)} zurück (unter „Vorhaltezeit: Langzeit“)`);
     if (attr && vz !== "lang") deckung.push(`Attribute erst ab ${tag(attr.von)}`);
@@ -7141,8 +7145,8 @@ const A = { vz: ["alle", "kurz", "lang"].includes(speicher.lies("dbh_ana_daten",
              sort: ladeSort("dbh_sort_ana", [{ k: "anteil", desc: true }]) };
 const OHNE_SCHL = "-";
 const anaB = b => b == null ? "–" : gbmb(b);
-const anaDat = iso => iso ? new Date(iso + "T00:00:00").toLocaleDateString(I18N.loc) : "";
-const anaTs = ts => ts ? new Date(ts * 1000).toLocaleDateString(I18N.loc) : "–";
+const anaDat = iso => iso ? I18N.datum(new Date(iso + "T00:00:00")) : "";
+const anaTs = ts => ts ? I18N.datum(new Date(ts * 1000)) : "–";
 const anaTag = d => { const x = new Date(); x.setDate(x.getDate() - d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 function anaParam() {
   const p = par();
@@ -7178,9 +7182,9 @@ function anaPareto(p) {
 function anaKLabel(k) {
   if (k.art === "unbekannt") return "ohne Statistik (unbekannt)";
   const v = new Date(k.von + "T12:00:00"), b = new Date(k.bis_inkl + "T12:00:00");
-  const kurz = x => x.toLocaleDateString(I18N.loc, { day: "2-digit", month: "2-digit", year: "2-digit" });
+  const kurz = x => I18N.datum(x, { day: "2-digit", month: "2-digit", year: "2-digit" });
   if (k.art === "tag") return kurz(v);
-  if (k.art === "monat" && v.getDate() === 1 && new Date(b.getTime() + 864e5).getDate() === 1) return v.toLocaleDateString(I18N.loc, { month: "short", year: "numeric" });
+  if (k.art === "monat" && v.getDate() === 1 && new Date(b.getTime() + 864e5).getDate() === 1) return I18N.datum(v, { month: "short", year: "numeric" });
   if (k.art === "jahr" && v.getMonth() === 0 && v.getDate() === 1 && b.getMonth() === 11 && b.getDate() === 31) return String(v.getFullYear());
   return `${kurz(v)} – ${kurz(b)}`;
 }
@@ -7191,13 +7195,14 @@ function anaKohorten(liste) {
     : `Erstauftreten: erste Langzeitstatistik ${k.art === "tag" ? "am" : "im Zeitraum"} ${anaKLabel(k)}. Klick: nur diese anzeigen`;
   return `<div class="ana-koh">${liste.map(k => `<div class="zeile${wahl(k) ? " an" : ""}" data-koh="${esc(k.schluessel)}" data-von="${esc(k.von || "")}" data-bis="${esc(k.bis || "")}" title="${esc(tip(k))}">
       <span>${esc(anaKLabel(k))}</span><span class="ana-bar"><i class="${k.schluessel === "unbekannt" ? "unb" : ""}" style="width:${Math.max(k.anteil, 0.5)}%"></i></span>
-      <span>${zahl(k.entitaeten)} · ${k.anteil.toLocaleString(I18N.loc, { maximumFractionDigits: 1 })} %</span></div>`).join("")}</div>`;
+      <span>${zahl(k.entitaeten)} · ${I18N.zahl(k.anteil, { maximumFractionDigits: 1 })} %</span></div>`).join("")}</div>`;
 }
 // Auswahl im Dropdown „Erstauftreten“: leer = alle, Zahl = seit n Tagen, datum = Kalender (Bereich oder Balken), unbekannt
 const anaErstWert = () => A.unbekannt ? "unbekannt" : !(A.von || A.bis) ? "" : A.preset ? String(A.preset) : "datum";
 function anaPlusTag(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 // Ausdruck des Kalenders (z. B. „>=1.10.2026“, „1.10.2026-15.10.2026“) → { von inklusive, bis exklusive } als ISO-Datum
 function anaDatumBereich(a) {
+  a = I18N.filter("datum", a || "");
   const iso = s => isoAus(DATUM_RE.exec(s));
   let m = /^\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\s*-\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\s*$/.exec(a);
   if (m) return { von: iso(m[1]), bis: anaPlusTag(iso(m[2]), 1) };
@@ -7253,7 +7258,7 @@ function anaTabelle(d) {
     best: bT,
     erst: kk ? "Erste noch vorhandene Zeile in States oder 5-Min-Statistik (das frühere von beiden) – durch die Vorhaltezeit begrenzt, sagt wenig über das Alter" : "Erste Langzeitstatistik (Stundenstatistik) der Entität; ohne Langzeitstatistik unbekannt – dieser Wert ist auch der Filter „Erstauftreten“", attr: "Wirksame Vorhaltezeit der Attribute und ihre Regel (nach dieser Frist werden die Attribute von den States getrennt)", lang: "Wirksame Vorhaltezeit der Langzeit (Stundenstatistik) und ihre Regel",
     last: zk ? "Wirksame Vorhaltezeit der Kurzzeit (States, 5-Min) und ihre Regel" : "Anzahl geschützter Entitäten (Schutz vor dem Löschen)" };
-    const zelleAnteil = a => `<td class="anteil"><div class="ana-anteil"><span class="ana-bar"><i style="width:${Math.min(100, Math.max(a, 0.3))}%"></i></span><b>${a.toLocaleString(I18N.loc, { maximumFractionDigits: 1 })} %</b></div></td>`;
+    const zelleAnteil = a => `<td class="anteil"><div class="ana-anteil"><span class="ana-bar"><i style="width:${Math.min(100, Math.max(a, 0.3))}%"></i></span><b>${I18N.zahl(a, { maximumFractionDigits: 1 })} %</b></div></td>`;
   const erstTxt = (k, a = "erst", b = "juengst", u = "unbekannt") => k[a] ? (anaTs(k[a]) + (k[b] && anaTs(k[b]) !== anaTs(k[a]) ? ` – ${anaTs(k[b])}` : "")) + (k[u] ? ` <span class="fein">+ ${zahl(k[u])} unbekannt</span>` : "") : `<span class="fein">unbekannt</span>`;
   const zeilen = anaSortiert(d).map(k => zk
     ? `<tr data-e="${esc(k.entity_id)}" title="Klick: diese Entität im Tab Entitäten öffnen"><td><code>${esc(k.entity_id)}</code>${k.geschuetzt ? " 🔒" : ""} <span class="ana-oeffne" aria-hidden="true">↗</span></td><td>${esc(STATUS_TEXT[k.status] || k.status)}</td><td>${zahl(k.zuwachs)}</td><td>${zahl(k.bestand)}</td>${zelleAnteil(k.anteil)}<td>${anaB(k.zuwachs_bytes)}</td><td>${anaB(k.bestand_bytes)}</td><td>${(kk ? k.kurz_first_ts : k.lts_first_ts) ? anaTs(kk ? k.kurz_first_ts : k.lts_first_ts) : `<span class="fein">unbekannt</span>`}</td><td>${esc(k.kurzzeit)}${k.regel ? ` <span class="fein">${esc(k.regel)}</span>` : ""}</td><td>${esc(k.attribute)}${k.regel_a ? ` <span class="fein">${esc(k.regel_a)}</span>` : ""}</td><td>${esc(k.langzeit)}${k.regel_l ? ` <span class="fein">${esc(k.regel_l)}</span>` : ""}</td></tr>`
@@ -7264,7 +7269,7 @@ function anaTabelle(d) {
   // Summenzeile unter den Titeln (wie in den anderen Tabellen): Summe über die gezeigten Zeilen; bei gekürzter Entitätenliste nur über die gezeigten
   const kn = d.knoten, sum = f => kn.reduce((x, k) => x + (+f(k) || 0), 0), gekuerzt = d.knoten_gesamt > kn.length;
   const summen = { name: `<b>Summe</b>`, zuw: zahl(sum(k => k.zuwachs)), best: zahl(sum(k => k.bestand)),
-    anteil: sum(k => k.anteil).toLocaleString(I18N.loc, { maximumFractionDigits: 1 }) + " %", plz: anaB(sum(k => k.zuwachs_bytes)), plb: anaB(sum(k => k.bestand_bytes)) };
+    anteil: I18N.zahl(sum(k => k.anteil), { maximumFractionDigits: 1 }) + " %", plz: anaB(sum(k => k.zuwachs_bytes)), plb: anaB(sum(k => k.bestand_bytes)) };
   if (!zk) { summen.n2 = zahl(sum(k => k.entitaeten)); summen.last = zahl(sum(k => k.geschuetzt)); }
   for (const k of ["zuw", "best", "plz", "plb", "n2", "last"]) if (summen[k] !== undefined && k !== "name") summen[k] = `<b>${summen[k]}</b>`;
   summen.anteil = `<b>${summen.anteil}</b>`;
