@@ -1,7 +1,7 @@
 /* Punkt 390 (0.7.1b2): Sprache der Oberfläche (Deutsch/Englisch).
  *
  * Die Seite bleibt deutsch geschrieben. Bei Englisch übersetzt dieses Skript die sichtbaren Texte nachträglich im Browser
- * (Textknoten sowie title, aria-label, placeholder) über das Wörterbuch i18n/en.json: Schlüssel = deutscher Originaltext.
+ * (Textknoten sowie title, aria-label, placeholder, label) über das Wörterbuch i18n/en.json: Schlüssel = deutscher Originaltext.
  * Bei Deutsch tut es nichts (kein Wörterbuch, kein Beobachter).
  *
  * Ansatz nach ugso.js aus „UGSo MariaDB Hygiene Manager“ (Fork dieser App), MIT-Lizenz,
@@ -205,7 +205,7 @@
   // Punkt 390 (Vorgabe Andreas 01.12.): Inhalte der Löschprotokolle bleiben vorerst deutsch, nur Köpfe und Bedienung werden übersetzt
   const AUSNAHME = "script,style,code,pre,textarea,.mono,[data-no-i18n],#tLaeufe tbody,#tSumme tbody";
   const ausnehmen = el => !el || !!el.closest(AUSNAHME);
-  const ATTRIBUTE = ["title", "aria-label", "placeholder"];
+  const ATTRIBUTE = ["title", "aria-label", "placeholder", "label"];   // label: Überschriften von <optgroup>
 
   function textKnoten(n) {
     if (ausnehmen(n.parentElement)) return;

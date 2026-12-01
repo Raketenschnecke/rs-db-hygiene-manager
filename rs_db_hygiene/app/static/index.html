@@ -5471,7 +5471,7 @@ function planZeilen(p) {
     // Punkt 230: 5M hat dasselbe keep_days wie die States (gekoppelt) – in der Zelle nur K (ohne States-Teil: K aus dem 5-Min-Teil)
     // Punkt 299 (0.5.6b30): Tage wie sonst in der App ohne Leerzeichen und deutsch („K 7T“ statt „K 7 d“)
     return { ...z, regel: [...z.regeln].join(", "), lauf, summe, ueberhang: Math.max(0, z.faellig - basis), hinweis: [...new Set(z.hinweise)].join(" · "),
-      vorhaltung: teileAnzeige(z.teile).map(t => `${KURZ[t.art]} ${t.alle ? "alle" : t.keep_days != null ? t.keep_days + "T" : "–"}${t.art === "states" && t.keep_days != null && t.kurzzeit != null && t.keep_days !== t.kurzzeit ? ` (Ziel ${t.kurzzeit}T)` : ""}`).join(" · ") };
+      vorhaltung: teileAnzeige(z.teile).map(t => `${KURZ[t.art]} ${t.alle ? I18N.t("alle") : t.keep_days != null ? t.keep_days + "T" : "–"}${t.art === "states" && t.keep_days != null && t.kurzzeit != null && t.keep_days !== t.kurzzeit ? ` (Ziel ${t.kurzzeit}T)` : ""}`).join(" · ") };
   });
 }
 // Punkt 230: States und 5-Min-Statistik als ein Teil „Kurzzeit“ – eigene 5-Min-Zeile nur bei abweichendem Status (z. B. übersprungen)
@@ -5605,11 +5605,11 @@ T.laeufe = new LokaleTabelle({
       zelle: r => !r.ende ? "–" : r.backup_warte_s ? `<span class="chip warn" style="margin:0" title="${esc(dauerTip(r))}">${esc(dauerText(r.ende - r.start))}</span>` : dauerText(r.ende - r.start),
       csvTeile: [["Dauer (s)", r => r.ende ? Math.round(r.ende - r.start) : ""], ["davon Backup-Pause (s)", r => r.backup_warte_s == null ? "" : Math.round(r.backup_warte_s)]],
       tip: r => r.ende ? dauerTip(r) : "" },
-    { k: "umfang", titel: "Umfang", typ: "text", breite: 120, wert: r => r.nur_regel || "alle aktiven Regeln", zelle: r => esc(r.nur_regel || "alle aktiven Regeln"), csv: r => r.nur_regel || "alle" },
-    { k: "ausgeloest", titel: "Auslöser", typ: "auswahl", breite: 100, wert: r => r.ausgeloest || "manuell", zelle: r => esc(r.ausgeloest || "manuell"), csv: r => r.ausgeloest || "manuell",
+    { k: "umfang", titel: "Umfang", typ: "text", breite: 120, wert: r => r.nur_regel || I18N.t("alle aktiven Regeln"), zelle: r => esc(r.nur_regel || I18N.t("alle aktiven Regeln")), csv: r => r.nur_regel || "alle" },
+    { k: "ausgeloest", titel: "Auslöser", typ: "auswahl", breite: 100, wert: r => r.ausgeloest || "manuell", zelle: r => esc(I18N.t(r.ausgeloest || "manuell")), csv: r => r.ausgeloest || "manuell",
       hilfe: "manuell = Tab „Löschen“; automatik = aus HA (Knopf, Dienst oder Automation über die Integration RS DB Hygiene)", optionen: () => [["manuell", "manuell"], ["automatik", "automatik"]] },
     { k: "status", titel: "Ergebnis", typ: "auswahl", breite: 110, wert: r => r.status, csv: r => r.status, optionen: () => Object.keys(LSTATUS).map(x => [x, x]),
-      zelle: r => r.status === "fertig" ? "fertig" : `<span class="${r.status === "läuft" ? "" : "fehler"}">${esc(r.status)}</span>` },
+      zelle: r => r.status === "fertig" ? I18N.t("fertig") : `<span class="${r.status === "läuft" ? "" : "fehler"}">${esc(I18N.t(r.status))}</span>` },
     { k: "geplant_zeilen", titel: "geplant (Schätzung)", typ: "zahl", n: 1, breite: 140, wert: r => geplantLauf(r), zelle: r => zahl(geplantLauf(r)), csv: r => geplantLauf(r), summe: anzahlSumme(r => geplantLauf(r)),
       hilfe: "Schätzung aus der Analyse auf Tagesbasis zum Zeitpunkt des Plans (ab Punkt 243 inkl. Attribute) – gelöscht wird nach genauer Zählung, dazu kommen seit der Analyse gealterte Zeilen" },
     // Punkt 59: genau gezählt vor jedem Paket bzw. Auftrag = eigentlicher Vergleichswert zu „gelöscht“
@@ -5639,7 +5639,7 @@ T.laeufe = new LokaleTabelle({
 const EINHEIT_TAGE = { d: 1, w: 7, m: 30, j: 365 };
 const wertTage = w => { const m = /^(\d+)([dwmj])$/.exec(w || ""); return m ? +m[1] * EINHEIT_TAGE[m[2]] : null; };
 function vorhaltedauer(teile) {
-  const einzeln = t => t.alle ? "alle" : t.tage == null ? "–" : t.wert && wertTage(t.wert) === t.tage ? wertKurz(t.wert) : t.tage + "T";
+  const einzeln = t => t.alle ? I18N.t("alle") : t.tage == null ? "–" : t.wert && wertTage(t.wert) === t.tage ? wertKurz(t.wert) : t.tage + "T";
   const k = teile.states || teile.kurz || teile.events, l = teile.lts;
   return [k && "K " + einzeln(k), l && "L " + einzeln(l)].filter(Boolean).join("/");
 }
@@ -5741,7 +5741,7 @@ $("#tLaeufe").addEventListener("click", ev => {
     geplant: z.geplant ?? null, ueberhang: z.geplant == null ? null : Math.max(0, z.geplant - z.erledigt) }));
   const uh = ueberhang(r);
   const uhText = uh && uh.summe ? `<div class="sperre" style="margin:6px 0"><b>Überhang ${zahl(uh.summe)}</b> (${zahl(uh.zeilen)} Zeilen, ${zahl(uh.attr)} Attributzeilen) – geplant, aber in diesem Lauf nicht gelöscht:<ul style="margin:4px 0 0 18px;padding:0">${uh.gruende.map(g => `<li>${esc(g.text)}</li>`).join("")}</ul></div>` : "";
-  dialog(`Löschlauf ${zeit(r.start)} – ${r.status}`,
+  dialog(`Löschlauf ${zeit(r.start)} – ${I18N.t(r.status)}`,
     `<p>Umfang: ${esc(r.nur_regel || "alle aktiven Regeln")} · Obergrenze ${obergrenzeText(r)}${r.analyse_zeit ? ` · Analyse ${zeit(r.analyse_zeit)}${r.analyse_vorher ? " (vorher neu gestartet)" : ""}` : ""} · gelöscht ${zahl(laufSumme(r))} von geplant ca. ${zahl(geplantLauf(r))}${r.ende ? ` · Dauer ${dauerText(r.ende - r.start)}` : ""}${r.backup_warte_s ? `, davon <b>${backupText(r)}</b> auf Backup gewartet` : ""}</p>
      ${r.abgetrennt != null ? `<p class="sub">Attribute: ${zahl(r.abgetrennt)} States abgetrennt, ${zahl(r.attr_geloescht || 0)} Attributzeilen entfernt${r.behalten != null ? ` · ${zahl(r.behalten)} alte States behalten ihre Attribute (Attributzeile noch in Gebrauch, Punkt 295)` : ""}</p>` : ""}
      ${uhText}

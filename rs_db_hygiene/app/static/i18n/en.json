@@ -929,7 +929,7 @@
  "Jul": "Jul",
  "Jun": "June",
  "K = Kurzzeit (States und 5-Min-Statistik – gleiches keep_days), A = Attribute (von den States getrennt, die States bleiben), L = Langzeit, EV = Events; 5M nur, wenn die 5-Min-Statistik einen anderen Status hat (z. B. übersprungen). vollständig: alles außerhalb der Vorhaltezeit · teilweise: nur die ältesten Tage bzw. bis zur Obergrenze · nächster Lauf: passt nicht mehr unter die Obergrenze · übersprungen: Integration fehlt. Einzelheiten je Zeile im Tooltip der Zelle.": "K = short-term (states and 5-minute statistics – same keep_days), A = attributes (separated from the states, the states stay), L = long-term, EV = events; 5M only if the 5-minute statistics have a different status (e.g. skipped). complete: everything outside the retention time · partial: only the oldest days or up to the upper limit · next run: no longer fits under the upper limit · skipped: integration missing. Details per row in the tooltip of the cell.",
- "K = Kurzzeit (gilt für States, 5-Min-Statistik und Events), A = Attribute, L = Langzeit; Einheit wie in der Regel gewählt (T Tage, W Wochen, M Monate, J Jahre), „alle“ = alles gelöscht. Läufe aus früheren Versionen zeigen Tage.": "K = short-term (applies to states, 5-minute statistics and events), A = attributes, L = long-term; unit as chosen in the rule (T days, W weeks, M months, J years), “alle” = everything deleted. Runs from earlier versions show days.",
+ "K = Kurzzeit (gilt für States, 5-Min-Statistik und Events), A = Attribute, L = Langzeit; Einheit wie in der Regel gewählt (T Tage, W Wochen, M Monate, J Jahre), „alle“ = alles gelöscht. Läufe aus früheren Versionen zeigen Tage.": "K = short-term (applies to states, 5-minute statistics and events), A = attributes, L = long-term; unit as chosen in the rule (T days, W weeks, M months, J years), “all” = everything deleted. Runs from earlier versions show days.",
  "KB": "KB",
  "KW": "KW",
  "Kachelraster ansehen:": "View tile grid:",
@@ -2108,7 +2108,7 @@
  "läuft": "running",
  "löschen (": "delete (",
  "löscht.": "deletes.",
- "manuell = Tab „Löschen“; automatik = aus HA (Knopf, Dienst oder Automation über die Integration RS DB Hygiene)": "manuell = “Delete” tab; automatik = from HA (button, action or automation via the integration RS DB Hygiene)",
+ "manuell = Tab „Löschen“; automatik = aus HA (Knopf, Dienst oder Automation über die Integration RS DB Hygiene)": "manual = “Delete” tab; automatic = from HA (button, action or automation via the integration RS DB Hygiene)",
  "mean / min / max": "mean / min / max",
  "mehr Zeilen geplant als gelöscht (Schätzung auf Tagesbasis; seit der Analyse bereits gelöscht oder keine Zeilen vorhanden)": "more rows planned than deleted (estimate on a daily basis; already deleted since the analysis or no rows present)",
  "message: >-": "message: >-",
@@ -3649,5 +3649,11 @@
  "Entität {x} auswählen": "Select entity {x}",
  "z. B. <1.9.2026, >=8.10.2026, 8.10.2026, 1.9.2026-30.9.2026 – oder 📅 für den Kalender": "e.g. <1.9.2026, >=8.10.2026, 8.10.2026, 1.9.2026-30.9.2026 – or 📅 for the calendar",
  "mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist.": "values marked “fixed” are the fixed values from 10.10.2026, because the measurement is missing or implausible.",
- "{n} von {n}": "{n} of {n}"
+ "{n} von {n}": "{n} of {n}",
+ "fertig": "finished",
+ "abgebrochen": "cancelled",
+ "unterbrochen": "interrupted",
+ "gesetzt": "set",
+ "manuell": "manual",
+ "automatik": "automatic"
 }

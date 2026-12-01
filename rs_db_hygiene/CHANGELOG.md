@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b9 (Beta)
+- **Beschreibung der App auf Englisch (Punkt 398):** Der Text unter Einstellungen → Apps erscheint jetzt englisch. HA kann diese Beschreibung nicht je Sprache übersetzen (translations/ gilt nur für Optionen und Ports), deshalb steht sie für alle Sprachen auf Englisch.
+- **Englische Ansicht, weitere Befunde (Punkt 394):**
+  - Lauf-Detail: Überschrift zeigt den Status englisch („Deletion run … – finished“), Vorhaltedauer „K all“ statt „K alle“, ebenso die Vorhaltezeit im Reiter Löschen.
+  - Löschprotokoll: Umfang, Auslöser und Ergebnis in Tabelle und Filtern englisch („all active rules“, „manual“/„automatic“, „finished“/„cancelled“/„interrupted“); gespeicherte Werte und Filter bleiben deutsch. Die Spalte Meldung bleibt deutsch (Punkt 393).
+  - Filter Kurzzeit: „gesetzt“ → „set“ (Regeln), Gruppen „aus Regel“/„Wert“ → „from rule“/„Value“ (Entitäten; der Übersetzer liest jetzt auch das Attribut label).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b8 (Beta)
 - **App-Konfiguration auf Englisch (Punkt 392):** Namen und Beschreibungen der Optionen unter Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration erscheinen bei englischem HA-Profil auf Englisch (translations/en.yaml war bisher eine deutsche Kopie). Die englische Oberfläche und die README nennen die Schalter jetzt mit ihren englischen Namen „Deletion enabled“ und „Automation enabled“. Das Prüfskript (Action „Check translations“) prüft zusätzlich, dass jede Option in de.yaml und en.yaml Name und Beschreibung hat und en.yaml nicht deutsch ist.
 - **Englische Ansicht (Punkt 394):** Im Kasten Regelwerk-Check stand „5 Verdichtung“ – die Stufen heißen jetzt „Consolidation“, „Error or conflict“ und „Note“. Dezimalzahlen, die bisher fest mit Komma geschrieben wurden (Rechendauer des Checks, Jahre, „2,5-Fache“), folgen jetzt dem Zahlenformat des Profils.

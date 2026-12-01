@@ -1,10 +1,11 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.1b8"
+version: "0.7.1b9"
 slug: rs_db_hygiene
 stage: experimental
+# Punkt 398: die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
 description: >-
-  BETA-VERSION zum Testen, nicht für den normalen Betrieb. Vorhaltezeiten pro Entität (Kurzzeit samt Attributen, Langzeit) und je Event-Typ für die Recorder-Datenbank.
-  Löschlauf manuell oder aus HA (Automatik), jeweils nur mit Hauptschalter: Kurzzeit-States per recorder.purge_entities, mit der Integration RS DB Hygiene auch 5-Min-Statistik, Langzeit und Events.
+  BETA VERSION for testing, not for regular use. Retention times per entity (short-term including attributes, long-term) and per event type for the recorder database.
+  Deletion runs manually or from HA (automation), each only with the main switch: short-term states via recorder.purge_entities, with the RS DB Hygiene integration also 5-minute statistics, long-term statistics and events.
 url: https://github.com/Raketenschnecke/rs-db-hygiene-manager
 # Punkt 381: 64-Bit-ARM (Raspberry Pi 4/5, Apple Silicon, Green/Yellow) und x86-64; 32 Bit unterstützt HA nicht mehr
 arch:
