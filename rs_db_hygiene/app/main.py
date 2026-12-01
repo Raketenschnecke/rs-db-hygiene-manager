@@ -21,6 +21,7 @@ import automatik
 import bericht
 import bericht_mail
 import bestand
+import bytewerte
 import eventsplit
 import herkunft
 import kompatibilitaet as kompat
@@ -102,7 +103,7 @@ class Zustand:
     def probelauf(self, ziel, vorgemerkt):
         if not os.path.exists(CACHE):
             return None
-        probelauf.messwerte_setzen(STRUKTUR)        # Punkt 293: gemessene Zeilengrößen (Datei-Zeit steckt im Schlüssel)
+        bytewerte.messwerte_setzen(STRUKTUR)        # Punkt 293: gemessene Zeilengrößen (Datei-Zeit steckt im Schlüssel)
         verwendet, verwendet_info, stempel = self.verwendung_stempel()      # Punkt 372
         schluessel = (ziel, vorgemerkt, self.mtime(CACHE), self.mtime(ATTR), self.mtime(REGELN), self.mtime(STRUKTUR), stempel)
         if schluessel in self._pl_cache:           # Treffer ohne Warten, auch während eine andere Rechnung läuft
@@ -124,7 +125,7 @@ class Zustand:
     def verlauf(self, ziel, passiv):
         if not os.path.exists(CACHE):
             return None
-        probelauf.messwerte_setzen(STRUKTUR)        # Punkt 293
+        bytewerte.messwerte_setzen(STRUKTUR)        # Punkt 293
         # Punkt 372: der Verlauf ruft halte_unbenutzt nicht auf; ein Probelauf setzt vorher den Modulzustand (Regeltyp unbenutzt).
         # Außerhalb von _rechnen aufgerufen (nicht wiederbetretbar) – probelauf() nimmt die Sperre selbst und gibt sie wieder frei.
         try:
@@ -244,12 +245,12 @@ async def _herzschlag(art):
             teil = " – Schritt 2/2 Attribut-Analyse" if (Z.job or {}).get("schritt") == "attribute" else " – Schritt 1/2 Analyse"
         if f.get("art") == "attribute":
             n, erw = f.get("zeilen") or 0, f.get("erwartet")
-            mehr = f"{f.get('schritt', '')}: {loeschen._z(n)} Zuordnungen" + (f" von ca. {loeschen._z(erw)} ({min(99, 100 * n // erw)} %)" if erw else "")
+            mehr = f"{f.get('schritt', '')}: {loeschen.zahl_text(n)} Zuordnungen" + (f" von ca. {loeschen.zahl_text(erw)} ({min(99, 100 * n // erw)} %)" if erw else "")
         elif f.get("schritt"):
             mehr = f"Schritt {f.get('nr')}/{f.get('von')} {f.get('schritt')}"
         else:
             mehr = ""
-        _LOG.info("%s läuft seit %s%s%s", JOBNAMEN.get(art, art), loeschen._dauer(time.time() - start), teil, f" · {mehr}" if mehr else "")
+        _LOG.info("%s läuft seit %s%s%s", JOBNAMEN.get(art, art), loeschen.dauer_text(time.time() - start), teil, f" · {mehr}" if mehr else "")
 
 
 async def starte_job(art, fn=None, zusatz=None, danach=None):
@@ -448,8 +449,8 @@ async def zuwachs_events(request):
 async def struktur_lesen(_request):
     """Punkt 288: letzter Tagesstand der Datenbank-Struktur (Reiter Dashboard) und der Stand davor; stand null ohne Erfassung."""
     erg = await asyncio.to_thread(struktur.lies, STRUKTUR)
-    await asyncio.to_thread(probelauf.messwerte_setzen, STRUKTUR)
-    erg["zeilengroessen"] = probelauf.MESSUNG          # Punkt 293: womit die Prognose rechnet
+    await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)
+    erg["zeilengroessen"] = bytewerte.MESSUNG          # Punkt 293: womit die Prognose rechnet
     return web.json_response(erg)
 
 
@@ -623,7 +624,7 @@ def summen(liste):
                 s[k] = (s[k] or 0) + e[k]
         if e.get("attr_zeilen") is not None:
             s["attr_zeilen"] = (s["attr_zeilen"] or 0) + e["attr_zeilen"]
-            gewicht += (e["rows"] or 0) * probelauf.B_STATE
+            gewicht += (e["rows"] or 0) * bytewerte.B_STATE
         s["aktiv" if e["status"] == "aktiv" else "deaktiviert" if e["status"] == "deaktiviert" else "verwaist"] += 1
         for k in ("rows", "rows_24h", "lts_rows", "kurz_rows"):   # kurz_rows: Punkt 135 (0.5.3)
             s[k] += e[k] or 0
@@ -644,7 +645,7 @@ def summen(liste):
             if w:
                 s[art]["regel" if w["regel"] else "std"] += 1
     # Ø Attributgröße und Anteil über die Auswahl (gewichtet, nicht Mittel der Prozente)
-    nutz = (s["attr_bytes"] or 0) / probelauf.B_ATTR_FAKTOR
+    nutz = (s["attr_bytes"] or 0) / bytewerte.B_ATTR_FAKTOR
     s["attr_avg"] = round(nutz / s["attr_zeilen"]) if s["attr_zeilen"] else None
     s["attr_anteil"] = round(100 * s["attr_bytes"] / (s["attr_bytes"] + gewicht), 1) if s["attr_bytes"] else None
     return s
@@ -1779,7 +1780,7 @@ def _ha_version():
     """HA-Version vom Supervisor (für die Meldungen von Punkt 302), 10 Minuten zwischengespeichert; ohne Supervisor None."""
     if time.time() - _HA_VERSION["zeit"] > 600:
         try:
-            wert = automatik._supervisor("/core/info")["data"]["version"]
+            wert = automatik.supervisor_api("/core/info")["data"]["version"]
         except Exception:  # noqa: BLE001 – Testcontainer ohne Supervisor, HA nicht erreichbar
             wert = None
         _HA_VERSION.update(zeit=time.time(), wert=wert)
@@ -1835,7 +1836,7 @@ def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
 
 def _app_info():
     try:
-        d = automatik._supervisor("/addons/self/info")["data"]
+        d = automatik.supervisor_api("/addons/self/info")["data"]
         APP.update(name=d.get("name"), version=d.get("version"))
     except Exception as e:  # noqa: BLE001 – nur Anzeige
         _LOG.warning("Name und Version der App nicht lesbar: %s", e)
@@ -1843,7 +1844,7 @@ def _app_info():
 
 async def beim_start(app):
     await asyncio.to_thread(_protokoll_aufraeumen)
-    await asyncio.to_thread(probelauf.messwerte_setzen, STRUKTUR)   # Punkt 293: gemessene Zeilengrößen ab dem Start
+    await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)   # Punkt 293: gemessene Zeilengrößen ab dem Start
     try:   # Punkt 85: Prüfung bei jedem Start (die GUI zeigt sie als Banner)
         for w in (await asyncio.to_thread(pkd_pruefung))["warnungen"]:
             _LOG.warning("%s %s", w.get("titel", ""), w["text"])

@@ -37,14 +37,14 @@ def _e(x):
 
 def _zeit(ts, fmt="%d.%m.%Y %H:%M"):
     try:
-        return datetime.datetime.fromtimestamp(ts).strftime(fmt) if bericht._zahl_ok(ts) else "–"
+        return datetime.datetime.fromtimestamp(ts).strftime(fmt) if bericht.zahl_ok(ts) else "–"
     except (OverflowError, OSError, ValueError):
         return "–"
 
 
 def _tage(t, nach=False):
     """1825 → „1825 Tage (≈ 5 Jahre)“ bzw. mit nach=True „nach 1825 Tagen (≈ 5 Jahren)“."""
-    if not bericht._zahl_ok(t) or t <= 0:
+    if not bericht.zahl_ok(t) or t <= 0:
         return "im Prognosezeitraum" if nach else "–"
     j = round(t / 365, 1)
     js = de(int(j) if j == int(j) else j)
@@ -64,7 +64,7 @@ def _wert(z, seite):
         return "–"
     if z["schluessel"] == "eigene_regel":
         p = z.get(f"{seite}_pct")
-        return f"{de(w)} ({de(p, 1)} %)" if bericht._zahl_ok(p) else de(w)
+        return f"{de(w)} ({de(p, 1)} %)" if bericht.zahl_ok(p) else de(w)
     n = 2 if z["einheit"] == "GB" else 1 if z["einheit"] == "MB" else None
     return f"{de(w, n)} {z['einheit']}".strip()
 
@@ -76,9 +76,9 @@ def _delta(z, v):
         return "–"
     n = 2 if z["einheit"] == "GB" else 1 if z["einheit"] == "MB" else None
     t = f"{vz(z['delta'], n)} {z['einheit']}".strip()
-    if z["schluessel"] == "eigene_regel" and bericht._zahl_ok(z.get("delta_pp")):
+    if z["schluessel"] == "eigene_regel" and bericht.zahl_ok(z.get("delta_pp")):
         t += f" ({vz(z['delta_pp'], 1)} Pp)"
-    elif bericht._zahl_ok(z.get("delta_pct")):
+    elif bericht.zahl_ok(z.get("delta_pct")):
         t += f" ({vz(z['delta_pct'], 1)} %)"
     return t
 
@@ -100,7 +100,7 @@ def _vergleich_kopf(b):
 
 def betreff(b, jetzt=None):
     erstellt = _g(b, "stand", "erstellt")
-    datum = _zeit(erstellt if bericht._zahl_ok(erstellt) else jetzt, "%d.%m.%Y")
+    datum = _zeit(erstellt if bericht.zahl_ok(erstellt) else jetzt, "%d.%m.%Y")
     return f"RS DB Hygiene – Statusbericht {datum}: Ampel {AMPEL_TEXT.get(b.get('ampel'), '–')}"
 
 

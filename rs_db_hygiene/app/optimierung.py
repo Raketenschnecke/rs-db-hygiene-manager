@@ -24,6 +24,7 @@ import sqlite3
 import threading
 import time
 
+import bytewerte
 import herkunft
 import probelauf as pl_
 import regeln as rg
@@ -122,9 +123,9 @@ def histogramme(cache_pfad, attr_pfad=None):
         con = sqlite3.connect(f"file:{cache_pfad}?mode=ro", uri=True)
         info = dict(con.execute("SELECT schluessel, wert FROM info"))
         _HIST.update(schl=schl, heute=int(info["heute_tag"]), pkd=int(info["purge_keep_days"]),
-                     st=pl_._histogramm(con, "SELECT metadata_id, tag, n FROM st_tage"),
-                     kurz=pl_._histogramm(con, "SELECT lts_id, tag, n FROM kurz_tage"),
-                     lts=pl_._histogramm(con, "SELECT lts_id, tag, n FROM lts_tage"),
+                     st=pl_.histogramm(con, "SELECT metadata_id, tag, n FROM st_tage"),
+                     kurz=pl_.histogramm(con, "SELECT lts_id, tag, n FROM kurz_tage"),
+                     lts=pl_.histogramm(con, "SELECT lts_id, tag, n FROM lts_tage"),
                      ids=dict(con.execute("SELECT entity_id, metadata_id FROM entitaet")),
                      lids=dict(con.execute("SELECT entity_id, lts_id FROM entitaet")))
         attr = {}
@@ -138,14 +139,14 @@ def histogramme(cache_pfad, attr_pfad=None):
                 attr = {}
         _HIST["attr"] = attr
         try:   # ab Cache-Version 3: Events je Typ und Tag
-            _HIST["ev"] = pl_._histogramm(con, "SELECT event_type, tag, n FROM ev_tage")
+            _HIST["ev"] = pl_.histogramm(con, "SELECT event_type, tag, n FROM ev_tage")
         except sqlite3.OperationalError:
             _HIST["ev"] = {}
         con.close()
     return _HIST
 
 
-def _vorfilter(regel, ents):
+def vorfilter(regel, ents):
     """Nur Entitäten, die das Muster überhaupt treffen kann – spart die Auflösung für alle anderen."""
     t, m = regel["typ"], regel["muster"]
     if t == "entity":
@@ -194,7 +195,7 @@ def wirkung(regel, pl, bestand, hist, ziel=None, beispiele=12, mit_ents=False):
     w = {"ueberstimmt": 0, "gewinnt": 0, "zuwachs_tag": 0, "bestand": 0, "loesch_states": 0, "loesch_kurz": 0,
          "loesch_lts": 0, "loesch_attr": 0, "loesch_bytes": 0, "ersparnis_bytes": 0, "ersparnis_kurz_bytes": 0, "ersparnis_lang_bytes": 0,
          "ersparnis_attr_bytes": 0, "verlaengert": 0}
-    for e in _vorfilter(regel, pl.get("entitaeten", [])):
+    for e in vorfilter(regel, pl.get("entitaeten", [])):
         x = allein.loese_e(e)
         if x["geschuetzt"]:
             geschuetzt.append(e["entity_id"])
@@ -219,14 +220,14 @@ def wirkung(regel, pl, bestand, hist, ziel=None, beispiele=12, mit_ents=False):
         mid, lid = hist["ids"].get(e["entity_id"]), hist["lids"].get(e["entity_id"])
         if g["kurzzeit"]["regel"] == regel["id"] and alt["kurzzeit"] is not None:
             k = max(neu["kurzzeit"], pl_.MIN_KEEP_DAYS)
-            ls = max(0, pl_._aelter(hist["st"], mid, heute - k) - (e["loeschbar"]["states"] or 0))
-            lk = max(0, (pl_._aelter(hist["kurz"], lid, heute - k) if lid else 0) - (e["loeschbar"]["kurz"] or 0))
+            ls = max(0, pl_.aelter(hist["st"], mid, heute - k) - (e["loeschbar"]["states"] or 0))
+            lk = max(0, (pl_.aelter(hist["kurz"], lid, heute - k) if lid else 0) - (e["loeschbar"]["kurz"] or 0))
             w["loesch_states"] += ls
             w["loesch_kurz"] += lk
-            w["loesch_bytes"] += ls * pl_.B_STATE + lk * pl_.B_KURZ
+            w["loesch_bytes"] += ls * bytewerte.B_STATE + lk * bytewerte.B_KURZ
             if e["status"] == "aktiv":
                 d = min(alt["kurzzeit"], ziel) - min(neu["kurzzeit"], ziel)
-                pro_tag = (e["rows_24h"] or 0) * pl_.B_STATE + (pl_.KURZ_PRO_TAG * pl_.B_KURZ if lid else 0)
+                pro_tag = (e["rows_24h"] or 0) * bytewerte.B_STATE + (bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ if lid else 0)
                 w["ersparnis_bytes"] += d * pro_tag
                 w["ersparnis_kurz_bytes"] += d * pro_tag   # Punkt 253: getrennt ausgewiesen
                 w["verlaengert"] += d < 0
@@ -244,23 +245,23 @@ def wirkung(regel, pl, bestand, hist, ziel=None, beispiele=12, mit_ents=False):
             # Löschmenge sofort der Attribute (nur wo diese Regel den Attribut-Wert setzt): Attributzeilen, die zuletzt vor der neuen Grenze
             # benutzt wurden, abzüglich dessen, was heute schon fällig ist (Attribut-Analyse nötig)
             al = max(neu["attribute"], pl_.MIN_KEEP_DAYS)
-            lza = max(0, pl_._aelter_zeilen(hist["attr"], mid, heute - al) - (e["loeschbar"].get("attr_zeilen") or 0))
-            lba = max(0, pl_._aelter_bytes(hist["attr"], mid, heute - al) * pl_.B_ATTR_FAKTOR - (e["loeschbar"].get("attr_bytes") or 0))
+            lza = max(0, pl_.aelter_zeilen(hist["attr"], mid, heute - al) - (e["loeschbar"].get("attr_zeilen") or 0))
+            lba = max(0, pl_.aelter_bytes(hist["attr"], mid, heute - al) * bytewerte.B_ATTR_FAKTOR - (e["loeschbar"].get("attr_bytes") or 0))
             w["loesch_attr"] += lza
             w["loesch_bytes"] += lba
         if g["langzeit"]["regel"] == regel["id"] and lid and neu["langzeit"] is not None:
-            ll = max(0, pl_._aelter(hist["lts"], lid, heute - neu["langzeit"]) - (e["loeschbar"]["lts"] or 0))
+            ll = max(0, pl_.aelter(hist["lts"], lid, heute - neu["langzeit"]) - (e["loeschbar"]["lts"] or 0))
             w["loesch_lts"] += ll
-            w["loesch_bytes"] += ll * pl_.B_LTS
+            w["loesch_bytes"] += ll * bytewerte.B_LTS
             if e["status"] == "aktiv":
                 # Ersparnis im Prognosezeitraum wie der Probelauf: Langzeit „unbegrenzt“ = Bestand + Zuwachs über `ziel` Tage
                 lts_jetzt = e["lts_rows"] or 0
 
                 def lts_prog(tage):
-                    return (lts_jetzt + pl_.LTS_PRO_TAG * ziel) if tage is None else pl_.LTS_PRO_TAG * tage
+                    return (lts_jetzt + bytewerte.LTS_PRO_TAG * ziel) if tage is None else bytewerte.LTS_PRO_TAG * tage
                 d = lts_prog(alt["langzeit"]) - lts_prog(neu["langzeit"])
-                w["ersparnis_bytes"] += d * pl_.B_LTS
-                w["ersparnis_lang_bytes"] += d * pl_.B_LTS
+                w["ersparnis_bytes"] += d * bytewerte.B_LTS
+                w["ersparnis_lang_bytes"] += d * bytewerte.B_LTS
                 w["verlaengert"] += d < 0
     treffer.sort(key=lambda t: -(t["rows_24h"] or 0))
     return {"anzahl": len(treffer), "treffer": treffer[:beispiele], "anzahl_geschuetzt": len(geschuetzt),
@@ -289,10 +290,10 @@ def event_wirkung(regel, pl, bestand, hist, ziel=None):
             continue
         w["gewinnt"] += 1
         # Löschmenge: Anteil der Events älter als die neue Grenze, abzüglich dessen, was heute schon fällig ist
-        anteil = pl_._aelter(hist["ev"], ev["event_type"], hist["heute"] - max(neu["tage"], pl_.MIN_KEEP_DAYS))
+        anteil = pl_.aelter(hist["ev"], ev["event_type"], hist["heute"] - max(neu["tage"], pl_.MIN_KEEP_DAYS))
         w["loesch_events"] += max(0, anteil - ev["loeschbar"])
-        w["ersparnis_bytes"] += (min(ev["tage"], ziel) - min(neu["tage"], ziel)) * ev["pro_tag"] * pl_.B_EVENT
-    w["loesch_bytes"] = w["loesch_events"] * pl_.B_EVENT
+        w["ersparnis_bytes"] += (min(ev["tage"], ziel) - min(neu["tage"], ziel)) * ev["pro_tag"] * bytewerte.B_EVENT
+    w["loesch_bytes"] = w["loesch_events"] * bytewerte.B_EVENT
     treffer.sort(key=lambda t: -(t["rows_24h"] or 0))
     return {"anzahl": len(treffer), "treffer": treffer[:12], "anzahl_geschuetzt": 0, "geschuetzt": [],
             "anzahl_ueberstimmt": w.pop("ueberstimmt"), "ueberstimmt_von": dict(sorted(von.items(), key=lambda kv: -kv[1])),
@@ -1145,7 +1146,7 @@ def pareto(pl, hist, ktx, ziel=None, tage=14):
         if not n or alt is None or alt <= tage or not _frei(e, ktx):
             continue
         lid = hist["lids"].get(e["entity_id"])
-        pro_tag = n * pl_.B_STATE + (pl_.KURZ_PRO_TAG * pl_.B_KURZ if lid else 0) + (e.get("attr_zuwachs_tag") or 0)
+        pro_tag = n * bytewerte.B_STATE + (bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ if lid else 0) + (e.get("attr_zuwachs_tag") or 0)
         kand.append({"entity_id": e["entity_id"], "rows_24h": n, "kurzzeit_tage": alt,
                      "ersparnis_bytes": (min(alt, ziel) - min(tage, ziel)) * pro_tag})
     kand.sort(key=lambda x: -x["rows_24h"])

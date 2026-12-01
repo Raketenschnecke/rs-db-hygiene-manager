@@ -20,7 +20,7 @@ Festlegungen
   Eigene Regel      Der wirksame Kurzzeit-Wert einer aktiven Entität stammt aus einer Regel (werte.kurzzeit.regel gesetzt), die
                     weder den App-Standard (keine Regel-ID) noch die Regel HA-Standard (Typ ha_standard, ID HA:standard) ist.
                     Verwaiste und deaktivierte Entitäten zählen für die Abdeckung nicht.
-  Bytegewichte      wie verlauf._gewichte (probelauf.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
+  Bytegewichte      wie verlauf._gewichte (bytewerte.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
                     1 MB = 10⁶ Byte, 1 GB = 10⁹ Byte (dezimal, wie Sensor und Oberfläche der App).
   zuwachs_mb_woche  Ist: neue Zeilen je Tabelle aus zuwachs.db der letzten `zeitraum_tage` vollen Tage (ohne heute) mal
                     Bytegewicht, Ø je gemessenem Tag auf 7 Tage umgerechnet (inklusive Events der Kennung ev:). Gemessen heißt:
@@ -69,7 +69,7 @@ import tempfile
 import time
 import zlib
 
-import probelauf
+import bytewerte
 import regeln as rg
 import tote as tote_modul
 
@@ -243,7 +243,7 @@ def migriere_stichtag(alt_pfad, ordner):
     os.makedirs(ordner, exist_ok=True)
     neu = False
     try:
-        if alt and _zahl_ok(alt.get("zeit")) and isinstance(alt.get("entitaeten"), list):
+        if alt and zahl_ok(alt.get("zeit")) and isinstance(alt.get("entitaeten"), list):
             try:
                 name = _stand_name(_datum(alt["zeit"]))
             except (OverflowError, OSError, ValueError):
@@ -260,7 +260,7 @@ def migriere_stichtag(alt_pfad, ordner):
 def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None):
     """Vergleichsstand für einen Bericht: jüngster Tagesstand mit Datum ≤ heute − zeitraum_tage, sonst der älteste vor heute.
     None, wenn es keinen Stand vor heute gibt oder er nicht lesbar ist (dann der nächstältere lesbare)."""
-    jetzt = time.time() if not _zahl_ok(jetzt) else jetzt
+    jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     heute = _datum(jetzt)
     try:
         grenze = heute - datetime.timedelta(days=max(1, int(zeitraum_tage or 7)))
@@ -271,7 +271,7 @@ def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None):
     reihenfolge = list(reversed(passend)) + [x for x in vor_heute if x[0] > grenze]   # bevorzugt passend, sonst ältester
     for _d, p in reihenfolge:
         st = lies_stand(p)
-        if st is not None and _zahl_ok(st.get("zeit")):
+        if st is not None and zahl_ok(st.get("zeit")):
             return st
     return None
 
@@ -285,11 +285,11 @@ def _tag(ts):
 
 
 def _gewichte():
-    return {"states": probelauf.B_STATE, "kurz": probelauf.B_KURZ, "lts": probelauf.B_LTS,
-            "attr": probelauf.B_ATTR_FALLBACK * probelauf.B_ATTR_FAKTOR, "events": probelauf.B_EVENT}
+    return {"states": bytewerte.B_STATE, "kurz": bytewerte.B_KURZ, "lts": bytewerte.B_LTS,
+            "attr": bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR, "events": bytewerte.B_EVENT}
 
 
-def _zahl_ok(x):
+def zahl_ok(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
@@ -328,7 +328,7 @@ def kennzahlen_aus(b):
     out = {}
     for abschnitt, feld in KENNZAHLEN:
         w = (b.get(abschnitt) or {}).get(feld)
-        out[feld] = w if _zahl_ok(w) else None
+        out[feld] = w if zahl_ok(w) else None
     return out
 
 
@@ -406,7 +406,7 @@ def _prognose_zufluss(pl):
         r = x.get("rows_24h") or 0
         summe += r * g["states"] + r * g["attr"]
         if (x.get("kurz_rows") or 0) > 0 or (x.get("lts_rows") or 0) > 0:
-            summe += probelauf.KURZ_PRO_TAG * g["kurz"] + probelauf.LTS_PRO_TAG * g["lts"]
+            summe += bytewerte.KURZ_PRO_TAG * g["kurz"] + bytewerte.LTS_PRO_TAG * g["lts"]
     summe += sum((v.get("pro_tag") or 0) for v in pl.get("events") or [] if isinstance(v, dict)) * g["events"]
     return summe * 7
 
@@ -475,7 +475,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     """Statusbericht als Dict (Struktur siehe Modulkopf und Schnittstelle). Wirft nie wegen fehlender oder kaputter Eingaben."""
     e = e if isinstance(e, dict) else {}
     s = {**VORGABEN, **(schwellen if isinstance(schwellen, dict) else {})}
-    jetzt = time.time() if not _zahl_ok(jetzt) else jetzt
+    jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     try:
         zeitraum = max(1, int(zeitraum_tage or 7))
         top_n = max(0, int(top_n))
@@ -490,7 +490,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     st = e.get("stichtag") if isinstance(e.get("stichtag"), dict) else None
     out["stand"].update(analyse_zeit=((pl or {}).get("stand") or {}).get("analyse_zeit"), erstellt=jetzt,
                         zeitraum_tage=zeitraum, stichtag=(st or {}).get("zeit"), app_version=e.get("app_version"))
-    if st is not None and _zahl_ok(st.get("zeit")):
+    if st is not None and zahl_ok(st.get("zeit")):
         try:
             out["stand"].update(vergleich_zeit=st["zeit"], vergleich_tage=heute - _tag(st["zeit"]))
         except (OverflowError, OSError, ValueError):
@@ -624,12 +624,12 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if ist is not None and soll and ist > soll * s["zuwachs_prognose_pct"] / 100:
                 gelb.append(f"Der Zuwachs liegt bei {round(100 * ist / soll)} % der Prognose (Schwelle {s['zuwachs_prognose_pct']} %).")
         db_b, pb = e.get("db_bytes"), e.get("prognose_bytes")
-        w["db_gb"] = _zahl(db_b / GB, 2) if _zahl_ok(db_b) else None
-        w["prognose_gb"] = _zahl(pb / GB, 2) if _zahl_ok(pb) else None
+        w["db_gb"] = _zahl(db_b / GB, 2) if zahl_ok(db_b) else None
+        w["prognose_gb"] = _zahl(pb / GB, 2) if zahl_ok(pb) else None
         pt = e.get("prognose_tage")
-        w["prognose_tage"] = int(pt) if _zahl_ok(pt) and pt > 0 else None
+        w["prognose_tage"] = int(pt) if zahl_ok(pt) and pt > 0 else None
         pk = ((pl or {}).get("stand") or {}).get("purge_keep_days")
-        w["purge_keep_days"] = int(pk) if _zahl_ok(pk) and pk > 0 else None
+        w["purge_keep_days"] = int(pk) if zahl_ok(pk) and pk > 0 else None
         lo = e.get("lts_ohne")
         out["drift"]["lts_ohne_entitaet"] = lo if isinstance(lo, int) and not isinstance(lo, bool) else None
 
@@ -638,7 +638,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if not isinstance(roh, list):
             gr.append("Keine Löschläufe übergeben – Läufe und Löschmenge nicht berechnet.")
             return
-        alle = [p for p in roh if isinstance(p, dict) and _zahl_ok(p.get("start"))]
+        alle = [p for p in roh if isinstance(p, dict) and zahl_ok(p.get("start"))]
         von_tag = heute - zeitraum + 1
         grenze = datetime.datetime.combine(datetime.date(1970, 1, 1) + datetime.timedelta(days=von_tag), datetime.time.min).timestamp()
         im = [p for p in alle if p["start"] >= grenze]
@@ -685,7 +685,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             gr.append("Regelcheck nicht verfügbar.")
             return
         out["regelcheck"] = {k: rc.get(k) for k in ("rot", "gelb", "grau", "tot")}
-        if _zahl_ok(rc.get("rot")) and rc["rot"] >= s["regelcheck_rot"] > 0:
+        if zahl_ok(rc.get("rot")) and rc["rot"] >= s["regelcheck_rot"] > 0:
             rot.append(f"Regelcheck meldet {rc['rot']} Befund(e) der Stufe rot.")
 
     def empfehlungen():
@@ -729,13 +729,13 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                 v.update(regeln_neu=len(j - a), regeln_entfernt=len(a - j), regeln_neu_liste=sorted(j - a),
                          regeln_entfernt_liste=sorted(a - j))
         pt_alt, pt_neu = alt_k.get("prognose_tage"), neu_k.get("prognose_tage")
-        prognose_gleich = _zahl_ok(pt_alt) and pt_alt == pt_neu
-        prognose_geaendert = _zahl_ok(pt_alt) and _zahl_ok(pt_neu) and pt_alt != pt_neu
+        prognose_gleich = zahl_ok(pt_alt) and pt_alt == pt_neu
+        prognose_geaendert = zahl_ok(pt_alt) and zahl_ok(pt_neu) and pt_alt != pt_neu
         zeilen = []
         for k, gruppe, text, einheit, richtung in VERGLEICH_ZEILEN:
             alt, neu = alt_k.get(k), neu_k.get(k)
-            alt = alt if _zahl_ok(alt) else None
-            neu = neu if _zahl_ok(neu) else None
+            alt = alt if zahl_ok(alt) else None
+            neu = neu if zahl_ok(neu) else None
             if k == "prognose_gb" and not prognose_gleich:
                 alt = None
             if k == "zuwachs_mb_woche" and zeitraum != KENNZAHLEN_ZEITRAUM:
@@ -750,7 +750,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                 z["delta"] = round(neu - alt, 2) if einheit else neu - alt
                 if einheit and alt:
                     z["delta_pct"] = round(100 * (neu - alt) / alt, 1)
-                if k == "eigene_regel" and _zahl_ok(z.get("alt_pct")) and _zahl_ok(z.get("neu_pct")):
+                if k == "eigene_regel" and zahl_ok(z.get("alt_pct")) and zahl_ok(z.get("neu_pct")):
                     z["delta_pp"] = round(z["neu_pct"] - z["alt_pct"], 1)
                 mass = z.get("delta_pp", z["delta"])
                 z["wertung"] = "neutral" if not richtung or not mass else "besser" if (mass > 0) == (richtung > 0) else "schlechter"
@@ -794,7 +794,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
 
 def de(x, n=None):
     """Zahl deutsch formatiert: Komma als Dezimalzeichen, ohne Tausenderpunkt (wie bisher in der Mail); n = Nachkommastellen."""
-    if not _zahl_ok(x):
+    if not zahl_ok(x):
         return "–"
     t = f"{x:.{n}f}" if n is not None else (f"{x:g}" if isinstance(x, float) else str(x))
     return t.replace(".", ",")
@@ -802,7 +802,7 @@ def de(x, n=None):
 
 def vz(x, n=None):
     """Mit Vorzeichen (+, −, ±0)."""
-    if not _zahl_ok(x):
+    if not zahl_ok(x):
         return "–"
     if x == 0:
         return "±0"
@@ -816,7 +816,7 @@ def _fazit(v):
     if v.get("neu") or v.get("weggefallen"):
         ohne = v.get("neu_ohne_regel")
         teil = f"{v['neu']} neue Entität{'' if v['neu'] == 1 else 'en'}" if v.get("neu") else "Keine neuen Entitäten"
-        if v.get("neu") and _zahl_ok(ohne):
+        if v.get("neu") and zahl_ok(ohne):
             teil += f", davon {ohne} ohne eigene Regel"
         if v.get("weggefallen"):
             teil += f"; {v['weggefallen']} Entität{'' if v['weggefallen'] == 1 else 'en'} weggefallen"
@@ -826,20 +826,20 @@ def _fazit(v):
         teile = ([f"{rn} neue Regel{'' if rn == 1 else 'n'}"] if rn else []) + ([f"{re_} Regel{'' if re_ == 1 else 'n'} entfernt"] if re_ else [])
         s.append(", ".join(teile) + ".")
     t = z.get("tote_muster") or {}
-    if _zahl_ok(t.get("delta")) and t["delta"]:
+    if zahl_ok(t.get("delta")) and t["delta"]:
         s.append(f"{vz(t['delta'])} tote Regelmuster ({de(t['alt'])} → {de(t['neu'])}).")
     e = z.get("eigene_regel") or {}
-    if _zahl_ok(e.get("delta_pp")) and abs(e["delta_pp"]) >= FAZIT_ABDECKUNG_PP:
+    if zahl_ok(e.get("delta_pp")) and abs(e["delta_pp"]) >= FAZIT_ABDECKUNG_PP:
         s.append(f"Abdeckung mit eigener Regel {vz(e['delta_pp'], 1)} Prozentpunkte ({de(e['alt_pct'], 1)} % → {de(e['neu_pct'], 1)} %).")
     teile = []
     d = z.get("db_gb") or {}
-    if _zahl_ok(d.get("delta")) and d["delta"]:
-        teile.append(f"Datenbank {vz(d['delta'], 2)} GB" + (f" ({vz(d['delta_pct'], 1)} %)" if _zahl_ok(d.get("delta_pct")) else ""))
+    if zahl_ok(d.get("delta")) and d["delta"]:
+        teile.append(f"Datenbank {vz(d['delta'], 2)} GB" + (f" ({vz(d['delta_pct'], 1)} %)" if zahl_ok(d.get("delta_pct")) else ""))
     p = z.get("prognose_gb") or {}
-    if _zahl_ok(p.get("delta_pct")) and abs(p["delta_pct"]) >= FAZIT_PROGNOSE_PCT:
+    if zahl_ok(p.get("delta_pct")) and abs(p["delta_pct"]) >= FAZIT_PROGNOSE_PCT:
         teile.append(f"Prognose {vz(p['delta'], 2)} GB")
     w = z.get("zuwachs_mb_woche") or {}
-    if _zahl_ok(w.get("delta_pct")) and abs(w["delta_pct"]) >= FAZIT_ZUWACHS_PCT:
+    if zahl_ok(w.get("delta_pct")) and abs(w["delta_pct"]) >= FAZIT_ZUWACHS_PCT:
         teile.append(f"Zuwachs je Woche {vz(w['delta_pct'], 0)} %")
     if teile:
         s.append(", ".join(teile) + ".")

@@ -8,7 +8,7 @@ Entitäten ohne Langzeitstatistik haben keinen Wert („unbekannt“).
 """
 from datetime import date, datetime, timedelta
 
-import probelauf
+import bytewerte
 
 OHNE = "-"                      # Schlüssel für „(ohne Integration)“ bzw. „(ohne Gerät)“
 MAX_ENTITAETEN = 500            # Entitäten je Gerät in einer Antwort
@@ -40,17 +40,17 @@ def werte(e, daten):
     rows, tag = e.get("rows") or 0, e.get("rows_24h") or 0
     kurz, lang = e.get("kurz_rows") or 0, e.get("lts_rows") or 0
     stat = e.get("status") == "aktiv" and _hat_statistik(e)
-    b_attr = probelauf.B_ATTR_FALLBACK * probelauf.B_ATTR_FAKTOR
+    b_attr = bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR
     attr_best = e["attr_bytes"] if e.get("attr_bytes") is not None else rows * b_attr
     attr_zu = e["attr_zuwachs_tag"] if e.get("attr_zuwachs_tag") is not None else tag * b_attr
-    kurz_zb = tag * probelauf.B_STATE + attr_zu + (probelauf.KURZ_PRO_TAG * probelauf.B_KURZ if stat else 0)
-    kurz_bb = rows * probelauf.B_STATE + kurz * probelauf.B_KURZ + attr_best
-    lang_zb = probelauf.LTS_PRO_TAG * probelauf.B_LTS if stat else 0
-    lang_bb = lang * probelauf.B_LTS
+    kurz_zb = tag * bytewerte.B_STATE + attr_zu + (bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ if stat else 0)
+    kurz_bb = rows * bytewerte.B_STATE + kurz * bytewerte.B_KURZ + attr_best
+    lang_zb = bytewerte.LTS_PRO_TAG * bytewerte.B_LTS if stat else 0
+    lang_bb = lang * bytewerte.B_LTS
     if daten == "kurz":
-        return {"z": tag + (probelauf.KURZ_PRO_TAG if stat else 0), "b": rows + kurz, "zb": kurz_zb, "bb": kurz_bb}
+        return {"z": tag + (bytewerte.KURZ_PRO_TAG if stat else 0), "b": rows + kurz, "zb": kurz_zb, "bb": kurz_bb}
     if daten == "lang":
-        return {"z": probelauf.LTS_PRO_TAG if stat else 0, "b": lang, "zb": lang_zb, "bb": lang_bb}
+        return {"z": bytewerte.LTS_PRO_TAG if stat else 0, "b": lang, "zb": lang_zb, "bb": lang_bb}
     return {"z": tag, "b": rows, "zb": kurz_zb + lang_zb, "bb": kurz_bb + lang_bb}
 
 
@@ -242,7 +242,7 @@ MIN_GERAET = 0.01        # Geräte unter 1 % ihrer Integration (in Zuwachs und B
 FARB_SLOTS = 8           # so viele Integrationen behalten in allen Ansichten ihre Farbe
 
 
-def _farben(r):
+def farben(r):
     """Fester Farbplatz (1–8) der Integrationen mit dem größten Anteil in irgendeiner Vorhaltezeit und Sicht – damit eine Integration beim
     Wechsel der Ansicht ihre Farbe behält."""
     score = {}
@@ -294,7 +294,7 @@ def baum(r, q):
                 x["ent"] = list(top.values())
             geraete.append(x)
         aus.append({"key": ik, "name": ik, **rund(i), "geraete": geraete})
-    return {"stand": r["stand"]["analyse_zeit"], "daten": daten, "gesamt": rund(gesamt), "slots": _farben(r), "integrationen": aus, "top": TOP_ENTITAETEN}
+    return {"stand": r["stand"]["analyse_zeit"], "daten": daten, "gesamt": rund(gesamt), "slots": farben(r), "integrationen": aus, "top": TOP_ENTITAETEN}
 
 
 def vorhaltung(r):

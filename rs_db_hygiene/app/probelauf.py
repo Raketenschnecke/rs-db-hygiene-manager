@@ -11,70 +11,13 @@ import fnmatch
 import os
 import sqlite3
 
+import bytewerte
 import regeln as rg
-import struktur
 
-# Messwerte vom 10.10.2026 (dbstat bzw. Tabellengröße / Zeilen), siehe README
-B_STATE = 181          # states-Zeile inkl. Indizes
-B_ATTR_FAKTOR = 1.15   # state_attributes inkl. Index / Nutzdaten
-B_ATTR_FALLBACK = 59   # Ø Attributanteil je State-Zeile, solange keine Attribut-Analyse vorliegt
-B_KURZ = 82            # statistics_short_term-Zeile inkl. Indizes
-B_LTS = 79             # statistics-Zeile inkl. Indizes
-B_EVENT = 145          # events + event_data inkl. Indizes
-KURZ_PRO_TAG = 288     # 5-Min-Statistik
-LTS_PRO_TAG = 24       # Stundenstatistik
 MIN_KEEP_DAYS = 0      # Punkt 100/121: Kurzzeit „keine“ = alles vor heute 0:00 (ab 0.4.12; bis 0.4.11 Untergrenze 1 Tag wie loeschen.MIN_KEEP_DAYS)
 
-# Punkt 293: Die Festwerte oben sind nur noch der Rückfall. Liegt ein Stand in struktur.db vor (Analyse, Schritt 7), rechnen
-# Prognose, Löschmenge und Empfehlungen mit den dort gemessenen Größen je Zeile (Tabelle samt Indizes ÷ Zeilen).
-# messwerte_setzen() setzt die Modulwerte; optimierung.py und main.py lesen sie als probelauf.B_… und folgen damit.
-VORGABE = {"B_STATE": B_STATE, "B_KURZ": B_KURZ, "B_LTS": B_LTS, "B_EVENT": B_EVENT, "B_ATTR_FAKTOR": B_ATTR_FAKTOR}
-GRENZEN = {"B_STATE": (40, 2000), "B_KURZ": (20, 1000), "B_LTS": (20, 1000), "B_EVENT": (30, 5000), "B_ATTR_FAKTOR": (1.0, 3.0)}
-MIN_ZEILEN = 10000     # darunter ist eine Messung zu unsicher – dann gilt der Festwert
-MESSUNG = {"quelle": "fest", "zeit": None, "werte": dict(VORGABE), "fest": []}
-_MESS_MTIME = [None]
 
-
-def zeilengroessen(stand):
-    """Größen je Zeile aus einem Stand von struktur.db: {name: wert}, nur plausible Messwerte (siehe GRENZEN, MIN_ZEILEN)."""
-    b, z, d = stand.get("bytes") or {}, stand.get("zeilen") or {}, stand.get("details") or {}
-    platz = lambda t: (b[t]["daten"] + b[t]["indizes"]) if t in b else None
-    def je_zeile(bytes_, zeilen):
-        return bytes_ / zeilen if bytes_ and zeilen and zeilen >= MIN_ZEILEN else None
-    roh = {"B_STATE": je_zeile(platz("states"), z.get("states")),
-           "B_KURZ": je_zeile(platz("statistics_short_term"), z.get("statistics_short_term")),
-           "B_LTS": je_zeile(platz("statistics"), z.get("statistics")),
-           # wie der Festwert: events und event_data samt Indizes je Event-Zeile
-           "B_EVENT": je_zeile((platz("events") or 0) + (platz("event_data") or 0) or None, z.get("events"))}
-    # Attribute: Platz samt Index ÷ Nutzdaten (mittlere JSON-Länge × Zeilen) – Faktor auf die Bytes der Attribut-Analyse
-    al = (d.get("attr_laenge") or [None])[0]
-    nutz = al * z["state_attributes"] if al and z.get("state_attributes", 0) >= MIN_ZEILEN else None
-    roh["B_ATTR_FAKTOR"] = platz("state_attributes") / nutz if nutz and platz("state_attributes") else None
-    return {k: (round(v) if k != "B_ATTR_FAKTOR" else round(v, 3)) for k, v in roh.items()
-            if v is not None and GRENZEN[k][0] <= v <= GRENZEN[k][1]}
-
-
-def messwerte_setzen(struktur_pfad):
-    """Punkt 293: Modulwerte B_… aus dem letzten Stand in struktur.db setzen (nur bei geänderter Datei neu gelesen).
-    Fehlende oder unplausible Werte bleiben beim Festwert; MESSUNG beschreibt, was gilt. Liefert True bei einer Änderung."""
-    mtime = os.path.getmtime(struktur_pfad) if os.path.exists(struktur_pfad) else 0
-    if mtime == _MESS_MTIME[0]:
-        return False
-    _MESS_MTIME[0] = mtime
-    gemessen, zeit = {}, None
-    if mtime:
-        try:
-            stand = struktur.lies(struktur_pfad)["stand"] or {}
-            gemessen, zeit = zeilengroessen(stand), stand.get("zeit")
-        except Exception:  # noqa: BLE001 – ohne Messung gelten die Festwerte
-            gemessen = {}
-    werte = {**VORGABE, **gemessen}
-    globals().update(werte)
-    MESSUNG.update(quelle="gemessen" if gemessen else "fest", zeit=zeit, werte=werte, fest=[k for k in VORGABE if k not in gemessen])
-    return True
-
-
-def _histogramm(con, sql):
+def histogramm(con, sql):
     h = {}
     for k, tag, n in con.execute(sql):
         h.setdefault(k, []).append((tag, n))
@@ -91,7 +34,7 @@ def ev_teiler(ev, heute):
     return max(1, min(7, heute - 1 - max(heute - 8, start)))
 
 
-def _aelter(h, schluessel, grenze_tag):
+def aelter(h, schluessel, grenze_tag):
     return sum(n for tag, n in h.get(schluessel, ()) if tag < grenze_tag)
 
 
@@ -101,13 +44,13 @@ def _lade(cache_pfad, attr_pfad):
     info = dict(con.execute("SELECT schluessel, wert FROM info"))
     heute = int(info["heute_tag"])
     pkd = int(info["purge_keep_days"])
-    st = _histogramm(con, "SELECT metadata_id, tag, n FROM st_tage")
-    lts = _histogramm(con, "SELECT lts_id, tag, n FROM lts_tage")
-    kurz = _histogramm(con, "SELECT lts_id, tag, n FROM kurz_tage")
+    st = histogramm(con, "SELECT metadata_id, tag, n FROM st_tage")
+    lts = histogramm(con, "SELECT lts_id, tag, n FROM lts_tage")
+    kurz = histogramm(con, "SELECT lts_id, tag, n FROM kurz_tage")
     spalten = [d[0] for d in con.execute("SELECT * FROM entitaet LIMIT 0").description]
     ents = [dict(zip(spalten, z)) for z in con.execute("SELECT * FROM entitaet")]
     try:   # ab Cache-Version 3 (0.3.0): Events je Typ und Tag
-        ev = _histogramm(con, "SELECT event_type, tag, n FROM ev_tage")
+        ev = histogramm(con, "SELECT event_type, tag, n FROM ev_tage")
     except sqlite3.OperationalError:
         ev = None
     con.close()
@@ -201,22 +144,22 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
         kl, al = max(k, MIN_KEEP_DAYS), max(a, MIN_KEEP_DAYS)
 
         loesch = {
-            "states": _aelter(st, mid, heute - kl),
-            "kurz": _aelter(kurz, lid, heute - kl) if lid else 0,
+            "states": aelter(st, mid, heute - kl),
+            "kurz": aelter(kurz, lid, heute - kl) if lid else 0,
             # Attribute inkl. Indexanteil, damit alle Attributwerte (Bestand, Zuwachs, Löschmenge) vergleichbar sind
-            "attr_bytes": _aelter_bytes(attr_letzt, mid, heute - al) * B_ATTR_FAKTOR if mit_attr else None,
+            "attr_bytes": aelter_bytes(attr_letzt, mid, heute - al) * bytewerte.B_ATTR_FAKTOR if mit_attr else None,
             # Punkt 63: Anzahl Attributzeilen, die mit den States wegfallen (zuletzt vor der Grenze benutzt)
-            "attr_zeilen": _aelter_zeilen(attr_letzt, mid, heute - al) if mit_attr else None,
+            "attr_zeilen": aelter_zeilen(attr_letzt, mid, heute - al) if mit_attr else None,
             # Punkt 382: davon beim Abtrennen wirklich frei (ohne Attribute des neuesten States und geteilte); None = alte Attribut-Analyse
-            "attr_frei": _aelter_zeilen(attr_frei, mid, heute - al) if mit_attr and attr_frei is not None else None,
-            "lts": (_aelter(lts, lid, heute - lz) if lz is not None else 0) if lid else 0,
+            "attr_frei": aelter_zeilen(attr_frei, mid, heute - al) if mit_attr and attr_frei is not None else None,
+            "lts": (aelter(lts, lid, heute - lz) if lz is not None else 0) if lid else 0,
         }
         # Wer in den letzten 7 vollen Tagen nichts schreibt (z. B. vom Recorder ausgeschlossen; Punkt 192), erzeugt auch keine neuen Attribute –
         # sonst würde der 7-Tage-Zuwachs von vor dem Ausschluss für den ganzen Prognosezeitraum hochgerechnet.
         if not e["rows_24h"]:
             zuwachs_attr = zuwachs_attr_z = 0
         else:
-            zuwachs_attr = attr_zuwachs.get(mid, 0) if mit_attr else e["rows_24h"] * B_ATTR_FALLBACK
+            zuwachs_attr = attr_zuwachs.get(mid, 0) if mit_attr else e["rows_24h"] * bytewerte.B_ATTR_FALLBACK
             zuwachs_attr_z = attr_zuwachs_z.get(mid, 0) if mit_attr else 0
         lts_jetzt = e["lts_rows"] if lid else 0
         # Punkt 86: Zeilen je Tabelle im Bestand (Kachelraster, Zeile „Bestand“)
@@ -227,8 +170,8 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             # Verwaiste schreiben nicht mehr: Rohdaten verschwinden nach purge_keep_days von selbst,
             # übrig bleibt dauerhaft nur die Langzeitstatistik (HA löscht sie nie).
             behalten_lts = lts_jetzt if lz is None else (sum(n for t_, n in lts.get(lid, ()) if t_ >= heute - lz) if lid else 0)
-            prog = {"states": 0, "attribute": 0, "kurz": 0, "lts": behalten_lts * B_LTS}
-            basis = {"states": 0, "attribute": 0, "kurz": 0, "lts": lts_jetzt * B_LTS}
+            prog = {"states": 0, "attribute": 0, "kurz": 0, "lts": behalten_lts * bytewerte.B_LTS}
+            basis = {"states": 0, "attribute": 0, "kurz": 0, "lts": lts_jetzt * bytewerte.B_LTS}
             prog_z = {"states": 0, "attribute": 0, "kurz": 0, "lts": behalten_lts or 0}
             basis_z = {"states": 0, "kurz": 0}
             # Punkt 186: Verwaiste und Deaktivierte getrennt zählen (beide schreiben nicht mehr)
@@ -239,33 +182,33 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             add(summe, wer + "_prognose_lts", behalten_lts or 0)
         else:
             prog = {
-                "states": e["rows_24h"] * B_STATE * kp,
-                "attribute": zuwachs_attr * B_ATTR_FAKTOR * ap,
-                "kurz": KURZ_PRO_TAG * B_KURZ * kp if lid else 0,
+                "states": e["rows_24h"] * bytewerte.B_STATE * kp,
+                "attribute": zuwachs_attr * bytewerte.B_ATTR_FAKTOR * ap,
+                "kurz": bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ * kp if lid else 0,
                 # Langzeit über den Prognosezeitraum (ab 0.1.6; vorher fest 1 Jahr)
-                "lts": ((lts_jetzt + LTS_PRO_TAG * ziel) if lz is None else LTS_PRO_TAG * lz) * B_LTS if lid else 0,
+                "lts": ((lts_jetzt + bytewerte.LTS_PRO_TAG * ziel) if lz is None else bytewerte.LTS_PRO_TAG * lz) * bytewerte.B_LTS if lid else 0,
             }
             # Punkt 86: dieselbe Prognose in Zeilen (Kachelraster, Zeile „Prognose“)
             prog_z = {
                 "states": e["rows_24h"] * kp,
                 "attribute": zuwachs_attr_z * ap,
-                "kurz": KURZ_PRO_TAG * kp if lid else 0,
-                "lts": ((lts_jetzt + LTS_PRO_TAG * ziel) if lz is None else LTS_PRO_TAG * lz) if lid else 0,
+                "kurz": bytewerte.KURZ_PRO_TAG * kp if lid else 0,
+                "lts": ((lts_jetzt + bytewerte.LTS_PRO_TAG * ziel) if lz is None else bytewerte.LTS_PRO_TAG * lz) if lid else 0,
             }
             # Ersparnis in Zeilen (Prognose › Zeilen): Basis ohne Regeln wie unten, nur States und 5-Min
-            basis_z = {"states": e["rows_24h"] * zb, "kurz": KURZ_PRO_TAG * zb if lid else 0}
+            basis_z = {"states": e["rows_24h"] * zb, "kurz": bytewerte.KURZ_PRO_TAG * zb if lid else 0}
             basis = {  # nur HA-Standard (purge_keep_days) über den Prognosezeitraum, ohne Regeln
-                "states": e["rows_24h"] * B_STATE * zb,
-                "attribute": zuwachs_attr * B_ATTR_FAKTOR * zb,
-                "kurz": KURZ_PRO_TAG * B_KURZ * zb if lid else 0,
-                "lts": (lts_jetzt + LTS_PRO_TAG * ziel) * B_LTS if lid else 0,
+                "states": e["rows_24h"] * bytewerte.B_STATE * zb,
+                "attribute": zuwachs_attr * bytewerte.B_ATTR_FAKTOR * zb,
+                "kurz": bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ * zb if lid else 0,
+                "lts": (lts_jetzt + bytewerte.LTS_PRO_TAG * ziel) * bytewerte.B_LTS if lid else 0,
             }
         if not verwaist and erg["kurzzeit"]["wert"] == "global":
             # Punkt 79: Kurzzeit „global“ = purge_keep_days (bei 7300 also 20 Jahre) – Zufluss je Tag für die Anzeige
             add(summe, "global_entitaeten", 1)
             add(summe, "global_states", e["rows"] or 0)
             add(summe, "global_zuwachs_tag", e["rows_24h"] or 0)
-            add(summe, "global_bytes_tag", e["rows_24h"] * B_STATE + (KURZ_PRO_TAG * B_KURZ if lid else 0) + zuwachs_attr * B_ATTR_FAKTOR)
+            add(summe, "global_bytes_tag", e["rows_24h"] * bytewerte.B_STATE + (bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ if lid else 0) + zuwachs_attr * bytewerte.B_ATTR_FAKTOR)
         for t_, v in prog.items():
             add(summe, f"prognose_{t_}", v)
         for t_, v in prog_z.items():
@@ -285,13 +228,13 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
         if mit_attr:
             nutz = sum(b for _t, b, _z in attr_letzt.get(mid, ()))
             anz = sum(z for _t, _b, z in attr_letzt.get(mid, ()))
-            bestand = nutz * B_ATTR_FAKTOR
-            speicher_states = (e["rows"] or 0) * B_STATE
-            attr.update({"attr_bytes": bestand, "attr_zeilen": anz, "attr_zuwachs_tag": zuwachs_attr * B_ATTR_FAKTOR,
+            bestand = nutz * bytewerte.B_ATTR_FAKTOR
+            speicher_states = (e["rows"] or 0) * bytewerte.B_STATE
+            attr.update({"attr_bytes": bestand, "attr_zeilen": anz, "attr_zuwachs_tag": zuwachs_attr * bytewerte.B_ATTR_FAKTOR,
                          "attr_avg": round(nutz / anz) if anz else None,
                          "attr_anteil": round(100 * bestand / (bestand + speicher_states), 1) if bestand + speicher_states else None})
             add(summe, "attr_bestand_bytes", bestand)
-            add(summe, "attr_zuwachs_tag_bytes", zuwachs_attr * B_ATTR_FAKTOR)
+            add(summe, "attr_zuwachs_tag_bytes", zuwachs_attr * bytewerte.B_ATTR_FAKTOR)
             add(summe, "bestand_attr_zeilen", anz)
 
         def eintrag(rid):
@@ -351,7 +294,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                        "loesch_summe": loesch["states"] + loesch["kurz"] + loesch["lts"] + (loesch["attr_zeilen"] or 0), "loesch_states": loesch["states"],   # Punkt 243: inkl. Attribute
                        "loesch_kurz": loesch["kurz"], "loesch_lts": loesch["lts"], "loesch_attr_zeilen": loesch["attr_zeilen"],
                        # Punkt 197 (0.5.5b9): Platz der Löschmenge sofort in Bytes – States, 5-Min, Langzeit und Attribute
-                       "loesch_mb": (loesch["states"] * B_STATE + loesch["kurz"] * B_KURZ + loesch["lts"] * B_LTS
+                       "loesch_mb": (loesch["states"] * bytewerte.B_STATE + loesch["kurz"] * bytewerte.B_KURZ + loesch["lts"] * bytewerte.B_LTS
                                      + (loesch["attr_bytes"] or 0)),
                        "hinweise": hinweise, "geschuetzt": erg["geschuetzt"], "schutz": erg.get("schutz")})
         if erg.get("schutz"):
@@ -366,8 +309,8 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             k = er["tage"]           # Punkt 102: wirksam (höchstens purge_keep_days), nicht der Prognosezeitraum
             kp = min(k, ziel)
             pro_tag = sum(n for t_, n in h if heute - 8 <= t_ < heute - 1) / teiler      # Punkt 255: Tage mit möglichen Daten (höchstens 7)
-            loesch = _aelter(ev, typ, heute - max(k, MIN_KEEP_DAYS))
-            p, b = pro_tag * B_EVENT * kp, pro_tag * B_EVENT * zb
+            loesch = aelter(ev, typ, heute - max(k, MIN_KEEP_DAYS))
+            p, b = pro_tag * bytewerte.B_EVENT * kp, pro_tag * bytewerte.B_EVENT * zb
             ev_prog += p
             ev_basis += b
             add(summe, "loeschbar_events", loesch)
@@ -394,7 +337,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                                  "zeilen_24h": round(pro_tag), "erster_tag": min(t_ for t_, _n in h),
                                  "loeschbar": loesch, "prognose_bytes": p, "ersparnis_bytes": b - p})
         events_liste.sort(key=lambda x: -x["zeilen"])
-    events = int(info.get("events_pro_tag", 0)) * B_EVENT
+    events = int(info.get("events_pro_tag", 0)) * bytewerte.B_EVENT
     regeln_liste = []
     for r in je_regel.values():
         r["entitaeten"] = len(r["entitaeten"])
@@ -407,13 +350,13 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
     prognose = sum(v for k_, v in summe.items() if k_.startswith("prognose_") and not k_.startswith("prognose_zeilen_")) + ev_p
     basis_summe = sum(v for k_, v in summe.items() if k_.startswith("basis_")) + ev_b
     # Punkt 86: Platz, den die Löschmenge sofort belegt (wird nach einem Repack in der Datei frei)
-    summe["loesch_bytes"] = (summe.get("loeschbar_states", 0) * B_STATE + summe.get("loeschbar_kurz", 0) * B_KURZ
-                             + summe.get("loeschbar_lts", 0) * B_LTS + summe.get("loeschbar_events", 0) * B_EVENT
+    summe["loesch_bytes"] = (summe.get("loeschbar_states", 0) * bytewerte.B_STATE + summe.get("loeschbar_kurz", 0) * bytewerte.B_KURZ
+                             + summe.get("loeschbar_lts", 0) * bytewerte.B_LTS + summe.get("loeschbar_events", 0) * bytewerte.B_EVENT
                              + summe.get("loeschbar_attr_bytes", 0))
     return {
         "stand": {"analyse_zeit": float(info["analyse_zeit"]), "attribut_analyse": float(attr_stand) if attr_stand else None,
                   "db_bytes": int(info["db_bytes"]), "purge_keep_days": pkd, "ziel_tage": ziel,
-                  "mit_vorgemerkten": mit_vorgemerkten, "zeilengroessen": dict(MESSUNG)},   # Punkt 293
+                  "mit_vorgemerkten": mit_vorgemerkten, "zeilengroessen": dict(bytewerte.MESSUNG)},   # Punkt 293
         "summe": {**summe, "events_bytes": ev_p, "events_basis_bytes": ev_b, "prognose_bytes": prognose, "basis_bytes": basis_summe},
         "regeln": regeln_liste,
         "events": events_liste,
@@ -422,11 +365,11 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
     }
 
 
-def _aelter_zeilen(h, mid, grenze_tag):
+def aelter_zeilen(h, mid, grenze_tag):
     return sum(z for tag, _b, z in h.get(mid, ()) if tag < grenze_tag)
 
 
-def _aelter_bytes(h, mid, grenze_tag):
+def aelter_bytes(h, mid, grenze_tag):
     return sum(b for tag, b, *_ in h.get(mid, ()) if tag < grenze_tag)
 
 
@@ -506,28 +449,28 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
             k, a, lz = t_["kurzzeit"], t_["attribute"], t_["langzeit"]
             kl, al = max(k, MIN_KEEP_DAYS), max(a, MIN_KEEP_DAYS)
             mid, lid = e["metadata_id"], e["lts_id"]
-            bestand_add(st.get(mid, ()), B_STATE, kl)
+            bestand_add(st.get(mid, ()), bytewerte.B_STATE, kl)
             if mit_attr:
-                bestand_add([(t, b) for t, b, _z in attr_letzt.get(mid, ())], B_ATTR_FAKTOR, al)
+                bestand_add([(t, b) for t, b, _z in attr_letzt.get(mid, ())], bytewerte.B_ATTR_FAKTOR, al)
             if lid:
-                bestand_add(kurz.get(lid, ()), B_KURZ, kl)
-                bestand_add(lts.get(lid, ()), B_LTS, lz)
+                bestand_add(kurz.get(lid, ()), bytewerte.B_KURZ, kl)
+                bestand_add(lts.get(lid, ()), bytewerte.B_LTS, lz)
             if verwaist:
                 continue
-            zufluss(k, (e["rows_24h"] or 0) * B_STATE)
+            zufluss(k, (e["rows_24h"] or 0) * bytewerte.B_STATE)
             if e["rows_24h"]:
-                zufluss(a, (attr_zuwachs.get(mid, 0) if mit_attr else e["rows_24h"] * B_ATTR_FALLBACK) * B_ATTR_FAKTOR)
+                zufluss(a, (attr_zuwachs.get(mid, 0) if mit_attr else e["rows_24h"] * bytewerte.B_ATTR_FALLBACK) * bytewerte.B_ATTR_FAKTOR)
             if lid:
-                zufluss(k, KURZ_PRO_TAG * B_KURZ)
-                zufluss(lz, LTS_PRO_TAG * B_LTS)
+                zufluss(k, bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ)
+                zufluss(lz, bytewerte.LTS_PRO_TAG * bytewerte.B_LTS)
         if ev is not None:
             teiler = ev_teiler(ev, heute)      # Punkt 255
             for typ, h in ev.items():
                 k = rg.event_regel(daten, typ, pkd, passiv)["tage"]
-                bestand_add(h, B_EVENT, max(k, MIN_KEEP_DAYS))
-                zufluss(k, sum(n for t, n in h if heute - 8 <= t < heute - 1) / teiler * B_EVENT)
+                bestand_add(h, bytewerte.B_EVENT, max(k, MIN_KEEP_DAYS))
+                zufluss(k, sum(n for t, n in h if heute - 8 <= t < heute - 1) / teiler * bytewerte.B_EVENT)
         else:
-            zufluss(pkd, int(info.get("events_pro_tag", 0)) * B_EVENT)
+            zufluss(pkd, int(info.get("events_pro_tag", 0)) * bytewerte.B_EVENT)
         bestand = best
         reihe, weg = [], 0.0
         for m, t in enumerate(tage):
@@ -538,5 +481,5 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
     return {"stand": {"analyse_zeit": float(info["analyse_zeit"]), "db_bytes": int(info["db_bytes"]), "purge_keep_days": pkd,
                       "ziel_tage": ziel, "mit_passiven": mit_passiven,
                       "ha_kurzzeit": ha_regel["kurzzeit"], "ha_langzeit": ha_regel.get("langzeit") or "unbegrenzt", "ha_aktiv": bool(ha_regel.get("aktiv")), "mit_attribute": mit_attr, "rest_bytes": rest, "daten_bytes": bestand,
-                      "zeilengroessen": dict(MESSUNG)},   # Punkt 293
+                      "zeilengroessen": dict(bytewerte.MESSUNG)},   # Punkt 293
             "tage": tage, "werte": {k: [round(rest + v) for v in r] for k, r in werte.items()}}

@@ -97,8 +97,8 @@ def schreibe(ziel, erg, probe=False):
     con = sqlite3.connect(ziel, timeout=60)
     try:
         con.executescript(zuwachs.SCHEMA)
-        zuwachs._migriere(con)
-        info = zuwachs._info_lesen(con)
+        zuwachs.migriere(con)
+        info = zuwachs.info_lesen(con)
         bericht = {}
         for quelle, (von, bis, zeilen) in erg.items():
             alt_von, alt_bis = info.get(f"{quelle}_von"), info.get(f"{quelle}_bis")
@@ -120,11 +120,11 @@ def schreibe(ziel, erg, probe=False):
             bericht[quelle] = {"von": zuwachs.tag_datum(von), "bis": zuwachs.tag_datum(bis), "tageswerte": len(zeilen),
                                "erhoeht": hoeher, "zeilen_mehr": plus, "info": neu}
             if not probe:
-                zuwachs._schreibe(con, quelle, zeilen)
+                zuwachs.schreibe_zeilen(con, quelle, zeilen)
                 if neu:
-                    zuwachs._info_setzen(con, **neu)
+                    zuwachs.info_setzen(con, **neu)
         if not probe:
-            zuwachs._info_setzen(con, nachtrag=json.dumps({"zeit": time.time(), "quellen": list(erg)}))
+            zuwachs.info_setzen(con, nachtrag=json.dumps({"zeit": time.time(), "quellen": list(erg)}))
             con.commit()
         return bericht
     finally:

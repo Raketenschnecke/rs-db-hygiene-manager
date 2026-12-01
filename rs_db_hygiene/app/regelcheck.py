@@ -63,14 +63,14 @@ def _anwenden(bestand, aenderung):
 
 
 def _vorfilter(r, ents):
-    """Entitäten, die eine Regel treffen kann (optimierung._vorfilter; Vielschreiber mit Hysterese bis 80 %; unbenutzt (Punkt 372)
+    """Entitäten, die eine Regel treffen kann (optimierung.vorfilter; Vielschreiber mit Hysterese bis 80 %; unbenutzt (Punkt 372)
     mit den Treffern des Kerns – leeres Muster = alle, sonst glob als Einschränkung)."""
     if r["typ"] == "vielschreiber":
         s = int(r["muster"][0]) * rg.HYSTERESE
         return [e for e in ents if (e["rows_24h"] or 0) >= s]
     if r["typ"] in ("event", "ha_standard"):
         return []
-    return optimierung._vorfilter(r, ents)
+    return optimierung.vorfilter(r, ents)
 
 
 def _text(x):

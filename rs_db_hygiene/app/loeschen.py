@@ -52,12 +52,12 @@ def mitternacht(tage, jetzt=None):
     return datetime.datetime(tag.year, tag.month, tag.day).timestamp()
 
 
-def _z(n):
+def zahl_text(n):
     """Zahl mit Tausenderpunkt (Log)."""
     return f"{int(n or 0):,}".replace(",", ".")
 
 
-def _dauer(s):
+def dauer_text(s):
     s = int(s or 0)
     return f"{s // 60}:{s % 60:02d} min" if s >= 60 else f"{s} s"
 
@@ -746,8 +746,8 @@ class Lauf:
         ziel = max(f.get("geplant") or 0, f.get("gezaehlt") or 0)
         weg = max(0, vorher_summe - rest)
         _LOG.info("Löschlauf %s · Paket %d/%d %s: %s von %s gelöscht (%d %%), noch %s · gesamt %s von ca. %s (%d %%)%s",
-                  _dauer(time.time() - self.start), f["paket"], f["pakete"], f.get("aktuell", ""), _z(weg), _z(vorher_summe),
-                  100 * weg // vorher_summe if vorher_summe else 100, _z(rest), _z(f["geloescht"]), _z(ziel),
+                  dauer_text(time.time() - self.start), f["paket"], f["pakete"], f.get("aktuell", ""), zahl_text(weg), zahl_text(vorher_summe),
+                  100 * weg // vorher_summe if vorher_summe else 100, zahl_text(rest), zahl_text(f["geloescht"]), zahl_text(ziel),
                   100 * f["geloescht"] // ziel if ziel else 100, f" · {f['backup']}" if f.get("backup") else "")
 
     @staticmethod
@@ -807,13 +807,13 @@ class Lauf:
             jetzt = self.uhr()
             if neu == 0:
                 if backup_seit is not None:
-                    _LOG.info("Löschlauf: Backup beendet nach %s, Paket fertig", _dauer(backup_ende(jetzt)))
+                    _LOG.info("Löschlauf: Backup beendet nach %s, Paket fertig", dauer_text(backup_ende(jetzt)))
                 self.fortschritt.pop("backup", None)
                 return z, "fertig"
             if neu < stand:
                 stand, zuletzt_bewegt = neu, jetzt
                 if backup_seit is not None:
-                    _LOG.info("Löschlauf: Backup beendet nach %s, es wird weiter gelöscht", _dauer(backup_ende(jetzt)))
+                    _LOG.info("Löschlauf: Backup beendet nach %s, es wird weiter gelöscht", dauer_text(backup_ende(jetzt)))
                     backup_seit = None
             elif jetzt - zuletzt_bewegt >= BACKUP_PRUEF_S:
                 laeuft, was = self.backup()
@@ -821,10 +821,10 @@ class Lauf:
                     if backup_seit is None:
                         backup_seit = zuletzt_bewegt      # Punkt 116: seit der letzten Bewegung gesperrt
                         _LOG.info("Löschlauf: Backup läuft (%s) – HA löscht erst danach weiter, es wird gewartet", was)
-                    self.fortschritt["backup"] = f"wartet auf Backup seit {_dauer(jetzt - backup_seit)}"
+                    self.fortschritt["backup"] = f"wartet auf Backup seit {dauer_text(jetzt - backup_seit)}"
                     if jetzt - backup_seit > BACKUP_MAX_S:
                         backup_ende(jetzt)
-                        return z, f"Backup dauert länger als {_dauer(BACKUP_MAX_S)}"
+                        return z, f"Backup dauert länger als {dauer_text(BACKUP_MAX_S)}"
                     zuletzt_bewegt = jetzt                # kein Stillstand, solange das Backup läuft
                     beginn += POLL_S                      # Wartezeit zählt nicht zur Höchstdauer des Pakets
             ergebnis = ("Stillstand" if jetzt - zuletzt_bewegt > STILLSTAND_S else "Zeit abgelaufen" if jetzt - beginn > PAKET_MAX_S
@@ -849,13 +849,13 @@ class Lauf:
                 if self.abbruch:
                     raise LoeschFehler("abgebrochen")
                 if self.uhr() - seit > BACKUP_MAX_S:
-                    raise LoeschFehler(f"Backup dauert länger als {_dauer(BACKUP_MAX_S)} – Lauf beendet")
-                self.fortschritt["backup"] = f"wartet auf Backup seit {_dauer(self.uhr() - seit)}"
+                    raise LoeschFehler(f"Backup dauert länger als {dauer_text(BACKUP_MAX_S)} – Lauf beendet")
+                self.fortschritt["backup"] = f"wartet auf Backup seit {dauer_text(self.uhr() - seit)}"
                 self.schlafe(30)
                 laeuft, was = self.backup()
         finally:
             gewartet = self._backup_gewartet(self.uhr() - seit)
-        _LOG.info("Löschlauf: Backup beendet nach %s, es geht weiter", _dauer(gewartet))
+        _LOG.info("Löschlauf: Backup beendet nach %s, es geht weiter", dauer_text(gewartet))
 
     def _nachziehen(self, eid, mid, d, rest):
         """Punkt 53 (2): Entität, die genau gezählt nicht in den Rest passt, mit dem kleinsten keep_days > d löschen,
@@ -972,9 +972,9 @@ class Lauf:
                 # Punkt 257: Attribut-Aufträge trennen States ab – Log und Fortschritt zählen sie als „abgetrennt“, nicht als 0 gelöscht
                 attr = a["art"] == "attr"
                 vorab = self.prot["geloescht"] + (self.prot.get("abgetrennt", 0) if attr else 0)
-                _LOG.info("Löschlauf %s · %s %s: %s %s (Aufruf %d), noch %s · gesamt %s%s", _dauer(time.time() - self.start),   # Punkt 109
-                          ART_NAME[a["art"]], a["name"], _z(n), "States abgetrennt" if attr else "gelöscht", aufrufe, _z(eintrag["nachher"]),
-                          _z(vorab + geloescht), f" · {_z(eintrag.get('attr_geloescht'))} Attributzeilen entfernt" if attr else "")
+                _LOG.info("Löschlauf %s · %s %s: %s %s (Aufruf %d), noch %s · gesamt %s%s", dauer_text(time.time() - self.start),   # Punkt 109
+                          ART_NAME[a["art"]], a["name"], zahl_text(n), "States abgetrennt" if attr else "gelöscht", aufrufe, zahl_text(eintrag["nachher"]),
+                          zahl_text(vorab + geloescht), f" · {zahl_text(eintrag.get('attr_geloescht'))} Attributzeilen entfernt" if attr else "")
                 self.fortschritt["geloescht"] = (self.prot["geloescht"] + self._attr_gel + eintrag.get("attr_geloescht", 0)) if attr else vorab + geloescht   # Punkt 266
                 if antwort.get("unbekannt"):
                     eintrag["ergebnis"] = "nicht in der DB (unbekannt)"
@@ -1035,8 +1035,8 @@ class Lauf:
         su = self.p.get("summe") or {}
         _LOG.info("Löschlauf gestartet (%s%s): States ca. %s Zeilen von %d Entitäten in %d Aufrufen, Statistik/Events %d Aufträge, Attribute %d Aufträge; "   # Punkt 109
                   "Obergrenzen States %s, Statistik/Events %s, Abtrennen %s; Grenze %s", self.prot.get("ausgeloest"), f", Regel {self.p['nur_regel']}" if self.p.get("nur_regel") else "",
-                  _z(su.get("zeilen_states")), su.get("entitaeten", 0), su.get("aufrufe", 0), len(self.b_liste), len(self.attr_liste),
-                  _z(self.p["grenze"]), _z(self.p.get("grenze_b", self.p["grenze"])), _z(self._grenze_attr(self.p)),
+                  zahl_text(su.get("zeilen_states")), su.get("entitaeten", 0), su.get("aufrufe", 0), len(self.b_liste), len(self.attr_liste),
+                  zahl_text(self.p["grenze"]), zahl_text(self.p.get("grenze_b", self.p["grenze"])), zahl_text(self._grenze_attr(self.p)),
                   "lokale Mitternacht (volle Kalendertage)" if self.exakt else "jetzt minus keep_days (Integration ohne purge_states)")
         try:
             # ab 0.4.3 (Punkt 82): Stufe B zuerst und mit eigener Obergrenze – sie ist klein und schnell und kommt so auch
@@ -1125,9 +1125,9 @@ class Lauf:
             self.prot["ende"] = time.time()
             self._schreibe()
             bw = self.prot.get("backup_warte_s") or 0      # Punkt 116
-            _LOG.info("Löschlauf %s nach %s%s: %s Zeilen gelöscht (%s Attributzeilen)%s", self.prot["status"], _dauer(self.prot["ende"] - self.start),   # Punkt 109
-                      f" (davon {_dauer(bw)} auf Backup gewartet)" if bw else "",
-                      _z(self.prot["geloescht"]), _z(self.prot.get("attr_geloescht")), f" – {self.prot['fehler']}" if self.prot.get("fehler") else "")
+            _LOG.info("Löschlauf %s nach %s%s: %s Zeilen gelöscht (%s Attributzeilen)%s", self.prot["status"], dauer_text(self.prot["ende"] - self.start),   # Punkt 109
+                      f" (davon {dauer_text(bw)} auf Backup gewartet)" if bw else "",
+                      zahl_text(self.prot["geloescht"]), zahl_text(self.prot.get("attr_geloescht")), f" – {self.prot['fehler']}" if self.prot.get("fehler") else "")
         return self.prot
 
 

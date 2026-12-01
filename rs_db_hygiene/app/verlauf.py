@@ -12,7 +12,7 @@ import datetime
 import sqlite3
 import statistics
 
-import probelauf
+import bytewerte
 import verursacher
 import zuwachs
 
@@ -44,9 +44,9 @@ def _tageszahl(d):
 
 
 def _gewichte():
-    """Bytes je Zeile (inkl. Indizes) je Tabelle – zur Laufzeit, damit gemessene Zeilengrößen (probelauf.messwerte_setzen) gelten."""
-    return {"states": probelauf.B_STATE, "kurz": probelauf.B_KURZ, "lts": probelauf.B_LTS,
-            "attr": probelauf.B_ATTR_FALLBACK * probelauf.B_ATTR_FAKTOR, "events": probelauf.B_EVENT}
+    """Bytes je Zeile (inkl. Indizes) je Tabelle – zur Laufzeit, damit gemessene Zeilengrößen (bytewerte.messwerte_setzen) gelten."""
+    return {"states": bytewerte.B_STATE, "kurz": bytewerte.B_KURZ, "lts": bytewerte.B_LTS,
+            "attr": bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR, "events": bytewerte.B_EVENT}
 
 
 def _montag(d):
@@ -163,7 +163,7 @@ def baue(r, zuwachs_pfad, q):
 
     gew = _gewichte()
     ziel, namen = _zuordnung(r)
-    slots = verursacher._farben(r)
+    slots = verursacher.farben(r)
     cols = {"states": 2, "kurz": 3, "lts": 4, "attr": 5, "events": 6}
 
     def teil(z, spalte):

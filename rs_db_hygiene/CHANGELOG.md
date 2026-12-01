@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b1 (Beta)
+- **Nur Aufräumen im Code, keine neue Funktion:** Rechnung, Zahlen, Oberfläche und Mail bleiben gleich (Vorher-nachher-Vergleich aller lesenden Schnittstellen auf einer Test-Datenbank).
+- Die Bytes je Zeile, mit denen Prognose, Löschmenge, Empfehlungen, Verursacher und Statusbericht rechnen, stehen jetzt in einem eigenen Modul `bytewerte.py` statt in `probelauf.py`.
+- Module rufen keine internen Hilfsfunktionen (`_…`) anderer Module mehr auf; die 14 betroffenen Funktionen haben öffentliche Namen bekommen.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.0
 Release mit den Betas seit 0.6.2 (0.6.3b1 bis 0.6.3b6); Einzelheiten in deren Abschnitten unten. Die Integration ändert sich nicht und bleibt 0.6.2; ein Update der Integration und ein HA-Neustart sind nicht nötig.
 - **Neu:** Die App läuft auch auf 64-Bit-ARM (`aarch64`): Raspberry Pi 4/5 mit 64-Bit-HA-OS, Home Assistant Green/Yellow, Macs mit Apple Silicon (HA OS in einer VM). Hinweise zu kleinen Geräten im README (Abschnitt Hardware). 32-Bit-Systeme bleiben ausgeschlossen.
