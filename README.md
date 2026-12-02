@@ -188,6 +188,10 @@ Whether a small device is up to the job is your decision. Points to consider:
 - A repack (`recorder.purge` with `repack: true`) needs free disk space of about the size of the database.
 - With a large database, start with smaller limits per run (`loeschen_max_zeilen`, `loeschen_max_zeilen_b`, `loeschen_max_zeilen_attr`) and schedule runs at night.
 
+## Forks and derived projects
+
+This project is released under the MIT license, so forks are permitted. Derived projects are independent, though: I neither review, test nor support them. I handle support, bug reports and feature requests only for the versions of RS DB Hygiene Manager published in this repository. If you have a problem with a fork, please contact its maintainer.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
