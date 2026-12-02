@@ -1119,6 +1119,27 @@ async def regeln_tote(_request):
                               "regeln": regeln})
 
 
+async def regeln_tote_ersetzen(request):
+    """Punkt 410: gewählte tote Einträge umbenannter Entitäten in den Regeln durch die heutige ID ersetzen. Befund und Umbenennungen
+    werden hier frisch berechnet, die Anzeige gibt nur die Auswahl vor. Sicherung der Regeln wie beim Entfernen; an HA und der
+    Datenbank wird nichts verändert."""
+    body = await request.json()
+    gesperrt = _ersetzen_gesperrt(body)
+    if gesperrt is not None:
+        return gesperrt
+    bestand, bz, _zeilen, _da = await _tote_befund()
+    umbenannt = await asyncio.to_thread(_umbenennungen)
+    neu, bericht = tote.ersetze(bestand, tote.finde(bestand, bz), umbenannt, body.get("auswahl"))
+    if not bericht["muster"]:
+        return web.json_response({"fehler": "Nichts zu ersetzen – die gewählten Einträge sind nicht mehr tot, schon ersetzt oder nicht als umbenannt erkannt"}, status=409)
+    try:
+        antwort = _ersetze_regeln(neu, "umbenannt_ersetzt")
+    except rg.RegelFehler as e:
+        return web.json_response({"fehler": str(e)}, status=400)
+    _LOG.info("Umbenannte Entitäten in Regeln ersetzt: %d Einträge, Regeln geändert %s", bericht["muster"], bericht["regeln_geaendert"])
+    return web.json_response({**json.loads(antwort.text), "bericht": bericht})
+
+
 def _umbenennungen():
     """Punkt 409: {alte ID: heutige ID} aus Registry und Tagesständen (wie „Verdacht auf Umbenennung“ im Statusbericht, aber über
     alle gespeicherten Tagesstände). Registry nicht lesbar → {}: die Einträge stehen dann mit ihrem gewöhnlichen Befund da."""
@@ -2183,6 +2204,7 @@ def erstelle_app():
         web.post("/api/regelcheck/uebernehmen", regelcheck_uebernehmen),
         web.get("/api/regeln/tote", regeln_tote),
         web.post("/api/regeln/tote/entfernen", regeln_tote_entfernen),
+        web.post("/api/regeln/tote/ersetzen", regeln_tote_ersetzen),
         web.post("/api/regeln/entitaeten_entfernen", regeln_entitaeten_entfernen),
         web.post("/api/regeln/entitaeten_hinzufuegen", regeln_entitaeten_hinzufuegen),
         web.post("/api/muster/verdichten", muster_verdichten),

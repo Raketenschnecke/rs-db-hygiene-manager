@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b23 (Beta)
+- **Umbenannte Entitäten in Regeln ersetzen (Punkt 410):** Im Dialog „Tote Muster“ (auch über den Link „Verdacht auf Umbenennung“) gibt es den Knopf „Ausgewählte ersetzen“. Er ersetzt bei den gewählten Einträgen die alte ID in der Regel durch die heutige; steht die neue ID schon in der Regel, entfällt nur der alte Eintrag. Einträge ohne neue ID werden übersprungen. Der Dialog bleibt offen, lädt neu und zeigt das Ergebnis.
+- Vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen, Grund `umbenannt_ersetzt`). An HA und der Datenbank ändert sich nichts. Neuer Endpunkt `POST api/regeln/tote/ersetzen`; Befund und Umbenennungen werden dort frisch berechnet.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b22 (Beta)
 - **„Verdacht auf Umbenennung“ im Statusbericht verlinkt (Punkt 409):** Die Zeile führt jetzt in den Reiter Regeln und öffnet den Dialog „Tote Muster“ nur mit den Einträgen, deren Entität in HA umbenannt wurde. Darunter stehen die Regeln mit toten Mustern.
 - **Tote Muster zeigen Umbenennungen:** Steht eine Entität, die eine Regel noch unter ihrer alten ID nennt, heute unter anderer ID in HA, heißt der Befund „in HA umbenannt“ samt neuer ID (bisher meist „nirgends mehr bekannt“). Erkannt wird das über die Registry-Einträge der gespeicherten Tagesstände (bis 14 Tage zurück); ältere Umbenennungen bleiben beim bisherigen Befund. Entfernen funktioniert wie bisher; die neue ID nimmt man selbst in die Regel auf.
