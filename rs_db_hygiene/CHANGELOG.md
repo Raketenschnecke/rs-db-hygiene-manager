@@ -4,6 +4,10 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b21 (Beta)
+- **Reiter „Statistik ohne Entität“ lädt nach Löschlauf und Analyse neu (Punkt 408):** Bisher lud der Reiter nur beim Klick auf den Reitertitel; nach „Ausgewählte löschen“ und einer Analyse standen die gelöschten Einträge deshalb weiter in der Liste, obwohl sie in der Datenbank schon weg waren. Jetzt lädt der Reiter wie die übrigen nach jedem Lauf und jeder Analyse neu, wenn er offen ist.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b20 (Beta)
 - **Statistik ohne Entität: nur noch, was es in HA nicht mehr gibt (Punkt 407):** Entitäten, die noch in HA stehen (Registry oder Zustand), aber nur noch Langzeitstatistik haben, stehen jetzt in der Entitätentabelle (z. B. deaktivierte Entitäten). Im Reiter „Statistik ohne Entität“ bleiben nur Statistiken, deren Entität in HA nicht mehr vorkommt. Registry-Einträge ganz ohne Daten in der DB erscheinen weiter nirgends.
 - **Neue Statusnamen:** „verwaist“ heißt in der Anzeige jetzt „nicht mehr in HA“, „verwaist (gelöscht)“ heißt „gelöscht“; der Filter „nicht in HA (alle)“ fasst beide zusammen. Statusbericht und Mail sprechen von „Entitäten nicht in HA“. Interne Schlüssel, Regeltyp „verwaist“ und die Kachel bleiben unverändert.

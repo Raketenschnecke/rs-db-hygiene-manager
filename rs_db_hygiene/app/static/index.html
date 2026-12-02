@@ -7675,6 +7675,7 @@ async function ladeAlles(regelnAuch = true) {
   if (!$("#tab-opt").hidden) ladeOpt();   // Punkt 176: nach Regeländerung, Prognosezeitraum, Analyse
   if (!$("#tab-dash").hidden) ladeDash();   // Punkt 288: nach einer Analyse frischer Stand
   if (!$("#tab-ana").hidden) ladeAna();   // Punkt 305
+  if (!$("#tab-lts").hidden) ladeLts();   // Punkt 408: nach Löschlauf und Analyse frischer Stand
 }
 T.opt.daten([]); T.probe.daten([]); T.lts.daten([]); T.events.daten([]); T.loesch.daten([]); T.laeufe.daten([]); T.summe.daten([]);
 // Punkt 278: Wartesignal ausblenden, sobald die ersten Tabellen da sind (auch bei einem Fehler, damit nichts hängen bleibt)
