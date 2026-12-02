@@ -270,6 +270,8 @@ LINK_ZIEL = {"entitaeten": {"reiter": "ent"}, "nur_standard": {"reiter": "ent", 
              # Punkt 406: „davon ohne Regel“ – neu seit dem Tagesstand des Vergleichs (Parameter seit=JJJJ-MM-TT, siehe _a)
              "neu_ohne_regel": {"reiter": "ent", "filter": "neu_ohne_regel"},
              "tote_muster": {"reiter": "regeln", "filter": "tot"}, "regeln_ohne_treffer": {"reiter": "regeln", "filter": "ohne_treffer"},
+             # Punkt 409: „Verdacht auf Umbenennung“ – Dialog „Tote Muster“ nur mit den umbenannten Einträgen (alte → neue ID)
+             "umbenennung": {"reiter": "regeln", "filter": "umbenannt"},
              "verwaist": {"reiter": "ent", "filter": "verwaist"}, "lts_ohne_entitaet": {"reiter": "lts"},
              "prognose_gb": {"reiter": "probe"}, "laeufe": {"reiter": "protokoll"}, "regelcheck": {"reiter": "regeln"},
              "empfehlungen": {"reiter": "opt"},
@@ -398,7 +400,7 @@ def _kennzahlen(b, s, link=None):
                           ("v", "regeln_aktiv", ""), ("h", _neu_seit(b, s), s.z(_g(b, "abdeckung", "neu_seit_stichtag")), False),
                           ("h", t("davon ohne Regel"), s.z(_g(b, "abdeckung", "neu_ohne_regel")), True, "neu_ohne_regel")],
             "drift": [("v", "tote_muster", ""), ("v", "regeln_ohne_treffer", ""),
-                      ("h", t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl")), False),
+                      ("h", t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl")), False, "umbenennung"),
                       ("v", "verwaist", ""), ("v", "lts_ohne_entitaet", ""),
                       ("h", _schreibraten_text(b, s), s.z(_g(b, "drift", "schreibrate_sprung_anzahl")), False)],
             "wirkung": [("v", "db_gb", "GB"), ("v", "prognose_gb", "GB"), ("v", "zuwachs_mb_woche", "MB"),

@@ -1100,18 +1100,32 @@ async def regeln_tote(_request):
     if bz["live"] is None and not analyse_da:
         return web.json_response({"verfuegbar": False, "grund": "Weder HA noch eine Analyse liefert den Stand der Entitäten – bitte zuerst eine Analyse starten."})
     gefunden = tote.finde(bestand, bz)
-    regeln, anzahl = [], 0
+    umbenannt = await asyncio.to_thread(_umbenennungen) if gefunden else {}
+    regeln, anzahl, n_umbenannt = [], 0, 0
     for r in bestand["regeln"]:
         if r["id"] not in gefunden:
             continue
         eintraege = []
         for t in gefunden[r["id"]]:
             e = zeilen.get(t["muster"]) or {}
-            eintraege.append({**t, "text": tote.GRUND_TEXT[t["grund"]], "rows": e.get("rows") or 0, "lts_rows": e.get("lts_rows") or 0, "analyse": bool(e)})
+            neu = umbenannt.get(t["muster"])
+            eintraege.append({**t, "text": tote.UMBENANNT_TEXT if neu else tote.GRUND_TEXT[t["grund"]], "neu": neu,
+                              "rows": e.get("rows") or 0, "lts_rows": e.get("lts_rows") or 0, "analyse": bool(e)})
+            n_umbenannt += bool(neu)
         anzahl += len(eintraege)
         regeln.append({"regel": r["id"], "name": r["name"], "typ": r["typ"], "aktiv": r["aktiv"], "muster_gesamt": len(r["muster"]),
                        "ganz": len(eintraege) == len(r["muster"]), "eintraege": eintraege})
-    return web.json_response({"verfuegbar": True, "live": bz["live"] is not None, "anzahl": anzahl, "regeln": regeln})
+    return web.json_response({"verfuegbar": True, "live": bz["live"] is not None, "anzahl": anzahl, "umbenannt": n_umbenannt,
+                              "regeln": regeln})
+
+
+def _umbenennungen():
+    """Punkt 409: {alte ID: heutige ID} aus Registry und Tagesständen (wie „Verdacht auf Umbenennung“ im Statusbericht, aber über
+    alle gespeicherten Tagesstände). Registry nicht lesbar → {}: die Einträge stehen dann mit ihrem gewöhnlichen Befund da."""
+    try:
+        return bericht.umbenennungen(_registry_lesen(), BERICHT_STAENDE)
+    except (OSError, ValueError):
+        return {}
 
 
 async def regeln_tote_entfernen(request):

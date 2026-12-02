@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b22 (Beta)
+- **„Verdacht auf Umbenennung“ im Statusbericht verlinkt (Punkt 409):** Die Zeile führt jetzt in den Reiter Regeln und öffnet den Dialog „Tote Muster“ nur mit den Einträgen, deren Entität in HA umbenannt wurde. Darunter stehen die Regeln mit toten Mustern.
+- **Tote Muster zeigen Umbenennungen:** Steht eine Entität, die eine Regel noch unter ihrer alten ID nennt, heute unter anderer ID in HA, heißt der Befund „in HA umbenannt“ samt neuer ID (bisher meist „nirgends mehr bekannt“). Erkannt wird das über die Registry-Einträge der gespeicherten Tagesstände (bis 14 Tage zurück); ältere Umbenennungen bleiben beim bisherigen Befund. Entfernen funktioniert wie bisher; die neue ID nimmt man selbst in die Regel auf.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b21 (Beta)
 - **Reiter „Statistik ohne Entität“ lädt nach Löschlauf und Analyse neu (Punkt 408):** Bisher lud der Reiter nur beim Klick auf den Reitertitel; nach „Ausgewählte löschen“ und einer Analyse standen die gelöschten Einträge deshalb weiter in der Liste, obwohl sie in der Datenbank schon weg waren. Jetzt lädt der Reiter wie die übrigen nach jedem Lauf und jeder Analyse neu, wenn er offen ist.
 - Die Integration ändert sich nicht und bleibt 0.6.2

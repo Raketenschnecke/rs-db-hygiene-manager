@@ -24,6 +24,8 @@ _PLATZHALTER = re.compile(r"[*?\[]")
 _ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 _CACHE = {"zeit": 0, "live": None}
 ZWISCHENSPEICHER_S = 30
+# Punkt 409: Befundtext, wenn die Registry-Einträge der Tagesstände zeigen, dass die Entität heute unter anderer ID steht
+UMBENANNT_TEXT = "in HA umbenannt, neue ID:"
 GRUND_TEXT = {"geloescht": "in der Registry gelöscht (entfernt oder umbenannt)", "unbekannt": "nirgends mehr bekannt", "verwaist": "verwaist (laut Analyse)"}
 
 

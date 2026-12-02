@@ -316,6 +316,39 @@ def _reg_map(eintraege):
     return out
 
 
+def _umbenannt(alt_registry, neu_map):
+    """[(alte entity_id, neue entity_id)]: Registry-Einträge des Stands alt_registry ({Schlüssel: [entity_id, platform, unique_id]}),
+    die heute (neu_map, Form wie _reg_map) unter anderer entity_id stehen. Zuordnung über die Registry-ID, ersatzweise platform + unique_id."""
+    if not isinstance(alt_registry, dict):
+        return []
+    alt = {k: v for k, v in alt_registry.items() if isinstance(v, (list, tuple)) and len(v) >= 3}
+    nach_pu = {(v[1], v[2]): v[0] for v in alt.values() if v[2]}
+    out = []
+    for k, (neu_id, plat, uid) in neu_map.items():
+        alt_id = alt[k][0] if k in alt else nach_pu.get((plat, uid)) if uid else None
+        if alt_id and alt_id != neu_id:
+            out.append((alt_id, neu_id))
+    return out
+
+
+def umbenennungen(registry, ordner):
+    """Punkt 409: {alte entity_id: heutige entity_id} über alle Tagesstände in ordner (jüngster zuerst; eine ID, die mehrmals
+    umbenannt wurde, zeigt auf ihren heutigen Namen). registry = Inhalt von core.entity_registry; nicht lesbar → {}.
+    Umbenennungen vor dem ältesten Tagesstand sind nicht erkennbar."""
+    ein = _registry_eintraege(registry)
+    if ein is None:
+        return {}
+    neu_map = _reg_map(ein)
+    heute = {v[0] for v in neu_map.values()}
+    out = {}
+    for _d, p in reversed(staende(ordner)):
+        st = lies_stand(p)
+        for alt_id, neu_id in _umbenannt((st or {}).get("registry"), neu_map):
+            if alt_id not in heute:          # alte ID heute wieder vergeben: keine Umbenennung mehr, die ID lebt
+                out.setdefault(alt_id, neu_id)
+    return out
+
+
 def _aktive_regeln(regeldaten):
     """Sortierte IDs der aktiven Regeln oder None, wenn keine Regeldaten vorliegen."""
     if not isinstance(regeldaten, dict) or not isinstance(regeldaten.get("regeln"), list):
@@ -584,18 +617,13 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if not isinstance(st.get("registry"), dict):
             gr.append(T("Vergleichsstand ohne Registry – Umbenennungen sind erst mit einem neueren Stand prüfbar."))
             return
-        alt = {k: v for k, v in st["registry"].items() if isinstance(v, (list, tuple)) and len(v) >= 3}
-        nach_pu = {(v[1], v[2]): v[0] for v in alt.values() if v[2]}
         fest = {}
         for r in (regeldaten or {}).get("regeln", []):
             if isinstance(r, dict) and r.get("id") is not None:
                 for m in tote_modul.feste_ids(r):
                     fest.setdefault(m, []).append(r["id"])
-        paare = []
-        for k, (neu_id, plat, uid) in _reg_map(reg).items():
-            alt_id = alt[k][0] if k in alt else nach_pu.get((plat, uid)) if uid else None
-            if alt_id and alt_id != neu_id and fest.get(alt_id):
-                paare.append({"alt": alt_id, "neu": neu_id, "regeln": sorted(map(str, fest[alt_id]))})
+        paare = [{"alt": alt_id, "neu": neu_id, "regeln": sorted(map(str, fest[alt_id]))}
+                 for alt_id, neu_id in _umbenannt(st["registry"], _reg_map(reg)) if fest.get(alt_id)]
         paare.sort(key=lambda p: p["alt"])
         out["drift"]["umbenennung_verdacht_anzahl"], out["drift"]["umbenennung_verdacht"] = len(paare), paare
         if paare:
