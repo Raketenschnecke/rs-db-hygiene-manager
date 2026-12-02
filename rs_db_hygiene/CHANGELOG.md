@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b10 (Beta)
+- **Englische Ansicht, Löschprotokoll (Punkt 393):**
+  - Spalte „Meldung“ der Löschläufe englisch (z. B. „Backup takes longer than 2 h – run ended“); gespeichert bleibt der deutsche Text, fremde Fehlertexte (z. B. aus SQLite) bleiben unverändert.
+  - Monat in der Monatssumme im Datumsformat des HA-Profils (z. B. 11/2026), auch in der Filterauswahl; die deutsche Ansicht zeigt wie bisher 11.2026.
+  - „Rest im nächsten Lauf“ jetzt „Remainder in the next run“.
+  - Das Add-on-Log bleibt deutsch, ebenso die zitierte Logzeile im Hilfetext (Entscheidung 02.12.).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b9 (Beta)
 - **Beschreibung der App auf Englisch (Punkt 398):** Der Text unter Einstellungen → Apps erscheint jetzt englisch. HA kann diese Beschreibung nicht je Sprache übersetzen (translations/ gilt nur für Optionen und Ports), deshalb steht sie für alle Sprachen auf Englisch.
 - **Englische Ansicht, weitere Befunde (Punkt 394):**

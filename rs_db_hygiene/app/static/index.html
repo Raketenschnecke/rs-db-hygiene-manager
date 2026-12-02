@@ -5629,7 +5629,8 @@ T.laeufe = new LokaleTabelle({
       hilfe: "Geplant minus gelöscht (Zeilen und Attributzeilen, jeweils höchstens bis 0). Rot: Aufträge, die dieser Lauf gar nicht begonnen hat (Obergrenze erreicht) · gelb: nur teilweise abgearbeitete Aufträge. Der Tooltip nennt den Grund und, wie viel nach dem Lauf insgesamt noch fällig ist (≈ Läufe). Der Rest folgt im nächsten Lauf." },
     { k: "pakete", titel: "Aufrufe", typ: "zahl", n: 1, breite: 80, wert: r => r.pakete.filter(p => p.gesendet.length).length,
       zelle: r => zahl(r.pakete.filter(p => p.gesendet.length).length), csv: r => r.pakete.filter(p => p.gesendet.length).length },
-    { k: "fehler", titel: "Meldung", typ: "text", breite: 280, wert: r => r.fehler || "", zelle: r => esc(r.fehler || ""), csv: r => r.fehler || "" },
+    // Punkt 393 (0.7.1b10): Meldungen des Laufs (meist eigene Texte aus loeschen.py) in der englischen Ansicht übersetzt; gespeichert bleibt der deutsche Text
+    { k: "fehler", titel: "Meldung", typ: "text", breite: 280, wert: r => r.fehler ? I18N.t(r.fehler) : "", zelle: r => esc(r.fehler ? I18N.t(r.fehler) : ""), csv: r => r.fehler || "" },
   ],
   zeileAttr: r => `class="klick" data-lauf="${r.start}"`,
 });
@@ -5872,6 +5873,8 @@ async function ladeLoeschen() {
 const gezaehltLauf = r => (r.pakete || []).reduce((s, p) => s + (p.art === "attr" ? (p.gezaehlt_attr ?? p.attr_geloescht ?? 0) : (p.vorher || 0)), 0);
 const laufArt = (r, art) => (r.pakete || []).filter(p => (p.art || "states") === art).reduce((s, p) => s + (p.geloescht || 0), 0);
 const artZeilen = (r, k) => k === "states" ? (r.states ?? r.zeilen - (r.kurz || 0) - (r.lts || 0) - (r.events || 0)) : (r[k] || 0);
+// Punkt 393 (0.7.1b10): Monat „2026-11“ deutsch wie bisher „11.2026“, sonst im Datumsformat des HA-Profils (z. B. 11/2026)
+const monatText = m => { const [j, mo] = String(m).split("-"); return I18N.sprache === "de" || !mo ? String(m).split("-").reverse().join(".") : I18N.datum(new Date(+j, +mo - 1, 1), { month: "2-digit", year: "numeric" }); };
 const monatSumme = r => (r.zeilen || 0) + (r.attr_zeilen || 0);   // Punkt 243: Summe inkl. Attribute
 const monatSpalte = (k, t) => ({ k, titel: t, typ: "zahl", n: 1, breite: k === "kurz" ? 145 : 120, wert: r => artZeilen(r, k), zelle: r => zahl(artZeilen(r, k)), csv: r => artZeilen(r, k), summe: anzahlSumme(r => artZeilen(r, k)) });
 T.summe = new LokaleTabelle({
@@ -5884,8 +5887,8 @@ T.summe = new LokaleTabelle({
   spalten: [
     { k: "entity_id", titel: "Entität", typ: "text", fest: 1, breite: 360, wert: r => r.entity_id, zelle: r => `<span class="mono">${esc(r.entity_id)}</span>`, csv: r => r.entity_id,
       summe: (g, a) => [zahl(new Set(g.map(r => r.entity_id)).size), zahl(new Set(a.map(r => r.entity_id)).size), `Anzahl verschiedener Entitäten bzw. Event-Typen – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)\nEinträge (Entität × Monat): ${zahl(g.length)}`] },
-    { k: "monat", titel: "Monat", typ: "auswahl", breite: 110, wert: r => r.monat, zelle: r => esc(r.monat.split("-").reverse().join(".")), csv: r => r.monat,
-      optionen: l => [...new Set(l.map(r => r.monat))].sort().reverse().map(m => [m, m.split("-").reverse().join(".")]) },
+    { k: "monat", titel: "Monat", typ: "auswahl", breite: 110, wert: r => r.monat, zelle: r => esc(monatText(r.monat)), csv: r => r.monat,
+      optionen: l => [...new Set(l.map(r => r.monat))].sort().reverse().map(m => [m, monatText(m)]) },
     { k: "zeilen", titel: "Summe (Zeilen)", typ: "zahl", n: 1, breite: 140, hilfe: "Je Entität bzw. Event-Typ; States + 5-Min-Statistik + Attribute + Langzeit + Events (Attribute ab 0.4.0 gemessen). Bei Paketen mit genau einer Entität die tatsächlich gelöschte Zahl, bei größeren Paketen vorher − nachher je Entität – das kann wenige Zeilen unter der Lauf-Summe liegen, weil während des Laufs weitere Zeilen über die Altersgrenze rutschen und mitgelöscht werden.", wert: r => monatSumme(r), zelle: r => zahl(monatSumme(r)), csv: r => monatSumme(r), summe: anzahlSumme(r => monatSumme(r)) },
     // je Tabelle (ab 0.3.0); Einträge aus 0.2.x kennen nur States
     ...[["states", "States"], ["kurz", "5-Min"]].map(([k, t]) => monatSpalte(k, t)),
