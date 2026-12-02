@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b14 (Beta)
+- **Einzellinks der Mail springen genauer (Punkt 403):** Ein Link in einer Zeile bleibt nur, wenn er genauer ist als „Im Browser öffnen ›“ der Karte.
+  - Regelcheck: jede Stufe öffnet die Regeln, gefiltert auf genau diesen Befund (rot, gelb, grau, tote Muster); „tot“ öffnet zusätzlich die Liste der toten Muster. Stufen ohne Befund haben keinen Link mehr.
+  - Empfehlungen: jede Zeile öffnet die Empfehlungen, gefiltert auf ihre Art (z. B. Gruppe, Entität).
+  - Kennzahlen: „Tote Regelmuster“ → Regeln mit toten Mustern, „Regeln ohne Treffer“ → aktive Regeln mit 0 Treffern, „Aktive Regeln“ → aktive Regeln. „Aktive Entitäten“ hat keinen eigenen Link mehr (gleiches Ziel wie die Karte).
+  - Ältere Mails bleiben gültig: ein unbekannter Filter öffnet nur den Reiter.
+
 ## 0.7.1b13 (Beta)
 - **Mail im Karten-Layout (Punkt 401):** Die ganze Mail hat eine feste Breite von 680 px (Outlook ignoriert `max-width`, deshalb lief der Kopfbalken bisher über die ganze Fensterbreite). Jeder Themenblock ist eine Karte mit Rahmen und Kopfbalken, zwischen den Karten steht Abstand. Klare Hierarchie: Titel, Karte, Gruppe (Abdeckung, Drift, Wirkung fett in Zeilengröße statt klein und grau), Zeile; Unterzeilen einheitlich eingerückt mit „└“.
   - Abdeckung, Drift und Wirkung stehen nur noch einmal in der Mail: in einer Tabelle Vorher / Heute / Veränderung (ohne Vergleichsstand nur mit dem heutigen Wert). Werte ohne Vergleich (z. B. erwarteter Zuwachs) stehen in derselben Tabelle.

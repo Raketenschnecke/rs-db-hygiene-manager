@@ -256,11 +256,18 @@ LH = "line-height:20px;mso-line-height-rule:exactly"
 LINK_FARBE = "#1565c0"
 # Punkt 402: Ziele der Links in die App (Reiter und Filter wie in index.html, sprungZiel); Schlüssel = Vergleichszeile oder Karte
 LINK_ZIEL = {"entitaeten": {"reiter": "ent"}, "nur_standard": {"reiter": "ent", "filter": "ohne_regel"},
-             "ohne_regel": {"reiter": "ent", "filter": "ohne_regel"}, "regeln_aktiv": {"reiter": "regeln"},
-             "tote_muster": {"reiter": "regeln"}, "regeln_ohne_treffer": {"reiter": "regeln"},
+             "ohne_regel": {"reiter": "ent", "filter": "ohne_regel"}, "regeln_aktiv": {"reiter": "regeln", "filter": "aktiv"},
+             "tote_muster": {"reiter": "regeln", "filter": "tot"}, "regeln_ohne_treffer": {"reiter": "regeln", "filter": "ohne_treffer"},
              "verwaist": {"reiter": "ent", "filter": "verwaist"}, "lts_ohne_entitaet": {"reiter": "lts"},
              "prognose_gb": {"reiter": "probe"}, "laeufe": {"reiter": "protokoll"}, "regelcheck": {"reiter": "regeln"},
-             "empfehlungen": {"reiter": "opt"}}
+             "empfehlungen": {"reiter": "opt"},
+             # Punkt 403: Regelcheck-Stufen und Empfehlungsarten mit eigenem Filter in der App
+             **{"regelcheck_" + st: {"reiter": "regeln", "filter": st} for st in ("rot", "gelb", "grau", "tot")},
+             **{"empfehlung_" + a: {"reiter": "opt", "filter": a}
+                for a in ("gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event", "langzeit", "attribute")}}
+# Punkt 403 (Andreas, 02.12.2026): Einzellinks nur, wo sie genauer springen als der Link der Karte – „Aktive Entitäten“ führt
+# wie die Karte in den Reiter Entitäten und bekommt keinen eigenen Link
+OHNE_EINZELLINK = {"entitaeten"}
 SCHRIFTART = "font-family:'Segoe UI',Arial,Helvetica,sans-serif"
 _SCHRIFT_ZELLE = re.compile(r'(<(?:td|th|div)\b[^>]*?) style="')
 
@@ -414,12 +421,12 @@ def _kennzahlen(b, s, link=None):
                     if farbe:
                         mass = r.get("delta") or 0       # Pfeil = Richtung der angezeigten Zahl, Farbe = Bewertung
                         d = f'<span style="color:{farbe};font-weight:bold">{"▲ " if mass > 0 else "▼ "}{d}</span>'
-                    zellen = [_td(_a(link, k, _e(text_))), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_))), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
                               _td(d, True)]
                 else:
                     if k == "regeln_aktiv":
                         continue
-                    zellen = [_td(_a(link, k, _e(text_))), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_))), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
             else:
                 text_, wert, unter = eintrag[1:4]
                 ziel = eintrag[4] if len(eintrag) > 4 else None
@@ -466,9 +473,11 @@ def _regelcheck_karte(b, s, link=None):
         n = _g(b, "regelcheck", stufe)
         null = not (bt.zahl_ok(n) and n > 0)
         farbe = "#9e9e9e" if null else f
-        # Stufenname behält seine Farbe; ein kleiner blauer Pfeil dahinter zeigt den Link (Andreas, 02.12.2026)
-        pfeil = f'<span style="color:{LINK_FARBE};font-weight:normal"> ↗</span>' if _link_ok(link) else ""
-        z.append(_tr([_td(_a(link, "regelcheck", f'<b style="color:{farbe}">{_e(t(name))}</b>{pfeil}'), extra=";white-space:nowrap"),
+        # Stufenname behält seine Farbe; ein kleiner blauer Pfeil dahinter zeigt den Link (Andreas, 02.12.2026).
+        # Punkt 403: Link auf die Regeln mit genau diesem Befund; ohne Befund (0) kein Link
+        ziel = None if null else "regelcheck_" + stufe
+        pfeil = f'<span style="color:{LINK_FARBE};font-weight:normal"> ↗</span>' if _link_ok(link) and ziel else ""
+        z.append(_tr([_td(_a(link, ziel, f'<b style="color:{farbe}">{_e(t(name))}</b>{pfeil}'), extra=";white-space:nowrap"),
                       _td(_e(s.z(n)), True, extra=f";color:{'#9e9e9e' if null else '#222'}"),
                       _td(_e(t(erkl)), extra=f";color:{GRAU};font-size:13px")], i))
     return _karte(t("Regelcheck"), _klein(_e(t("Offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“.")),
@@ -481,7 +490,7 @@ def _empfehlungen_karte(b, s, link=None):
     teile = [_klein(_e(t("Aktuell offene Regel-Empfehlungen der App, siehe Reiter „Empfehlungen“.")), f"8px {EINZUG}px 4px")]
     if emp:
         teile.append(_tab(["<tr>" + _th(_e(t("Empfehlung"))) + _th(_e(t("Entitäten")), True) + _th(_e(t("Ersparnis")), True) + "</tr>"]
-                          + [_tr([_td(_a(link, "empfehlungen", _e(e.get("text")))), _td(_e(_entitaeten(e.get("entitaeten"), s)), True),
+                          + [_tr([_td(_a(link, f"empfehlung_{e.get('art')}", _e(e.get("text")))), _td(_e(_entitaeten(e.get("entitaeten"), s)), True),
                                   _td(_e(t("ca. {n} MB", s.z(e.get("ersparnis_mb"), 1))), True)], i) for i, e in enumerate(emp)]))
     else:
         teile.append(f'<div style="padding:4px {EINZUG}px;{LH}">{_e(t("keine"))}</div>')

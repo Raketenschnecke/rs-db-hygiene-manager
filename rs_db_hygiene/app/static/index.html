@@ -7540,12 +7540,22 @@ function sprungZiel() {
   if (!z.reiter) z = lies(window.location);
   return SPRUNG_REITER.includes(z.reiter) ? z : null;
 }
+// Punkt 403 (0.7.1b14): Filter für Regeln (Befund des Regelwerk-Checks, aktiv, ohne Treffer) und Empfehlungen (Art). Die Filter
+// bleiben in der Tabelle stehen, auch wenn ihre Daten (Regelwerk-Check, Vorschläge) erst nach dem Sprung eintreffen.
+const SPRUNG_REGELN = { rot: { empfehlung: "rot" }, gelb: { empfehlung: "gelb" }, grau: { empfehlung: "grau" }, tot: { empfehlung: "tot" },
+  aktiv: { aktiv: "aktiv" }, ohne_treffer: { aktiv: "aktiv", treffer: "0" } };
+// Filter ausgeblendeter Spalten wirken nicht: die Spalten des Filters für diese Ansicht einblenden (nicht gespeichert)
+function sprungTabelle(tab, f) { Object.keys(f).forEach(k => tab.sichtbar.add(k)); tab.f = { ...f }; tab.pg = 0; tab.baueKopf(); tab.zeige(); }
 function springeZuLink() {
   const z = sprungZiel(); if (!z) return;
   document.querySelector(`#tabs button[data-tab="${z.reiter}"]`).click();
-  if (z.reiter !== "ent") return;
-  if (z.filter === "ohne_regel") { anaFilterLeeren(); $("#fRegel").value = "ohne"; S.offset = 0; ladeEntitaeten(); }
-  else if (z.filter === "verwaist") { anaFilterLeeren(); setzeFilter("status", "verwaist", true); }
+  if (z.reiter === "ent") {
+    if (z.filter === "ohne_regel") { anaFilterLeeren(); $("#fRegel").value = "ohne"; S.offset = 0; ladeEntitaeten(); }
+    else if (z.filter === "verwaist") { anaFilterLeeren(); setzeFilter("status", "verwaist", true); }
+  } else if (z.reiter === "regeln" && Object.hasOwn(SPRUNG_REGELN, z.filter || "")) {
+    sprungTabelle(T.regeln, SPRUNG_REGELN[z.filter]);
+    if (z.filter === "tot") toteDialog();   // die Liste der toten Muster selbst; darunter die gefilterte Tabelle
+  } else if (z.reiter === "opt" && Object.hasOwn(OPT_ART, z.filter || "")) sprungTabelle(T.opt, { art: OPT_ART[z.filter] });
 }
 I18N.bereit.then(ladeStatus).then(s => { jobWar = !!(s && (s.job || !s.analyse?.analyse_zeit)); ladeAlles().finally(() => { wartenAus(); springeZuLink(); }); pruefe(); });
 
