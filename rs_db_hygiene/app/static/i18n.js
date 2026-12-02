@@ -121,8 +121,9 @@
     }
     return undefined;
   }
-  const DATENLISTE = /^[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*)*$/;       // eine ID oder Liste, jedes Glied mit . * oder |
-  const DATENLISTE_G = /[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*){2,}/g;
+  // 0.7.1b11: gekürzte Listen enden auf „ …“ (z. B. Regelcheck „… nicht mehr: a.b, c.d, … …“) – zählt mit zur Liste
+  const DATENLISTE = /^[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*)*(?: …)?$/;       // eine ID oder Liste, jedes Glied mit . * oder |
+  const DATENLISTE_G = /[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*){2,}(?: …)?/g;
   function vorlage(text, tiefe) {
     if (tiefe > 12) return undefined;
     // Listen von Entity-IDs/Mustern („a.b_*, c.d, …“) sind Daten: sie zählen weder zur Länge noch als langer Text (Punkt 394)
@@ -203,8 +204,10 @@
   }
 
   // Punkt 390 (Vorgabe Andreas 01.12.): Inhalte der Löschprotokolle bleiben vorerst deutsch, nur Köpfe und Bedienung werden übersetzt
-  const AUSNAHME = "script,style,code,pre,textarea,.mono,[data-no-i18n],#tLaeufe tbody,#tSumme tbody";
-  const ausnehmen = el => !el || !!el.closest(AUSNAHME);
+  // Punkt 393 (0.7.1b11): Löschprotokoll-Tabellen werden jetzt übersetzt; Regelnamen und Meldungen darin tragen data-no-i18n.
+  // .mono (Entity-IDs, Muster) bleibt ausgenommen, Chips darin (Hinweise, Schutz) aber nicht.
+  const AUSNAHME = "script,style,code,pre,textarea,[data-no-i18n]";
+  const ausnehmen = el => !el || !!el.closest(AUSNAHME) || (!!el.closest(".mono") && !el.closest(".chip"));
   const ATTRIBUTE = ["title", "aria-label", "placeholder", "label"];   // label: Überschriften von <optgroup>
 
   function textKnoten(n) {
@@ -229,7 +232,7 @@
 
   function baum(wurzel) {
     if (wurzel.nodeType === Node.TEXT_NODE) return textKnoten(wurzel);
-    if (wurzel.nodeType !== Node.ELEMENT_NODE || ausnehmen(wurzel)) return;
+    if (wurzel.nodeType !== Node.ELEMENT_NODE || wurzel.closest(AUSNAHME)) return;   // in .mono weiter: Chips darin werden übersetzt
     if (wurzel.dataset.en) { attribute(wurzel); return festerText(wurzel); }
     attribute(wurzel);
     const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {

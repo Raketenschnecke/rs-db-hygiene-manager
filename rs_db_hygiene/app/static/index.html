@@ -1941,7 +1941,7 @@ class LokaleTabelle {
     const von = this.seite ? this.pg * this.seite : 0, sicht = this.seite ? l.slice(von, von + this.seite) : l, gk = this.klassen(sp);
     this.el.querySelector("tbody").innerHTML = l.length
       ? sicht.map(r => `<tr ${this.zeileAttr ? this.zeileAttr(r) : ""}>${sp.map((s, i) =>
-          `<td class="${s.n ? "n" : ""}${s.mitte ? " mitte" : ""}${s.tdKlasse ? " " + s.tdKlasse : ""}${gk[i]}" title="${esc(s.tip ? s.tip(r) : (s.typ === "text" ? s.wert(r) : ""))}">${s.zelle(r)}</td>`).join("")}</tr>${this.unterZeilen ? this.unterZeilen(r, sp.length) : ""}`).join("")
+          `<td class="${s.n ? "n" : ""}${s.mitte ? " mitte" : ""}${s.tdKlasse ? " " + s.tdKlasse : ""}${gk[i]}"${s.roh ? " data-no-i18n" : ""} title="${esc(s.tip ? s.tip(r) : (s.typ === "text" ? s.wert(r) : ""))}">${s.zelle(r)}</td>`).join("")}</tr>${this.unterZeilen ? this.unterZeilen(r, sp.length) : ""}`).join("")
       : `<tr><td colspan="${sp.length}" class="leer">${esc(this.leer || "keine Einträge")}</td></tr>`;
     const aus = this.spalten.filter(s => !s.fest && !this.sichtbar.has(s.k) && (this.f[s.k] || "").trim());
     // Punkt 153 (0.5.3): Anzahl entfällt (steht in der Summenzeile); bei Tabellen mit Seiten bleibt die Auswahl „Zeilen“ samt Bereich
@@ -2892,6 +2892,7 @@ function baueKopf() {
     `<th class="${n ? "n " : ""}${gk[i]}" ${SORTIERBAR.has(k) ? `data-sort="${k}"` : ""} title="${esc(tip ? `${t}: ${tip}` : t)}${SORTIERBAR.has(k) ? SORT_TIP : ""}">${kopfZweizeilig(t)}${griff(k)}</th>`).join("");
   const filterRoh = sp.map(([k, t, n, typ, ph]) => {
     const alt = esc(S.f[k] || "");
+    if (typeof ph === "string") ph = ph.replace(/(\d+),(\d+)/, (_, a, b) => I18N.zahl(+(a + "." + b)));   // Punkt 394 (0.7.1b11): „>0,1“ im Zahlenformat des Profils
     if (typ === "status") return `<th><select data-f="status" title="${esc(STATUS_HILFE)}" aria-label="Filter ${STATUS_TITEL} (Zustand)"><option value="">alle</option>
       ${[["aktiv", "aktiv"], ["deaktiviert", "deaktiviert"], ["verwaist", "verwaist (alle)"], ["verwaist_geloescht", "verwaist (gelöscht)"]].map(([w, l]) => `<option value="${w}" ${S.f.status === w ? "selected" : ""}>${l}</option>`).join("")}</select></th>`;
     if (typ === "wert" || typ === "klasse") return `<th><select data-f="${k}" aria-label="Filter ${esc(t)}"><option value="">alle</option></select></th>`;
@@ -3377,7 +3378,7 @@ je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - 
       zelle: r => r.typ === "unbenutzt" && !r.muster.length   // Punkt 372: leeres Muster = alle unbenutzten Entitäten
         ? `<span class="sub" title="Kein Muster: die Regel trifft alle unbenutzten Entitäten (nach 7 Tagen Karenz)">alle unbenutzten</span>`
         : r.typ === "vielschreiber"   // Punkt 193: Schwelle lesbar, Einschränkung dahinter
-        ? `<span class="mono">≥ ${esc(zahl(+r.muster[0]))} Zeilen/Tag</span>${r.muster.length > 1 ? ` <span class="sub mono">${esc(r.muster.slice(1, 2).join(", "))}</span>${r.muster.length > 2 ? ` <span class="chip">+${r.muster.length - 2}</span>` : ""}` : ""}`
+        ? `<span class="mono">≥ ${esc(zahl(+r.muster[0]))}</span> Zeilen/Tag${r.muster.length > 1 ? ` <span class="sub mono">${esc(r.muster.slice(1, 2).join(", "))}</span>${r.muster.length > 2 ? ` <span class="chip">+${r.muster.length - 2}</span>` : ""}` : ""}`
         : `<span class="mono">${esc(r.muster.slice(0, 2).join(", "))}</span>${r.muster.length > 2 ? ` <span class="chip">+${r.muster.length - 2}</span>` : ""}${r.typ === "entity" && platzhalter(r.muster) ? ` <span class="chip warn" title="Bei Typ entity sind * ? [ keine Platzhalter – die Regel trifft nichts. Typ auf glob ändern.">Platzhalter – 0 Treffer</span>` : ""}`,
       csv: r => r.muster.join(", "), summe: anzahlSumme(r => r.muster.length) },
     wertSpalte("kurzzeit"), wertSpalte("attribute"), wertSpalte("langzeit"),
@@ -3391,7 +3392,8 @@ je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - 
       optionen: () => [["__mit", "mit Befund"], ["rot", "Fehler/Konflikt"], ["tot", "Tote Muster"], ["gelb", "Verdichtung"], ["grau", "Hinweis"], ["__ohne", "ohne Befund"]],
       passt: (r, w) => { const l = checkVon(r); return w === "__mit" ? l.length > 0 : w === "__ohne" ? !l.length : l.some(b => w === "tot" ? b.art === "tot" : b.stufe === w && b.art !== "tot"); },
       summe: (g, a) => [zahl(g.filter(r => checkVon(r).length).length), zahl(a.filter(r => checkVon(r).length).length), "Regeln mit Befund – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)"] },
-    { k: "notiz", titel: "Notiz", typ: "text", breite: 200, wert: r => r.notiz, zelle: r => esc(r.notiz), csv: r => r.notiz, tip: r => notizLang(r.notiz) },
+    { k: "notiz", titel: "Notiz", typ: "text", breite: 200, roh: 1, wert: r => r.notiz,   // Punkt 394 (0.7.1b11): gespeicherter Text, nicht übersetzen
+      zelle: r => esc(r.notiz), csv: r => r.notiz, tip: r => notizLang(r.notiz) },
   ],
   zeileAttr: r => `class="klick" data-i="${regelIndex(r)}"`,
   zusatz: t => t.istUrzustand() ? "" : `<span class="sub">Rang-Verschieben (▲) nur ohne Filter und bei Sortierung nach Rang</span>`,
@@ -5605,7 +5607,7 @@ T.laeufe = new LokaleTabelle({
       zelle: r => !r.ende ? "–" : r.backup_warte_s ? `<span class="chip warn" style="margin:0" title="${esc(dauerTip(r))}">${esc(dauerText(r.ende - r.start))}</span>` : dauerText(r.ende - r.start),
       csvTeile: [["Dauer (s)", r => r.ende ? Math.round(r.ende - r.start) : ""], ["davon Backup-Pause (s)", r => r.backup_warte_s == null ? "" : Math.round(r.backup_warte_s)]],
       tip: r => r.ende ? dauerTip(r) : "" },
-    { k: "umfang", titel: "Umfang", typ: "text", breite: 120, wert: r => r.nur_regel || I18N.t("alle aktiven Regeln"), zelle: r => esc(r.nur_regel || I18N.t("alle aktiven Regeln")), csv: r => r.nur_regel || "alle" },
+    { k: "umfang", titel: "Umfang", typ: "text", breite: 120, roh: 1, wert: r => r.nur_regel || I18N.t("alle aktiven Regeln"), zelle: r => esc(r.nur_regel || I18N.t("alle aktiven Regeln")), csv: r => r.nur_regel || "alle" },
     { k: "ausgeloest", titel: "Auslöser", typ: "auswahl", breite: 100, wert: r => r.ausgeloest || "manuell", zelle: r => esc(I18N.t(r.ausgeloest || "manuell")), csv: r => r.ausgeloest || "manuell",
       hilfe: "manuell = Tab „Löschen“; automatik = aus HA (Knopf, Dienst oder Automation über die Integration RS DB Hygiene)", optionen: () => [["manuell", "manuell"], ["automatik", "automatik"]] },
     { k: "status", titel: "Ergebnis", typ: "auswahl", breite: 110, wert: r => r.status, csv: r => r.status, optionen: () => Object.keys(LSTATUS).map(x => [x, x]),
@@ -5630,7 +5632,7 @@ T.laeufe = new LokaleTabelle({
     { k: "pakete", titel: "Aufrufe", typ: "zahl", n: 1, breite: 80, wert: r => r.pakete.filter(p => p.gesendet.length).length,
       zelle: r => zahl(r.pakete.filter(p => p.gesendet.length).length), csv: r => r.pakete.filter(p => p.gesendet.length).length },
     // Punkt 393 (0.7.1b10): Meldungen des Laufs (meist eigene Texte aus loeschen.py) in der englischen Ansicht übersetzt; gespeichert bleibt der deutsche Text
-    { k: "fehler", titel: "Meldung", typ: "text", breite: 280, wert: r => r.fehler ? I18N.t(r.fehler) : "", zelle: r => esc(r.fehler ? I18N.t(r.fehler) : ""), csv: r => r.fehler || "" },
+    { k: "fehler", titel: "Meldung", typ: "text", breite: 280, roh: 1, wert: r => r.fehler ? I18N.t(r.fehler) : "", zelle: r => esc(r.fehler ? I18N.t(r.fehler) : ""), csv: r => r.fehler || "" },
   ],
   zeileAttr: r => `class="klick" data-lauf="${r.start}"`,
 });

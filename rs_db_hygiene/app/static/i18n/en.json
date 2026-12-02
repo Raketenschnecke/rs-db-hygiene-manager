@@ -741,7 +741,7 @@
  "Event-Typen passen": "Event types fit",
  "Event-Typen zur Summe dazuschalten": "Add event types to the total",
  "Event-Typen, auch mit * und ?, z. B. call_service oder script_* – Vorhaltezeit der Events (Logbuch); wirkt nie auf Entitäten.": "Event types, also with * and ?, e.g. call_service or script_* – retention time of the events (logbook); never affects entities.",
- "Events": "events",
+ "Events": "Events",
  "Events (GB)": "Events (UK)",
  "Events (Zeilen)": "Events (rows)",
  "Events (nicht Entitäten)": "Events (not entities)",
@@ -2458,7 +2458,7 @@
  "Änderung in der Maske:": "Change in mask:",
  "Änderungen am Regelwerk:": "Changes to the rules:",
  "× andere Regel hat Vorrang": "× other rule takes precedence",
- "Ø Größe (Attribute · Byte)": "Ø Size (Attributes · Bytes)",
+ "Ø Größe (Attribute · Byte)": "Avg. size (Attributes · Bytes)",
  "Ø Größe einer Attributzeile in Byte –": "Ø Size of an attribute line in bytes –",
  "Ø der letzten 7 vollen Kalendertage an States-Zeilen plus 288 Zeilen 5-Min-Statistik je Tag (bei aktiven Entitäten mit Statistik)": "Ø of the last 7 full calendar days of states rows plus 288 rows of 5-min statistics per day (for active entities with statistics)",
  "Ø der letzten 7 vollen Kalendertage, geteilt durch die tatsächlich vorhandenen Tage (wie die Spalte im Tab Entitäten)": "Ø of the last 7 full calendar days, divided by the actual days (like the column in the Entities tab)",
@@ -3655,5 +3655,12 @@
  "unterbrochen": "interrupted",
  "gesetzt": "set",
  "manuell": "manual",
- "automatik": "automatic"
+ "automatik": "automatic",
+ "{n} Woche": "{n} week",
+ "{n} Wochen": "{n} weeks",
+ "{n} Monat": "{n} month",
+ "{n} Monate": "{n} months",
+ "Ø Größe": "Avg. size",
+ "weitere": "more",
+ "ohne": "none"
 }

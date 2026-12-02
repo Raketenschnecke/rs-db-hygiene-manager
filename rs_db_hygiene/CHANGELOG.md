@@ -4,6 +4,17 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b11 (Beta)
+- **Englische Ansicht, Befunde vom Hauptsystem mit Profil English (US) (Punkte 393/394):**
+  - Vorhaltezeiten in Wochen und Monaten englisch („1 week“, „3 months“) in Filtern, Zellen und Tooltips; Spaltenkopf „Ø Größe“ jetzt „Avg. size“.
+  - Filter-Platzhalter „>0,1 (MB)“ im Zahlenformat des Profils (>0.1 bei Englisch).
+  - Tooltips der Chips in der Entitätsspalte (Schutz 🔒, Hinweise !) und „Zeilen/Tag“ bei Vielschreiber-Regeln übersetzt; die Entity-IDs selbst bleiben unverändert.
+  - Löschprotokoll und Monatssumme: Tooltips (Dauer, Überhang) und Leertexte englisch; Regelnamen und Meldungen werden dort nicht doppelt übersetzt.
+  - Regelcheck: Hinweis „… Entity-IDs gibt es in HA nicht mehr: …“ auch bei gekürzten langen Listen englisch.
+  - Notizen der Regeln (z. B. aus Empfehlungen) werden nicht mehr teilweise übersetzt; sie sind gespeicherter Text und bleiben, wie sie sind.
+  - Kleinkram: „weitere“/„ohne“ im Cockpit, Reiter „Events“ groß geschrieben.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b10 (Beta)
 - **Englische Ansicht, Löschprotokoll (Punkt 393):**
   - Spalte „Meldung“ der Löschläufe englisch (z. B. „Backup takes longer than 2 h – run ended“); gespeichert bleibt der deutsche Text, fremde Fehlertexte (z. B. aus SQLite) bleiben unverändert.
