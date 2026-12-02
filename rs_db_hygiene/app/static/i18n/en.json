@@ -3492,6 +3492,7 @@
  "statische Sammelregel": "static collective rule",
  "statische Sammelregeln": "static collective rules",
  "stichtag_setzen muss 0 oder 1 sein": "stichtag_setzen must be 0 or 1",
+ "sprache muss ein Sprachcode wie de oder en sein": "sprache must be a language code such as de or en",
  "tage als Zahl angeben": "give tage as a number",
  "teilweise unwirksam": "partly not effective",
  "tote Muster": "dead patterns",
