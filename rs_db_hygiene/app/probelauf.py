@@ -132,6 +132,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
 
     for e in ents:
         verwaist = e["status"] != "aktiv"     # schreibt nicht mehr: verwaist oder deaktiviert (Punkt 186)
+        still = not verwaist and schreibt_nicht(e, info)     # Punkt 407: aktiv, aber ohne States und ohne neue Statistik
         erg = aufl.loese_e(e)
         # Punkt 102 (0.4.8): „wirksam“ = Regel-Tage, höchstens purge_keep_days („global“ = purge_keep_days). Damit rechnen
         # die Spalten „wirksam“, die Hinweise und die Löschmenge sofort – wie der Löschplan. Bis 0.4.7 stand hier der
@@ -166,7 +167,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
         add(summe, "bestand_states", e["rows"] or 0)
         add(summe, "bestand_kurz", (e["kurz_rows"] or 0) if lid else 0)
         add(summe, "bestand_lts", lts_jetzt or 0)
-        if verwaist:
+        if verwaist or still:
             # Verwaiste schreiben nicht mehr: Rohdaten verschwinden nach purge_keep_days von selbst,
             # übrig bleibt dauerhaft nur die Langzeitstatistik (HA löscht sie nie).
             behalten_lts = lts_jetzt if lz is None else (sum(n for t_, n in lts.get(lid, ()) if t_ >= heute - lz) if lid else 0)
@@ -175,11 +176,12 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             prog_z = {"states": 0, "attribute": 0, "kurz": 0, "lts": behalten_lts or 0}
             basis_z = {"states": 0, "kurz": 0}
             # Punkt 186: Verwaiste und Deaktivierte getrennt zählen (beide schreiben nicht mehr)
-            wer = "verwaist" if rg.ist_verwaist(e["status"]) else "deaktiviert"
-            add(summe, wer + "_entitaeten", 1)
-            add(summe, wer + "_states", e["rows"])
-            add(summe, wer + "_loesch_states", loesch["states"])
-            add(summe, wer + "_prognose_lts", behalten_lts or 0)
+            if verwaist:
+                wer = "verwaist" if rg.ist_verwaist(e["status"]) else "deaktiviert"
+                add(summe, wer + "_entitaeten", 1)
+                add(summe, wer + "_states", e["rows"])
+                add(summe, wer + "_loesch_states", loesch["states"])
+                add(summe, wer + "_prognose_lts", behalten_lts or 0)
         else:
             prog = {
                 "states": e["rows_24h"] * bytewerte.B_STATE * kp,
@@ -203,7 +205,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                 "kurz": bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ * zb if lid else 0,
                 "lts": (lts_jetzt + bytewerte.LTS_PRO_TAG * ziel) * bytewerte.B_LTS if lid else 0,
             }
-        if not verwaist and erg["kurzzeit"]["wert"] == "global":
+        if not verwaist and not still and erg["kurzzeit"]["wert"] == "global":
             # Punkt 79: Kurzzeit „global“ = purge_keep_days (bei 7300 also 20 Jahre) – Zufluss je Tag für die Anzeige
             add(summe, "global_entitaeten", 1)
             add(summe, "global_states", e["rows"] or 0)
@@ -365,6 +367,23 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
     }
 
 
+STILL_S = 2 * 86400      # Punkt 407: so lange darf die letzte Langzeitzeile einer Entität ohne States zurückliegen, damit sie als schreibend gilt
+
+
+def schreibt_nicht(e, info):
+    """Punkt 407: schreibt die Entität nichts mehr? Verwaist und deaktiviert nie; eine aktive Entität ohne States (metadata_id fehlt,
+    z. B. vom Recorder ausgeschlossen) nur dann noch, wenn ihre Langzeitstatistik in den letzten 2 Tagen weiterläuft."""
+    if e["status"] != "aktiv":
+        return True
+    if e.get("metadata_id") is not None:
+        return False
+    letzte = e.get("lts_last_ts")
+    try:
+        return not letzte or float(letzte) < float(info["analyse_zeit"]) - STILL_S
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def aelter_zeilen(h, mid, grenze_tag):
     return sum(z for tag, _b, z in h.get(mid, ()) if tag < grenze_tag)
 
@@ -444,7 +463,7 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
                 rate[keep] = rate.get(keep, 0) + v
 
         for e in ents:
-            verwaist = e["status"] != "aktiv"     # schreibt nicht mehr: verwaist oder deaktiviert (Punkt 186)
+            verwaist = e["status"] != "aktiv" or schreibt_nicht(e, info)     # schreibt nicht mehr (Punkte 186/407)
             t_, _h = rg.wirksame_tage(aufl.loese_e(e), pkd)
             k, a, lz = t_["kurzzeit"], t_["attribute"], t_["langzeit"]
             kl, al = max(k, MIN_KEEP_DAYS), max(a, MIN_KEEP_DAYS)

@@ -1042,6 +1042,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <h3 id="h-verwaist">Verwaiste Entitäten</h3>
         <p>Verwaist ist eine Entität, die Daten in der DB hat, in HA aber nicht mehr existiert, meist nach Umbenennen oder Entfernen. <b>Empfehlung:</b> Regel vom Typ <i>verwaist</i> mit <b>30 Tagen</b> statt „keine“. So lässt sich eine versehentlich umbenannte Entität noch zurückholen. Taucht eine Entität beim Löschlauf wieder auf (z. B. Wetterwarnungen), wird sie übersprungen.</p>
         <p><b>Deaktiviert</b> ist eine Entität, die in der Registry steht, aber abgeschaltet ist und deshalb keinen Zustand mehr hat. Sie gilt nicht als verwaist: Die Art <code>alle</code> trifft sie nicht, dafür gibt es in der Regel vom Typ <i>verwaist</i> die Art <code>deaktiviert</code>. glob- und klasse-Regeln gelten für sie weiter; die Art-Regel steht im Rang dahinter. Ihre Langzeitstatistik bleibt auch bei Langzeit „keine“ mit dem Statistik-Eintrag erhalten, damit nach dem Wiedereinschalten nichts fehlt.</p>
+        <p><b>Status und Statistik (ab 0.7.1b20):</b> Die Spalte Status nennt verwaiste Entitäten <b>gelöscht</b> (HA führt sie noch unter den gelöschten Registry-Einträgen) oder <b>nicht mehr in HA</b> (keine Spur mehr). Hat eine Entität keine States mehr, aber noch Statistik, bleibt sie im Reiter Entitäten, solange es sie in HA gibt (auch deaktiviert); sonst steht sie im Reiter <a data-zu="lts">Statistik ohne Entität</a>. Vor dem Löschen samt <code>statistics_meta</code> (Langzeit „keine“) prüft jeder Lauf live, ob es die Entität in HA wieder gibt; Quellen des Energie-Dashboards und von Helfern sind davon ausgenommen. Am Ende jedes vollständigen Laufs entfernt er leere Statistik-Einträge (0 Zeilen) von Entitäten, die es in HA nicht mehr gibt.</p>
         <h3 id="h-regelcheck">Regelwerk-Check</h3>
         <p>Der Kasten <b>Regelwerk-Check</b> über der Tabelle im Reiter Regeln prüft das bestehende Regelwerk – das Gegenstück zu den Empfehlungen, die neue Regeln vorschlagen. Die Befunde stehen als Chips in der Spalte „Empfehlung“:</p>
         <ul>
@@ -1059,7 +1060,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
           <tbody>
             <tr><td><b>Entitäten</b></td><td>alle Entitäten mit Zeilen, Zuwachs, wirksamen Vorhaltezeiten und Löschmenge; Filter, Mehrfachauswahl („Regel aus Auswahl anlegen“, „Regel erweitern …“, „Aus Regel entfernen …“, „Schutz aus Auswahl anlegen“, CSV). Die Spalte <b>Labels</b> zeigt die HA-Labels der Entität und ihres Geräts; Klick auf ein Label filtert danach, dann „alle gefilterten auswählen“ und eine Regel anlegen. Die Spalten sind in vier Gruppen geordnet (Stammdaten, Vorhaltezeiten, Aktuell, Löschmenge sofort), jede Gruppe in eigener Farbe – Aktuell rot wie die Kachelzeile Bestand, Löschmenge sofort gelb wie die gleichnamige Kachelzeile oben. Die Spaltenköpfe sind zweizeilig: oben der Titel, darunter Zusatz bzw. Einheit. Die Spalte <b>Entitäts-Status</b> (aktiv/verwaist) zeigt den Zustand der Entität in HA. In den Spalten Kurzzeit und Langzeit öffnet ein Klick auf den Regel-Chip (z. B. „R32“) die Maske dieser Regel; nach einer Regel filtern geht über das Auswahlfeld der Filterzeile. Die Spalte „Entität“ bleibt beim Scrollen nach rechts stehen.</td></tr>
             <tr><td><b>Events</b></td><td>je Event-Typ Menge, Zuwachs und Vorhaltezeit; Klick legt eine Event-Regel an</td></tr>
-            <tr><td><b>Statistik ohne Entität</b></td><td>Statistiken, zu denen es keine Entität (mehr) gibt; nur Anzeige, keine Löschung über den RS DB Hygiene Manager (Löschen nur aus Home Assistant möglich)</td></tr>
+            <tr><td><b>Statistik ohne Entität</b></td><td>Statistiken, deren Entität es in HA nicht mehr gibt (gelöscht oder keine Spur mehr); auswählen und endgültig löschen, Quellen des Energie-Dashboards und von Helfern gesperrt</td></tr>
             <tr><td><b>Empfehlungen</b></td><td>Regelvorschläge aus der letzten Analyse: gleichartige Entitäten als ein Muster, als eine Klasse oder als eine Regel je Integration, Vielschreiber, große Attribute, nirgends verwendete (außer Automationen und Skripten) und deaktivierte Entitäten, Uhrzeit-Sensoren, verwaiste ohne Regel, Event-Typen ohne Event-Regel – je mit Treffern, Löschmenge sofort und Ersparnis. Passt eine klasse- oder integration-Regel nicht (zu viele der Entitäten werden verwendet oder die Regel würde etwas verlängern), empfiehlt die App stattdessen eine dynamische Regel vom Typ <b>unbenutzt</b>, die auch künftige Entitäten erfasst (<a class="hverweis" href="#h-unbenutzt">Beschreibung</a>); bestehende statische Sammelregeln gelten weiter und können danach entfernt werden. Solange diese dynamische Regel empfohlen wird oder besteht, schlagen die Empfehlungen keine Einzelregeln und Bündel mehr vor, deren einziger Grund „nirgends verwendet“ ist (Vorschläge mit weiterem Grund wie Vielschreiber oder große Attribute bleiben). „Übernehmen …“ öffnet die Regelmaske ausgefüllt und passiv; „In R… aufnehmen“ trägt den Vorschlag in eine bestehende Regel gleichen Typs ein, statt eine neue anzulegen; „passiv: R…“ zeigt eine vorhandene passive Regel, die die Daten schon abdeckt. Der Kasten <b>Wer schreibt am meisten?</b> zeigt die größten Schreiber mit ihrem Anteil am Zuwachs und hilft, die Schwelle einer Vielschreiber-Regel zu bestimmen. Nie für Zähler, geschützte Entitäten oder Quellen von Energie-Dashboard und Helfern. Die Langzeit rühren die Empfehlungen nur in einer eigenen Art an: Die Empfehlung <b>Langzeit</b> ist eine Sammelregel mit 1 Jahr Langzeit für alle nirgends verwendeten Entitäten (ohne Kurzzeit). Die Spalte „Wirkt auf“ zeigt, ob ein Vorschlag die Kurzzeit, die Langzeit oder beide setzt; „Treffer“ lassen sich nicht summieren, weil dieselbe Entität in mehreren Vorschlägen stehen kann.</td></tr>
             <tr><td><b>Regeln</b></td><td>Regeln anlegen, ordnen, aktiv/passiv schalten, optimieren (Spalte Regelwerk-Check/Empfehlungen); Mehrfachauswahl: aktiv/passiv, Werte ändern, entfernen; <b>Regeln verwalten …</b>: Export, Import, Startregeln, Sicherungen; der <a class="hverweis" href="#h-regelcheck">Regelwerk-Check</a> prüft das Regelwerk. Beim Speichern bekommt der Name die Vorhaltedauer als Suffix, z. B. „– 30T/2J“ (Kurzzeit/Langzeit, ∞ = unbegrenzt; Event-Regeln nur „– 7T“).</td></tr>
             <tr><td><b>Löschen</b></td><td>der Plan für den nächsten Lauf, Risiken, „Jetzt ausführen“ (daneben der Umfang – alle aktiven Regeln oder nur eine – und „Plan neu laden“); der Tooltip der Spalte „Vorhaltung · in diesem Lauf“ erklärt je Zeile, was gelöscht wird</td></tr>
@@ -1184,9 +1185,10 @@ actions:
         <ul>
           <li><b>aktiv:</b> die Entität gibt es in HA;</li>
           <li><b>deaktiviert:</b> sie steht in der Registry, ist aber abgeschaltet und hat deshalb keinen Zustand; ihre Daten in der DB bleiben bis zur Vorhaltezeit erhalten;</li>
-          <li><b>verwaist:</b> sie hat noch Daten in der DB, existiert in HA aber nicht mehr;</li>
-          <li><b>verwaist (gelöscht):</b> wie verwaist, die Entität wurde in HA gelöscht.</li>
+          <li><b>gelöscht:</b> sie hat noch Daten in der DB, wurde in HA aber gelöscht; HA führt sie noch unter den gelöschten Einträgen der Registry;</li>
+          <li><b>nicht mehr in HA:</b> sie hat noch Daten in der DB, in HA gibt es keine Spur mehr von ihr (weder Registry noch Zustand).</li>
         </ul>
+        <p>„gelöscht“ und „nicht mehr in HA“ heißen zusammen <b>nicht in HA</b> (Filter „nicht in HA (alle)“); der Regeltyp dafür heißt weiter <code>verwaist</code>. Entitäten, die es in HA gibt, stehen immer im Reiter Entitäten, auch wenn sie keine States mehr haben, sondern nur noch Statistik.</p>
         <p>Verwaiste Entitäten landen nur über eine <code>verwaist</code>- oder E:-Regel im Plan (siehe <a class="hverweis" href="#h-verwaist">Verwaiste Entitäten</a>). Bei Langzeit „keine“ entfernt der Lauf für sie auch den Eintrag in <code>statistics_meta</code>. Bei Event-Typen steht „–“.</p>
         <h3 id="h-faq-neustart">Was passiert, wenn Home Assistant während eines Löschlaufs neu startet?</h3>
         <p>Es geht nichts kaputt. HA löscht in kleinen Paketen, die jeweils für sich abgeschlossen werden. Ein Paket, das beim Neustart gerade in Arbeit ist, wird verworfen, und es fehlen nie halbe Daten. Nach dem Neustart setzt HA das Löschen nicht fort. Die App beendet den Lauf deshalb mit „Fehler“ (nach 10 Minuten ohne Fortschritt bzw. sofort, wenn HA nicht erreichbar ist) und startet danach eine Analyse. Der nächste Lauf erledigt den Rest.
@@ -1343,14 +1345,14 @@ actions:
     <div class="tabelle" style="min-height:120px"><table id="tSumme" class="baustein"></table></div>
   </section>
   <section id="tab-lts" hidden>
-    <!-- Punkt 198 (0.5.5b10): Erläuterung, wie die App mit Statistiken ohne Entität umgeht -->
+    <!-- Punkt 198 (0.5.5b10), neu gefasst mit Punkt 407 (0.7.1b20): was hier steht und wie die App damit umgeht -->
     <div class="hinweisbox" id="ltsText" style="margin:0 0 8px">
-      <div>Langzeitstatistiken (Stundenstatistik), zu denen es keine States mehr gibt – meist von deaktivierten oder gelöschten Entitäten, nachdem ihre letzten States weggefallen sind.
-        <b>Die App zeigt diese Statistiken nur an. Sie löscht sie nie, auch keine Regel und kein Löschlauf erfasst sie.</b></div>
+      <div>Langzeitstatistiken, deren Entität es in HA nicht mehr gibt: weder in der Entity-Registry (auch nicht deaktiviert) noch als Zustand. Entitäten, die es in HA noch gibt, stehen im Reiter Entitäten, auch wenn sie nur noch Statistik haben.</div>
       <ul style="margin:0; padding-left:20px">
-        <li><b>Sie bleiben dauerhaft erhalten.</b> Schaltest du einen Sensor wieder ein, läuft seine Statistik weiter.</li>
-        <li><b>Sie zählen bei den Entitäten nicht mit:</b> weder in der Löschmenge noch in der Prognose. Auch das Kachelraster rechnet sie nicht mit.</li>
-        <li><b>Endgültig entfernen</b>, falls du die Sensoren nicht mehr brauchst: in HA unter Entwicklerwerkzeuge → Statistiken. Dort erscheinen sie meist mit einem Hinweis auf ein Problem und lassen sich löschen.</li>
+        <li><b>gelöscht:</b> HA führt die Entität noch unter den gelöschten Einträgen der Registry. Wird ein Gerät neu angelernt, bekommt es oft wieder dieselbe entity_id und die alte Statistik läuft weiter.</li>
+        <li><b>nicht mehr in HA:</b> keine Spur mehr in HA, z. B. YAML-Sensor ohne unique_id, Integration entfernt.</li>
+        <li><b>Löschen:</b> Einträge auswählen und „Ausgewählte löschen …“. Die App löscht dann alle Zeilen und den Eintrag in statistics_meta, als Löschlauf mit Protokoll. Vorher prüft sie live, ob es die Entität in HA wieder gibt. Quellen des Energie-Dashboards und von Helfern sind gesperrt; Zähler brauchen eine eigene Bestätigung. Nötig sind der Hauptschalter „Löschen freigegeben“ und die Integration.</li>
+        <li><b>Leere Einträge</b> (0 Zeilen) entfernt jeder vollständige Löschlauf am Ende von selbst.</li>
       </ul>
     </div>
     <div class="leiste" data-leiste="lts" hidden>
@@ -1360,6 +1362,7 @@ actions:
       <button data-spalten="lts">Spalten …</button>
       <a href="#" data-csv="lts">CSV</a>
     </div>
+    <div class="leiste massen" id="massenLts" hidden></div>
     <div class="trefferzeile" id="trefferLts"></div>
     <div class="tabelle"><table id="tLts" class="baustein"></table></div>
   </section>
@@ -1488,13 +1491,14 @@ const WNAME = { kurzzeit: "Kurzzeit (States, 5-Min)", attribute: "Attribute", la
 const EV_NAME = "Vorhaltezeit (Events)";
 const EV_INFO = ["Wie lange die Events dieses Event-Typs aufbewahrt werden.","– nicht gesetzt –: keine eigene Einstellung; es gilt weiter die Regel, die jetzt greift, sonst der Standard.","global: die allgemeine Vorhaltezeit von Home Assistant (purge_keep_days).","Dauer …: eigene Frist in Tagen, Wochen, Monaten oder Jahren; die Knöpfe darunter setzen gängige Werte.","Der Wert gilt für alle Event-Typen, die das Muster der Regel trifft."].join("\n");
 // Punkt 114 (0.4.10): Zustand der Entität in HA lesbar (Werte und CSV bleiben aktiv / deaktiviert / verwaist / verwaist_geloescht)
-const STATUS_TEXT = { aktiv: "aktiv", deaktiviert: "deaktiviert", verwaist: "verwaist", verwaist_geloescht: "verwaist (gelöscht)" };
+// Punkt 407 (0.7.1b20): „nicht in HA“ statt „verwaist“ – gelöscht = noch unter den gelöschten Registry-Einträgen, sonst keine Spur mehr
+const STATUS_TEXT = { aktiv: "aktiv", deaktiviert: "deaktiviert", verwaist: "nicht mehr in HA", verwaist_geloescht: "gelöscht" };
 // Punkt 128 (0.5.3): Spalte mit dem Zustand der Entität – in den Tabs Entitäten und Löschen gleich beschriftet
 // Punkt 141 (0.5.3): Symbol „home-assistant“ aus Material Design Icons (Pictogrammers, @mdi/svg 7.4.47, Pictogrammers Free License /
 // Apache 2.0) statt Haus-Emoji – das HA-Logo selbst ist eine geschützte Marke. Farbe: HA-Blau (CSS .ha-icon)
 const HA_ICON = `<svg class="ha-icon" viewBox="0 0 24 24" role="img" aria-label="Home Assistant"><title>Home Assistant</title><path d="M21.8,13H20V21H13V17.67L15.79,14.88L16.5,15C17.66,15 18.6,14.06 18.6,12.9C18.6,11.74 17.66,10.8 16.5,10.8A2.1,2.1 0 0,0 14.4,12.9L14.5,13.61L13,15.13V9.65C13.66,9.29 14.1,8.6 14.1,7.8A2.1,2.1 0 0,0 12,5.7A2.1,2.1 0 0,0 9.9,7.8C9.9,8.6 10.34,9.29 11,9.65V15.13L9.5,13.61L9.6,12.9A2.1,2.1 0 0,0 7.5,10.8A2.1,2.1 0 0,0 5.4,12.9A2.1,2.1 0 0,0 7.5,15L8.21,14.88L11,17.67V21H4V13H2.25C1.83,13 1.42,13 1.42,12.79C1.43,12.57 1.85,12.15 2.28,11.72L11,3C11.33,2.67 11.67,2.33 12,2.33C12.33,2.33 12.67,2.67 13,3L17,7V6H19V9L21.78,11.78C22.18,12.18 22.59,12.59 22.6,12.8C22.6,13 22.2,13 21.8,13M7.5,12A0.9,0.9 0 0,1 8.4,12.9A0.9,0.9 0 0,1 7.5,13.8A0.9,0.9 0 0,1 6.6,12.9A0.9,0.9 0 0,1 7.5,12M16.5,12C17,12 17.4,12.4 17.4,12.9C17.4,13.4 17,13.8 16.5,13.8A0.9,0.9 0 0,1 15.6,12.9A0.9,0.9 0 0,1 16.5,12M12,6.9C12.5,6.9 12.9,7.3 12.9,7.8C12.9,8.3 12.5,8.7 12,8.7C11.5,8.7 11.1,8.3 11.1,7.8C11.1,7.3 11.5,6.9 12,6.9Z"/></svg>`;
 const STATUS_TITEL = "Entitäts-Status";   // 0.5.3: eindeutig neben der Spalte „Entität“ (entity_id)
-const STATUS_HILFE = "Zustand der Entität in HA (aktiv / deaktiviert / verwaist / verwaist (gelöscht)), nicht der Regel";
+const STATUS_HILFE = "Zustand der Entität in HA (aktiv / deaktiviert / gelöscht / nicht mehr in HA), nicht der Regel. gelöscht und nicht mehr in HA zusammen: „nicht in HA“";
 const SONDER = { kurzzeit: ["global", "keine"], attribute: ["wie_kurzzeit", "keine"], langzeit: ["unbegrenzt", "keine"] };
 // Punkt 246 (0.5.6b6): Anzeigename des Regeltyps „herkunft“ ist „integration“ (interner Schlüssel unverändert)
 const typName = t => t === "herkunft" ? "integration" : t;
@@ -1552,7 +1556,7 @@ const SCHALTER_ORT = "Einstellungen → Apps → RS DB Hygiene Manager → Konfi
 const SORT_STD_ENT = [{ k: "rows", desc: true }];
 const S = { offset: 0, limit: +speicher.lies("dbh_limit", "100"), sortierung: ladeSort("dbh_sort_ent", SORT_STD_ENT), regeln: null, version: 0,
             status: null, f: {}, optionen: null, render: 0, probe: null, auswahl: new Set(),
-            auswahlEnt: new Set(), auswahlEv: new Set(), entGesamt: 0, entFilter: "",   // Punkt 91
+            auswahlEnt: new Set(), auswahlEv: new Set(), auswahlLts: new Set(), entGesamt: 0, entFilter: "",   // Punkt 91
             auswahlOpt: new Set(),   // Punkt 195
             evAuf: {}, evTypen: {}, evTypenGeladen: false };   // Drilldown im Reiter Events
 $("#fLimit").value = String(S.limit);
@@ -2192,7 +2196,7 @@ const HILFE = {
   c_verwaist: ["Verwaist",
     "Bestand: Anzahl der Entitäten mit Daten in der DB, die weder in der Registry noch als aktueller Zustand existieren, darunter ihre Zeilen. Löschmenge sofort: Zeilen nach Regeln vom Typ „verwaist“. Prognose: Langzeit-Zeilen, die dauerhaft bleiben.",
     "Meist umbenannte oder entfernte Geräte. Ihre States verschwinden nach purge_keep_days, die Langzeitstatistik bleibt für immer. Ist eine Entität beim Löschlauf wieder vorhanden (z. B. Blitz- oder Waldbrand-Meldungen), überspringt der Lauf sie.",
-    "Im Tab Entitäten beim Zustand der Entität (Auswahlfilter der Spalte „Entitäts-Status“) „verwaist“ wählen; sonst eine Regel vom Typ „verwaist“ anlegen (Vorlage 30 Tage)."],
+    "Im Tab Entitäten beim Zustand der Entität (Auswahlfilter der Spalte „Entitäts-Status“) „nicht in HA (alle)“ wählen; sonst eine Regel vom Typ „verwaist“ anlegen (Vorlage 30 Tage)."],
   ziel: ["Prognosezeitraum",
     "Für welchen Zeitraum die Prognose rechnet: So groß wird die DB nach diesem Zeitraum, wenn die aktiven Regeln wirken. Auch die Langzeitstatistik rechnet über diesen Zeitraum.",
     "Ändert nichts an Home Assistant; der Wert wird nur in diesem Browser gemerkt. Die Prognose nimmt je Entität ihre wirksame Vorhaltezeit (Regel bzw. global = purge_keep_days), höchstens aber diesen Zeitraum. Die Spalten „wirksam“ und die Löschmenge sofort hängen nicht davon ab – sie rechnen immer mit purge_keep_days, wie der Löschlauf.",
@@ -2964,7 +2968,7 @@ function baueKopf() {
     const alt = esc(S.f[k] || "");
     if (typeof ph === "string") ph = ph.replace(/(\d+),(\d+)/, (_, a, b) => I18N.zahl(+(a + "." + b)));   // Punkt 394 (0.7.1b11): „>0,1“ im Zahlenformat des Profils
     if (typ === "status") return `<th><select data-f="status" title="${esc(STATUS_HILFE)}" aria-label="Filter ${STATUS_TITEL} (Zustand)"><option value="">alle</option>
-      ${[["aktiv", "aktiv"], ["deaktiviert", "deaktiviert"], ["verwaist", "verwaist (alle)"], ["verwaist_geloescht", "verwaist (gelöscht)"]].map(([w, l]) => `<option value="${w}" ${S.f.status === w ? "selected" : ""}>${l}</option>`).join("")}</select></th>`;
+      ${[["aktiv", "aktiv"], ["deaktiviert", "deaktiviert"], ["verwaist", "nicht in HA (alle)"], ["verwaist_geloescht", "gelöscht"]].map(([w, l]) => `<option value="${w}" ${S.f.status === w ? "selected" : ""}>${l}</option>`).join("")}</select></th>`;
     if (typ === "wert" || typ === "klasse") return `<th><select data-f="${k}" aria-label="Filter ${esc(t)}"><option value="">alle</option></select></th>`;
     // Punkt 344: Hinweise (!) und Schutz (🔒) der Entität als Auswahl über dem Textfeld
     // Punkt 345: Label als Auswahl (Werte kommen mit der Antwort) über dem Textfeld
@@ -3537,20 +3541,32 @@ T.probe = new LokaleTabelle({
 });
 T.lts = new LokaleTabelle({
   id: "#tLts", treffer: "#trefferLts", schluessel: "dbh_breiten_lts", einheit: "Statistiken", sortStd: { k: "rows", desc: true },
-  // Punkt 147 (0.5.3): Look & Feel wie Tab Entitäten
-  gruppen: [["Stammdaten", "stamm", ["statistic_id", "source", "in_registry"]], ["Bestand", "ist", ["rows"]]],
-  fix: ["statistic_id"],
+  // Punkt 147 (0.5.3): Look & Feel wie Tab Entitäten; Punkt 407 (0.7.1b20): Status in HA, Auswahl zum Löschen, Zähler, Sperre
+  gruppen: [["Stammdaten", "stamm", ["wahl", "statistic_id", "status", "zaehler", "sperre"]], ["Bestand", "ist", ["rows", "kurz_rows"]]],
+  fix: ["wahl", "statistic_id"],
+  neueSpalten: ["status", "zaehler", "sperre", "kurz_rows"],
   leer: "keine Langzeitstatistik ohne Entität",
   spalten: [
+    { k: "wahl", titel: "Auswahl", kopf: `<input type="checkbox" class="wahl" id="wahlAlleLts" title="alle angezeigten Statistiken auswählen bzw. abwählen">`, typ: "keine",
+      fest: 1, breite: 40, mitte: 1, wert: () => 0,
+      zelle: r => r.sperre ? `<span class="sub" title="${esc(LTS_SPERRE[r.sperre] || r.sperre)}">🔒</span>`
+        : `<input type="checkbox" class="wahl" data-wahl-lts="${esc(r.statistic_id)}" ${S.auswahlLts.has(r.statistic_id) ? "checked" : ""} aria-label="Statistik ${esc(r.statistic_id)} auswählen">`,
+      summe: () => [S.auswahlLts.size ? `${zahl(S.auswahlLts.size)} ✓` : "", "–"] },
     { k: "statistic_id", titel: "statistic_id", typ: "text", fest: 1, breite: 360, wert: r => r.statistic_id, zelle: r => `<span class="mono">${esc(r.statistic_id)}</span>`, csv: r => r.statistic_id, summe: (g, a) => [zahl(g.length), zahl(a.length)] },
-    { k: "source", titel: "Quelle", typ: "auswahl", breite: 120, wert: r => r.source, zelle: r => esc(r.source), csv: r => r.source,
-      optionen: l => [...new Set(l.map(r => r.source))].map(s => [s, s]) },
-    { k: "in_registry", titel: "in Registry", typ: "auswahl", breite: 140, wert: r => r.in_registry ? "ja" : "nein",
-      zelle: r => r.in_registry ? "ja (deaktiviert)" : "nein", csv: r => r.in_registry ? "ja" : "nein", optionen: () => [["ja", "ja"], ["nein", "nein"]],
-      summe: (g, a) => [zahl(g.length), zahl(a.length), `Anzahl Statistiken – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)\nin Registry: ja ${zahl(g.filter(r => r.in_registry).length)} · nein ${zahl(g.filter(r => !r.in_registry).length)}`] },
+    { k: "status", titel: "Status in HA", typ: "auswahl", breite: 150, wert: r => r.status, zelle: r => esc(STATUS_TEXT[r.status] || r.status || "–"),
+      csv: r => STATUS_TEXT[r.status] || r.status || "", optionen: () => [["verwaist_geloescht", STATUS_TEXT.verwaist_geloescht], ["verwaist", STATUS_TEXT.verwaist]],
+      hilfe: "gelöscht: HA führt die Entität noch unter den gelöschten Einträgen der Registry. nicht mehr in HA: keine Spur mehr in HA",
+      summe: (g, a) => [zahl(g.length), zahl(a.length), `Anzahl Statistiken – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)\ngelöscht: ${zahl(g.filter(r => r.status === "verwaist_geloescht").length)} · nicht mehr in HA: ${zahl(g.filter(r => r.status === "verwaist").length)}`] },
+    { k: "zaehler", titel: "Zähler", typ: "auswahl", breite: 90, wert: r => r.zaehler ? "ja" : "nein", zelle: r => r.zaehler ? "ja" : "–", csv: r => r.zaehler ? "ja" : "nein",
+      optionen: () => [["ja", "ja"], ["nein", "nein"]], hilfe: "Statistik mit Summe (z. B. Energie, Gas, Wasser); Löschen braucht eine eigene Bestätigung" },
+    { k: "sperre", titel: "Sperre", typ: "auswahl", breite: 170, wert: r => r.sperre || "–", zelle: r => r.sperre ? esc(LTS_SPERRE[r.sperre] || r.sperre) : "–", csv: r => r.sperre ? (LTS_SPERRE[r.sperre] || r.sperre) : "",
+      optionen: () => [["energie", LTS_SPERRE.energie], ["helfer", LTS_SPERRE.helfer], ["–", "keine"]], hilfe: "Gesperrte Statistiken lassen sich hier nicht löschen" },
     { k: "rows", titel: "Langzeit (Zeilen)", typ: "zahl", n: 1, breite: 110, wert: r => r.rows, zelle: r => zahl(r.rows), csv: r => r.rows, summe: anzahlSumme(r => r.rows) },
+    { k: "kurz_rows", titel: "5-Min (Zeilen)", typ: "zahl", n: 1, breite: 110, wert: r => r.kurz_rows, zelle: r => zahl(r.kurz_rows), csv: r => r.kurz_rows, summe: anzahlSumme(r => r.kurz_rows) },
   ],
+  nachher: () => zeigeAuswahlLts(),
 });
+
 // ---- Punkt 176 (0.5.4): Empfehlungen (bis 0.5.4b7 „Optimierungen“) – Regelvorschläge aus der letzten Analyse
 // Punkte 205/208 (0.5.5b11): Vorschläge je Integration (herkunft) und je Klasse
 const wirktAuf = r => !r.regel.kurzzeit && !r.regel.langzeit && r.regel.attribute ? "Attribute"   // Punkt 254
@@ -5506,7 +5522,51 @@ function vorschauHtml(v, ohneWert, x) {
 
 async function ladeLts() {
   try { T.lts.daten(await api("lts_ohne_entitaet")); } catch (e) { T.lts.leer = e.message; T.lts.daten([]); }
+  const da = new Set((T.lts.zeilen || []).filter(r => !r.sperre).map(r => r.statistic_id));
+  for (const x of [...S.auswahlLts]) if (!da.has(x)) S.auswahlLts.delete(x);     // Punkt 407: nicht mehr vorhandene abwählen
+  zeigeAuswahlLts();
 }
+// ---- Punkt 407 (0.7.1b20): Statistiken ohne Entität auswählen und endgültig löschen
+const LTS_SPERRE = { energie: "Energie-Dashboard", helfer: "Quelle eines Helfers", unbekannt: "Quellen nicht lesbar" };
+function zeigeAuswahlLts() {
+  const sichtbar = (T.lts?.angezeigt || []).filter(r => !r.sperre).map(r => r.statistic_id), gewaehlt = sichtbar.filter(x => S.auswahlLts.has(x)).length;
+  const alle = $("#wahlAlleLts");
+  if (alle) { alle.checked = sichtbar.length > 0 && gewaehlt === sichtbar.length; alle.indeterminate = gewaehlt > 0 && gewaehlt < sichtbar.length; }
+  const n = S.auswahlLts.size, leiste = $("#massenLts"), auf = !$("#tab-lts").hidden && n > 0;
+  leiste.hidden = !auf;
+  if (auf) leiste.innerHTML = `<b>${mzahl(n, "Statistik", "Statistiken")} ausgewählt</b>
+    <button data-masse-lts="loeschen" class="gefahr">Ausgewählte löschen …</button>
+    <button data-masse-lts="leeren">Auswahl aufheben</button>`;
+}
+$("#tLts").addEventListener("change", ev => {
+  if (ev.target.id === "wahlAlleLts") {
+    (T.lts.angezeigt || []).filter(r => !r.sperre).forEach(r => ev.target.checked ? S.auswahlLts.add(r.statistic_id) : S.auswahlLts.delete(r.statistic_id));
+    return T.lts.zeige();
+  }
+  const w = ev.target.closest("[data-wahl-lts]"); if (!w) return;
+  w.checked ? S.auswahlLts.add(w.dataset.wahlLts) : S.auswahlLts.delete(w.dataset.wahlLts);
+  T.lts.zeige();
+});
+$("#massenLts").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-masse-lts]"); if (!b) return;
+  if (b.dataset.masseLts === "leeren") { S.auswahlLts.clear(); return T.lts.zeige(); }
+  const zeilen = (T.lts.zeilen || []).filter(r => S.auswahlLts.has(r.statistic_id) && !r.sperre);
+  if (!zeilen.length) return;
+  const ids = zeilen.map(r => r.statistic_id).sort(), zaehler = zeilen.filter(r => r.zaehler).map(r => r.statistic_id).sort();
+  const gel = zeilen.filter(r => r.status === "verwaist_geloescht").length;
+  const liste = xs => xs.slice(0, 12).join("\n") + (xs.length > 12 ? `\n… (+${zahl(xs.length - 12)})` : "");
+  const text = `${mzahl(ids.length, "Statistik", "Statistiken")} mit ${zahl(zeilen.reduce((s, r) => s + (r.rows || 0), 0))} Langzeit- und ${zahl(zeilen.reduce((s, r) => s + (r.kurz_rows || 0), 0))} 5-Min-Zeilen endgültig löschen, samt Eintrag in statistics_meta?\n\n${liste(ids)}\n\n`
+    + (gel ? `${mzahl(gel, "Statistik gehört", "Statistiken gehören")} zu einer Entität, die HA noch als gelöscht führt: Wird das Gerät neu angelernt, wäre ihre alte Historie weg.\n\n` : "")
+    + "Wiederherstellen geht nur aus einem Backup. Die App prüft vor dem Löschen live, ob es die Entitäten in HA wieder gibt, und läuft als Löschlauf mit Protokoll.";
+  if (!await frage("Statistiken endgültig löschen", text, "Löschen")) return;
+  if (zaehler.length && !await frage("Zählerstatistik löschen", `Darunter ${mzahl(zaehler.length, "Zähler", "Zähler")} mit Summe (z. B. Energie, Gas, Wasser):\n\n${liste(zaehler)}\n\nAuch Statistik-Karten in Dashboards zeigen ihre Werte danach nicht mehr. Wirklich löschen?`, "Zähler löschen")) return;
+  try {
+    await api("lts_ohne_entitaet/loeschen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statistic_ids: ids, zaehler_bestaetigt: zaehler.length > 0 }) });
+    S.auswahlLts.clear(); T.lts.zeige();
+    meldung("Löschlauf gestartet", "Der Fortschritt steht oben in der Statuszeile, das Ergebnis im Reiter Löschen unter Löschprotokolle. Danach läuft eine neue Analyse.");
+  } catch (e) { meldung("Nicht gestartet", e.message); }
+  pruefe();
+});
 
 // ================================================ Löschen (Stufe A, Sammelliste 32–37)
 const LART = { "vollständig": "vollständig", "teilweise": "teilweise", "nächster Lauf": "nächster Lauf", "übersprungen": "übersprungen", "Ausnahme": "Ausnahme" };
@@ -5907,6 +5967,9 @@ async function ladeLoeschen() {
       <span class="mono">${esc(g.muster.join(", "))}</span> aus ${esc(g.regel)}, werden von dieser glob-Regel aber nicht erfasst – glob-Regeln gelten nur für aktive Entitäten.
       <span class="sub" title="${esc(g.beispiele.join("\n"))}">z. B. ${esc(g.beispiele.slice(0, 2).join(", "))}${g.entitaeten > 2 ? " …" : ""}</span>
       <button data-vu="${i}" style="margin-left:6px">Regel „verwaist“ mit diesem Muster anlegen</button></div>`).join("");
+    // Punkt 407: Langzeit „keine“ samt statistics_meta gesperrt (Energie-Dashboard, Helfer) und leere Statistik-Einträge am Ende des Laufs
+    const gm = (p.gesperrt_meta || []).length ? `<div class="sperre" title="${esc(p.gesperrt_meta.join("\n"))}">🔒 ${mzahl(p.gesperrt_meta.length, "Statistik bleibt", "Statistiken bleiben")} trotz Langzeit „keine“ erhalten: Quelle des Energie-Dashboards oder eines Helfers <span class="sub">(${esc(p.gesperrt_meta.slice(0, 3).join(", "))}${p.gesperrt_meta.length > 3 ? " …" : ""})</span></div>` : "";
+    const hu = (p.huellen || []).length ? `<div class="sub" title="${esc(p.huellen.join("\n"))}">Am Ende des Laufs: ${mzahl(p.huellen.length, "leerer Statistik-Eintrag", "leere Statistik-Einträge")} von Entitäten, die es in HA nicht mehr gibt, werden entfernt (live geprüft) <span class="sub">(${esc(p.huellen.slice(0, 3).join(", "))}${p.huellen.length > 3 ? " …" : ""})</span></div>` : "";
     // Punkt 54: Risiken dieses Laufs; Punkt 53: Entitäten, die schon am ältesten Tag über der Obergrenze liegen
     const ris = (p.risiken || []).length ? `<div><b>Risiken dieses Laufs:</b><ul style="margin:4px 0 0 18px;padding:0">${p.risiken.map(x =>
       `<li class="risiko${x.schwer ? " schwer" : ""}" title="${esc("Betroffen\n" + x.beispiele.join("\n"))}">${esc(x.text)} <span class="sub">(${esc(x.beispiele.slice(0, 3).join(", "))}${x.anzahl > 3 ? " …" : ""})</span></li>`).join("")}</ul></div>`
@@ -5934,7 +5997,7 @@ async function ladeLoeschen() {
         <b>Was HA selbst löscht:</b> States, Attribute, 5-Min-Statistik und Events älter als purge_keep_days (${tageJahre(p.purge_keep_days)}) beim Purge des Recorders (auto_purge bzw. recorder.purge);
         eine längere Kurzzeit wirkt deshalb hier nicht. Die Langzeitstatistik löscht HA nie.
         Nicht umkehrbar – bei Bedarf vorher ein HA-Backup mit Datenbank anlegen.</div>
-      ${vu}
+      ${vu}${gm}${hu}
       ${zg}
       ${ris}
       ${p.sperren.map(s => `<div class="sperre">⚠ ${esc(s)}</div>`).join("")}

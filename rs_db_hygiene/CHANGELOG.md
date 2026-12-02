@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b20 (Beta)
+- **Statistik ohne Entität: nur noch, was es in HA nicht mehr gibt (Punkt 407):** Entitäten, die noch in HA stehen (Registry oder Zustand), aber nur noch Langzeitstatistik haben, stehen jetzt in der Entitätentabelle (z. B. deaktivierte Entitäten). Im Reiter „Statistik ohne Entität“ bleiben nur Statistiken, deren Entität in HA nicht mehr vorkommt. Registry-Einträge ganz ohne Daten in der DB erscheinen weiter nirgends.
+- **Neue Statusnamen:** „verwaist“ heißt in der Anzeige jetzt „nicht mehr in HA“, „verwaist (gelöscht)“ heißt „gelöscht“; der Filter „nicht in HA (alle)“ fasst beide zusammen. Statusbericht und Mail sprechen von „Entitäten nicht in HA“. Interne Schlüssel, Regeltyp „verwaist“ und die Kachel bleiben unverändert.
+- **Löschknopf im Reiter „Statistik ohne Entität“:** Ausgewählte Statistiken werden samt Eintrag in `statistics_meta` gelöscht (Langzeit und 5-Min). Vor dem Start prüft die App live, ob die Entität inzwischen wieder in HA ist. Quellen des Energie-Dashboards und von Helfern sind gesperrt (🔒); Zähler (Statistik mit Summe) brauchen eine zweite Bestätigung. Hauptschalter, Backup und Integration wie bei jedem Löschlauf; der Lauf steht im Löschprotokoll.
+- **Leere Statistik-Einträge werden aufgeräumt:** Am Ende jedes vollständigen Löschlaufs mit Stufe B entfernt die App Einträge in `statistics_meta` ohne Langzeit- und 5-Min-Zeilen, wenn die Entität nicht mehr in HA ist. Auch hier gelten die Sperre für Energie und Helfer und die Live-Prüfung. Ist der Energie-/Helfer-Abgleich nicht möglich, wird kein Meta-Eintrag gelöscht.
+- **Entitäten, die nicht mehr schreiben, aber noch in HA sind**, zählen in der Prognose wie bisher die Verwaisten (kein Zuwachs), sobald ihre letzte Langzeitzeile älter als zwei Tage ist.
+- **Einmalige Sprünge nach dem Update:** Die Zahl im Reiter „Statistik ohne Entität“ sinkt deutlich. Die Entitätentabelle wird größer; der Vergleich „neu seit …“ im Statusbericht zeigt diese Entitäten einmalig als neu. Deaktivierte Entitäten mit Langzeitstatistik fallen jetzt unter passende Muster-Regeln und werden danach gekürzt.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b19 (Beta)
 - **Filter „ohne Regel“ in den Entitäten war immer leer (Punkt 406):** Seit der HA-Standard eine echte Regel ist (Muster `*`), hatte jede Entität eine Regel; „ohne Regel“ zeigte deshalb 0 Treffer und „mit Regel“ alle. Jetzt gilt dieselbe Definition wie im Statusbericht: maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel. Die Auswahl heißt „mit eigener Regel“ bzw. „ohne eigene Regel“.
 - **Neuer Filter „neu seit …“ in den Entitäten (Punkt 406):** zeigt nur Entitäten, die im Tagesstand des gewählten Tages noch nicht aktiv waren. Zur Auswahl stehen die vorhandenen Tagesstände; neuer Parameter `neu_seit=JJJJ-MM-TT` an `api/entitaeten`, die Antwort nennt die Tage unter `staende`.

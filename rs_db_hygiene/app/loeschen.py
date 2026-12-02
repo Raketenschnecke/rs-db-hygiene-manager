@@ -153,7 +153,8 @@ def _alt_zaehler(h, heute):
     return (lambda d: kum[bisect.bisect_left(tage, heute - d)]), (tage[0] if tage else heute)
 
 
-def plan(pl, cache_pfad, grenze, nur_regel=None, stufe_b=True, ausnahme=False, grenze_b=None, exakt=False, grenze_attr=None):
+def plan(pl, cache_pfad, grenze, nur_regel=None, stufe_b=True, ausnahme=False, grenze_b=None, exakt=False, grenze_attr=None,
+         sperre_meta=None):
     """Was ein Lauf jetzt löschen würde – aus Probelauf (ohne passive Regeln) und Tageshistogrammen des Caches.
 
     Die Zeilenzahlen sind Schätzungen auf Tagesbasis; der Lauf zählt vor jedem Paket genau nach.
@@ -161,6 +162,8 @@ def plan(pl, cache_pfad, grenze, nur_regel=None, stufe_b=True, ausnahme=False, g
     grenze_attr (Punkt 295) begrenzt die abgetrennten States der Attribut-Aufträge; ohne Wert gilt grenze_b.
     exakt (ab 0.4.12, Punkt 121): Integration mit purge_states – gelöscht wird bis zur lokalen Mitternacht, Kurzzeit
     „keine“ bis heute 0:00 (keep_days 0). Sonst wie bisher „jetzt minus keep_days“ mit Untergrenze 1 Tag.
+    sperre_meta (Punkt 407): statistic_ids, deren Statistik nie ganz samt statistics_meta gelöscht wird (Quellen des
+    Energie-Dashboards und von Helfern); solche Aufträge „Langzeit keine“ entfallen und stehen unter gesperrt_meta.
     """
     grenze_b = grenze if grenze_b is None else grenze_b
     grenze_attr = grenze_b if grenze_attr is None else grenze_attr
@@ -245,6 +248,14 @@ def plan(pl, cache_pfad, grenze, nur_regel=None, stufe_b=True, ausnahme=False, g
     # Ab 0.4.3 (Punkt 82) mit eigener Obergrenze: Bis dahin bekam B nur den Rest der States-Grenze und kam bei großem
     # States-Rückstand nie an die Reihe (Nachtlauf 11.10.2026: 0,8 Mio. B-Zeilen „nächster Lauf“).
     auftraege_b = plan_b(pl, pkd, nur_regel, exakt)
+    # Punkt 407: Energie- und Helfer-Quellen nie samt statistics_meta löschen (auch nicht über eine verwaist-Regel mit Langzeit „keine“)
+    sperre_meta = set(sperre_meta or ())
+    alle_gesperrt = SPERRE_ALLE in sperre_meta
+    gesperrt_meta = sorted(a["name"] for a in auftraege_b if a.get("mit_meta") and (alle_gesperrt or a["name"] in sperre_meta))
+    auftraege_b = [a for a in auftraege_b if not (a.get("mit_meta") and (alle_gesperrt or a["name"] in sperre_meta))]
+    # Punkt 407: leere Statistik-Einträge (0 Zeilen) von Entitäten, die es in HA nicht mehr gibt – der Lauf entfernt sie am Ende
+    # nach einer Live-Prüfung; hier nur Anzahl und Namen laut Analyse (Anzeige und Startbedingung)
+    huellen = [] if nur_regel or not stufe_b or alle_gesperrt else [sid for sid in leere_huellen_cache(cache_pfad) if sid not in sperre_meta]
     # Punkt 254: Hat eine Entität einen eigenen Attribut-Auftrag, gehören ihre Attributzeilen dazu und nicht zum States-Eintrag
     attr_namen = {a["name"] for a in auftraege_b if a["art"] == "attr"}
     for c in eintraege:
@@ -315,7 +326,8 @@ def plan(pl, cache_pfad, grenze, nur_regel=None, stufe_b=True, ausnahme=False, g
         "wartet_untergrenze": sorted(wartend.values(), key=lambda w: w["regel"]),   # Punkt 100
         "regeln": sorted(regeln.values(), key=lambda r: r["regel"]),
         "stufe_b": stufe_b,
-        "exakt": bool(exakt),     # Punkt 121: Grenze lokale Mitternacht (Integration mit purge_states)
+        "exakt": bool(exakt),
+        "gesperrt_meta": gesperrt_meta, "huellen": huellen, "sperre_meta": sorted(sperre_meta),     # Punkt 407     # Punkt 121: Grenze lokale Mitternacht (Integration mit purge_states)
         "summe": {"zeilen": sum(c["zeilen"] for c in eintraege) + sum(a["zeilen_lauf"] for a in auftraege_b if a["art"] != "attr"),
                   # Punkt 256: Attribut-Aufträge dieses Laufs (Attributzeilen und Entitäten) – getrennt, nicht in „zeilen“
                   "attr_getrennt": sum(a["zeilen_lauf"] for a in attr_lauf), "attr_getrennt_entitaeten": len(attr_lauf),
@@ -337,6 +349,71 @@ def plan(pl, cache_pfad, grenze, nur_regel=None, stufe_b=True, ausnahme=False, g
                   "auftraege_b": len(im_lauf_b),
                   "aufrufe": sum(-(-len(g["entitaeten"]) // PAKET) for g in gruppen)},
     }
+
+
+# Punkt 407: Merker in sperre_meta, wenn die Energie- und Helfer-Quellen nicht lesbar waren – dann nichts samt statistics_meta löschen
+SPERRE_ALLE = "*"
+
+
+def leere_huellen_cache(cache_pfad):
+    """Punkt 407: statistic_ids aus lts_ohne_entitaet ohne Langzeit- und 5-Min-Zeilen (Stand der Analyse; ältere Caches: leer)."""
+    try:
+        con = sqlite3.connect(f"file:{cache_pfad}?mode=ro", uri=True)
+        try:
+            return [sid for (sid,) in con.execute(
+                "SELECT statistic_id FROM lts_ohne_entitaet WHERE COALESCE(rows, 0) = 0 AND COALESCE(kurz_rows, 0) = 0 ORDER BY statistic_id")]
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
+def leere_huellen_db(db_pfad):
+    """Punkt 407: statistic_ids (source recorder) ohne eine einzige Zeile in statistics und statistics_short_term – live aus der DB.
+    Die EXISTS-Abfragen nutzen die Indizes auf (metadata_id, start_ts)."""
+    con = _db(db_pfad)
+    try:
+        return [sid for (sid,) in con.execute(
+            "SELECT m.statistic_id FROM statistics_meta m WHERE m.source = 'recorder' "
+            "AND NOT EXISTS (SELECT 1 FROM statistics s WHERE s.metadata_id = m.id) "
+            "AND NOT EXISTS (SELECT 1 FROM statistics_short_term k WHERE k.metadata_id = m.id) ORDER BY m.statistic_id")]
+    finally:
+        con.close()
+
+
+def entitaeten_in_ha(token, registry_pfad="/homeassistant/.storage/core.entity_registry", url="http://supervisor/core/api/states"):
+    """Punkt 407: entity_ids, die es in HA gibt (Registry aktiv oder deaktiviert, dazu jeder aktuelle Zustand); None, wenn eine der
+    beiden Quellen nicht lesbar ist – dann wird nichts samt statistics_meta gelöscht."""
+    da = vorhandene_entitaeten(token, url)
+    if da is None:
+        return None
+    try:
+        with open(registry_pfad, encoding="utf-8") as f:
+            reg = {e["entity_id"] for e in json.load(f)["data"].get("entities", [])}
+    except (OSError, ValueError, KeyError, TypeError):
+        _LOG.warning("Entity-Registry nicht lesbar – Statistik-Einträge werden nicht gelöscht")
+        return None
+    return da | reg
+
+
+def plan_statistik(namen, zeilen, pkd, analyse_zeit, grenze_b):
+    """Punkt 407: Plan für das Löschen ausgewählter Statistiken ohne Entität (Reiter „Statistik ohne Entität“): je statistic_id ein
+    Auftrag Langzeit „keine“ samt statistics_meta (die Integration entfernt den Eintrag mit clear_statistics, dabei auch die
+    5-Min-Zeilen). Läuft als normaler Löschlauf mit Protokoll, ohne States und ohne die übrigen Aufträge."""
+    namen = sorted(set(namen))
+    auftraege = [{"art": "lts", "name": n, "regel": "Statistik ohne Entität", "status": "", "wert": "keine", "keep_days": None,
+                  "alle": True, "mit_meta": True, "zeilen": int(zeilen.get(n) or 0), "zeilen_lauf": int(zeilen.get(n) or 0),
+                  "art_lauf": "vollständig", "hinweis": "Statistik ohne Entität – samt statistics_meta"} for n in namen]
+    summe_z = sum(a["zeilen"] for a in auftraege)
+    return {"ketten": {}, "analyse_zeit": analyse_zeit, "purge_keep_days": pkd, "grenze": 0, "grenze_b": max(int(grenze_b), summe_z + 1),
+            "grenze_attr": 0, "nur_regel": None, "ausnahme": False, "manuell_statistik": True,
+            "kennung": "lts-" + hashlib.sha1(json.dumps(namen).encode()).hexdigest()[:8],
+            "gruppen": [], "entitaeten": [], "auftraege_b": auftraege, "wartet_untergrenze": [], "regeln": [], "stufe_b": True,
+            "exakt": False, "gesperrt_meta": [], "huellen": [], "sperre_meta": [],
+            "summe": {"zeilen": summe_z, "attr_getrennt": 0, "attr_getrennt_entitaeten": 0, "zeilen_b_lauf": {"lts": summe_z},
+                      "zeilen_states": 0, "attr_zeilen": 0, "attr_bekannt": False, "zeilen_gesamt": summe_z, "zeilen_b": {"lts": summe_z},
+                      "zeilen_states_gesamt": 0, "laeufe": 1, "entitaeten": 0, "verschoben": 0, "uebersprungen": 0, "zu_gross": 0,
+                      "ausnahmen": 0, "auftraege_b": len(auftraege), "aufrufe": 0}}
 
 
 def laeufe_noetig(states, b, grenze, grenze_b):
@@ -466,7 +543,7 @@ def sperren(p, freigegeben, job, token, aktuell_pkd=None, analyse_pruefen=True):
     elif analyse_pruefen and aktuell_pkd and int(aktuell_pkd) != int(p["purge_keep_days"]):
         s.append(analyse_veraltet(p["analyse_zeit"], p["purge_keep_days"], aktuell_pkd) + " Bitte zuerst „Analyse starten“.")
     b_im_lauf = (p.get("summe") or {}).get("auftraege_b", 0) if p.get("stufe_b", True) else 0
-    if not p["gruppen"] and not b_im_lauf:
+    if not p["gruppen"] and not b_im_lauf and not p.get("huellen"):
         s.append("Nach den aktiven Regeln gibt es nichts zu löschen."
                  + ("" if p.get("stufe_b", True) or not (p.get("summe") or {}).get("auftraege_b")
                     else " Statistik und Events bräuchten die Integration RS DB Hygiene (Stufe B), die nicht aktiv ist."))
@@ -680,7 +757,7 @@ class Lauf:
     """Ein Löschlauf; schreibt nach jedem Paket sein Protokoll unter laeufe/<start>.json."""
 
     def __init__(self, p, db_pfad, ordner, token, ausgeloest, dienst=rufe_dienst, schlafe=time.sleep, dienst_b=rufe_dienst_b,
-                 vorhanden=None, backup=None, uhr=time.time, attr_pfad=None, cache_pfad=None):
+                 vorhanden=None, backup=None, uhr=time.time, attr_pfad=None, cache_pfad=None, in_ha=None):
         self.attr_pfad, self.cache_pfad = attr_pfad, cache_pfad      # Punkt 260: Attribut-Cache nach dem Lauf bereinigen
         self.p, self.db, self.token, self.dienst, self.schlafe, self.dienst_b = p, db_pfad, token, dienst, schlafe, dienst_b
         self.backup = backup or (lambda: backup_laeuft(token))     # Punkt 110
@@ -702,6 +779,9 @@ class Lauf:
         # Punkt 84: Verwaiste des Plans; vor ihrem Paket wird geprüft, ob sie inzwischen wieder existieren
         self.verwaiste = {c["entity_id"] for c in p.get("entitaeten", []) if c.get("status", "aktiv") != "aktiv"}
         self.vorhanden = vorhanden or vorhandene_entitaeten
+        # Punkt 407: vor jedem Löschen samt statistics_meta live prüfen, ob es die Entität in HA (wieder) gibt
+        self.in_ha = in_ha or (lambda token: entitaeten_in_ha(token))
+        self._in_ha_stand = None
         self.abbruch = False
         self.start = time.time()
         os.makedirs(ordner, exist_ok=True)
@@ -725,7 +805,8 @@ class Lauf:
                      # Punkt 121 (0.4.12): Grenze lokale Mitternacht (exakt) oder „jetzt minus keep_days“
                      "exakt": bool(p.get("exakt")),
                      "pakete": [], "fehler": None}
-        self.fortschritt = {"paket": 0, "pakete": p["summe"]["aufrufe"] + len(self.b_liste) + len(self.attr_liste), "geloescht": 0, "grenze": p["grenze"],
+        self.fortschritt = {"paket": 0, "pakete": p["summe"]["aufrufe"] + len(self.b_liste) + len(self.attr_liste) + len(p.get("huellen") or []),
+                            "geloescht": 0, "grenze": p["grenze"],
                             "geplant": p["summe"]["zeilen"] + ((p["summe"].get("attr_getrennt") or 0) if p.get("stufe_b") else 0), "aktuell": ""}   # Punkt 266: inkl. Attributzeilen
         self._schreibe()
 
@@ -924,6 +1005,15 @@ class Lauf:
                        # Punkt 277: Plan je Auftrag (Zeilen bzw. Attributzeilen dieses Laufs) – Grundlage der Spalte „Überhang“ im Löschprotokoll
                        "geplant": a.get("zeilen_lauf", a["zeilen"])}
             self.prot["pakete"].append(eintrag)
+            if a.get("mit_meta"):
+                # Punkt 407: samt statistics_meta nur, wenn es die Entität in HA jetzt nicht gibt (Registry und Zustände live)
+                grund = self._meta_sperre(a["name"])
+                if grund:
+                    eintrag["ergebnis"] = grund
+                    eintrag["uebersprungen"] = [a["name"]]
+                    _LOG.info("%s %s: %s", ART_NAME[a["art"]], a["name"], grund)
+                    self._schreibe()
+                    continue
             if rest <= 0:
                 eintrag["ergebnis"] = "Obergrenze erreicht"
                 self._schreibe()
@@ -978,6 +1068,9 @@ class Lauf:
                 self.fortschritt["geloescht"] = (self.prot["geloescht"] + self._attr_gel + eintrag.get("attr_geloescht", 0)) if attr else vorab + geloescht   # Punkt 266
                 if antwort.get("unbekannt"):
                     eintrag["ergebnis"] = "nicht in der DB (unbekannt)"
+                if antwort.get("meta_geloescht"):     # Punkt 407: Eintrag in statistics_meta entfernt (clear_statistics)
+                    eintrag["meta_geloescht"] = True
+                    self.prot["meta_geloescht"] = self.prot.get("meta_geloescht", 0) + 1
                 if not n or not eintrag["nachher"] or self.abbruch:
                     break
             eintrag["geloescht"] = geloescht
@@ -1017,6 +1110,56 @@ class Lauf:
             self._attr_alt["weitere"] = 0
             self._schreibe()
         return rest
+
+    def _meta_sperre(self, name):
+        """Punkt 407: Grund, warum name jetzt nicht samt statistics_meta gelöscht wird (leer = darf). Der Stand der Prüfung gilt
+        2 Minuten; Quellen des Energie-Dashboards und von Helfern sind immer gesperrt."""
+        sperre = set(self.p.get("sperre_meta") or ())
+        if SPERRE_ALLE in sperre:
+            return "Energie- und Helfer-Quellen nicht lesbar – übersprungen"
+        if name in sperre:
+            return "Quelle des Energie-Dashboards oder eines Helfers – übersprungen"
+        if self._in_ha_stand is None or time.time() - self._in_ha_stand[0] > 120:
+            self._in_ha_stand = (time.time(), self.in_ha(self.token))
+        da = self._in_ha_stand[1]
+        if da is None:
+            return "Prüfung, ob die Entität in HA existiert, nicht möglich – übersprungen"
+        return "in HA vorhanden – übersprungen" if name in da else ""
+
+    def _huellen_entfernen(self):
+        """Punkt 407: am Ende eines vollen Laufs leere Statistik-Einträge (0 Zeilen Langzeit und 5-Min, source recorder) entfernen,
+        deren Entität es in HA nicht mehr gibt – z. B. nachdem eine Regel die Langzeit gekürzt hat und das Gerät entfernt wurde.
+        Gesucht wird live in der DB; jeder Eintrag läuft als eigener Auftrag samt Live-Prüfung und Protokoll."""
+        if SPERRE_ALLE in set(self.p.get("sperre_meta") or ()):
+            _LOG.warning("Leere Statistik-Einträge übersprungen: Energie- und Helfer-Quellen nicht lesbar")
+            return
+        try:
+            namen = leere_huellen_db(self.db)
+        except sqlite3.Error as x:
+            _LOG.warning("Leere Statistik-Einträge nicht ermittelt: %s", x)
+            return
+        if not namen:
+            return
+        self._in_ha_stand = (time.time(), self.in_ha(self.token))
+        if self._in_ha_stand[1] is None:
+            _LOG.warning("Leere Statistik-Einträge übersprungen: nicht prüfbar, ob die Entitäten in HA existieren")
+            return
+        sperre = set(self.p.get("sperre_meta") or ())
+        namen = [n for n in namen if n not in self._in_ha_stand[1] and n not in sperre]     # in HA oder gesperrt: still auslassen
+        if not namen:
+            return
+        auftraege = [{"art": "lts", "name": n, "regel": "Leerer Statistik-Eintrag", "status": "", "wert": "keine", "keep_days": None,
+                      "alle": True, "mit_meta": True, "zeilen": 0, "zeilen_lauf": 0, "art_lauf": "vollständig",
+                      "hinweis": "leerer Statistik-Eintrag – samt statistics_meta"} for n in namen]
+        self.fortschritt["pakete"] = self.fortschritt["paket"] + len(auftraege)
+        # Obergrenze 1: ein leerer Eintrag braucht keine; käme bis zum Aufruf doch eine Zeile hinzu, löscht die Integration höchstens
+        # diese eine und lässt den Eintrag stehen (sie entfernt statistics_meta nur bei Rest 0)
+        try:
+            self._fuehre_b_aus(1, auftraege)
+        except (urllib.error.URLError, OSError, ValueError) as x:     # Zusatzschritt: der Lauf selbst ist schon fertig
+            _LOG.warning("Leere Statistik-Einträge: Aufruf der Integration fehlgeschlagen (%s)", x)
+            return
+        _LOG.info("Leere Statistik-Einträge: %d gefunden", len(auftraege))
 
     def _wieder_vorhanden(self, teil):
         """Punkt 84: Verwaiste dieses Pakets, die jetzt wieder als Zustand in HA existieren (z. B. Blitz- oder
@@ -1116,6 +1259,8 @@ class Lauf:
                         rest = self._nachziehen(eid, mid[eid], d, rest)
             if self.attr_liste:      # Punkt 254: danach Attribute abtrennen – Punkt 295: mit eigener Obergrenze statt Rest der Stufe B
                 self._fuehre_b_aus(self._grenze_attr(self.p), self.attr_liste)
+            if self.p.get("stufe_b") and not self.p.get("nur_regel") and not self.p.get("manuell_statistik"):
+                self._huellen_entfernen()      # Punkt 407
             self.prot["status"] = "fertig"
         except Exception as e:  # noqa: BLE001 – im Protokoll festhalten, Job meldet weiter
             self.prot["status"] = "abgebrochen" if "abgebrochen" in str(e) else "Fehler"

@@ -211,6 +211,23 @@ def _cache_version():
         return 0
 
 
+def _cache_info():
+    """Punkt 407: Tabelle info des Caches als dict (analyse_zeit als Zahl); None ohne Cache."""
+    if not os.path.exists(CACHE):
+        return None
+    import sqlite3
+    try:
+        con = sqlite3.connect(f"file:{CACHE}?mode=ro", uri=True)
+        try:
+            info = dict(con.execute("SELECT schluessel, wert FROM info"))
+        finally:
+            con.close()
+        info["analyse_zeit"] = float(info.get("analyse_zeit") or 0) or None
+        return info
+    except (sqlite3.Error, ValueError):
+        return None
+
+
 def _attribut_sync():
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
     erg = analyse.attribut_analyse(db, ATTR)
@@ -1235,15 +1252,95 @@ async def regel_pruefen(request):
     return web.json_response({"warnungen": await asyncio.to_thread(warnungen.pruefe_regel, regel, pl, ktx)})
 
 
-async def lts_ohne(_request):
+def _lts_ohne_lesen():
+    """Punkt 407: Zeilen von lts_ohne_entitaet (nur Statistiken, deren Entität es in HA nicht mehr gibt) als Liste von dicts."""
     if not os.path.exists(CACHE):
-        return web.json_response([])
+        return []
     import sqlite3
     con = sqlite3.connect(f"file:{CACHE}?mode=ro", uri=True)
-    z = [dict(zip(("statistic_id", "source", "rows", "in_registry"), x))
-         for x in con.execute("SELECT * FROM lts_ohne_entitaet ORDER BY rows DESC")]
-    con.close()
+    try:
+        spalten = [d[0] for d in con.execute("SELECT * FROM lts_ohne_entitaet LIMIT 0").description]
+        return [dict(zip(spalten, x)) for x in con.execute("SELECT * FROM lts_ohne_entitaet ORDER BY rows DESC, statistic_id")]
+    finally:
+        con.close()
+
+
+async def lts_ohne(_request):
+    z = await asyncio.to_thread(_lts_ohne_lesen)
+    try:   # Punkt 407: gesperrte Zeilen (Energie-Dashboard, Helfer) für die Auswahl zum Löschen
+        ktx = await asyncio.to_thread(warnungen.kontext, HA_CONFIG)
+    except Exception:  # noqa: BLE001 – dann ist nichts auswählbar
+        _LOG.exception("Energie- und Helfer-Quellen nicht ermittelt")
+        ktx = None
+    for r in z:
+        r["zaehler"] = bool(r.get("has_sum"))
+        r["sperre"] = ("unbekannt" if ktx is None else "energie" if r["statistic_id"] in ktx["energie"]
+                       else "helfer" if r["statistic_id"] in ktx["helfer"] else "")
     return web.json_response(z)
+
+
+async def lts_loeschen(request):
+    """Punkt 407: ausgewählte Statistiken ohne Entität endgültig löschen (samt statistics_meta) – als Löschlauf mit Protokoll.
+
+    Body: {"statistic_ids": [...], "zaehler_bestaetigt": bool}. Nur Einträge aus dem Reiter (nicht in HA laut Analyse), live
+    erneut geprüft; Quellen des Energie-Dashboards und von Helfern sind gesperrt; Zähler nur mit eigener Bestätigung."""
+    body = await request.json()
+    ids = [x for x in (body.get("statistic_ids") or []) if isinstance(x, str) and x]
+    if not ids:
+        return web.json_response({"fehler": "Keine Statistik ausgewählt."}, status=400)
+    if len(ids) > 500:
+        return web.json_response({"fehler": "Höchstens 500 Statistiken auf einmal."}, status=400)
+    frei, _g, grenze_b, _ga = _loesch_optionen()
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    gruende = []
+    if not frei:
+        gruende.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+    if Z.job:
+        gruende.append(f"Es läuft bereits: {JOBNAMEN.get(Z.job.get('art'), Z.job.get('art'))}.")
+    if not token:
+        gruende.append("Kein Zugang zur HA-API (SUPERVISOR_TOKEN fehlt).")
+    if not gruende and not await asyncio.to_thread(_integration_da):
+        gruende.append("Die Integration RS DB Hygiene ist nicht aktiv – Statistiken lassen sich nur über sie löschen.")
+    schema = await asyncio.to_thread(_schema_befund)
+    if schema.get("befund"):
+        gruende.append(schema["befund"]["text"])
+    if not gruende:
+        bk = await asyncio.to_thread(loeschen.backup_laeuft, token)
+        if bk[0]:
+            gruende.append(f"Backup läuft ({bk[1]}) – bitte danach erneut versuchen.")
+    if gruende:
+        return web.json_response({"fehler": " ".join(gruende)}, status=409)
+    zeilen = {r["statistic_id"]: r for r in await asyncio.to_thread(_lts_ohne_lesen)}
+    fremd = [x for x in ids if x not in zeilen]
+    if fremd:
+        return web.json_response({"fehler": "Nicht (mehr) in der Liste der Statistiken ohne Entität – bitte neu laden: "
+                                  + ", ".join(fremd[:5])}, status=409)
+    try:
+        ktx = await asyncio.to_thread(warnungen.kontext, HA_CONFIG)
+    except Exception:  # noqa: BLE001
+        _LOG.exception("Energie- und Helfer-Quellen nicht ermittelt")
+        return web.json_response({"fehler": "Energie- und Helfer-Quellen nicht lesbar – es wird nichts gelöscht."}, status=409)
+    sperre = _sperre_meta(ktx)
+    gesperrt = [x for x in ids if x in sperre]
+    if gesperrt:
+        return web.json_response({"fehler": "Gesperrt (Quelle des Energie-Dashboards oder eines Helfers): " + ", ".join(gesperrt[:5])}, status=409)
+    zaehler = [x for x in ids if zeilen[x].get("has_sum")]
+    if zaehler and not body.get("zaehler_bestaetigt"):
+        return web.json_response({"fehler": "Zähler ausgewählt – bitte das Löschen der Zählerstatistik eigens bestätigen.",
+                                  "zaehler": zaehler}, status=409)
+    da = await asyncio.to_thread(loeschen.entitaeten_in_ha, token, ENTITY_REGISTRY)
+    if da is None:
+        return web.json_response({"fehler": "Prüfung, ob die Entitäten in HA existieren, nicht möglich – es wird nichts gelöscht."}, status=409)
+    wieder = [x for x in ids if x in da]
+    if wieder:
+        return web.json_response({"fehler": "Inzwischen wieder in HA vorhanden (bitte neu analysieren): " + ", ".join(wieder[:5])}, status=409)
+    pkd = await asyncio.to_thread(_aktuelle_pkd)
+    info = await asyncio.to_thread(_cache_info)
+    p = loeschen.plan_statistik(ids, {x: zeilen[x].get("rows") for x in ids}, pkd, (info or {}).get("analyse_zeit"), grenze_b)
+    p["sperre_meta"] = sorted(sperre)
+    if not await _starte_lauf(p, "manuell (Statistik ohne Entität)"):
+        return web.json_response({"fehler": "Es läuft bereits ein Job"}, status=409)
+    return web.json_response({"gestartet": True, "job": Z.job, "anzahl": len(ids)}, status=202)
 
 
 # ---------------------------------------------------------------- Löschlauf (Stufe A)
@@ -1302,7 +1399,14 @@ async def _loesch_plan_rechnen(regel, ausnahme):
     stufe_b = await asyncio.to_thread(_integration_da)
     uhr("Integration prüfen (HA-API)")
     exakt = stufe_b and await asyncio.to_thread(_integration_exakt)       # Punkt 121
-    p = await asyncio.to_thread(loeschen.plan, pl, CACHE, grenze, regel, stufe_b, bool(ausnahme), grenze_b, exakt, grenze_attr)
+    try:   # Punkt 54: Energie- und Helfer-Quellen; Punkt 407: sie werden nie samt statistics_meta gelöscht
+        ktx = await asyncio.to_thread(warnungen.kontext, HA_CONFIG)
+    except Exception:  # noqa: BLE001 – ohne Kontext: keine Warnungen, aber auch kein Löschen samt Meta über Regeln
+        _LOG.exception("Energie- und Helfer-Quellen nicht ermittelt")
+        ktx = None
+    uhr("Energie- und Helfer-Quellen")
+    p = await asyncio.to_thread(loeschen.plan, pl, CACHE, grenze, regel, stufe_b, bool(ausnahme), grenze_b, exakt, grenze_attr,
+                                _sperre_meta(ktx))
     uhr("Löschplan")
     p["freigegeben"] = frei
     pkd = await asyncio.to_thread(_aktuelle_pkd)
@@ -1330,8 +1434,8 @@ async def _loesch_plan_rechnen(regel, ausnahme):
     p["verwaist_ungedeckt"] = loeschen.verwaist_ungedeckt(pl, regel_daten)
     p["nicht_ausgefuehrt"] = _nicht_ausgefuehrt(pl, regel_daten, p["stufe_b"])
     try:   # Punkt 54: Risiken dieses Laufs
-        ktx = await asyncio.to_thread(warnungen.kontext, HA_CONFIG)
-        uhr("Energie- und Helfer-Quellen")
+        if ktx is None:
+            raise RuntimeError("Energie- und Helfer-Quellen fehlen")
         p["risiken"] = warnungen.risiken_plan(p, pl, ktx)
     except Exception:  # noqa: BLE001 – Warnungen sind Zusatz, der Plan soll trotzdem kommen
         _LOG.exception("Risiken des Plans nicht ermittelt")
@@ -1373,9 +1477,18 @@ async def loesch_start(request):
     return web.json_response({"gestartet": True, "job": Z.job}, status=202)
 
 
+def _sperre_meta(ktx):
+    """Punkt 407: statistic_ids, die nie samt statistics_meta gelöscht werden – Quellen des Energie-Dashboards und von Helfern.
+    Ohne Kontext (Fehler beim Lesen) die Markierung SPERRE_ALLE: dann wird gar nichts samt Meta gelöscht."""
+    if ktx is None:
+        return {loeschen.SPERRE_ALLE}
+    return set(ktx.get("energie") or ()) | set(ktx.get("helfer") or {})
+
+
 async def _starte_lauf(p, ausgeloest):
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
-    lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE)   # Punkt 260
+    lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE,   # Punkt 260
+                         in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY))                            # Punkt 407
 
     async def danach():   # danach Protokoll aufräumen und frische Zahlen für Kacheln und Löschpotenzial
         Z.lauf = None
@@ -2066,6 +2179,7 @@ def erstelle_app():
         web.get("/api/regeln/export", regeln_export),
         web.post("/api/regeln/import", regeln_import),
         web.get("/api/lts_ohne_entitaet", lts_ohne),
+        web.post("/api/lts_ohne_entitaet/loeschen", lts_loeschen),     # Punkt 407
         web.get("/api/loeschen/plan", loesch_plan),
         web.post("/api/loeschen/start", loesch_start),
         web.post("/api/loeschen/abbrechen", loesch_abbrechen),

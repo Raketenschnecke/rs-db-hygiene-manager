@@ -228,7 +228,7 @@ def text(b, s=None):
     a("- " + t("Tote Regelmuster: {n}", s.z(_g(b, "drift", "tote_muster"))))
     a("- " + t("Regeln ohne Treffer: {n}", s.z(_g(b, "drift", "regeln_ohne_treffer"))))
     a("- " + t("Verdacht auf Umbenennung: {n}", s.z(_g(b, "drift", "umbenennung_verdacht_anzahl"))))
-    a("- " + t("Verwaiste Entitäten: {n}", s.z(_g(b, "drift", "verwaist"))))
+    a("- " + t("Entitäten nicht in HA: {n}", s.z(_g(b, "drift", "verwaist"))))
     a("- " + t("Langzeitstatistik ohne Entität: {n}", s.z(_g(b, "drift", "lts_ohne_entitaet"))))
     a(f"- {_schreibraten_text(b, s)}: {s.z(_g(b, 'drift', 'schreibrate_sprung_anzahl'))}")
     a(t("Wirkung"))
@@ -406,7 +406,7 @@ def _kennzahlen(b, s, link=None):
                         ("h", t("Gelöschte Zeilen"), s.z(_g(b, "wirkung", "geloescht_zeilen")), False)]}
     texte = {"entitaeten": t("Aktive Entitäten"), "eigene_regel": t("Mit eigener Regel"), "nur_standard": t("Nur Standard"),
              "tote_muster": t("Tote Regelmuster"), "regeln_ohne_treffer": t("Regeln ohne Treffer"),
-             "verwaist": t("Verwaiste Entitäten"), "lts_ohne_entitaet": t("Langzeitstatistik ohne Entität"),
+             "verwaist": t("Entitäten nicht in HA"), "lts_ohne_entitaet": t("Langzeitstatistik ohne Entität"),
              "db_gb": t("Datenbank"), "zuwachs_mb_woche": zuwachs_text[0]}
     for gruppe, titel in GRUPPEN:
         zeilen.append(_gruppe(t(titel), sp))
