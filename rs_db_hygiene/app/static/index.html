@@ -4786,18 +4786,21 @@ async function toteDialog(nurUmbenannt = false, hinweis = []) {
       ${r.ganz ? `<span class="chip warn" title="Alle Muster dieser Regel sind tot – sie entfällt, wenn du alle ihre Einträge wählst">Regel bleibt ohne Muster</span>` : ""}</td></tr>` +
     r.eintraege.map(e => {
       flach.push({ regel: r.regel, muster: e.muster, neu: e.neu });
-      return `<tr><td><input type="checkbox" class="toteWahl" data-i="${flach.length - 1}" checked aria-label="${esc(e.muster)} wählen"></td>
+      return `<tr><td><input type="checkbox" class="toteWahl" data-i="${flach.length - 1}" aria-label="${esc(e.muster)} wählen"></td>
         <td class="mono" style="overflow-wrap:anywhere">${esc(e.muster)}</td><td class="sub">${esc(e.text)}${e.neu ? `<div class="mono" style="overflow-wrap:anywhere">→ ${esc(e.neu)}</div>` : ""}</td><td class="sub">${esc(daten(e))}</td></tr>`;
     }).join("")).join("");
   const wahl = () => [...$("#dlgInhalt").querySelectorAll(".toteWahl")].filter(c => c.checked).map(c => flach[+c.dataset.i]);
-  const zaehler = () => { $("#toteAnzahl").textContent = `${zahl(wahl().length)} von ${zahl(flach.length)} gewählt`; };
+  // Punkt 411: nichts vorgewählt; der Sammelhaken im Tabellenkopf zeigt „alle“, „keiner“ oder „teilweise“ (unbestimmt)
+  const zaehler = () => { const n = wahl().length, a = $("#toteAlle");
+    $("#toteAnzahl").textContent = `${zahl(n)} von ${zahl(flach.length)} gewählt`;
+    a.checked = n > 0 && n === flach.length; a.indeterminate = n > 0 && n < flach.length; };
   dialog(nurUmbenannt ? "Umbenannte Entitäten in Regeln" : "Tote Muster in Regeln", `${nurUmbenannt ? `
     <p class="sub">Diese Regeln nennen Entitäten noch unter ihrer alten ID; in HA stehen sie heute unter der neuen ID (→). Erkannt über die Registry-Einträge der gespeicherten Tagesstände; ältere Umbenennungen erscheinen nur in der vollständigen Liste. Soll die Regel weiter greifen: Einträge wählen und „Ausgewählte ersetzen“ – die alte ID wird in der Regel durch die neue ersetzt, der Dialog bleibt offen.</p>` : ""}${hinweisHtml}
     <p class="sub">Diese Muster nennen Entitäten, die weder in der Registry stehen noch einen Zustand in HA haben${t.live ? "" : " (HA nicht erreichbar – Stand der letzten Analyse)"}.
       Entfernt wird nur der Eintrag in der Regel; an HA und an den Daten in der DB ändert sich nichts. Die Altdaten einer entfernten Entität
       fallen danach unter Regeln vom Typ „verwaist“ bzw. den Standard. Vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen).</p>
-    <p><label><input type="checkbox" id="toteAlle" checked> alle wählen</label> <span class="sub" id="toteAnzahl"></span></p>
-    <div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th></th><th align="left">Entität im Muster</th><th align="left">Befund</th><th align="left">Daten in der DB</th></tr></thead>
+    <p class="sub" id="toteAnzahl"></p>
+    <div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left"><input type="checkbox" id="toteAlle" title="Alle ein/aus" aria-label="Alle ein/aus"></th><th align="left">Entität im Muster</th><th align="left">Befund</th><th align="left">Daten in der DB</th></tr></thead>
       <tbody>${zeilen}</tbody></table></div><div id="dlgFehler" class="fehler"></div>`, [
     ...(nurUmbenannt ? [["Alle toten Muster", () => toteDialog()]] : []),
     ["Abbrechen", () => $("#dlg").close()],
