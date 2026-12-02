@@ -1,0 +1,28 @@
+name: Funktionswunsch / Feature request
+description: Eine Erweiterung oder Änderung vorschlagen / Suggest an enhancement or change
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bitte auf Deutsch oder Englisch schreiben. / Please write in German or English.
+
+        Wünsche bearbeite ich nur für die in diesem Repository veröffentlichten Versionen, nicht für Forks.
+        I handle requests only for the versions published in this repository, not for forks.
+  - type: dropdown
+    id: quelle
+    attributes:
+      label: Installationsquelle / Installation source
+      options:
+        - Dieses Repository / This repository (Raketenschnecke/rs-db-hygiene-manager)
+        - Fork oder abgeleitetes Projekt / Fork or derived project
+        - Noch nicht installiert / Not installed yet
+    validations:
+      required: true
+  - type: textarea
+    id: wunsch
+    attributes:
+      label: Was soll sich ändern? / What should change?
+      description: Welches Problem soll gelöst werden, und wie stellst du dir die Lösung vor? / Which problem should be solved, and what solution do you have in mind?
+    validations:
+      required: true

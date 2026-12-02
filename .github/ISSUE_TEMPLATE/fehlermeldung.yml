@@ -1,0 +1,60 @@
+name: Fehlermeldung / Bug report
+description: Einen Fehler im RS DB Hygiene Manager melden / Report a bug in RS DB Hygiene Manager
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bitte auf Deutsch oder Englisch schreiben. / Please write in German or English.
+
+        Support gibt es nur für die in diesem Repository veröffentlichten Versionen. Bei Problemen mit einem Fork wende dich bitte an dessen Betreiber.
+        Support is provided only for the versions published in this repository. If you have a problem with a fork, please contact its maintainer.
+  - type: dropdown
+    id: quelle
+    attributes:
+      label: Installationsquelle / Installation source
+      options:
+        - Dieses Repository / This repository (Raketenschnecke/rs-db-hygiene-manager)
+        - Fork oder abgeleitetes Projekt / Fork or derived project
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Installierte Version / Installed version
+      description: Versionsnummer der App bzw. der Integration. / Version number of the app or the integration.
+      placeholder: z. B. / e.g. 0.7.0
+    validations:
+      required: true
+  - type: dropdown
+    id: teil
+    attributes:
+      label: Betroffener Teil / Affected part
+      options:
+        - App (Weboberfläche / web interface)
+        - Integration (Sensoren, Schalter, Aktionen / sensors, buttons, services)
+        - Beides oder unklar / Both or unsure
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home-Assistant-Version / Home Assistant version
+      placeholder: z. B. / e.g. 2026.11.3
+    validations:
+      required: true
+  - type: textarea
+    id: beschreibung
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Was hast du getan, was hast du erwartet, was ist stattdessen passiert? / What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: protokoll
+    attributes:
+      label: Protokoll / Log
+      description: Auszug aus dem App-Protokoll. Bitte vorher Zugangsdaten, Tokens und private Entitätsnamen entfernen. / Excerpt from the app log. Please remove credentials, tokens and private entity names first.
+      render: text
+    validations:
+      required: false
