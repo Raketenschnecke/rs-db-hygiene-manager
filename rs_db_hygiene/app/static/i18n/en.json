@@ -3663,5 +3663,13 @@
  "{n} Monate": "{n} months",
  "Ø Größe": "Avg. size",
  "weitere": "more",
- "ohne": "none"
+ "ohne": "none",
+ "Die App legt bei jeder Analyse einen Tagesstand an; die Linie erscheint ab {x} Tagesständen.": "The app saves a daily snapshot with each analysis; the line appears from {x} daily snapshots.",
+ "Min {x} ({x}) · Max {x} ({x})": "Min {x} ({x}) · Max {x} ({x})",
+ "Verlauf ab {x} Tagen ({x}/{x})": "History from {x} days ({x}/{x})",
+ "kein Tagesstand": "no snapshot",
+ "{x} Tagesstände vom {x} bis {x}": "{x} daily snapshots from {x} to {x}",
+ "{x}: Verlauf über {x} Tagesstände, Minimum {x}, Maximum {x}": "{x}: history over {x} daily snapshots, minimum {x}, maximum {x}",
+ "Die kleine Linie in den Kacheln der Zeile": "The small line in the tiles of the row",
+ "zeigt den Verlauf der letzten 30 abgeschlossenen Tage bis gestern; der laufende Tag zählt nicht mit (je Tag der Stand der täglichen Analyse um 23:55; Maus darüber: Wert, Minimum, Maximum).": "shows the history of the last 30 completed days up to yesterday; the current day is never included (per day the state of the daily analysis at 23:55; hover: value, minimum, maximum)."
 }

@@ -4,6 +4,28 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b18 (Beta)
+- **Tägliche Analyse fest um 23:55 (zu Punkt 405):** Die automatische Analyse (mit Attribut-Analyse) läuft jetzt immer um 23:55 statt um 00:05. So zeigt jeder Punkt der Sparklines den Stand kurz vor Mitternacht, also das Ende des Tages. Der Tagesstand zählt für den Tag, an dem die Analyse gestartet ist, auch wenn sie erst nach Mitternacht fertig wird.
+  - Die App-Option `analyse_uhrzeit` entfällt. Ein früher gespeicherter Wert wird nicht mehr verwendet; der Supervisor meldet ihn bis zum nächsten Speichern der Konfiguration im Protokoll als unbekannte Option.
+  - Handanalysen am Tag überschreibt die Analyse um 23:55; eine Handanalyse nach 23:55 ersetzt sie für diesen Tag.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b17 (Beta)
+- **Sparklines nur aus abgeschlossenen Tagen (zu Punkt 405):** Die Linie zeigt die letzten 30 Tage bis gestern; der laufende Tag zählt nie mit, auch wenn heute schon eine Analyse gelaufen ist. Liegt der letzte Tagesstand länger zurück, bleiben die jüngsten Tage als Lücke stehen, statt dass sich das Fenster verschiebt.
+  - Der Wert je Tag ist jetzt der Platz der Tabelle samt Indizes aus dem Tagesstand dieses Tages (Events mit event_data, wie die Kachel). Bisher wurden alle Tage mit den heutigen Bytes je Zeile hochgerechnet und der letzte Punkt durch den Kachelwert ersetzt; beides entfällt. Die Linie endet deshalb nicht mehr genau beim Kachelwert.
+  - Ein Tagesstand ist der letzte Analyselauf des Tages, nicht der Stand um 24:00 Uhr.
+- **Sparklines dezenter:** graue Linie ohne Fläche darunter, statt in der Zeilenfarbe.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b16 (Beta)
+- **Sparklines in den Kacheln der Zeile Bestand (Punkt 405):** Daten gesamt, States, 5-Min, Attribute, Langzeit und Events zeigen unter Wert und Zeilenzahl den Verlauf der letzten 30 Tage als kleine Linie. Quelle ist der Tagesstand der Tabellen, den jede Analyse ohnehin anlegt (wie im Cockpit), nicht der Recorder; es entstehen keine neuen Sensoren oder Attribute.
+  - Der Wert je Tag ist wie in der Kachel der Speicherbedarf (Zeilen des Tages × heutige Bytes je Zeile); der letzte Punkt ist der Kachelwert. Tage ohne Analyse bleiben Lücken. (In b17 geändert.)
+  - Maus über der Linie: Wert des Tages, Minimum und Maximum mit Datum, Zahl der Tagesstände.
+  - Unter 5 Tagesständen steht ein Hinweis statt der Linie. Auf schmalen Fenstern (unter 600 px) entfallen die Sparklines.
+  - Verwaist, Löschmenge sofort und Prognose bleiben ohne Sparkline: Sie hängen von Regeln, „passive Regeln mitrechnen“ und dem Prognosezeitraum ab.
+  - Neuer Endpunkt `api/struktur/verlauf?tage=30` (1–400). Neue Texte deutsch und englisch.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b15 (Beta)
 - **Links der Statusmail auch bei interner URL „Automatisch“ (Punkt 404):** Ist in den Netzwerkeinstellungen von HA keine interne URL gespeichert (Voreinstellung „Automatisch“), baut die App die Adresse aus der IP des Hosts und dem Port von HA (Supervisor, beim Start gelesen), z. B. http://192.168.1.5:8123. Die Option `bericht_link_adresse` und eine gespeicherte interne URL haben weiter Vorrang. Beschreibung der Option angepasst.
 

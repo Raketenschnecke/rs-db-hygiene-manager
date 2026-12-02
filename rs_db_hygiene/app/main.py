@@ -288,8 +288,13 @@ JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Ana
 BEIDE = {"zusatz": {"schritt": "analyse"}}      # Punkt 318: Analyse und danach Attribut-Analyse als ein Job (Zustand wie beim Knopf der GUI)
 
 
+# 0.7.1b18 (zu Punkt 405, Entscheidung Andreas 02.12.2026): feste Uhrzeit statt App-Option analyse_uhrzeit. Kurz vor Mitternacht,
+# damit der Tagesstand (struktur.db, Sparklines) dem Stand um 24:00 möglichst nahe kommt; er zählt für den Tag des Starts.
+ANALYSE_UHRZEIT = "23:55"
+
+
 async def nachtlauf():
-    """Täglich zur eingestellten Uhrzeit Analyse und Attribut-Analyse; beim ersten Start oder altem Cache-Aufbau sofort die Analyse."""
+    """Täglich um ANALYSE_UHRZEIT Analyse und Attribut-Analyse; beim ersten Start oder altem Cache-Aufbau sofort die Analyse."""
     if _cache_version() < analyse.CACHE_VERSION:
         _LOG.info("Cache fehlt oder hat alten Aufbau – starte Analyse")
         await starte_job("analyse")
@@ -299,9 +304,8 @@ async def nachtlauf():
     zuletzt = None
     while True:
         await asyncio.sleep(30)
-        uhr = optionen().get("analyse_uhrzeit", "00:05")
         jetzt = time.localtime()
-        if time.strftime("%H:%M", jetzt) == uhr and zuletzt != jetzt.tm_yday:
+        if time.strftime("%H:%M", jetzt) == ANALYSE_UHRZEIT and zuletzt != jetzt.tm_yday:
             zuletzt = jetzt.tm_yday
             await starte_job("beide", **BEIDE)
 
@@ -490,6 +494,16 @@ async def struktur_lesen(_request):
     await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)
     erg["zeilengroessen"] = bytewerte.MESSUNG          # Punkt 293: womit die Prognose rechnet
     return web.json_response(erg)
+
+
+async def struktur_verlauf(request):
+    """Punkt 405: Zeilen je Tabelle der Tagesstände der letzten abgeschlossenen Tage bis gestern (Sparklines der Kacheln, Zeile
+    Bestand); der laufende Tag zählt nie mit. ?tage=30 (1–400)."""
+    try:
+        tage = int(request.query.get("tage", "30"))
+    except ValueError:
+        return web.json_response({"fehler": "tage als Zahl angeben"}, status=400)
+    return web.json_response(await asyncio.to_thread(struktur.verlauf, STRUKTUR, tage))
 
 
 async def zuwachs_tage(request):
@@ -1983,6 +1997,7 @@ def erstelle_app():
         web.get("/api/events/aufschluesselung", events_aufschluesselung),
         web.get("/api/zuwachs/events", zuwachs_events),
         web.get("/api/struktur", struktur_lesen),
+        web.get("/api/struktur/verlauf", struktur_verlauf),
         web.get("/api/entitaeten", entitaeten),
         web.get("/api/klassen", klassen),
         web.get("/api/plattformen", plattformen),

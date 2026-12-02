@@ -57,7 +57,7 @@ actions:
           - condition: trigger
             id: nachtlauf
         sequence:
-          # Ablauf: Analyse der App zur eingestellten Uhrzeit (Option analyse_uhrzeit, Vorgabe 00:05) → 03:00 Löschlauf → warten bis fertig
+          # Ablauf: Analyse der App fest um 23:55 (ab 0.7.1b18, keine Option mehr) → 03:00 Löschlauf → warten bis fertig
           #         (danach analysiert die App selbst) → 10 min Pause → recorder.purge (ersetzt auto_purge) → sonntags zusätzlich Repack
           #         (ersetzt auto_repack) und danach eine Analyse für die neue Dateigröße.
           # Erst wenn dieser Zweig zuverlässig läuft: in configuration.yaml unter recorder: auto_purge: false und auto_repack: false

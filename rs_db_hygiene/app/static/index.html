@@ -168,6 +168,15 @@ main { padding: 0 20px 24px; }
 .raster .kachel .z { font-size: 20px; overflow: hidden; text-overflow: ellipsis; }
 .raster .kachel .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .raster .kachel.fehlt .z { color: var(--muted); font-size: 15px; }
+/* Punkt 405: Sparkline unter den Werten der Zeile Bestand – Verlauf der jüngsten Tagesstände (struktur.db) */
+.raster .spark-box { margin-top: 6px; height: 24px; }
+.raster .spark { display: block; width: 100%; height: 24px; overflow: visible; }
+.raster .spark .lin { fill: none; stroke: var(--muted); stroke-width: 1.25; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }   /* 0.7.1b17: dezent, grau, ohne Fläche (Andreas) */
+.raster .spark .pkt { fill: var(--muted); }
+.raster .spark .mark { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.raster .spark-hin { height: 24px; display: flex; align-items: center; font-size: 11px; color: var(--muted); border-top: 1px dashed var(--line);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#sparkTip { position: fixed; z-index: 50; }
 .raster .ganz { grid-column: 1 / -1; }
 /* Punkt 179: Kacheln der Spalte Daten gesamt öffnen den Prognose-Verlauf (Spalte DB-Größe entfallen) */
 .raster .kachel:is([data-zelle="ist.zeilen"], [data-zelle="prog.zeilen"], [data-zelle="ist.events"]) { cursor: pointer; }
@@ -231,6 +240,7 @@ main { padding: 0 20px 24px; }
 @media (max-width: 600px) {
   .raster { grid-template-columns: minmax(40px, max-content) repeat(7, minmax(0, 1fr)); gap: 3px; }
   .raster .kachel { padding: 4px 3px; border-radius: 6px; } .raster .kachel .z { font-size: 12px; }
+  .raster .spark-box { display: none; }   /* Punkt 405: auf schmalen Fenstern keine Sparklines */
   .raster .zkopf { padding: 2px 4px; font-size: 12px; } .raster .zkopf .hilfeknopf { display: none; }
   .raster .rkopf { font-size: 10px; letter-spacing: 0; }
 }
@@ -848,6 +858,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
 <div class="lauf" id="lauf" role="status" aria-live="polite" hidden></div>
 <main>
   <div class="raster" id="raster" aria-label="Kennzahlen: Bestand, Löschmenge sofort und Prognose je Tabelle"></div>
+  <div class="vl-tip" id="sparkTip" hidden></div>
   <div class="leiste">
     <span><label id="lblZiel">Prognosezeitraum <input type="number" id="ziel" min="0.5" max="20" step="0.5" value="1"> Jahr(e)</label><button
       class="hilfeknopf" data-hilfe="ziel" aria-label="Erläuterung: Prognosezeitraum">ⓘ</button></span>
@@ -937,7 +948,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <p>Neu hier? Zuerst Home Assistant und die App einrichten: <a class="hverweis" href="#h-faq-erstinbetrieb">FAQ: Erstinbetriebnahme</a>. In der App-GUI:</p>
         <ol>
           <li><b>Analyse starten</b> (Knopf oben rechts): liest die Kennzahlen ein (ca. 1 min) und danach die Attribute (ca. 2–10 min).</li>
-          <li><b>Kachelraster ansehen:</b> <i>Bestand</i> (was liegt heute in der DB), <i>Löschmenge sofort</i> (was die aktiven Regeln jetzt löschen würden), <i>Prognose</i> (wie groß die DB im Dauerbetrieb wird). Ein Klick auf die Kachel Daten gesamt / Prognose öffnet den Verlauf „Zuwachs-Prognose der DB“: die bisherige Größe und die Prognosen für aktive Regeln, alle Regeln und ohne Regeln. Daten gesamt / Bestand öffnet den Zuwachs pro Tag über alle Entitäten.</li>
+          <li><b>Kachelraster ansehen:</b> <i>Bestand</i> (was liegt heute in der DB), <i>Löschmenge sofort</i> (was die aktiven Regeln jetzt löschen würden), <i>Prognose</i> (wie groß die DB im Dauerbetrieb wird). Ein Klick auf die Kachel Daten gesamt / Prognose öffnet den Verlauf „Zuwachs-Prognose der DB“: die bisherige Größe und die Prognosen für aktive Regeln, alle Regeln und ohne Regeln. Daten gesamt / Bestand öffnet den Zuwachs pro Tag über alle Entitäten.<br>Die kleine Linie in den Kacheln der Zeile <i>Bestand</i> zeigt den Verlauf der letzten 30 abgeschlossenen Tage bis gestern; der laufende Tag zählt nicht mit (je Tag der Stand der täglichen Analyse um 23:55; Maus darüber: Wert, Minimum, Maximum).</li>
           <li><b>Tab Entitäten:</b> für den ersten Überblick nach „Zuwachs“ (Zeilen je Tag) sortieren. Ganz oben stehen die größten Schreiber; dort lohnen sich Regeln.</li>
           <li><b>Tab Empfehlungen:</b> Die App schlägt Regeln vor; „Übernehmen …“ legt sie passiv an. Hinweise zum Vorgehen: <a class="hverweis" href="#h-faq-reihenfolge">In welcher Reihenfolge lege ich Regeln an?</a></li>
           <li><b>Tab Regeln:</b> Wirkung der einzelnen Regeln analysieren (ggf. zunächst <b>passiv</b> lassen). Mit dem Häkchen „passive Regeln mitrechnen“ siehst du die Wirkung, ohne dass sich etwas ändert. Beim Optimieren hilft der <a class="hverweis" href="#h-regelcheck">Regelwerk-Check</a>.</li>
@@ -2276,8 +2287,9 @@ function zeilenTeil(text, zname) {
   for (let i = 1; i < teile.length; i += 2) if (teile[i] === zname) return `${zname}: ${teile[i + 1].trim()}`;
   return text;
 }
-function rasterHtml(s, st) {
+function rasterHtml(s, st, verlauf) {
   const werte = rasterWerte(s, st), zr = jahreText(zielJahre());
+  const spark = sparkReihen(verlauf, !!st.attribut_analyse);   // Punkt 405
   const zsub = { ist: "Stand der Analyse", loesch: "aktive Regeln, ohne Obergrenze", prog: `über ${zr}` };
   const knopf = (k, name) => `<button class="hilfeknopf" data-hilfe="${k}" aria-label="Erläuterung: ${esc(name)}">ⓘ</button>`;
   let h = `<div></div>` + RSPALTEN.map(([k, name, kurz]) =>
@@ -2291,18 +2303,71 @@ function rasterHtml(s, st) {
       const tip = `${zname} · ${kname}${z === "prog" ? ` (${zr})` : ""}\n${lang}${c.u ? " – " + c.u : ""}\n\n${zeilenTeil(hilfeTexte("c_" + k)[0], zname)}`;
       const vl = (k === "zeilen" && z !== "loesch") || (z === "ist" && k === "events") ? ` tabindex="0" role="button"` : "";   // Punkt 179: Klick öffnet den Prognose-Verlauf; Punkt 283: Bestand/Datenzeilen den Zuwachs pro Tag
       h += `<div class="kachel ${klasse}${c.fehlt ? " fehlt" : ""}" title="${esc(tip + (vl ? (k === "events" ? "\n\nKlick: Zuwachs pro Tag, Summe und je Event-Typ" : z === "ist" ? "\n\nKlick: Zuwachs pro Tag (alle Entitäten)" : "\n\nKlick: Prognose-Verlauf der DB je Monat") : ""))}" data-zelle="${z}.${k}"${vl}>
-        <div class="z"><span class="lang">${esc(lang)}</span><span class="kurz">${esc(kurz)}</span></div>${c.u ? `<div class="u">${esc(c.u)}</div>` : ""}</div>`;   // Punkt 316/317: Speicherbedarf groß, darunter die Zeilen
+        <div class="z"><span class="lang">${esc(lang)}</span><span class="kurz">${esc(kurz)}</span></div>${c.u ? `<div class="u">${esc(c.u)}</div>` : ""}${z === "ist" && k in spark ? sparkHtml(k, kname, spark[k]) : ""}</div>`;   // Punkt 316/317: Speicherbedarf groß, darunter die Zeilen; Punkt 405: Sparkline
     }
   }
   return h;
 }
 
+// ---- Punkt 405: Sparklines in der Zeile Bestand (6 Kacheln, ohne Verwaist)
+// Quelle: Tagesstände der Tabellen (struktur.db, je Tag der letzte Lauf), nicht der Recorder. Wert = Speicherbedarf der Tabelle
+// samt Indizes an diesem Tag (wie die Kachel: Events mit event_data); ab 0.7.1b18 der Stand der Analyse um 23:55. Nur abgeschlossene Tage bis gestern, nie der laufende Tag
+// und kein Wert von heute (0.7.1b17, Vorgabe Andreas); der Kachelwert ist daher nicht Teil der Linie. Tage ohne Stand = Lücken.
+const SPARK_TAGE = 30, SPARK_MIN = 5;
+const SPARK_SPALTEN = ["states", "kurz", "attr", "lts", "events"];
+const SPARK = {};      // Spalte → {tage: [Tageszahl], w: [Bytes|null]} für das Tooltip
+function sparkReihen(verlauf, mitAttr) {
+  const st = verlauf?.staende || [], out = {}, spalten = SPARK_SPALTEN.filter(k => k !== "attr" || mitAttr);
+  if (!verlauf) return out;                                                      // Abruf fehlgeschlagen → keine Sparklines
+  if (!st.length) { for (const k of ["zeilen", ...spalten]) out[k] = { tage: [], w: [] }; return out; }
+  const erster = st[0].tag, letzter = verlauf.bis ?? st.at(-1).tag, je = new Map(st.map(x => [x.tag, x.bytes || {}]));
+  const tage = Array.from({ length: letzter - erster + 1 }, (_, i) => erster + i);
+  for (const k of spalten) out[k] = { tage, w: tage.map(t => je.get(t)?.[k] ?? null) };
+  const teile = Object.values(out);
+  out.zeilen = { tage, w: tage.map((_, i) => teile.some(r => r.w[i] == null) ? null : teile.reduce((a, r) => a + r.w[i], 0)) };
+  return out;
+}
+const sparkDatum = tag => { const d = new Date(tag * 864e5); return I18N.datum(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12)); };
+function sparkHtml(k, name, r) {
+  SPARK[k] = { ...r, name };
+  const ok = r.w.filter(v => v != null);
+  if (ok.length < SPARK_MIN) return `<div class="spark-box" title=""><div class="spark-hin" title="${esc(`Die App legt bei jeder Analyse einen Tagesstand an; die Linie erscheint ab ${SPARK_MIN} Tagesständen.`)}">${esc(`Verlauf ab ${SPARK_MIN} Tagen (${ok.length}/${SPARK_MIN})`)}</div></div>`;
+  const W = 100, H = 24, n = r.w.length, mn = Math.min(...ok), mx = Math.max(...ok), sp = mx - mn || 1;
+  const x = i => (n > 1 ? i / (n - 1) * W : W).toFixed(2), y = v => (mx === mn ? H / 2 : H - 2 - (v - mn) / sp * (H - 4)).toFixed(2);
+  let lin = "", seg = [];
+  const ende = () => { if (seg.length > 1) lin += "M" + seg.map(([i, v]) => `${x(i)},${y(v)}`).join("L"); seg = []; };
+  r.w.forEach((v, i) => v == null ? ende() : seg.push([i, v])); ende();
+  const li = r.w.length - 1, letzter = r.w[li] != null ? `<circle class="pkt" cx="${x(li)}" cy="${y(r.w[li])}" r="1.8"/>` : "";
+  return `<div class="spark-box" title=""><svg class="spark" data-spark="${k}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+    aria-label="${esc(`${name}: Verlauf über ${ok.length} Tagesstände, Minimum ${pb(mn)}, Maximum ${pb(mx)}`)}"><path class="lin" d="${lin}"/>${letzter}<line class="mark" x1="0" x2="0" y1="0" y2="${H}" hidden/></svg></div>`;
+}
+function sparkTip(ev) {
+  const sv = ev.target.closest?.("svg.spark"), tip = $("#sparkTip");
+  if (!tip) return;
+  if (!sv || !SPARK[sv.dataset.spark]) { tip.hidden = true; document.querySelectorAll(".spark .mark").forEach(m => m.setAttribute("hidden", "")); return; }
+  const r = SPARK[sv.dataset.spark], b = sv.getBoundingClientRect(), n = r.w.length;
+  const i = n > 1 ? Math.max(0, Math.min(n - 1, Math.round((ev.clientX - b.left) / b.width * (n - 1)))) : 0;
+  const ok = r.w.map((v, j) => [v, j]).filter(([v]) => v != null), lo = ok.reduce((a, c) => c[0] < a[0] ? c : a), hi = ok.reduce((a, c) => c[0] > a[0] ? c : a);
+  const m = sv.querySelector(".mark"), px = n > 1 ? i / (n - 1) * 100 : 100;
+  m.setAttribute("x1", px); m.setAttribute("x2", px); m.removeAttribute("hidden");
+  tip.innerHTML = `<div><b>${esc(sparkDatum(r.tage[i]))}</b>: ${r.w[i] == null ? "<span>kein Tagesstand</span>" : esc(pb(r.w[i]))}</div>`
+    + `<div>${esc(`Min ${pb(lo[0])} (${sparkDatum(r.tage[lo[1]])}) · Max ${pb(hi[0])} (${sparkDatum(r.tage[hi[1]])})`)}</div>`
+    + `<div class="sub">${esc(`${ok.length} Tagesstände vom ${sparkDatum(r.tage[0])} bis ${sparkDatum(r.tage[n - 1])}`)}</div>`;
+  tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(ev.clientX + 12, innerWidth - w - 8) + "px";
+  tip.style.top = (ev.clientY + 16 + h > innerHeight ? ev.clientY - h - 10 : ev.clientY + 16) + "px";
+}
+document.addEventListener("mousemove", sparkTip);
+document.addEventListener("scroll", () => { const t = $("#sparkTip"); if (t) t.hidden = true; }, true);
+
 async function ladeKacheln() {
   try {
-    const r = await api("probelauf?" + par());
+    const [r, verlauf] = await Promise.all([api("probelauf?" + par()),
+      api(`struktur/verlauf?tage=${SPARK_TAGE}`).catch(() => null)]);   // Punkt 405: ohne Verlauf nur keine Sparklines
     S.probe = r;
     zeigeGlobal();
-    $("#raster").innerHTML = rasterHtml(r.summe, r.stand);
+    $("#raster").innerHTML = rasterHtml(r.summe, r.stand, verlauf);
     T.probe.daten(r.regeln); Vorh.neu();
     S.events = r.events || []; T.events.daten(S.events); zeigeEvHinweis(); evTypenLaden();
     if (S.regeln) T.regeln.daten(tabRegeln());   // Spalte „Treffer“ aktualisieren

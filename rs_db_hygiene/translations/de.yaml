@@ -2,9 +2,6 @@ configuration:
   db_pfad:
     name: Pfad der Recorder-Datenbank
     description: Wird nur lesend geöffnet.
-  analyse_uhrzeit:
-    name: Uhrzeit der nächtlichen Analyse
-    description: Format HH:MM. Die Analyse liest nur; der Nachtlauf löscht nichts.
   purge_keep_days:
     name: purge_keep_days (Vorgabe)
     description: 0 = Wert aus der configuration.yaml (empfohlen). Die configuration.yaml hat Vorrang – ein eigener Wert wirkt nur, wenn er kleiner ist, und nur in der App, nicht in Home Assistant.

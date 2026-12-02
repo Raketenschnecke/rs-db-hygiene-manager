@@ -332,7 +332,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
                              zeilen={"states": sum(r[2] for r in st_tage), "statistics": sum(r[2] for r in lts_tage),
                                      "statistics_short_term": sum(r[2] for r in kurz_tage), "events": sum(r[2] for r in ev_tage)},
                              extra={"kurz_ids": len({r[0] for r in kurz_tage}), "lts_ids": len({r[0] for r in lts_tage})},
-                             monate=zuwachs_monate)
+                             monate=zuwachs_monate, tag=heute)   # 0.7.1b18: Tag des Analysestarts
         except Exception:  # noqa: BLE001 – Zusatzanzeige, die Analyse soll trotzdem fertig werden
             _LOG.exception("Struktur der Datenbank konnte nicht erfasst werden")
     schritte["struktur"] = time.time() - t
