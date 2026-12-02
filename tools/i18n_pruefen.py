@@ -4,9 +4,12 @@ Liest rs_db_hygiene/app/static/index.html, sammelt die Texte aus dem HTML und au
 (Zerlegung der Skripte mit acorn, über Node: `npx acorn@8.15.0`) und vergleicht sie mit rs_db_hygiene/app/static/i18n/en.json.
 Punkt 394: dazu die Zeichenketten der Python-Module der App (Meldungen, Gründe, Hinweise, die über die API in der
 Oberfläche erscheinen), zerlegt mit dem Python-eigenen ast. Ausgenommen: Docstrings, Log-Aufrufe (_LOG.info usw.),
-SQL, reguläre Ausdrücke, Kopfzeilen-Namen sowie bericht.py und bericht_mail.py (Statusmail, vorerst nur deutsch).
+SQL, reguläre Ausdrücke, Kopfzeilen-Namen sowie bericht.py und bericht_mail.py (Statusmail, siehe unten).
 Fehlt ein Eintrag, endet das Skript mit Code 1 und listet die Texte. Ein Text, der auf Englisch gleich bleibt, steht
 im Wörterbuch mit sich selbst als Wert.
+Punkt 400: Die Statusmail (bericht.py, bericht_mail.py) hat ein eigenes Wörterbuch rs_db_hygiene/app/bericht_en.json. Geprüft wird:
+jeder feste Text in tr(…), T(…), t(…), h(…) und t_(…) hat einen Eintrag mit denselben Platzhaltern {n}/{x}, kein Eintrag ist
+übrig, und keine Zeichenkette außerhalb dieser Aufrufe sieht nach sichtbarem Text aus (sonst wäre sie nicht übersetzt).
 
 Aufruf:  python3 tools/i18n_pruefen.py            Prüfung (für die GitHub-Aktion)
          python3 tools/i18n_pruefen.py --json X   zusätzlich alle gefundenen Texte als JSON-Liste nach X schreiben
@@ -33,7 +36,10 @@ PY = os.path.join(WURZEL, "rs_db_hygiene", "app", "*.py")
 # Punkt 392: Texte der App-Konfiguration in HA (Einstellungen → Apps → … → Konfiguration)
 KONFIG = os.path.join(WURZEL, "rs_db_hygiene", "config.yaml")
 KONFIG_UE = os.path.join(WURZEL, "rs_db_hygiene", "translations", "{}.yaml")
-PY_OHNE = ("bericht.py", "bericht_mail.py")   # Statusmail: vorerst nur deutsch
+BERICHT_PY = ("bericht.py", "bericht_mail.py")   # Statusmail: eigenes Wörterbuch (Punkt 400)
+PY_OHNE = BERICHT_PY + ("berichttext.py",)
+BERICHT_EN = os.path.join(WURZEL, "rs_db_hygiene", "app", "bericht_en.json")
+BERICHT_TR = {"tr": 1, "T": 0, "t": 0, "h": 0, "t_": 0}   # Aufrufname → Stelle des Textes unter den Argumenten
 ACORN = shlex.split(os.environ.get("ACORN", "npx --yes acorn@8.15.0"))
 
 # Zeichenketten, die Code sind und nie als Text erscheinen (Selektoren, Parameter, Attributschnipsel)
@@ -188,6 +194,54 @@ def sammle_py(quelle, werte):
     werte.update(t for t in roh if t not in PY_KEIN_TEXT and not PY_CODE.search(t))
 
 
+def bericht_texte(quelle):
+    """Punkt 400: (feste Texte aus den Übersetzungsaufrufen, [(Zeile, Zeichenkette)] außerhalb, die wie Text aussehen)."""
+    baum = ast.parse(quelle)
+    texte, erlaubt = set(), set()
+    for n in ast.walk(baum):
+        if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body \
+                and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant):
+            erlaubt.add(id(n.body[0].value))
+        if isinstance(n, ast.Call):
+            name = n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else None
+            if name in LOG_AUFRUFE:
+                erlaubt.update(id(a) for a in ast.walk(n))
+            stelle = BERICHT_TR.get(name)
+            if stelle is not None and len(n.args) > stelle:
+                a = n.args[stelle]
+                erlaubt.add(id(a))
+                if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                    texte.add(a.value)
+    roh = []
+    for n in ast.walk(baum):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in erlaubt:
+            v = n.value
+            if re.search(r"^\s*(?:SELECT|PRAGMA|INSERT|UPDATE|DELETE)\b|\b(?:FROM|WHERE|AND)\b", v):
+                continue
+            t = re.sub(r"<[^>]*(?:>|$)|^[^<]*?>|\{[^}]*\}", " ", v)        # Tags, auch angeschnittene, und Platzhalter
+            t = re.sub(r"[a-z-]+:[^;\"]*;?", " ", t)                           # CSS
+            if re.search(r"[A-Za-zÄÖÜäöüß]{3,}[ ,.:–]+[A-Za-zÄÖÜäöüß]{3,}|[äöüÄÖÜß]", t):
+                roh.append((n.lineno, v))
+    return texte, roh
+
+
+def bericht_pruefen():
+    """Punkt 400: Statusmail gegen bericht_en.json; gibt (Zahl der Texte, Befunde) zurück."""
+    texte, befunde = set(), []
+    for name in BERICHT_PY:
+        with open(os.path.join(os.path.dirname(PY), name), encoding="utf-8") as f:
+            t, roh = bericht_texte(f.read())
+        texte |= t
+        befunde += [f"BERICHT {name}:{z}: Text ohne Übersetzungsaufruf: {v[:100]}" for z, v in roh]
+    with open(BERICHT_EN, encoding="utf-8") as f:
+        en = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+    befunde += [f"BERICHT FEHLT: {t}" for t in sorted(texte - set(en))]
+    befunde += [f"BERICHT ÜBRIG (wird nicht mehr benutzt): {k}" for k in sorted(set(en) - texte)]
+    befunde += [f"BERICHT LEER ODER PLATZHALTER FALSCH: {k}" for k, v in sorted(en.items())
+                if not isinstance(v, str) or not v.strip() or re.findall(r"\{[nx]\}", k) != re.findall(r"\{[nx]\}", v)]
+    return len(texte), befunde
+
+
 def konfig_texte(pfad):
     """Option → {name, description} aus translations/<sprache>.yaml (ohne PyYAML: feste Einrückung 2/4 Leerzeichen)."""
     werte, option = {}, None
@@ -249,7 +303,11 @@ def main():
     print(f"{n_konfig} Optionen der App-Konfiguration, {len(konfig)} Befunde in translations/de.yaml und en.yaml")
     for t in konfig:
         print(t)
-    return 1 if fehlt or leer or konfig else 0
+    n_bericht, bericht = bericht_pruefen()
+    print(f"{n_bericht} Texte der Statusmail, {len(bericht)} Befunde in bericht_en.json")
+    for t in bericht:
+        print(t)
+    return 1 if fehlt or leer or konfig or bericht else 0
 
 
 if __name__ == "__main__":

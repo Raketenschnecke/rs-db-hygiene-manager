@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import os
+import re
 import threading
 import time
 
@@ -1604,7 +1605,8 @@ async def _standardbericht(pl, vorschlaege=None, e=None):
     """Standardbericht (7 Tage, nur Zahlen) rechnen und als Zähler-Quelle ablegen; ersetzt bericht.json nicht bei Fehlern."""
     if e is None:
         e = await _bericht_eingabe(pl, vorschlaege)
-    b = await asyncio.to_thread(bericht.baue, e, *STANDARD_BERICHT, bericht.schwellen_aus_optionen(optionen()))
+    sp = sprache(await asyncio.to_thread(ha_sprache) or "")       # Punkt 400: Texte in der Systemsprache von HA
+    b = await asyncio.to_thread(bericht.baue, e, *STANDARD_BERICHT, bericht.schwellen_aus_optionen(optionen()), None, sp)
     await _bericht_speichern(b, True)
     return b
 
@@ -1672,10 +1674,25 @@ def _bericht_parameter(q):
     return zahl("zeitraum_tage", 7, 1, 90), zahl("top_n", 5, 1, 50), details, setzen == "1"
 
 
+_SPRACHCODE = re.compile(r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$")
+
+
+async def _bericht_sprache(q):
+    """Punkt 400: Sprache des Berichts – Parameter sprache (z. B. de, en, en-GB), sonst die Systemsprache von HA (core.config).
+    de* → Deutsch, jede andere Sprache → Englisch. ValueError bei einem Wert, der kein Sprachcode ist."""
+    roh = q.get("sprache")
+    if roh is None or roh == "":
+        return sprache(await asyncio.to_thread(ha_sprache) or "")
+    if not _SPRACHCODE.match(roh):
+        raise ValueError("sprache muss ein Sprachcode wie de oder en sein")
+    return sprache(roh.replace("_", "-"))
+
+
 async def auto_bericht(request):
     """Punkt 376: Statusbericht für die wöchentliche Mail der Integration (Schlüsselschutz über nur_ingress)."""
     try:
         zeitraum, top_n, details, _setzen = _bericht_parameter(request.query)    # Punkt 379: _setzen ohne Wirkung
+        sp = await _bericht_sprache(request.query)
     except ValueError as f:
         return web.json_response({"fehler": str(f)}, status=400)
     t = _BERICHT["task"]
@@ -1690,9 +1707,9 @@ async def auto_bericht(request):
             if not pl:
                 return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=409)
             e = await _bericht_eingabe(pl, zeitraum=zeitraum)
-            b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()))
-            # Punkt 380: fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch
-            b["mail"] = await asyncio.to_thread(bericht_mail.mail, b)
+            b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()), None, sp)
+            # Punkt 380: fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch; Punkt 400: in der Sprache sp
+            b["mail"] = await asyncio.to_thread(bericht_mail.mail, b, sp)
             await _bericht_speichern(b, (zeitraum, top_n, details) == STANDARD_BERICHT)
     except Exception as f:  # noqa: BLE001 – klare Antwort statt 500 ohne Text
         _LOG.exception("Statusbericht fehlgeschlagen")

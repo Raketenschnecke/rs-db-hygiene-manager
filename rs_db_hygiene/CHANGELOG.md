@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b12 (Beta)
+- **Statusbericht und Mail auf Englisch (Punkt 400):** Bericht und Mail folgen der Systemsprache von Home Assistant (Einstellungen → System → Allgemein): Deutsch bei `de`, sonst Englisch. Der Endpunkt `/bericht` der App nimmt zusätzlich den Parameter `sprache` an (z. B. `en`, `de`); die Aktion `rs_db_hygiene.bericht_erstellen` reicht ihn erst mit dem nächsten Release der Integration durch. Übersetzt sind Betreff, Text- und HTML-Fassung sowie die Texte im Bericht selbst (Ampel-Gründe, Kurzfazit, Hinweise, Empfehlungen, Kennzahlen). Englisch: Datum „Dec 1, 2026“, Zahlen „1,234.5“. Die deutsche Fassung bleibt im Wortlaut unverändert.
+  - Eigenes Wörterbuch `app/bericht_en.json` (nicht in der Oberfläche geladen). Die Action „Check translations“ prüft jetzt auch die Statusmail: jeder Text hat einen Eintrag, kein Eintrag ist übrig, kein Text steht außerhalb der Übersetzung.
+- **Neues Layout der Mail:** Themenblöcke mit dezenter Kopfzeile voneinander getrennt, Tabellen nur so breit wie ihr Inhalt (die Vergleichstabelle zieht sich nicht mehr über die ganze Breite), Zeilen im Zebramuster, feine Linien; Läufe und Empfehlungen jetzt ebenfalls als Tabelle. Alles mit Inline-Stilen, auch für Outlook.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b11 (Beta)
 - **Englische Ansicht, Befunde vom Hauptsystem mit Profil English (US) (Punkte 393/394):**
   - Vorhaltezeiten in Wochen und Monaten englisch („1 week“, „3 months“) in Filtern, Zellen und Tooltips; Spaltenkopf „Ø Größe“ jetzt „Avg. size“.

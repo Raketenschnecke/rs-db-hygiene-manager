@@ -3,12 +3,14 @@ name: Check translations
 # Punkt 390: Jeder sichtbare deutsche Text der Oberfläche braucht einen Eintrag im englischen Wörterbuch
 # (rs_db_hygiene/app/static/i18n/en.json). Die Skripte der Seite zerlegt acorn (über npx), den Vergleich macht Python.
 # Punkt 392: außerdem Namen und Beschreibungen der App-Konfiguration in translations/de.yaml und en.yaml.
+# Punkt 400: außerdem die Texte der Statusmail gegen rs_db_hygiene/app/bericht_en.json.
 
 on:
   push:
     paths:
       - "rs_db_hygiene/app/static/**"
       - "rs_db_hygiene/app/*.py"
+      - "rs_db_hygiene/app/bericht_en.json"
       - "rs_db_hygiene/translations/**"
       - "rs_db_hygiene/config.yaml"
       - "tools/i18n_pruefen.py"
@@ -17,6 +19,7 @@ on:
     paths:
       - "rs_db_hygiene/app/static/**"
       - "rs_db_hygiene/app/*.py"
+      - "rs_db_hygiene/app/bericht_en.json"
       - "rs_db_hygiene/translations/**"
       - "rs_db_hygiene/config.yaml"
       - "tools/i18n_pruefen.py"
