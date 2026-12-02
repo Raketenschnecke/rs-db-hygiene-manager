@@ -345,6 +345,8 @@ tr.filterzeile th.fz-text { vertical-align: bottom; }
 tr.filterzeile input, tr.filterzeile select { width: 100%; min-width: 70px; padding: 3px 6px; font-size: 12.5px; }
 tr.filterzeile input.ungueltig, tr.filterzeile select.ungueltig { border-color: var(--bad); color: var(--bad); }
 tr.filterzeile .gesetzt { border-color: var(--accent); }
+#fNeu.gesetzt { border-color: var(--accent); }   /* Punkt 406 */
+#fNeu.ungueltig { border-color: var(--bad); color: var(--bad); }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 /* Zebramuster (Punkt 13): abwechselnd etwas heller / dunkler als die Fläche; Hover bleibt deutlich stärker */
 .tabelle.fuellend { min-height: calc(100vh - var(--kleb-h) - var(--unten, 56px)); }   /* Punkt 276 */
@@ -897,7 +899,10 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
   <section id="tab-ent" hidden>
     <div class="leiste" data-leiste="ent" hidden>
       <select id="fDomain"><option value="">alle Domains</option></select>
-      <select id="fRegel"><option value="">mit und ohne Regel</option><option value="mit">mit Regel</option><option value="ohne">ohne Regel</option></select>
+      <!-- Punkt 406: eigene Regel wie im Statusbericht – maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel -->
+      <select id="fRegel" title="Maßgeblich ist die Kurzzeit (wie im Statusbericht); der HA-Standard zählt nicht als eigene Regel"><option value="">mit und ohne eigene Regel</option><option value="mit">mit eigener Regel</option><option value="ohne">ohne eigene Regel</option></select>
+      <!-- Punkt 406: nur Entitäten, die im Tagesstand des gewählten Tages noch nicht aktiv waren (wie „Neu seit …“ im Statusbericht) -->
+      <select id="fNeu" title="Nur Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)"><option value="">neue und ältere</option></select>
       <button id="filterReset" title="alle Spalten- und Leistenfilter zurücksetzen">Filter zurücksetzen</button>
       <span style="flex:1"></span>
       <button id="breitenReset" title="alle Spaltenbreiten auf Standard; einzelne Spalte: Doppelklick auf den Griff">Spaltenbreiten zurücksetzen</button>
@@ -3081,6 +3086,23 @@ function fuelleWertOptionen(opt) {
   }
 }
 const filterTyp = f => f === "herkunft_art" || f === "device_class" || f === "plattform" || f === "hinweis" || f === "label" ? "auswahl" : (SPALTE[f] || [])[3];
+// Punkt 406: Auswahl „neu seit <Tag>“ aus den vorhandenen Tagesständen (jüngste zuerst); ein gewählter Tag ohne Tagesstand
+// (z. B. aus einem älteren Mail-Link) bleibt stehen und ist als ungültig markiert
+const NEU_HILFE = "Nur Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)";
+function fuelleNeuSeit(daten, fehler) {
+  const sel = $("#fNeu"), wert = sel.value;
+  const liste = wert && !daten.includes(wert) ? [wert, ...daten] : daten;
+  const schl = liste.join(",");
+  if (sel.dataset.schl !== schl) {
+    sel.dataset.schl = schl;
+    while (sel.options.length > 1) sel.remove(1);
+    liste.forEach(d => sel.add(new Option(`neu seit ${deAus(d)}`, d)));
+    sel.value = wert;
+  }
+  sel.classList.toggle("ungueltig", !!fehler);
+  sel.classList.toggle("gesetzt", !!wert && !fehler);
+  sel.title = fehler ? `Ungültig, wird ignoriert: ${fehler}` : NEU_HILFE;
+}
 function zeigeFilterStatus(fehler) {
   $("#tEntKopf").querySelectorAll("[data-f]").forEach(el => {
     const f = el.dataset.f, typ = filterTyp(f);
@@ -3116,7 +3138,7 @@ $("#tEntKopf").addEventListener("mousedown", ev => { if (ev.shiftKey && ev.targe
 $("#filterReset").onclick = () => {
   S.sortierung = [...SORT_STD_ENT]; speicher.schreib("dbh_sort_ent", JSON.stringify(S.sortierung)); zeigeSortierung();
   S.f = {}; S.geraetName = ""; $("#tEntKopf").querySelectorAll("[data-f]").forEach(el => el.value = "");
-  $("#fDomain").value = ""; $("#fRegel").value = "";
+  $("#fDomain").value = ""; $("#fRegel").value = ""; $("#fNeu").value = "";
   S.offset = 0; ladeEntitaeten();
 };
 
@@ -3255,7 +3277,7 @@ $("#trefferzeile").addEventListener("click", ev => {
 });
 async function ladeEntitaeten() {
   const p = par();
-  Object.entries({ domain: $("#fDomain").value, regel: $("#fRegel").value,
+  Object.entries({ domain: $("#fDomain").value, regel: $("#fRegel").value, neu_seit: $("#fNeu").value,
     sort: S.sortierung.map(s => (s.desc ? "-" : "") + s.k).join(","), offset: S.offset, limit: S.limit }).forEach(([k, v]) => v !== "" && p.set(k, v));
   const aus = new Set(unsichtbareFilter());
   // Punkt 396: Datum und Zahl im Format des HA-Profils → Schreibweise des Servers (spaltenfilter.py)
@@ -3277,6 +3299,7 @@ async function ladeEntitaeten() {
     if (sel.options.length === 1) r.domains.forEach(d => sel.add(new Option(d, d)));
     if (JSON.stringify(r.optionen) !== JSON.stringify(S.optionen)) { S.optionen = r.optionen; fuelleWertOptionen(r.optionen); }
     zeigeFilterStatus(r.filter_fehler || {});
+    fuelleNeuSeit(r.staende || [], (r.filter_fehler || {}).neu_seit);
     zeigeSummen(r.summen);
     S.zeilen = Object.fromEntries(r.zeilen.map(e => [e.entity_id, e]));
     zeigeZeilen(r.zeilen);
@@ -3316,7 +3339,7 @@ $("#tEntRumpf").addEventListener("click", ev => {
   const tr = ev.target.closest("tr[data-eid]");
   if (tr) oeffneEntitaet(S.zeilen[tr.dataset.eid]);
 });
-["#fDomain", "#fRegel"].forEach(s => $(s).addEventListener("change", () => { S.offset = 0; ladeEntitaeten(); }));
+["#fDomain", "#fRegel", "#fNeu"].forEach(s => $(s).addEventListener("change", () => { S.offset = 0; ladeEntitaeten(); }));
 $("#fLimit").addEventListener("change", () => {
   S.limit = +$("#fLimit").value; speicher.schreib("dbh_limit", String(S.limit)); S.offset = 0; ladeEntitaeten();
 });
@@ -7509,7 +7532,7 @@ $("#anaInhalt").addEventListener("click", async ev => {
 function anaFilterLeeren() {
   S.sortierung = [...SORT_STD_ENT]; speicher.schreib("dbh_sort_ent", JSON.stringify(S.sortierung)); zeigeSortierung();
   S.f = {}; S.geraetName = ""; $("#tEntKopf").querySelectorAll("[data-f]").forEach(el => el.value = "");
-  $("#fDomain").value = ""; $("#fRegel").value = "";
+  $("#fDomain").value = ""; $("#fRegel").value = ""; $("#fNeu").value = "";
   S.offset = 0;
 }
 // ids: Liste von Entity-IDs (Entität oder Gerät), sonst nur die Integration; name: Anzeige im Filter-Chip
@@ -7599,7 +7622,7 @@ setTimeout(wartenAus, 120000);   // Notausgang
 // eigenen Adresse (App direkt geöffnet). Nur bekannte Reiter und Filter wirken; einmal je Laden der Seite.
 const SPRUNG_REITER = ["dash", "ana", "ent", "events", "lts", "opt", "regeln", "loeschen", "protokoll", "probe", "hilfe"];
 function sprungZiel() {
-  const lies = loc => { try { const q = new URLSearchParams(loc.search); return { reiter: q.get("reiter"), filter: q.get("filter") }; } catch (e) { return {}; } };
+  const lies = loc => { try { const q = new URLSearchParams(loc.search); return { reiter: q.get("reiter"), filter: q.get("filter"), seit: q.get("seit") }; } catch (e) { return {}; } };
   let z = {};
   try { if (window.parent !== window) z = lies(window.parent.location); } catch (e) { z = {}; }   // fremde Herkunft: nicht lesbar
   if (!z.reiter) z = lies(window.location);
@@ -7615,7 +7638,18 @@ function springeZuLink() {
   const z = sprungZiel(); if (!z) return;
   document.querySelector(`#tabs button[data-tab="${z.reiter}"]`).click();
   if (z.reiter === "ent") {
-    if (z.filter === "ohne_regel") { anaFilterLeeren(); $("#fRegel").value = "ohne"; S.offset = 0; ladeEntitaeten(); }
+    // Punkt 406: wie die Zahlen im Statusbericht nur aktive Entitäten ohne eigene Regel, bei „neu_ohne_regel“ dazu neu seit dem
+    // Tagesstand vom Datum „seit“ (JJJJ-MM-TT). Die Statusspalte wird dafür eingeblendet, sonst wirkt ihr Filter nicht.
+    if (z.filter === "ohne_regel" || z.filter === "neu_ohne_regel") {
+      anaFilterLeeren(); $("#fRegel").value = "ohne";
+      if (z.filter === "neu_ohne_regel" && /^\d{4}-\d{2}-\d{2}$/.test(z.seit || "")) {
+        const sel = $("#fNeu");
+        if (![...sel.options].some(o => o.value === z.seit)) sel.add(new Option(z.seit, z.seit));
+        sel.value = z.seit; sel.dataset.schl = "";   // beim Laden mit den Tagesständen neu aufbauen
+      }
+      if (!S.sichtbar.has("status")) { S.sichtbar.add("status"); baueKopf(); }
+      setzeFilter("status", "aktiv", true);
+    }
     else if (z.filter === "verwaist") { anaFilterLeeren(); setzeFilter("status", "verwaist", true); }
   } else if (z.reiter === "regeln" && Object.hasOwn(SPRUNG_REGELN, z.filter || "")) {
     sprungTabelle(T.regeln, SPRUNG_REGELN[z.filter]);

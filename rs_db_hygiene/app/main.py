@@ -726,6 +726,37 @@ def _mit_labels(r):
     return r
 
 
+# Punkt 406: „mit/ohne eigene Regel“ wie im Statusbericht (bericht.abdeckung): maßgeblich ist die Kurzzeit; die Auffangregel
+# HA-Standard (seit Punkt 127 eine echte Regel mit Muster *) zählt nicht als eigene Regel. Vorher zählte jede Regel in irgendeiner
+# Spalte – mit aktivem HA-Standard hatte so jede Entität eine Regel, „ohne Regel“ blieb immer leer.
+def _eigene_regel(e):
+    rid = (((e.get("werte") or {}).get("kurzzeit")) or {}).get("regel")
+    return bool(rid) and rid != rg.HA_STANDARD_ID
+
+
+# Punkt 406: Filter „neu seit Vergleichsstand“ – Entitäten, die im Tagesstand des Datums (bericht_staende) noch nicht aktiv waren,
+# wie „Neu seit …“ im Statusbericht. Die ID-Menge je Tagesstand wird zwischengespeichert (Datei und Änderungszeit als Schlüssel).
+_NEU_BASIS = {"schl": None, "ids": None}
+
+
+def _staende_daten():
+    """ISO-Daten der vorhandenen Tagesstände, jüngste zuerst (Auswahl „neu seit“ in der Oberfläche)."""
+    return [d.isoformat() for d, _p in reversed(bericht.staende(BERICHT_STAENDE))]
+
+
+def _neu_basis(datum_iso):
+    """Menge der aktiven Entity-IDs im Tagesstand vom datum_iso (JJJJ-MM-TT) oder None, wenn es ihn nicht (mehr) gibt."""
+    pfad = next((p for d, p in bericht.staende(BERICHT_STAENDE) if d.isoformat() == datum_iso), None)
+    if pfad is None:
+        return None
+    schl = (pfad, Z.mtime(pfad))
+    if _NEU_BASIS["schl"] != schl:
+        st = bericht.lies_stand(pfad)
+        liste = (st or {}).get("entitaeten")
+        _NEU_BASIS.update(schl=schl, ids={i for i in liste if isinstance(i, str)} if isinstance(liste, list) else None)
+    return _NEU_BASIS["ids"]
+
+
 # Ansehen einer Empfehlung mit mehreren Entitäten: die ID-Liste wäre als GET-Parameter zu lang, daher legt die Oberfläche sie
 # vorab ab (POST /api/idliste) und filtert mit f_liste=<Schlüssel>; gehalten werden die letzten 20 Listen
 _IDLISTEN = {}
@@ -739,6 +770,10 @@ def _gefiltert(r, q, fehler_ziel=None):
     if liste_k and liste is None and fehler_ziel is not None:
         fehler_ziel["liste"] = "Liste nicht mehr vorhanden, bitte „Ansehen“ erneut wählen"
     domain, status_f, regel_f = q.get("domain"), q.get("status"), q.get("regel")
+    neu_seit = (q.get("neu_seit") or "").strip()
+    basis = _neu_basis(neu_seit) if neu_seit else None
+    if neu_seit and basis is None and fehler_ziel is not None:
+        fehler_ziel["neu_seit"] = "Tagesstand nicht mehr vorhanden, Filter „neu seit“ wird ignoriert"
     hinweis = q.get("hinweis") == "1"
     spalten_ok, fehler, _aktiv = spaltenfilter.baue(q)
     if fehler_ziel is not None:
@@ -759,12 +794,13 @@ def _gefiltert(r, q, fehler_ziel=None):
             continue
         if status_f == "deaktiviert" and e["status"] != "deaktiviert":
             continue
-        regeln_e = {v["regel"] for v in (e["werte"] or {}).values() if v["regel"]}
-        if regel_f == "mit" and not regeln_e:
+        if basis is not None and e["entity_id"] in basis:
             continue
-        if regel_f == "ohne" and (regeln_e or rg.ist_verwaist(e["status"])):
+        if regel_f == "mit" and not _eigene_regel(e):
             continue
-        if regel_f and regel_f not in ("mit", "ohne") and regel_f not in regeln_e:
+        if regel_f == "ohne" and (_eigene_regel(e) or rg.ist_verwaist(e["status"])):
+            continue
+        if regel_f and regel_f not in ("mit", "ohne") and regel_f not in {v["regel"] for v in (e["werte"] or {}).values() if v["regel"]}:
             continue
         if hinweis and not (e["hinweise"] or e["geschuetzt"]):
             continue
@@ -814,7 +850,7 @@ async def entitaeten(request):
     domains = sorted({e["domain"] for e in r["entitaeten"]})
     alle = r["entitaeten"]
     return web.json_response({"gesamt": len(liste), "alle": len(alle), "offset": off, "limit": lim, "domains": domains,
-                              "filter_fehler": fehler, "optionen": spaltenfilter.optionen(alle),
+                              "filter_fehler": fehler, "optionen": spaltenfilter.optionen(alle), "staende": _staende_daten(),
                               "summen": {"gefiltert": summen(liste), "gesamt": summen(alle)},
                               "zeilen": seite})
 

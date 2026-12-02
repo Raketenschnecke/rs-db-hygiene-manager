@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b19 (Beta)
+- **Filter „ohne Regel“ in den Entitäten war immer leer (Punkt 406):** Seit der HA-Standard eine echte Regel ist (Muster `*`), hatte jede Entität eine Regel; „ohne Regel“ zeigte deshalb 0 Treffer und „mit Regel“ alle. Jetzt gilt dieselbe Definition wie im Statusbericht: maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel. Die Auswahl heißt „mit eigener Regel“ bzw. „ohne eigene Regel“.
+- **Neuer Filter „neu seit …“ in den Entitäten (Punkt 406):** zeigt nur Entitäten, die im Tagesstand des gewählten Tages noch nicht aktiv waren. Zur Auswahl stehen die vorhandenen Tagesstände; neuer Parameter `neu_seit=JJJJ-MM-TT` an `api/entitaeten`, die Antwort nennt die Tage unter `staende`.
+- **Links der Statusmail treffen die Zahlen (Punkt 406):** „Nur Standard“ öffnet die aktiven Entitäten ohne eigene Regel; „davon ohne Regel“ unter „Neu seit …“ öffnet zusätzlich gefiltert auf „neu seit“ dem Tag des Vergleichsstands. Die Statusspalte wird dafür eingeblendet. Ältere Mails öffnen weiter die aktiven Entitäten ohne eigene Regel.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b18 (Beta)
 - **Tägliche Analyse fest um 23:55 (zu Punkt 405):** Die automatische Analyse (mit Attribut-Analyse) läuft jetzt immer um 23:55 statt um 00:05. So zeigt jeder Punkt der Sparklines den Stand kurz vor Mitternacht, also das Ende des Tages. Der Tagesstand zählt für den Tag, an dem die Analyse gestartet ist, auch wenn sie erst nach Mitternacht fertig wird.
   - Die App-Option `analyse_uhrzeit` entfällt. Ein früher gespeicherter Wert wird nicht mehr verwendet; der Supervisor meldet ihn bis zum nächsten Speichern der Konfiguration im Protokoll als unbekannte Option.

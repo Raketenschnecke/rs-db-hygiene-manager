@@ -14,6 +14,7 @@ berichttext.tr (Wörterbuch bericht_en.json). Neues Layout: Themenblöcke mit de
 wie ihr Inhalt, Zeilen im Zebramuster. Die deutsche Textfassung bleibt unverändert.
 Punkt 401 (0.7.1b13): Karten-Layout mit fester Breite für Outlook (siehe Abschnitt HTML). Punkt 402: Links in die App.
 """
+import datetime
 import html
 import re
 import urllib.parse
@@ -147,6 +148,15 @@ def betreff(b, jetzt=None, s=None):
                _ampel(b, s))
 
 
+def _seit(b):
+    """Punkt 406: Datum des Tagesstands, mit dem verglichen wurde (JJJJ-MM-TT wie der Dateiname des Stands), sonst None."""
+    z = _g(b, "stand", "vergleich_zeit")
+    try:
+        return datetime.date.fromtimestamp(z).isoformat() if isinstance(z, (int, float)) and not isinstance(z, bool) else None
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 def _neu_seit(b, s):
     k = _vergleich_kopf(b, s)
     return s.t("Neu seit {x}", k) if k else s.t("Neu seit Vergleichsstand")
@@ -257,6 +267,8 @@ LINK_FARBE = "#1565c0"
 # Punkt 402: Ziele der Links in die App (Reiter und Filter wie in index.html, sprungZiel); Schlüssel = Vergleichszeile oder Karte
 LINK_ZIEL = {"entitaeten": {"reiter": "ent"}, "nur_standard": {"reiter": "ent", "filter": "ohne_regel"},
              "ohne_regel": {"reiter": "ent", "filter": "ohne_regel"}, "regeln_aktiv": {"reiter": "regeln", "filter": "aktiv"},
+             # Punkt 406: „davon ohne Regel“ – neu seit dem Tagesstand des Vergleichs (Parameter seit=JJJJ-MM-TT, siehe _a)
+             "neu_ohne_regel": {"reiter": "ent", "filter": "neu_ohne_regel"},
              "tote_muster": {"reiter": "regeln", "filter": "tot"}, "regeln_ohne_treffer": {"reiter": "regeln", "filter": "ohne_treffer"},
              "verwaist": {"reiter": "ent", "filter": "verwaist"}, "lts_ohne_entitaet": {"reiter": "lts"},
              "prognose_gb": {"reiter": "probe"}, "laeufe": {"reiter": "protokoll"}, "regelcheck": {"reiter": "regeln"},
@@ -311,11 +323,12 @@ def _link_ok(link):
     return isinstance(link, str) and (link.startswith("https://") or link.startswith("http://"))
 
 
-def _a(link, ziel, inhalt_html, stil=""):
-    """Punkt 402: inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Schlüssel in LINK_ZIEL); ohne link unverändert."""
+def _a(link, ziel, inhalt_html, stil="", extra=None):
+    """Punkt 402: inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Schlüssel in LINK_ZIEL); ohne link unverändert.
+    Punkt 406: extra = zusätzliche Parameter des Links (z. B. seit=JJJJ-MM-TT)."""
     if not _link_ok(link) or ziel not in LINK_ZIEL:
         return inhalt_html
-    href = link + "?" + urllib.parse.urlencode(LINK_ZIEL[ziel])
+    href = link + "?" + urllib.parse.urlencode({**LINK_ZIEL[ziel], **(extra or {})})
     return f'<a href="{_e(href)}" style="color:{LINK_FARBE};text-decoration:none{stil}">{inhalt_html}</a>'
 
 
@@ -383,7 +396,7 @@ def _kennzahlen(b, s, link=None):
     zuwachs_text = (t("Zuwachs je Woche gemessen"), t("Zuwachs je Woche erwartet"))
     plan = {"abdeckung": [("v", "entitaeten", ""), ("neu_weg",), ("v", "eigene_regel", ""), ("v", "nur_standard", ""),
                           ("v", "regeln_aktiv", ""), ("h", _neu_seit(b, s), s.z(_g(b, "abdeckung", "neu_seit_stichtag")), False),
-                          ("h", t("davon ohne Regel"), s.z(_g(b, "abdeckung", "neu_ohne_regel")), True, "ohne_regel")],
+                          ("h", t("davon ohne Regel"), s.z(_g(b, "abdeckung", "neu_ohne_regel")), True, "neu_ohne_regel")],
             "drift": [("v", "tote_muster", ""), ("v", "regeln_ohne_treffer", ""),
                       ("h", t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl")), False),
                       ("v", "verwaist", ""), ("v", "lts_ohne_entitaet", ""),
@@ -430,7 +443,11 @@ def _kennzahlen(b, s, link=None):
             else:
                 text_, wert, unter = eintrag[1:4]
                 ziel = eintrag[4] if len(eintrag) > 4 else None
-                zellen = [_td(("└ " if unter else "") + _a(link, ziel, _e(text_)), unter=unter)]
+                extra = None
+                if ziel == "neu_ohne_regel":         # Punkt 406: ohne Datum des Vergleichsstands kein Link
+                    seit = _seit(b)
+                    ziel, extra = (ziel, {"seit": seit}) if seit else (None, None)
+                zellen = [_td(("└ " if unter else "") + _a(link, ziel, _e(text_), extra=extra), unter=unter)]
                 zellen += ([_td("", True, unter=unter)] if mit else []) + [_td(_e(wert), True, unter=unter)]
                 zellen += [_td("", True, unter=unter)] if mit else []
             zeilen.append(_tr(zellen, i))
