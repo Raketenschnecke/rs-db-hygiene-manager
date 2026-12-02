@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b13 (Beta)
+- **Mail im Karten-Layout (Punkt 401):** Die ganze Mail hat eine feste Breite von 680 px (Outlook ignoriert `max-width`, deshalb lief der Kopfbalken bisher über die ganze Fensterbreite). Jeder Themenblock ist eine Karte mit Rahmen und Kopfbalken, zwischen den Karten steht Abstand. Klare Hierarchie: Titel, Karte, Gruppe (Abdeckung, Drift, Wirkung fett in Zeilengröße statt klein und grau), Zeile; Unterzeilen einheitlich eingerückt mit „└“.
+  - Abdeckung, Drift und Wirkung stehen nur noch einmal in der Mail: in einer Tabelle Vorher / Heute / Veränderung (ohne Vergleichsstand nur mit dem heutigen Wert). Werte ohne Vergleich (z. B. erwarteter Zuwachs) stehen in derselben Tabelle.
+  - Ampel-Gründe und Hinweise zur Datenlage getrennt: die Datenlage steht grau darunter (neues Feld `datenlage` im Bericht). Regelcheck-Stufen ohne Befund grau, Läufe in einer Zeile.
+  - Für Outlook: keine Listen mehr, feste Zeilenhöhe, Schrift in jeder Zelle. Betreff und Textfassung bleiben unverändert.
+- **Links aus der Mail in die App (Punkt 402):** Kennzahlen, Empfehlungen, Regelcheck-Stufen und „Im Browser öffnen“ in den Kartentiteln führen direkt in den passenden Reiter, z. B. „Tote Regelmuster“ → Regeln, „Verwaiste Entitäten“ → Entitäten mit Filter verwaist, „Nur Standard“ → Entitäten ohne Regel, Läufe → Löschprotokolle. Die Adresse ist die interne URL aus den Netzwerkeinstellungen von HA, bewusst nicht die externe (die Mail läuft über fremde Mailserver); die neue Option `bericht_link_adresse` überschreibt sie. Ohne Adresse enthält die Mail keine Links.
+  - Die App liest dazu `?reiter=…&filter=…` aus der Adresse des HA-Fensters (HA reicht sie nicht in die App weiter). Nur bekannte Reiter und Filter wirken.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b12 (Beta)
 - **Statusbericht und Mail auf Englisch (Punkt 400):** Bericht und Mail folgen der Systemsprache von Home Assistant (Einstellungen → System → Allgemein): Deutsch bei `de`, sonst Englisch. Der Endpunkt `/bericht` der App nimmt zusätzlich den Parameter `sprache` an (z. B. `en`, `de`); die Aktion `rs_db_hygiene.bericht_erstellen` reicht ihn erst mit dem nächsten Release der Integration durch. Übersetzt sind Betreff, Text- und HTML-Fassung sowie die Texte im Bericht selbst (Ampel-Gründe, Kurzfazit, Hinweise, Empfehlungen, Kennzahlen). Englisch: Datum „Dec 1, 2026“, Zahlen „1,234.5“. Die deutsche Fassung bleibt im Wortlaut unverändert.
   - Eigenes Wörterbuch `app/bericht_en.json` (nicht in der Oberfläche geladen). Die Action „Check translations“ prüft jetzt auch die Statusmail: jeder Text hat einen Eintrag, kein Eintrag ist übrig, kein Text steht außerhalb der Übersetzung.

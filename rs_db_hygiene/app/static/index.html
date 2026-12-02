@@ -7529,7 +7529,25 @@ T.opt.daten([]); T.probe.daten([]); T.lts.daten([]); T.events.daten([]); T.loesc
 // Punkt 278: Wartesignal ausblenden, sobald die ersten Tabellen da sind (auch bei einem Fehler, damit nichts hängen bleibt)
 const wartenAus = () => { const w = $("#warten"); if (!w) return; w.classList.add("weg"); setTimeout(() => w.remove(), 500); };
 setTimeout(wartenAus, 120000);   // Notausgang
-I18N.bereit.then(ladeStatus).then(s => { jobWar = !!(s && (s.job || !s.analyse?.analyse_zeit)); ladeAlles().finally(wartenAus); pruefe(); });
+// Punkt 402 (0.7.1b13): Links aus der Statusmail (…/<slug>?reiter=regeln&filter=…). HA reicht Pfad und Parameter nicht in das
+// Ingress-iframe weiter, behält sie aber in der Adresse des HA-Fensters – die App liest sie dort (gleiche Herkunft), sonst aus der
+// eigenen Adresse (App direkt geöffnet). Nur bekannte Reiter und Filter wirken; einmal je Laden der Seite.
+const SPRUNG_REITER = ["dash", "ana", "ent", "events", "lts", "opt", "regeln", "loeschen", "protokoll", "probe", "hilfe"];
+function sprungZiel() {
+  const lies = loc => { try { const q = new URLSearchParams(loc.search); return { reiter: q.get("reiter"), filter: q.get("filter") }; } catch (e) { return {}; } };
+  let z = {};
+  try { if (window.parent !== window) z = lies(window.parent.location); } catch (e) { z = {}; }   // fremde Herkunft: nicht lesbar
+  if (!z.reiter) z = lies(window.location);
+  return SPRUNG_REITER.includes(z.reiter) ? z : null;
+}
+function springeZuLink() {
+  const z = sprungZiel(); if (!z) return;
+  document.querySelector(`#tabs button[data-tab="${z.reiter}"]`).click();
+  if (z.reiter !== "ent") return;
+  if (z.filter === "ohne_regel") { anaFilterLeeren(); $("#fRegel").value = "ohne"; S.offset = 0; ladeEntitaeten(); }
+  else if (z.filter === "verwaist") { anaFilterLeeren(); setzeFilter("status", "verwaist", true); }
+}
+I18N.bereit.then(ladeStatus).then(s => { jobWar = !!(s && (s.job || !s.analyse?.analyse_zeit)); ladeAlles().finally(() => { wartenAus(); springeZuLink(); }); pruefe(); });
 
 // ================================================ Punkt 216 (0.5.5b12): eigene Tooltip-Anzeige „Thema: Inhalt“
 // Liest beim Überfahren den Text aus title, nimmt title solange weg (kein Browser-Tooltip) und setzt ihn danach zurück –

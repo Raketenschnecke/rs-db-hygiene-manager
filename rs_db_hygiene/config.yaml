@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.1b12"
+version: "0.7.1b13"
 slug: rs_db_hygiene
 stage: experimental
 # Punkt 398: die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
@@ -70,5 +70,7 @@ schema:
   prognose_jahre: float(0.5,20)?
   # Punkt 376: Statusbericht: Ampel rot ab so vielen Regelcheck-Befunden der Stufe rot (Vorgabe 1)
   bericht_regelcheck_rot: int(1,10000)?
+  # Punkt 402: Adresse von HA für die Links der Statusmail in die App (z. B. https://ha.example.org); leer = interne URL aus HA (bewusst nicht die externe)
+  bericht_link_adresse: url?
   # Läufe aus HA heraus (Knopf, Dienst, Automation) zulassen – zusätzlich zum Hauptschalter
   automatik_freigegeben: bool

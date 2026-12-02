@@ -47,6 +47,9 @@ configuration:
   prognose_jahre:
     name: "Prognosezeitraum für Sensor und Statusbericht (Jahre)"
     description: "Über so viele Jahre rechnen der Sensor „Prognose“ der Integration und der Statusbericht die Prognose der Datenbankgröße (im Bericht auch die Ersparnis der Empfehlungen). Erlaubt sind 0,5 bis 20, Vorgabe 1. Die Kacheln der App rechnen weiter mit dem Feld „Prognosezeitraum“ oben in der App (im Browser gemerkt)."
+  bericht_link_adresse:
+    name: "Adresse von Home Assistant für die Links im Statusbericht"
+    description: "Die Statusmail verlinkt Kennzahlen und Abschnitte direkt in die passenden Reiter der App. Leer lassen: Die App nimmt die interne Adresse aus den Netzwerkeinstellungen von HA (Links funktionieren dann nur im Heimnetz). Eine externe Adresse nur bewusst eintragen, z. B. https://ha.example.org: Die Mail läuft über fremde Mailserver."
   automatik_freigegeben:
     name: Automatik freigegeben
     description: Erlaubt Löschläufe aus Home Assistant heraus (Knopf, Dienst rs_db_hygiene.loeschlauf_starten, Automation) über die Integration RS DB Hygiene. Zusätzlich muss „Löschen freigegeben“ an sein.

@@ -12,8 +12,11 @@ Zebramuster und Hintergründe direkt je Zeile, mit bgcolor zusätzlich zu style)
 Punkt 400 (0.7.1b12): Sprache aus Parameter sprache oder b["stand"]["sprache"] (von bericht.baue gesetzt), Texte über
 berichttext.tr (Wörterbuch bericht_en.json). Neues Layout: Themenblöcke mit dezenter Kopfzeile getrennt, Tabellen nur so breit
 wie ihr Inhalt, Zeilen im Zebramuster. Die deutsche Textfassung bleibt unverändert.
+Punkt 401 (0.7.1b13): Karten-Layout mit fester Breite für Outlook (siehe Abschnitt HTML). Punkt 402: Links in die App.
 """
 import html
+import re
+import urllib.parse
 
 import berichttext as bt
 
@@ -37,7 +40,7 @@ ZUWACHS_TEXT = t_("Zuwachs gemessen: neue Zeilen laut Zuwachs-Statistik. Erwarte
 
 # Layout (Punkt 400): dezente Farben, überall gleich
 SCHRIFT = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:14px;color:#222"
-KOPF_GRUND, KOPF_LINIE = "#eef2f6", "#90a4ae"
+KOPF_GRUND, KOPF_LINIE = "#e8edf2", "#607d8b"
 ZEBRA = "#f6f8fa"
 LINIE = "#e3e7eb"
 GRAU = "#5f6b76"
@@ -240,155 +243,282 @@ def text(b, s=None):
     return "\n".join(z)
 
 
-# ---------------------------------------------------------------- HTML (Punkt 400: neues Layout)
-def _td(inhalt, rechts=False, extra=""):
-    stil = f"padding:5px 10px;border-bottom:1px solid {LINIE}" + (";white-space:nowrap" if rechts else "") + extra
+# ---------------------------------------------------------------- HTML (Punkt 401: Karten-Layout für Outlook)
+# Alles steckt in einer Tabelle mit fester Breite (Outlook ignoriert max-width), jeder Themenblock ist eine Karte mit Rahmen und
+# Kopfbalken, zwischen den Karten eine Leerzeile. Hierarchie: Mailtitel 20 px > Kartentitel 16 px > Gruppe 14 px fett > Zeile 14 px.
+# Feste Zeilenhöhe mit mso-line-height-rule, damit Outlook die Zeilen nicht aufbläht; keine Listen (ul), nur Tabellenzeilen.
+BREITE = 680
+SEITE = "#f3f5f7"
+KARTE_LINIE = "#d5dbe1"
+GRUPPE_LINIE = "#b0bec5"
+EINZUG, EINZUG_UNTER = 14, 30
+LH = "line-height:20px;mso-line-height-rule:exactly"
+LINK_FARBE = "#1565c0"
+# Punkt 402: Ziele der Links in die App (Reiter und Filter wie in index.html, sprungZiel); Schlüssel = Vergleichszeile oder Karte
+LINK_ZIEL = {"entitaeten": {"reiter": "ent"}, "nur_standard": {"reiter": "ent", "filter": "ohne_regel"},
+             "ohne_regel": {"reiter": "ent", "filter": "ohne_regel"}, "regeln_aktiv": {"reiter": "regeln"},
+             "tote_muster": {"reiter": "regeln"}, "regeln_ohne_treffer": {"reiter": "regeln"},
+             "verwaist": {"reiter": "ent", "filter": "verwaist"}, "lts_ohne_entitaet": {"reiter": "lts"},
+             "prognose_gb": {"reiter": "probe"}, "laeufe": {"reiter": "protokoll"}, "regelcheck": {"reiter": "regeln"},
+             "empfehlungen": {"reiter": "opt"}}
+SCHRIFTART = "font-family:'Segoe UI',Arial,Helvetica,sans-serif"
+_SCHRIFT_ZELLE = re.compile(r'(<(?:td|th|div)\b[^>]*?) style="')
+
+
+def _td(inhalt, rechts=False, extra="", unter=False):
+    links = EINZUG_UNTER if unter else EINZUG
+    stil = (f"padding:5px {EINZUG}px 5px {links}px;border-bottom:1px solid {LINIE};{LH}" + (";white-space:nowrap" if rechts else "")
+            + (f";color:{GRAU}" if unter else "") + extra)
     ausr = ' align="right"' if rechts else ""
     return f'<td{ausr} style="{stil}">{inhalt}</td>'
 
 
 def _tr(zellen, i):
-    """Tabellenzeile im Zebramuster: jede zweite Zeile hellgrau (bgcolor zusätzlich für Outlook)."""
+    """Zeile im Zebramuster: jede zweite Zeile hellgrau (bgcolor zusätzlich zu style für Outlook)."""
     grund = f' bgcolor="{ZEBRA}" style="background:{ZEBRA}"' if i % 2 else ""
     return f"<tr{grund}>{''.join(zellen)}</tr>"
 
 
-def _tab(zeilen_html, kopf=""):
-    """Tabelle nur so breit wie ihr Inhalt, mit feinem Rahmen."""
-    return (f'<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:1px solid {LINIE};'
-            f'margin:4px 0 8px">{kopf}{"".join(zeilen_html)}</table>')
-
-
-def _tabelle(zeilen):
-    """(Text, Wert)-Paare als zweispaltige Tabelle; Text und Wert werden escaped."""
-    return _tab([_tr([_td(_e(t)), _td(_e(w), True)], i) for i, (t, w) in enumerate(zeilen)])
-
-
 def _th(inhalt, rechts=False):
-    return (f'<th align="{"right" if rechts else "left"}" style="padding:6px 10px;border-bottom:1px solid #b0bec5;'
-            f'font-size:13px;white-space:nowrap">{inhalt}</th>')
+    return (f'<th align="{"right" if rechts else "left"}" style="padding:7px {EINZUG}px 5px;border-bottom:1px solid {GRUPPE_LINIE};'
+            f'font-size:12px;font-weight:bold;color:{GRAU};white-space:nowrap;{LH}">{inhalt}</th>')
 
 
-def _block(titel):
-    """Kopfzeile eines Themenblocks: volle Breite, dezenter Hintergrund, Linie links – trennt die Blöcke optisch."""
-    return (f'<table cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;margin:22px 0 6px">'
-            f'<tr><td bgcolor="{KOPF_GRUND}" style="background:{KOPF_GRUND};border-left:4px solid {KOPF_LINIE};padding:7px 12px;'
-            f'font-size:15px;font-weight:bold;color:#263238">{_e(titel)}</td></tr></table>')
+def _gruppe(titel, spalten):
+    """Zwischenüberschrift in einer Karte (Ebene 3): fett, so groß wie die Zeilen, mit Linie darunter."""
+    return (f'<tr><td colspan="{spalten}" style="padding:12px {EINZUG}px 4px;border-bottom:1px solid {GRUPPE_LINIE};'
+            f'font-size:14px;font-weight:bold;color:#263238;{LH}">{_e(titel)}</td></tr>')
 
 
-def _klein(inhalt, abstand="2px 0 6px"):
-    return f'<p style="margin:{abstand};color:{GRAU};font-size:12px;line-height:1.45">{inhalt}</p>'
+def _tab(zeilen_html):
+    return ('<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:14px">'
+            + "".join(zeilen_html) + "</table>")
 
 
-def _html_vergleich(b, s):
-    t = s.t
-    v = b.get("vergleich") or {}
-    if v.get("basis_zeit") is None:
-        return ""
-    datum_kurz, datum = s.zeit(v["basis_zeit"], "kurz"), s.zeit(v["basis_zeit"], "datum")
-    teile = []
-    if v.get("fazit"):
-        teile.append('<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:14px 0 4px"><tr>'
-                     '<td bgcolor="#f1f6fc" style="background:#f1f6fc;border-left:4px solid #1565c0;padding:8px 14px">'
-                     f"<b>{_e(t('Was hat sich seit {x} verändert?', datum_kurz))}</b>"
-                     '<ul style="margin:6px 0 0;padding-left:20px">' + "".join(f"<li>{_e(x)}</li>" for x in v["fazit"])
-                     + "</ul></td></tr></table>")
-    teile.append(_block(t("Veränderung zum Vergleichsstand")))
-    teile.append(_klein(
-        _e(t("Vergleich mit dem Tagesstand vom {x}, den die App nach der Analyse automatisch gesichert hat.", datum)) + " "
-        + s.h("{x} = besser, {x} = schlechter, schwarz = neutral.", f'<span style="color:#2e7d32">{_e(t("Grün"))}</span>',
-              f'<span style="color:#c62828">{_e(t("rot"))}</span>')
-        + (f"<br>{_e(v['hinweis'])}" if v.get("hinweis") else "")))
-    kopf = ("<tr>" + _th(_e(t("Kennzahl"))) + _th(_e(datum_kurz), True) + _th(_e(s.zeit(_g(b, "stand", "erstellt"), "kurz")), True)
-            + _th(_e(t("Veränderung")), True) + "</tr>")
-    zeilen = v.get("zeilen") or []
-    rumpf = []
-    for gruppe, titel in GRUPPEN:
-        eigene = [r for r in zeilen if r.get("gruppe") == gruppe and not (r["alt"] is None and r["neu"] is None)]
-        if not eigene:
-            continue
-        rumpf.append(f'<tr><td colspan="4" style="color:{GRAU};font-size:11px;letter-spacing:.5px;padding:10px 10px 3px;'
-                     f'border-bottom:1px solid {LINIE}">{_e(t(titel).upper())}</td></tr>')
-        for i, r in enumerate(eigene):
-            farbe = WERTUNG_FARBE.get(r.get("wertung"))
-            d = _e(_delta(r, v, s))
-            if farbe:
-                mass = r.get("delta") or 0       # Pfeil = Richtung der angezeigten Zahl, Farbe = Bewertung
-                d = f'<span style="color:{farbe};font-weight:bold">{"▲ " if mass > 0 else "▼ "}{d}</span>'
-            rumpf.append(_tr([_td(_e(_zeilen_text(r, s))), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
-                              _td(d, True)], i))
-            if r["schluessel"] == "entitaeten" and v.get("neu") is not None:
-                rumpf.append(_tr([_td(_e(t("neu / weggefallen")), extra=f";padding-left:24px;color:{GRAU}"), _td(""), _td(""),
-                                  _td(f"{_e(s.z(v['neu']))} / {_e(s.z(v['weggefallen']))}", True)], i))
-    teile.append(_tab(rumpf, kopf))
-    return "".join(teile)
+def _klein(inhalt, abstand=f"8px {EINZUG}px"):
+    return (f'<div style="padding:{abstand};color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
+            f"{inhalt}</div>")
 
 
-def html_mail(b, s=None):
-    s = s or _S(_sprache_von(b))
-    t = s.t
-    ampel = b.get("ampel")
-    farbe = AMPEL_FARBE.get(ampel, "#757575")
-    p = [f'<div style="{SCHRIFT};max-width:680px">',
-         f'<h2 style="margin:0 0 6px;font-size:20px">{_e(t("RS DB Hygiene – Statusbericht"))}</h2>',
-         _klein(_e(_kopfzeile(b, s)), "0 0 12px"),
-         '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 4px"><tr>'
-         f'<td bgcolor="{farbe}" style="background:{farbe};color:#fff;padding:5px 14px;border-radius:12px;font-weight:bold">'
-         f'{_e(t("Ampel: {x}", _ampel(b, s)))}</td></tr></table>',
-         '<ul style="margin:8px 0 0;padding-left:20px">' + "".join(f'<li style="margin:2px 0">{_e(g)}</li>'
-                                                                  for g in b.get("ampel_gruende") or []) + "</ul>",
-         _html_vergleich(b, s),
-         _block(t("Abdeckung")),
-         _tabelle([(t("Aktive Entitäten"), s.z(_g(b, "abdeckung", "entitaeten"))),
-                   (t("Mit eigener Regel"), f"{s.z(_g(b, 'abdeckung', 'eigene_regel'))} ({s.z(_g(b, 'abdeckung', 'eigene_regel_pct'), 1)} %)"),
-                   (t("Nur Standard"), s.z(_g(b, "abdeckung", "nur_standard"))),
-                   (_neu_seit(b, s), s.z(_g(b, "abdeckung", "neu_seit_stichtag"))),
-                   (t("davon ohne Regel"), s.z(_g(b, "abdeckung", "neu_ohne_regel")))]),
-         _block(t("Drift")),
-         _tabelle([(t("Tote Regelmuster"), s.z(_g(b, "drift", "tote_muster"))),
-                   (t("Regeln ohne Treffer"), s.z(_g(b, "drift", "regeln_ohne_treffer"))),
-                   (t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl"))),
-                   (t("Verwaiste Entitäten"), s.z(_g(b, "drift", "verwaist"))),
-                   (t("Langzeitstatistik ohne Entität"), s.z(_g(b, "drift", "lts_ohne_entitaet"))),
-                   (_schreibraten_text(b, s), s.z(_g(b, "drift", "schreibrate_sprung_anzahl")))]),
-         _block(t("Wirkung")),
-         _tabelle([(t("Datenbank heute"), f"{s.z(_g(b, 'wirkung', 'db_gb'), 2)} GB"),
-                   (t("Prognose: Datenbank {x}", _tage(_g(b, "wirkung", "prognose_tage"), True, s)),
-                    f"{s.z(_g(b, 'wirkung', 'prognose_gb'), 2)} GB"),
-                   (t("Zuwachs je Woche gemessen"), f"{s.z(_g(b, 'wirkung', 'zuwachs_mb_woche'), 1)} MB"),
-                   (t("Zuwachs je Woche erwartet"), f"{s.z(_g(b, 'wirkung', 'zuwachs_prognose_mb_woche'), 1)} MB"),
-                   (t("Gelöschte Zeilen"), s.z(_g(b, "wirkung", "geloescht_zeilen")))]),
-         _klein(_e(t(PROGNOSE_TEXT)) + "<br>" + _prognose_hinweis(b, s, True) + "<br>"
-                + _e(t(ZUWACHS_TEXT)), "6px 0 0"),
-         _block(t("Läufe")),
-         _tabelle([(t("Gesamt"), s.z(_g(b, "laeufe", "gesamt"))), (t("ok"), s.z(_g(b, "laeufe", "ok"))),
-                   (t("Fehler"), s.z(_g(b, "laeufe", "fehler"))), (t("abgebrochen"), s.z(_g(b, "laeufe", "abgebrochen"))),
-                   (t("Nächte ohne Lauf"), s.z(_g(b, "laeufe", "naechte_ohne_lauf")))]),
-         _block(t("Regelcheck")),
-         _klein(_e(t("Offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“."))),
-         _tab([_tr([_td(f'<b style="color:{f}">{_e(t(name))}</b>'), _td(_e(s.z(_g(b, "regelcheck", stufe))), True),
-                    _td(_e(t(erkl)), extra=f";color:{GRAU};font-size:13px")], i)
-               for i, (stufe, f, name, erkl) in enumerate(REGELCHECK)]),
-         _block(t("Empfehlungen")),
-         _klein(_e(t("Aktuell offene Regel-Empfehlungen der App, siehe Reiter „Empfehlungen“.")))]
-    emp = b.get("empfehlungen") or []
-    if emp:
-        p.append(_tab([_tr([_td(_e(e.get("text"))), _td(_e(_entitaeten(e.get("entitaeten"), s)), True),
-                            _td(_e(t("ca. {n} MB", s.z(e.get("ersparnis_mb"), 1))), True)], i) for i, e in enumerate(emp)],
-                      "<tr>" + _th(_e(t("Empfehlung"))) + _th(_e(t("Entitäten")), True) + _th(_e(t("Ersparnis")), True) + "</tr>"))
-    else:
-        p.append(f'<p style="margin:4px 0">{_e(t("keine"))}</p>')
-    p.append(_klein(_e(t("Erstellt von der App RS DB Hygiene {x}", _g(b, "stand", "app_version") or "")), "20px 0 0"))
-    p.append("</div>")
+def _link_ok(link):
+    return isinstance(link, str) and (link.startswith("https://") or link.startswith("http://"))
+
+
+def _a(link, ziel, inhalt_html, stil=""):
+    """Punkt 402: inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Schlüssel in LINK_ZIEL); ohne link unverändert."""
+    if not _link_ok(link) or ziel not in LINK_ZIEL:
+        return inhalt_html
+    href = link + "?" + urllib.parse.urlencode(LINK_ZIEL[ziel])
+    return f'<a href="{_e(href)}" style="color:{LINK_FARBE};text-decoration:none{stil}">{inhalt_html}</a>'
+
+
+def _karte(titel, inhalt, s=None, link=None, ziel=None):
+    """Themenblock als Karte: Rahmen, Kopfbalken (Ebene 2) und Inhalt in einer Tabelle. Mit link: rechts im Balken „Im Browser öffnen“ (nicht „App“: klingt nach der Companion-App)."""
+    titel_html = _e(titel) if titel is not None else ""
+    if titel is not None and s is not None and _link_ok(link) and ziel in LINK_ZIEL:
+        titel_html = ('<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>'
+                      f'<td style="font-size:16px;font-weight:bold;color:#263238;{LH}">{titel_html}</td>'
+                      f'<td align="right" style="font-size:12px;font-weight:normal;white-space:nowrap;{LH}">'
+                      f'{_a(link, ziel, _e(s.t("Im Browser öffnen ›")))}</td></tr></table>')
+    kopf = ("" if titel is None else
+            f'<tr><td bgcolor="{KOPF_GRUND}" style="background:{KOPF_GRUND};border-left:4px solid {KOPF_LINIE};'
+            f'padding:8px {EINZUG}px;font-size:16px;font-weight:bold;color:#263238;{LH}">{titel_html}</td></tr>')
+    return (f'<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" '
+            f'style="border-collapse:collapse;background:#ffffff;border:1px solid {KARTE_LINIE}">{kopf}'
+            f'<tr><td style="padding:0 0 6px">{inhalt}</td></tr></table>')
+
+
+def _abstand(h=20):
+    return f'<tr><td height="{h}" style="height:{h}px;font-size:0;line-height:0">&nbsp;</td></tr>'
+
+
+def _ampel_teil(b, s):
+    """Ampel mit Gründen; die Hinweise zur Datenlage (b["datenlage"], Ende von ampel_gruende) grau darunter."""
+    farbe = AMPEL_FARBE.get(b.get("ampel"), "#757575")
+    ag = [g for g in b.get("ampel_gruende") or [] if isinstance(g, str)]
+    dl = b.get("datenlage") if isinstance(b.get("datenlage"), list) else []
+    n = max(len(ag) - len(dl), 0) if ag[len(ag) - len(dl):] == dl else len(ag)
+    gruende, daten = ag[:n], ag[n:]
+    p = ['<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 0"><tr>'
+         f'<td bgcolor="{farbe}" style="background:{farbe};color:#ffffff;padding:4px 14px;font-weight:bold;{LH}">'
+         f'{_e(s.t("Ampel: {x}", _ampel(b, s)))}</td></tr></table>']
+    if gruende:
+        p.append(_tab([f'<tr><td valign="top" style="padding:6px 6px 0 0;color:{farbe};{LH}">■</td>'
+                       f'<td style="padding:6px 0 0;{LH}">{_e(g)}</td></tr>' for g in gruende]))
+    if daten:
+        p.append(f'<div style="padding:10px 0 2px;font-size:12px;font-weight:bold;color:{GRAU}">{_e(s.t("Datenlage"))}</div>')
+        p.append(_tab([f'<tr><td style="padding:2px 0;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
+                       f"{_e(g)}</td></tr>" for g in daten]))
     return "".join(p)
 
 
-def mail(b, sprache=None):
-    """{"betreff", "text", "html"} zum Bericht b. Wirft nie. sprache (Punkt 400) hat Vorrang vor b["stand"]["sprache"]."""
+def _wert_heute(b, gruppe, k, einheit, s):
+    w = _g(b, gruppe, k)
+    if k == "eigene_regel":
+        p = _g(b, "abdeckung", "eigene_regel_pct")
+        return f"{s.z(w)} ({s.z(p, 1)} %)" if bt.zahl_ok(p) else s.z(w)
+    n = 2 if einheit == "GB" else 1 if einheit == "MB" else None
+    return f"{s.z(w, n)} {einheit}".strip() if bt.zahl_ok(w) else "–"
+
+
+def _kennzahlen(b, s, link=None):
+    """Eine Tabelle für Abdeckung, Drift und Wirkung: mit Vergleichsstand Vorher/Heute/Veränderung, sonst nur der Wert.
+    Zeilen ohne Vergleichswert (z. B. erwarteter Zuwachs) stehen mit „–“ in den Vergleichsspalten."""
+    t = s.t
+    v = b.get("vergleich") or {}
+    mit = v.get("basis_zeit") is not None
+    vz = {r.get("schluessel"): r for r in v.get("zeilen") or [] if isinstance(r, dict)} if mit else {}
+    sp = 4 if mit else 2
+    zeilen = []
+    if mit:
+        zeilen.append("<tr>" + _th(_e(t("Kennzahl"))) + _th(_e(s.zeit(v["basis_zeit"], "kurz")), True)
+                      + _th(_e(s.zeit(_g(b, "stand", "erstellt"), "kurz")), True) + _th(_e(t("Veränderung")), True) + "</tr>")
+    zuwachs_text = (t("Zuwachs je Woche gemessen"), t("Zuwachs je Woche erwartet"))
+    plan = {"abdeckung": [("v", "entitaeten", ""), ("neu_weg",), ("v", "eigene_regel", ""), ("v", "nur_standard", ""),
+                          ("v", "regeln_aktiv", ""), ("h", _neu_seit(b, s), s.z(_g(b, "abdeckung", "neu_seit_stichtag")), False),
+                          ("h", t("davon ohne Regel"), s.z(_g(b, "abdeckung", "neu_ohne_regel")), True, "ohne_regel")],
+            "drift": [("v", "tote_muster", ""), ("v", "regeln_ohne_treffer", ""),
+                      ("h", t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl")), False),
+                      ("v", "verwaist", ""), ("v", "lts_ohne_entitaet", ""),
+                      ("h", _schreibraten_text(b, s), s.z(_g(b, "drift", "schreibrate_sprung_anzahl")), False)],
+            "wirkung": [("v", "db_gb", "GB"), ("v", "prognose_gb", "GB"), ("v", "zuwachs_mb_woche", "MB"),
+                        ("h", zuwachs_text[1], f"{s.z(_g(b, 'wirkung', 'zuwachs_prognose_mb_woche'), 1)} MB", False),
+                        ("h", t("Gelöschte Zeilen"), s.z(_g(b, "wirkung", "geloescht_zeilen")), False)]}
+    texte = {"entitaeten": t("Aktive Entitäten"), "eigene_regel": t("Mit eigener Regel"), "nur_standard": t("Nur Standard"),
+             "tote_muster": t("Tote Regelmuster"), "regeln_ohne_treffer": t("Regeln ohne Treffer"),
+             "verwaist": t("Verwaiste Entitäten"), "lts_ohne_entitaet": t("Langzeitstatistik ohne Entität"),
+             "db_gb": t("Datenbank"), "zuwachs_mb_woche": zuwachs_text[0]}
+    for gruppe, titel in GRUPPEN:
+        zeilen.append(_gruppe(t(titel), sp))
+        i = 0
+        for eintrag in plan[gruppe]:
+            unter = False
+            if eintrag[0] == "neu_weg":
+                if not (mit and v.get("neu") is not None):
+                    continue
+                text_, alt, neu, d, unter = (t("neu / weggefallen"), "", "", f"{_e(s.z(v['neu']))} / {_e(s.z(v['weggefallen']))}",
+                                             True)
+                zellen = [_td("└ " + _e(text_), unter=True), _td(""), _td(""), _td(d, True, unter=True)]
+            elif eintrag[0] == "v":
+                k, einheit = eintrag[1:]
+                r = vz.get(k)
+                if k == "prognose_gb":
+                    text_ = _zeilen_text(r, s) if r else t("Prognose {x}", _tage(_g(b, "wirkung", "prognose_tage"), True, s))
+                else:
+                    text_ = (r or {}).get("text") or texte.get(k, k)
+                if mit:
+                    if r is None or (r["alt"] is None and r["neu"] is None):
+                        continue
+                    d = _e(_delta(r, v, s))
+                    farbe = WERTUNG_FARBE.get(r.get("wertung"))
+                    if farbe:
+                        mass = r.get("delta") or 0       # Pfeil = Richtung der angezeigten Zahl, Farbe = Bewertung
+                        d = f'<span style="color:{farbe};font-weight:bold">{"▲ " if mass > 0 else "▼ "}{d}</span>'
+                    zellen = [_td(_a(link, k, _e(text_))), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
+                              _td(d, True)]
+                else:
+                    if k == "regeln_aktiv":
+                        continue
+                    zellen = [_td(_a(link, k, _e(text_))), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
+            else:
+                text_, wert, unter = eintrag[1:4]
+                ziel = eintrag[4] if len(eintrag) > 4 else None
+                zellen = [_td(("└ " if unter else "") + _a(link, ziel, _e(text_)), unter=unter)]
+                zellen += ([_td("", True, unter=unter)] if mit else []) + [_td(_e(wert), True, unter=unter)]
+                zellen += [_td("", True, unter=unter)] if mit else []
+            zeilen.append(_tr(zellen, i))
+            i += 1
+    teile = []
+    if mit:
+        teile.append(_klein(
+            _e(t("Vergleich mit dem Tagesstand vom {x}, den die App nach der Analyse automatisch gesichert hat.",
+                 s.zeit(v["basis_zeit"], "datum"))) + " "
+            + s.h("{x} = besser, {x} = schlechter, schwarz = neutral.", f'<span style="color:#2e7d32">{_e(t("Grün"))}</span>',
+                  f'<span style="color:#c62828">{_e(t("rot"))}</span>')
+            + (f"<br>{_e(v['hinweis'])}" if v.get("hinweis") else ""), f"8px {EINZUG}px 2px"))
+    teile.append(_tab(zeilen))
+    teile.append(_klein(_e(t(PROGNOSE_TEXT)) + " " + _prognose_hinweis(b, s, True) + "<br>" + _e(t(ZUWACHS_TEXT)),
+                        f"10px {EINZUG}px 4px"))
+    return _karte(t("Veränderung zum Vergleichsstand") if mit else t("Kennzahlen"), "".join(teile), s, link, "entitaeten")
+
+
+def _fazit_karte(b, s):
+    v = b.get("vergleich") or {}
+    if v.get("basis_zeit") is None or not v.get("fazit"):
+        return ""
+    z = [f'<tr><td valign="top" style="padding:6px 8px 0 {EINZUG}px;color:#1565c0;{LH}">■</td>'
+         f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(x)}</td></tr>' for x in v["fazit"]]
+    return _karte(s.t("Was hat sich seit {x} verändert?", s.zeit(v["basis_zeit"], "kurz")), _tab(z))
+
+
+def _laeufe_karte(b, s, link=None):
+    werte = [_g(b, "laeufe", k) for k in ("gesamt", "ok", "fehler", "abgebrochen", "naechte_ohne_lauf")]
+    zeile = _e(s.t("Gesamt {n}, ok {n}, Fehler {n}, abgebrochen {n}, Nächte ohne Lauf {n}", *(s.z(w) for w in werte)))
+    auffaellig = any(bt.zahl_ok(w) and w > 0 for w in werte[2:])
+    return _karte(s.t("Läufe"), f'<div style="padding:8px {EINZUG}px 2px;{LH}'
+                                 + (";color:#c62828;font-weight:bold" if auffaellig else "") + f'">{zeile}</div>', s, link, "laeufe")
+
+
+def _regelcheck_karte(b, s, link=None):
+    t = s.t
+    z = []
+    for i, (stufe, f, name, erkl) in enumerate(REGELCHECK):
+        n = _g(b, "regelcheck", stufe)
+        null = not (bt.zahl_ok(n) and n > 0)
+        farbe = "#9e9e9e" if null else f
+        # Stufenname behält seine Farbe; ein kleiner blauer Pfeil dahinter zeigt den Link (Andreas, 02.12.2026)
+        pfeil = f'<span style="color:{LINK_FARBE};font-weight:normal"> ↗</span>' if _link_ok(link) else ""
+        z.append(_tr([_td(_a(link, "regelcheck", f'<b style="color:{farbe}">{_e(t(name))}</b>{pfeil}'), extra=";white-space:nowrap"),
+                      _td(_e(s.z(n)), True, extra=f";color:{'#9e9e9e' if null else '#222'}"),
+                      _td(_e(t(erkl)), extra=f";color:{GRAU};font-size:13px")], i))
+    return _karte(t("Regelcheck"), _klein(_e(t("Offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“.")),
+                                          f"8px {EINZUG}px 4px") + _tab(z), s, link, "regelcheck")
+
+
+def _empfehlungen_karte(b, s, link=None):
+    t = s.t
+    emp = b.get("empfehlungen") or []
+    teile = [_klein(_e(t("Aktuell offene Regel-Empfehlungen der App, siehe Reiter „Empfehlungen“.")), f"8px {EINZUG}px 4px")]
+    if emp:
+        teile.append(_tab(["<tr>" + _th(_e(t("Empfehlung"))) + _th(_e(t("Entitäten")), True) + _th(_e(t("Ersparnis")), True) + "</tr>"]
+                          + [_tr([_td(_a(link, "empfehlungen", _e(e.get("text")))), _td(_e(_entitaeten(e.get("entitaeten"), s)), True),
+                                  _td(_e(t("ca. {n} MB", s.z(e.get("ersparnis_mb"), 1))), True)], i) for i, e in enumerate(emp)]))
+    else:
+        teile.append(f'<div style="padding:4px {EINZUG}px;{LH}">{_e(t("keine"))}</div>')
+    return _karte(t("Empfehlungen"), "".join(teile), s, link, "empfehlungen")
+
+
+def html_mail(b, s=None, link=None):
+    s = s or _S(_sprache_von(b))
+    t = s.t
+    kopf = (f'<div style="padding:14px {EINZUG}px 12px">'
+            f'<div style="font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
+            f'{_e(t("RS DB Hygiene – Statusbericht"))}</div>'
+            f'<div style="padding:2px 0 10px;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</div>'
+            f"{_ampel_teil(b, s)}</div>")
+    karten = [_karte(None, kopf), _fazit_karte(b, s), _kennzahlen(b, s, link), _laeufe_karte(b, s, link),
+              _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link)]
+    innen = "".join((_abstand() if i else "") + f'<tr><td style="padding:0">{k}</td></tr>' for i, k in enumerate(k for k in karten if k))
+    fuss = (f'<tr><td style="padding:14px {EINZUG}px 0;color:{GRAU};font-size:12px">'
+            f'{_e(t("Erstellt von der App RS DB Hygiene {x}", _g(b, "stand", "app_version") or ""))}'
+            + (" · " + _a(link, "entitaeten", _e(t("Im Browser öffnen"))) if _link_ok(link) else "") + "</td></tr>")
+    roh = (f'<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{SEITE}" style="background:{SEITE}">'
+            f'<tr><td align="center" style="padding:20px 8px">'
+            f'<table width="{BREITE}" cellpadding="0" cellspacing="0" border="0" style="width:{BREITE}px;{SCHRIFT};text-align:left">'
+            f"{innen}{fuss}</table></td></tr></table>")
+    # Outlook (Word) erbt die Schrift nicht zuverlässig von der umgebenden Tabelle: an jede Zelle und jeden Abschnitt schreiben
+    return _SCHRIFT_ZELLE.sub(lambda m: f'{m.group(1)} style="{SCHRIFTART};', roh)
+
+
+def mail(b, sprache=None, link=None):
+    """{"betreff", "text", "html"} zum Bericht b. Wirft nie. sprache (Punkt 400) hat Vorrang vor b["stand"]["sprache"].
+    link (Punkt 402): Adresse des App-Panels in HA (main.gui_link); damit führen Kennzahlen und Kartentitel in den passenden
+    Reiter der App. Ohne link (oder kein http/https) enthält die Mail keine Links."""
     b = b if isinstance(b, dict) else {}
     s = _S(sprache or _sprache_von(b))
     try:
-        return {"betreff": betreff(b, s=s), "text": text(b, s), "html": html_mail(b, s)}
+        txt = text(b, s) + (("\n\n" + s.t("Im Browser öffnen: {x}", link)) if _link_ok(link) else "")
+        return {"betreff": betreff(b, s=s), "text": txt, "html": html_mail(b, s, link)}
     except Exception as f:  # noqa: BLE001 – eine kaputte Darstellung darf den Bericht nicht verhindern
         hinweis = s.t("Die Mail zum Statusbericht konnte nicht zusammengesetzt werden ({x}). Bitte das Log der App prüfen.",
                       type(f).__name__)

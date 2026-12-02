@@ -453,7 +453,7 @@ def _unkritisch(text, kritisch):
 def _leer():
     return {"stand": {"analyse_zeit": None, "erstellt": None, "zeitraum_tage": None, "stichtag": None, "vergleich_zeit": None,
                       "vergleich_tage": None, "app_version": None},
-            "ampel": None, "ampel_gruende": [],
+            "ampel": None, "ampel_gruende": [], "datenlage": [],
             "abdeckung": {"entitaeten": None, "eigene_regel": None, "eigene_regel_pct": None, "nur_standard": None,
                           "neu_seit_stichtag": None, "neu_ohne_regel": None, "neu_ohne_regel_top": []},
             "drift": {"tote_muster": None, "tote_je_grund": {"geloescht": None, "unbekannt": None, "verwaist": None},
@@ -792,6 +792,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
 
     out["ampel"] = None if pl is None else "rot" if rot else "gelb" if gelb else "gruen"
     out["ampel_gruende"] = rot + gelb + gr
+    out["datenlage"] = list(gr)     # Punkt 401: die Hinweise zur Datenlage am Ende von ampel_gruende (Mail zeigt sie getrennt)
     if not ids:
         # Regel-ID und Name: Regeln vom Typ E: heißen nach ihrer Entität (E:sensor.x) – dann laufende Nummer statt ID
         for i, r in enumerate(out["wirkung"]["je_regel"], 1):

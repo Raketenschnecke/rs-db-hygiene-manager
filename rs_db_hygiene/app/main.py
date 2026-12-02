@@ -1688,6 +1688,31 @@ async def _bericht_sprache(q):
     return sprache(roh.replace("_", "-"))
 
 
+_LINK_ADRESSE = re.compile(r"^https?://[^\s/?#]+(?:/[^\s?#]*)?$")
+
+
+def gui_link(opt=None, pfad=HA_CORE_CONFIG):
+    """Punkt 402: Adresse des App-Panels in HA für die Links der Statusmail, z. B. https://ha.example.org/95ad5907_rs_db_hygiene.
+    HA öffnet Apps unter /<slug>; die App liest ?reiter=…&filter=… dort aus der Adresse des HA-Fensters (siehe index.html).
+    Basis: App-Option bericht_link_adresse, sonst die interne URL aus core.config (bewusst nicht die externe: die Mail läuft über
+    fremde Mailserver, Andreas' Entscheidung 02.12.2026). None ohne Adresse oder ohne slug (außerhalb von HA) – dann keine Links."""
+    slug = APP.get("slug")
+    if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", slug):
+        return None
+    opt = optionen() if opt is None else opt
+    basis = opt.get("bericht_link_adresse")
+    if not basis:
+        try:
+            with open(pfad, encoding="utf-8") as f:
+                d = json.load(f).get("data") or {}
+            basis = d.get("internal_url")
+        except (OSError, ValueError, AttributeError):
+            basis = None
+    if not isinstance(basis, str) or not _LINK_ADRESSE.match(basis.strip()):
+        return None
+    return basis.strip().rstrip("/") + "/" + slug
+
+
 async def auto_bericht(request):
     """Punkt 376: Statusbericht für die wöchentliche Mail der Integration (Schlüsselschutz über nur_ingress)."""
     try:
@@ -1709,7 +1734,8 @@ async def auto_bericht(request):
             e = await _bericht_eingabe(pl, zeitraum=zeitraum)
             b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()), None, sp)
             # Punkt 380: fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch; Punkt 400: in der Sprache sp
-            b["mail"] = await asyncio.to_thread(bericht_mail.mail, b, sp)
+            link = await asyncio.to_thread(gui_link)        # Punkt 402: Links aus der Mail in die App
+            b["mail"] = await asyncio.to_thread(bericht_mail.mail, b, sp, link)
             await _bericht_speichern(b, (zeitraum, top_n, details) == STANDARD_BERICHT)
     except Exception as f:  # noqa: BLE001 – klare Antwort statt 500 ohne Text
         _LOG.exception("Statusbericht fehlgeschlagen")
@@ -1891,7 +1917,7 @@ def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
 def _app_info():
     try:
         d = automatik.supervisor_api("/addons/self/info")["data"]
-        APP.update(name=d.get("name"), version=d.get("version"))
+        APP.update(name=d.get("name"), version=d.get("version"), slug=d.get("slug"))   # Punkt 402: slug für die Links der Mail
     except Exception as e:  # noqa: BLE001 – nur Anzeige
         _LOG.warning("Name und Version der App nicht lesbar: %s", e)
 
