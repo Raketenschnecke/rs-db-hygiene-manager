@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b15 (Beta)
+- **Links der Statusmail auch bei interner URL „Automatisch“ (Punkt 404):** Ist in den Netzwerkeinstellungen von HA keine interne URL gespeichert (Voreinstellung „Automatisch“), baut die App die Adresse aus der IP des Hosts und dem Port von HA (Supervisor, beim Start gelesen), z. B. http://192.168.1.5:8123. Die Option `bericht_link_adresse` und eine gespeicherte interne URL haben weiter Vorrang. Beschreibung der Option angepasst.
+
 ## 0.7.1b14 (Beta)
 - **Einzellinks der Mail springen genauer (Punkt 403):** Ein Link in einer Zeile bleibt nur, wenn er genauer ist als „Im Browser öffnen ›“ der Karte.
   - Regelcheck: jede Stufe öffnet die Regeln, gefiltert auf genau diesen Befund (rot, gelb, grau, tote Muster); „tot“ öffnet zusätzlich die Liste der toten Muster. Stufen ohne Befund haben keinen Link mehr.

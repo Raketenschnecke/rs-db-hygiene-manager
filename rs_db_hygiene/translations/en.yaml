@@ -49,7 +49,7 @@ configuration:
     description: "The “Forecast” sensor of the integration and the status report calculate the database size forecast over this many years (the report also the savings of the recommendations). Allowed are 0.5 to 20, default 1. The app's tiles keep using the “Forecast period” field at the top of the app (remembered in the browser)."
   bericht_link_adresse:
     name: "Home Assistant address for the links in the status report"
-    description: "The status mail links key figures and sections directly to the matching tabs of the app. Leave empty: the app uses the internal address from the HA network settings (links then only work in the home network). Only enter an external address deliberately, e.g. https://ha.example.org: the mail passes through third-party mail servers."
+    description: "The status mail links key figures and sections directly to the matching tabs of the app. Leave empty: the app uses the internal address from the HA network settings; if that is set to “Automatic”, the host's IP with the HA port (links then only work in the home network). Only enter an external address deliberately, e.g. https://ha.example.org: the mail passes through third-party mail servers."
   automatik_freigegeben:
     name: Automation enabled
     description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on.

@@ -1695,7 +1695,9 @@ def gui_link(opt=None, pfad=HA_CORE_CONFIG):
     """Punkt 402: Adresse des App-Panels in HA für die Links der Statusmail, z. B. https://ha.example.org/95ad5907_rs_db_hygiene.
     HA öffnet Apps unter /<slug>; die App liest ?reiter=…&filter=… dort aus der Adresse des HA-Fensters (siehe index.html).
     Basis: App-Option bericht_link_adresse, sonst die interne URL aus core.config (bewusst nicht die externe: die Mail läuft über
-    fremde Mailserver, Andreas' Entscheidung 02.12.2026). None ohne Adresse oder ohne slug (außerhalb von HA) – dann keine Links."""
+    fremde Mailserver, Andreas' Entscheidung 02.12.2026), sonst (Punkt 404: interne URL in HA auf „Automatisch“, nichts gespeichert)
+    IP des Hosts und Port von HA aus dem Supervisor (APP["host_adresse"], beim Start gelesen).
+    None ohne Adresse oder ohne slug (außerhalb von HA) – dann keine Links."""
     slug = APP.get("slug")
     if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", slug):
         return None
@@ -1708,6 +1710,8 @@ def gui_link(opt=None, pfad=HA_CORE_CONFIG):
             basis = d.get("internal_url")
         except (OSError, ValueError, AttributeError):
             basis = None
+    if not basis:
+        basis = APP.get("host_adresse")
     if not isinstance(basis, str) or not _LINK_ADRESSE.match(basis.strip()):
         return None
     return basis.strip().rstrip("/") + "/" + slug
@@ -1920,6 +1924,31 @@ def _app_info():
         APP.update(name=d.get("name"), version=d.get("version"), slug=d.get("slug"))   # Punkt 402: slug für die Links der Mail
     except Exception as e:  # noqa: BLE001 – nur Anzeige
         _LOG.warning("Name und Version der App nicht lesbar: %s", e)
+    try:   # Punkt 404: Rückfall für die Links der Mail, wenn in HA keine interne URL gespeichert ist
+        APP["host_adresse"] = host_adresse(automatik.supervisor_api("/core/info")["data"],
+                                           automatik.supervisor_api("/network/info")["data"])
+    except Exception as e:  # noqa: BLE001 – ohne Adresse nur keine Links
+        _LOG.info("Adresse des Hosts für die Links der Statusmail nicht lesbar: %s", e)
+
+
+def host_adresse(core, netz):
+    """Punkt 404: http(s)://<IPv4 des Hosts>:<Port von HA> aus Supervisor /core/info (port, ssl) und /network/info (erste IPv4
+    der primären, verbundenen Schnittstelle, z. B. „192.168.1.5/24“). So erreicht man HA im Heimnetz auch bei interner URL
+    „Automatisch“. None, wenn etwas fehlt."""
+    try:
+        port = core.get("port")
+        if not isinstance(port, int) or isinstance(port, bool) or not 0 < port < 65536:
+            return None
+        schnitt = [i for i in netz.get("interfaces") or [] if isinstance(i, dict) and i.get("connected") is not False]
+        schnitt.sort(key=lambda i: not i.get("primary"))
+        for i in schnitt:
+            for a in ((i.get("ipv4") or {}).get("address") or []):
+                ip = str(a).split("/")[0]
+                if re.fullmatch(r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)", ip) and not ip.startswith("127."):
+                    return f"{'https' if core.get('ssl') is True else 'http'}://{ip}:{port}"
+    except (AttributeError, TypeError):
+        pass
+    return None
 
 
 async def beim_start(app):
