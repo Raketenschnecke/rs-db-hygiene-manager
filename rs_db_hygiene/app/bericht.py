@@ -8,8 +8,10 @@ baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Fel
 
 Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werden null, der Grund steht in ampel_gruende):
   probelauf, tote, regelcheck, vorschlaege, laeufe, zuwachs_pfad, registry, stichtag, db_bytes, prognose_bytes,
-  prognose_tage, lts_ohne, app_version, regeln
+  prognose_tage, lts_ohne, app_version, regeln, umbenannt
   stichtag = der Vergleichsstand (Punkt 379: von main.py per vergleich_waehlen aus den Tagesständen gewählt)
+  umbenannt = Punkt 414: {alte ID: heutige ID} über alle Tagesstände (umbenennungen(), in main.py zwischengespeichert);
+              None = Registry nicht lesbar
 
 Festlegungen
   Vergleichsstand  Punkt 379: Nach jeder erfolgreichen Analyse legt main.py einen Tagesstand ab (stand_sichern, Ordner
@@ -45,7 +47,10 @@ Festlegungen
                     (Event-Typen, Entitäten ohne Regel, Regeln nicht im Probelauf) steht unter „ohne_zuordnung“. Die Summe je
                     Regel ist damit immer gleich dem Gesamtwert.
   Umbenennung       Registry-Eintrag mit gleicher id (ersatzweise platform + unique_id) und anderer entity_id; als Verdacht zählt
-                    nur, wenn eine Regel die alte ID fest nennt (tote.feste_ids).
+                    nur, wenn eine Regel die alte ID fest nennt (tote.feste_ids). Punkt 414: erkannt über alle Tagesstände (Eingabe
+                    umbenannt, wie Dialog und Regelwerk-Check der App), nicht mehr nur über den Vergleichsstand.
+  Tote Muster       Punkt 414: nur Einträge ohne neue ID; umbenannte zählen allein unter „Verdacht auf Umbenennung“ (gelb),
+                    nicht zusätzlich als totes Muster (rot).
   purge_keep_days   aus dem Probelauf (stand), zum Vergleich: damit rechnet der Prognose-Sensor der Integration.
   prognose_tage     ziel_tage des Probelaufs: Zeitraum, für den prognose_gb und die Ersparnis rechnen (ohne Angabe = purge_keep_days).
   ersparnis_mb der Empfehlungen
@@ -583,6 +588,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             gelb.append(T("Nur {n} % der aktiven Entitäten haben eine eigene Regel (Schwelle {n} %).",
                           Z(ab['eigene_regel_pct']), Z(s['abdeckung_gelb_pct'])))
 
+    umb = e.get("umbenannt") if isinstance(e.get("umbenannt"), dict) else None
+
     def tote():
         t = e.get("tote")
         if not isinstance(t, dict):
@@ -591,7 +598,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         je = dict.fromkeys(GRUENDE, 0)
         for lst in t.values():
             for m in lst or []:
-                if isinstance(m, dict) and m.get("grund") in je:
+                if isinstance(m, dict) and m.get("grund") in je and not (umb or {}).get(m.get("muster")):   # Punkt 414: ohne umbenannte
                     je[m["grund"]] += 1
         n = sum(je.values())
         out["drift"]["tote_muster"], out["drift"]["tote_je_grund"] = n, je
@@ -608,14 +615,9 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             and r.get("typ") not in ("ha_standard", "event") and not treffer.get(r.get("id")))
 
     def umbenennung():
-        reg = _registry_eintraege(e.get("registry"))
-        if reg is None:
+        # Punkt 414: Quelle ist die Eingabe umbenannt (alle Tagesstände, wie die App) statt des Vergleichsstands allein
+        if umb is None:
             gr.append(T("Umbenennungen nicht geprüft (Registry nicht lesbar)."))
-            return
-        if st is None:
-            return                      # Grund „kein Vergleichsstand“ steht schon bei der Abdeckung
-        if not isinstance(st.get("registry"), dict):
-            gr.append(T("Vergleichsstand ohne Registry – Umbenennungen sind erst mit einem neueren Stand prüfbar."))
             return
         fest = {}
         for r in (regeldaten or {}).get("regeln", []):
@@ -623,7 +625,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                 for m in tote_modul.feste_ids(r):
                     fest.setdefault(m, []).append(r["id"])
         paare = [{"alt": alt_id, "neu": neu_id, "regeln": sorted(map(str, fest[alt_id]))}
-                 for alt_id, neu_id in _umbenannt(st["registry"], _reg_map(reg)) if fest.get(alt_id)]
+                 for alt_id, neu_id in umb.items() if fest.get(alt_id)]
         paare.sort(key=lambda p: p["alt"])
         out["drift"]["umbenennung_verdacht_anzahl"], out["drift"]["umbenennung_verdacht"] = len(paare), paare
         if paare:

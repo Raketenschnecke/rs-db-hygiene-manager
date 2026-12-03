@@ -1081,8 +1081,10 @@ async def _regelcheck_daten():
     bestand = rg.lade(REGELN, VORLAGE)
     ign = optimierung.lies_ignoriert(DATA)
     live = await asyncio.to_thread(tote.live_oder_none, ENTITY_REGISTRY)     # Punkt 281: tote Muster live prüfen (30 s Zwischenspeicher)
-    schl = (id(r), (r.get("stand") or {}).get("analyse_zeit"), Z.mtime(REGELN), tuple(sorted(ign)), id(live[0]) if live else None)
-    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live)
+    umb = await asyncio.to_thread(_umbenennungen)                              # Punkt 414: umbenannte getrennt von toten Mustern
+    schl = (id(r), (r.get("stand") or {}).get("analyse_zeit"), Z.mtime(REGELN), tuple(sorted(ign)), id(live[0]) if live else None,
+            tuple(sorted(umb.items())))
+    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb)
 
 
 async def _tote_befund():
@@ -1140,13 +1142,26 @@ async def regeln_tote_ersetzen(request):
     return web.json_response({**json.loads(antwort.text), "bericht": bericht})
 
 
-def _umbenennungen():
-    """Punkt 409: {alte ID: heutige ID} aus Registry und Tagesständen (wie „Verdacht auf Umbenennung“ im Statusbericht, aber über
-    alle gespeicherten Tagesstände). Registry nicht lesbar → {}: die Einträge stehen dann mit ihrem gewöhnlichen Befund da."""
+_UMB = {"schl": None, "daten": None}
+
+
+def _umbenennungen_oder_none():
+    """Punkt 409: {alte ID: heutige ID} aus Registry und allen gespeicherten Tagesständen; None, wenn die Registry nicht lesbar ist.
+    Punkt 414: die eine Quelle für Dialog, Regelwerk-Check und Statusbericht; zwischengespeichert, solange sich die Registry-Datei
+    und die Tagesstände nicht ändern (sonst läse jeder Regelwerk-Check alle Tagesstände neu)."""
     try:
-        return bericht.umbenennungen(_registry_lesen(), BERICHT_STAENDE)
+        schl = (os.path.getmtime(ENTITY_REGISTRY),
+                tuple((p, os.path.getmtime(p)) for _d, p in bericht.staende(BERICHT_STAENDE)))
+        if _UMB["schl"] != schl:
+            _UMB.update(schl=schl, daten=bericht.umbenennungen(_registry_lesen(), BERICHT_STAENDE))
+        return _UMB["daten"]
     except (OSError, ValueError):
-        return {}
+        return None
+
+
+def _umbenennungen():
+    """Wie _umbenennungen_oder_none, Registry nicht lesbar → {}: die Einträge stehen dann mit ihrem gewöhnlichen Befund da."""
+    return _umbenennungen_oder_none() or {}
 
 
 async def regeln_tote_entfernen(request):
@@ -1216,22 +1231,11 @@ async def regeln_entitaeten_hinzufuegen(request):
 
 async def regelcheck_lesen(_request):
     t0 = time.time()
-    r, bestand, daten = await _regelcheck_daten()
+    _r, _b, daten = await _regelcheck_daten()
     if daten is None:
         return web.json_response({"befunde": [], "fehler": "Noch keine Analyse vorhanden"})
-    # Punkt 413: davon umbenannt (eigener Chip „Umbenannte Entitäten“); nur in dieser Antwort, die Zusammenfassung für
-    # Statusbericht und Integration bleibt unverändert
-    umb = await asyncio.to_thread(_tote_umbenannt_anzahl, r, bestand) if (daten.get("zusammenfassung") or {}).get("tote_gesamt") else 0
-    return web.json_response({**daten, "tote_umbenannt": umb, "dauer_s": round(time.time() - t0, 2)})
-
-
-def _tote_umbenannt_anzahl(r, bestand):
-    """Punkt 413: Zahl der toten Einträge, deren Entität laut den Tagesständen heute unter neuer ID steht (wie „neu“ in regeln_tote)."""
-    umb = _umbenennungen()
-    if not umb:
-        return 0
-    bz = tote.bezug(r.get("entitaeten", []), tote.live_oder_none(ENTITY_REGISTRY))
-    return sum(1 for lst in tote.finde(bestand, bz).values() for t in lst if umb.get(t["muster"]))
+    # Punkt 414: tote_gesamt und umbenannt_gesamt der Zusammenfassung sind getrennt (Punkt 413 rechnete das hier nach)
+    return web.json_response({**daten, "dauer_s": round(time.time() - t0, 2)})
 
 
 async def _regelcheck_variante(body):
@@ -1783,6 +1787,9 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None):
         bestand_, bz, _z, _da = await _tote_befund()
         return tote.finde(bestand_, bz)
 
+    async def umbenannt_f():        # Punkt 414: dieselbe Erkennung wie Dialog und Regelwerk-Check (None = Registry nicht lesbar)
+        return await asyncio.to_thread(_umbenennungen_oder_none)
+
     async def laeufe_f():
         return await asyncio.to_thread(loeschen.protokolle, LAEUFE, 1000, Z.lauf.start if Z.lauf else None)
 
@@ -1804,7 +1811,7 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None):
     async def prog_t():
         return (pl.get("stand") or {}).get("ziel_tage")
 
-    for name, fn in (("regelcheck", regelcheck_f), ("tote", tote_f), ("db_bytes", _db_bytes_bericht), ("laeufe", laeufe_f),
+    for name, fn in (("regelcheck", regelcheck_f), ("tote", tote_f), ("umbenannt", umbenannt_f), ("db_bytes", _db_bytes_bericht), ("laeufe", laeufe_f),
                      ("registry", registry_f), ("regeln", regeln_f), ("lts_ohne", lts_f), ("stichtag", stichtag_f),
                      ("prognose_bytes", prog_b), ("prognose_tage", prog_t)):
         await baustein(name, fn)

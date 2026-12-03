@@ -32,7 +32,7 @@ REGELCHECK = (("rot", "#c62828", t_("rot"),
               ("gelb", "#f9a825", t_("gelb"),
                t_("Verdichtung möglich: doppelte Muster, zusammenlegbare Regeln, lange Listen statt Platzhalter.")),
               ("grau", "#757575", t_("grau"), t_("Hinweis: Eine Regel ist überflüssig oder wird meist von anderen Regeln überstimmt.")),
-              ("tot", "#ad1457", t_("tot"), t_("Regeln mit Mustern, zu denen es keine Entität mehr gibt (gelöscht oder umbenannt).")))
+              ("tot", "#ad1457", t_("tot"), t_("Regeln mit Mustern, zu denen es keine Entität mehr gibt (gelöscht oder nirgends mehr bekannt); umbenannte Entitäten stehen unter „Verdacht auf Umbenennung“.")))
 PROGNOSE_TEXT = t_("Die Prognose hängt stark vom Zeitraum ab: Sie zeigt, wie groß die Datenbank wird, wenn die aktiven Regeln so "
                    "lange wirken. Jede Entität zählt mit ihrer Vorhaltezeit, höchstens mit diesem Zeitraum; Daten mit langer oder "
                    "unbegrenzter Vorhaltezeit wachsen über den ganzen Zeitraum.")
@@ -144,7 +144,8 @@ def _ampel(b, s):
 def betreff(b, jetzt=None, s=None):
     s = s or _S(_sprache_von(b))
     erstellt = _g(b, "stand", "erstellt")
-    return s.t("RS DB Hygiene – Statusbericht {x}: Ampel {x}", s.zeit(erstellt if bt.zahl_ok(erstellt) else jetzt, "datum"),
+    # Punkt 415: Betreff „RS DB Hygiene Manager – Statusbericht 03.12.2026 (Ampelstatus: rot)“
+    return s.t("RS DB Hygiene Manager – Statusbericht {x} (Ampelstatus: {x})", s.zeit(erstellt if bt.zahl_ok(erstellt) else jetzt, "datum"),
                _ampel(b, s))
 
 
@@ -196,9 +197,9 @@ def text(b, s=None):
     v = b.get("vergleich") or {}
     z = []
     a = z.append
-    a(t("RS DB Hygiene – Statusbericht"))
+    a(t("RS DB Hygiene Manager – Statusbericht"))
     a(_kopfzeile(b, s))
-    a(t("Ampel: {x}", _ampel(b, s)))
+    a(t("Ampelstatus: {x}", _ampel(b, s)))
     for g in b.get("ampel_gruende") or []:
         a(f"- {g}")
     if v.get("basis_zeit") is not None:
@@ -361,9 +362,11 @@ def _ampel_teil(b, s):
     dl = b.get("datenlage") if isinstance(b.get("datenlage"), list) else []
     n = max(len(ag) - len(dl), 0) if ag[len(ag) - len(dl):] == dl else len(ag)
     gruende, daten = ag[:n], ag[n:]
+    # Punkt 415: „Ampelstatus:“ in normaler Schrift, eingefärbt ist nur das Statuswort
     p = ['<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 0"><tr>'
+         f'<td style="padding:4px 8px 4px 0;font-weight:bold;{LH}">{_e(s.t("Ampelstatus:"))}</td>'
          f'<td bgcolor="{farbe}" style="background:{farbe};color:#ffffff;padding:4px 14px;font-weight:bold;{LH}">'
-         f'{_e(s.t("Ampel: {x}", _ampel(b, s)))}</td></tr></table>']
+         f'{_e(_ampel(b, s))}</td></tr></table>']
     if gruende:
         p.append(_tab([f'<tr><td valign="top" style="padding:6px 6px 0 0;color:{farbe};{LH}">■</td>'
                        f'<td style="padding:6px 0 0;{LH}">{_e(g)}</td></tr>' for g in gruende]))
@@ -521,14 +524,14 @@ def html_mail(b, s=None, link=None):
     t = s.t
     kopf = (f'<div style="padding:14px {EINZUG}px 12px">'
             f'<div style="font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
-            f'{_e(t("RS DB Hygiene – Statusbericht"))}</div>'
+            f'{_e(t("RS DB Hygiene Manager – Statusbericht"))}</div>'
             f'<div style="padding:2px 0 10px;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</div>'
             f"{_ampel_teil(b, s)}</div>")
     karten = [_karte(None, kopf), _fazit_karte(b, s), _kennzahlen(b, s, link), _laeufe_karte(b, s, link),
               _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link)]
     innen = "".join((_abstand() if i else "") + f'<tr><td style="padding:0">{k}</td></tr>' for i, k in enumerate(k for k in karten if k))
     fuss = (f'<tr><td style="padding:14px {EINZUG}px 0;color:{GRAU};font-size:12px">'
-            f'{_e(t("Erstellt von der App RS DB Hygiene {x}", _g(b, "stand", "app_version") or ""))}'
+            f'{_e(t("Erstellt von der App RS DB Hygiene Manager {x}", _g(b, "stand", "app_version") or ""))}'
             + (" · " + _a(link, "entitaeten", _e(t("Im Browser öffnen"))) if _link_ok(link) else "") + "</td></tr>")
     roh = (f'<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{SEITE}" style="background:{SEITE}">'
             f'<tr><td align="center" style="padding:20px 8px">'
@@ -550,4 +553,4 @@ def mail(b, sprache=None, link=None):
     except Exception as f:  # noqa: BLE001 – eine kaputte Darstellung darf den Bericht nicht verhindern
         hinweis = s.t("Die Mail zum Statusbericht konnte nicht zusammengesetzt werden ({x}). Bitte das Log der App prüfen.",
                       type(f).__name__)
-        return {"betreff": s.t("RS DB Hygiene – Statusbericht (Darstellungsfehler)"), "text": hinweis, "html": f"<p>{_e(hinweis)}</p>"}
+        return {"betreff": s.t("RS DB Hygiene Manager – Statusbericht (Darstellungsfehler)"), "text": hinweis, "html": f"<p>{_e(hinweis)}</p>"}

@@ -3482,9 +3482,13 @@ je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - 
     { k: "empfehlung", titel: "Empfehlung", typ: "auswahl", fest: 1, breite: 230, wert: r => checkWert(r),
       hilfe: "Regelwerk-Check: Befunde zum bestehenden Regelwerk – rot Fehler oder Konflikt, gelb Verdichtung, grau Hinweis. Klick auf einen Chip: Begründung, Wirkung und Übernehmen",
       zelle: r => checkChips(r), tip: () => "", csv: r => checkVon(r).map(b => b.kurz).join(", "),
-      optionen: () => [["__mit", "mit Befund"], ["rot", "Fehler/Konflikt"], ["tot", "Tote Muster"], ["gelb", "Verdichtung"], ["grau", "Hinweis"], ["__ohne", "ohne Befund"]],
-      passt: (r, w) => { const l = checkVon(r); return w === "__mit" ? l.length > 0 : w === "__ohne" ? !l.length : l.some(b => w === "tot" ? b.art === "tot" : b.stufe === w && b.art !== "tot"); },
-      summe: (g, a) => [zahl(g.filter(r => checkVon(r).length).length), zahl(a.filter(r => checkVon(r).length).length), "Regeln mit Befund – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)"] },
+      // Punkt 414: eigene Option „Umbenannte Entitäten“; tote Muster und umbenannte sind getrennte Befundarten (CHECK_ART)
+      optionen: () => [["__mit", "mit Befund"], ["rot", "Fehler/Konflikt"], ["tot", "Tote Muster"], ["umbenannt", "Umbenannte Entitäten"], ["gelb", "Verdichtung"], ["grau", "Hinweis"], ["__ohne", "ohne Befund"]],
+      passt: (r, w) => { const l = checkVon(r); return w === "__mit" ? l.length > 0 : w === "__ohne" ? !l.length : l.some(b => CHECK_ART.includes(w) ? b.art === w : b.stufe === w && !CHECK_ART.includes(b.art)); },
+      // Punkt 414: beim Filter „Umbenannte Entitäten“ zählt die Summe die Einträge (passt zum Knopf „Umbenannte Entitäten (n)“ oben)
+      summe: (g, a) => T.regeln?.f.empfehlung === "umbenannt"
+        ? [zahl(checkUmbenannt(g)), zahl(checkUmbenannt(a)), "Umbenannte Einträge – oben gefiltert, in Klammern alle"]
+        : [zahl(g.filter(r => checkVon(r).length).length), zahl(a.filter(r => checkVon(r).length).length), "Regeln mit Befund – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)"] },
     { k: "notiz", titel: "Notiz", typ: "text", breite: 200, roh: 1, wert: r => r.notiz,   // Punkt 394 (0.7.1b11): gespeicherter Text, nicht übersetzen
       zelle: r => esc(r.notiz), csv: r => r.notiz, tip: r => notizLang(r.notiz) },
   ],
@@ -4323,7 +4327,11 @@ $("#tRegeln").addEventListener("change", ev => {
 $("#tRegeln").addEventListener("click", async ev => {
   if (ev.target.closest("thead") || ev.target.closest("[data-wahl]")) return;
   const bf = ev.target.closest("[data-befund]");   // Punkt 232: Chip des Regelwerk-Checks statt Regelmaske
-  if (bf) { ev.stopPropagation(); return zeigeBefund(bf.dataset.befund); }
+  if (bf) {
+    ev.stopPropagation();
+    const b = S.check?.nachId[bf.dataset.befund];   // Punkt 414: umbenannt → Dialog „Umbenannte Entitäten“ nur für diese Regel
+    return b?.art === "umbenannt" ? toteDialog(true, [], b.regeln[0]) : zeigeBefund(bf.dataset.befund);
+  }
   const ub = ev.target.closest("[data-unbenutzt]");   // Punkt 372: Zu-/Abgänge und Karenz einer unbenutzt-Regel
   if (ub) { ev.stopPropagation(); return zeigeUnbenutzt(ub.dataset.unbenutzt); }
   const sch = ev.target.closest("[data-umschalten]");
@@ -4725,18 +4733,21 @@ async function speichereRegeln(daten) {
 // eines Vorschlags ist auf allen Entitäten durchgerechnet – „wirkungsneutral“ oder mit der Liste der Unterschiede.
 const CHECK_STUFE = { rot: ["bad", "Fehler oder Konflikt"], gelb: ["warn", "Verdichtung"], grau: ["", "Hinweis"] };
 S.check = null; S.checkAlle = false;
-// Reihenfolge der Chips: rot, magenta (tote Muster), gelb, grau
-const checkRang = b => b.art === "tot" ? 1 : ({ rot: 0, gelb: 2, grau: 3 })[b.stufe];
+// Reihenfolge der Chips: rot, magenta (tote Muster), umbenannte Entitäten (Punkt 414), gelb, grau
+const CHECK_ART = ["tot", "umbenannt"];   // Befundarten mit eigenem Filter und eigener Farbe statt ihrer Stufe
+const checkRang = b => b.art === "tot" ? 1 : b.art === "umbenannt" ? 2 : ({ rot: 0, gelb: 3, grau: 4 })[b.stufe];
+const checkUmbenannt = l => l.reduce((n, r) => n + checkVon(r).filter(b => b.art === "umbenannt").reduce((m, b) => m + (b.umbenannt || 0), 0), 0);
 const checkVon = r => (S.check?.je[r.id] || []).filter(b => S.checkAlle || !b.ignoriert).sort((a, b) => checkRang(a) - checkRang(b));
 const checkWert = r => { const l = checkVon(r); return l.length ? String(1 + Math.min(...l.map(checkRang))) : "9"; };
 function checkChips(r) {
   return checkVon(r).map(b => {
     const andere = b.regeln.filter(i => i !== r.id);
-    const tip = `${CHECK_STUFE[b.stufe][1]}: ${b.titel}\n${b.gruende.join("\n")}${b.ignoriert ? "\nausgeblendet (bewusst so)" : ""}\nKlick: Details${b.varianten.length ? " und Übernehmen" : ""}`;
+    const tip = b.art === "umbenannt" ? `${b.titel}\n${b.gruende.join("\n")}\nKlick: Dialog „Umbenannte Entitäten“ für diese Regel`   // Punkt 414
+      : `${CHECK_STUFE[b.stufe][1]}: ${b.titel}\n${b.gruende.join("\n")}${b.ignoriert ? "\nausgeblendet (bewusst so)" : ""}\nKlick: Details${b.varianten.length ? " und Übernehmen" : ""}`;
     // Vorrang: an der unwirksamen Regel „teilweise unwirksam · R15“, an der wirksamen „hat Vorrang vor R29“
     const text = b.art === "vorrang" && r.id === b.regeln[1] ? `hat Vorrang vor ${b.regeln[0]}`
       : b.kurz + (andere.length && b.art !== "zusammen" ? " · " + andere.join(", ") : "");
-    return `<span class="chip check ${CHECK_STUFE[b.stufe][0]}${b.art === "tot" ? " tot" : ""}" data-befund="${esc(b.id)}" title="${esc(tip)}"${b.ignoriert ? ' style="opacity:.55"' : ""}>${esc(text)}</span>`;
+    return `<span class="chip check ${CHECK_STUFE[b.stufe][0]}${b.art === "tot" ? " tot" : b.art === "umbenannt" ? " umb" : ""}" data-befund="${esc(b.id)}" title="${esc(tip)}"${b.ignoriert ? ' style="opacity:.55"' : ""}>${esc(text)}</span>`;
   }).join("") || `<span class="sub">–</span>`;
 }
 async function ladeRegelCheck() {
@@ -4754,8 +4765,8 @@ function zeigeRegelCheckKasten() {
   const z = d.zusammenfassung, filter = st => `<span class="chip check ${CHECK_STUFE[st][0]}" data-rc-filter="${st}" title="Filter: nur Regeln mit diesem Befund
 Klick: Tabelle filtern">${zahl(z[st])} ${I18N.t(CHECK_STUFE[st][1])}</span>`;   // Punkt 394: Name einzeln übersetzen („5 Verdichtung“)
   // Chips und Haken nur, wenn es Werte gibt; ohne jeden Eintrag verschwindet das ganze Banner. Reihenfolge: rot, magenta (tote Muster, Punkt 281),
-  // umbenannte Entitäten (Punkt 413), gelb, grau. Punkt 413: tote_gesamt zählt die umbenannten mit – die stehen jetzt im eigenen Chip.
-  const nUmb = Math.min(d.tote_umbenannt || 0, z.tote_gesamt || 0), nTot = (z.tote_gesamt || 0) - nUmb;
+  // umbenannte Entitäten (Punkt 413), gelb, grau. Punkt 414: tote_gesamt ohne die umbenannten, umbenannt_gesamt getrennt (Regelwerk-Check)
+  const nUmb = z.umbenannt_gesamt || 0, nTot = z.tote_gesamt || 0;
   const teile = [
     z.rot ? filter("rot") : "",
     nTot ? `<button id="rcTote" class="chip tot" style="cursor:pointer;margin:0" title="Liste aller Muster, die Entitäten nennen, die es in HA nicht mehr gibt und die auch nicht unter neuer ID weiterleben – mit Auswahl und Entfernen">Tote Muster (${zahl(nTot)}) …</button>` : "",
@@ -4774,13 +4785,15 @@ Klick: Tabelle filtern">${zahl(z[st])} ${I18N.t(CHECK_STUFE[st][1])}</span>`;   
 // und zeigt den neuen Stand (ist nichts mehr übrig, steht der Hinweis allein im Dialog statt einer Meldung darüber).
 // Punkt 413: aufgeteilt – der Dialog „Tote Muster“ zeigt nur noch Einträge ohne neue ID (wirklich tot, nur Entfernen); die umbenannten
 // stehen im eigenen Dialog „Umbenannte Entitäten“ (nurUmbenannt = true, Chip „Umbenannte Entitäten“ und Mail-Link) mit Ersetzen und Entfernen.
-async function toteDialog(nurUmbenannt = false, hinweis = []) {
+// Punkt 414: nurRegel = nur die Einträge dieser Regel (Befund-Chip „umbenannt“ in der Regeltabelle)
+async function toteDialog(nurUmbenannt = false, hinweis = [], nurRegel = "") {
   const hinweisHtml = hinweis.length ? `<p><b>✓ ${hinweis.map(esc).join("<br>")}</b></p>` : "";   // je Satz eine Zeile (Übersetzung zeilenweise)
   let t;
   try { t = await api("regeln/tote"); } catch (e) { return meldung("Prüfung nicht möglich", e.message); }
   if (!t.verfuegbar) return meldung("Prüfung nicht möglich", t.grund || "Der Befund liegt nicht vor.");
   const nUmb = t.umbenannt || 0;
-  t.regeln = t.regeln.map(r => ({ ...r, eintraege: r.eintraege.filter(e => !!e.neu === nurUmbenannt) })).filter(r => r.eintraege.length);
+  t.regeln = t.regeln.map(r => ({ ...r, eintraege: r.eintraege.filter(e => !!e.neu === nurUmbenannt) }))
+    .filter(r => r.eintraege.length && (!nurRegel || r.regel === nurRegel));
   if (!t.regeln.length) {
     const [titel, text] = nurUmbenannt ? ["Keine Umbenennung", "Keine Regel nennt mehr eine Entität unter einer alten ID, die laut den gespeicherten Tagesständen in HA umbenannt wurde."]
       : ["Keine toten Muster", "Kein Muster nennt eine Entität, die es in HA nicht mehr gibt."];
@@ -4815,6 +4828,7 @@ async function toteDialog(nurUmbenannt = false, hinweis = []) {
       ? `<th align="left">Alte ID (in der Regel)</th><th align="left">Neue ID (in HA)</th>` : `<th align="left">Entität im Muster</th><th align="left">Befund</th>`}<th align="left">Daten in der DB</th></tr></thead>
       <tbody>${zeilen}</tbody></table></div><div id="dlgFehler" class="fehler"></div>`, [
     // Punkt 413: Wechsel zwischen den beiden Dialogen
+    ...(nurRegel ? [["Alle Regeln", () => toteDialog(true)]] : []),
     ...(nurUmbenannt ? [["Tote Muster", () => toteDialog()]] : nUmb ? [[`Umbenannte Entitäten (${zahl(nUmb)})`, () => toteDialog(true)]] : []),
     ["Abbrechen", () => $("#dlg").close()],
     // Punkt 410: alte ID durch die heutige ersetzen (nur gewählte Einträge mit neuer ID); der Dialog bleibt offen und lädt neu.
@@ -4830,7 +4844,7 @@ async function toteDialog(nurUmbenannt = false, hinweis = []) {
         const ohne = alle.length - auswahl.length;
         await toteDialog(nurUmbenannt, [`${mzahl(r.bericht.muster, "Eintrag", "Einträge")} in ${mzahl(r.bericht.regeln_geaendert.length, "Regel", "Regeln")} durch die neue ID ersetzt.`,
           r.bericht.schon ? `Davon stand die neue ID schon in der Regel: ${zahl(r.bericht.schon)} (nur der alte Eintrag entfiel).` : "",
-          ohne ? `Ohne neue ID übersprungen: ${zahl(ohne)}.` : ""].filter(Boolean));
+          ohne ? `Ohne neue ID übersprungen: ${zahl(ohne)}.` : ""].filter(Boolean), nurRegel);
       } catch (e) { $("#dlgFehler").textContent = e.message; }
     }, true]] : []),
     ["Ausgewählte entfernen", async () => {
@@ -7740,6 +7754,7 @@ function sprungZiel() {
 // Punkt 403 (0.7.1b14): Filter für Regeln (Befund des Regelwerk-Checks, aktiv, ohne Treffer) und Empfehlungen (Art). Die Filter
 // bleiben in der Tabelle stehen, auch wenn ihre Daten (Regelwerk-Check, Vorschläge) erst nach dem Sprung eintreffen.
 const SPRUNG_REGELN = { rot: { empfehlung: "rot" }, gelb: { empfehlung: "gelb" }, grau: { empfehlung: "grau" }, tot: { empfehlung: "tot" },
+  umbenannt: { empfehlung: "umbenannt" },   // Punkt 414
   aktiv: { aktiv: "aktiv" }, ohne_treffer: { aktiv: "aktiv", treffer: "0" } };
 // Filter ausgeblendeter Spalten wirken nicht: die Spalten des Filters für diese Ansicht einblenden (nicht gespeichert)
 function sprungTabelle(tab, f) { Object.keys(f).forEach(k => tab.sichtbar.add(k)); tab.f = { ...f }; tab.pg = 0; tab.baueKopf(); tab.zeige(); }
@@ -7763,9 +7778,8 @@ function springeZuLink() {
   } else if (z.reiter === "regeln" && Object.hasOwn(SPRUNG_REGELN, z.filter || "")) {
     sprungTabelle(T.regeln, SPRUNG_REGELN[z.filter]);
     if (z.filter === "tot") toteDialog();   // die Liste der toten Muster selbst; darunter die gefilterte Tabelle
-  } else if (z.reiter === "regeln" && z.filter === "umbenannt") {
-    // Punkt 409/413: „Verdacht auf Umbenennung“ – Dialog „Umbenannte Entitäten“, darunter die Regeln mit toten Mustern
-    sprungTabelle(T.regeln, SPRUNG_REGELN.tot); toteDialog(true);
+    // Punkt 409/413/414: „Verdacht auf Umbenennung“ – Dialog „Umbenannte Entitäten“, darunter die Regeln mit umbenannten Einträgen
+    if (z.filter === "umbenannt") toteDialog(true);
   } else if (z.reiter === "opt" && Object.hasOwn(OPT_ART, z.filter || "")) sprungTabelle(T.opt, { art: OPT_ART[z.filter] });
 }
 I18N.bereit.then(ladeStatus).then(s => { jobWar = !!(s && (s.job || !s.analyse?.analyse_zeit)); ladeAlles().finally(() => { wartenAus(); springeZuLink(); }); pruefe(); });

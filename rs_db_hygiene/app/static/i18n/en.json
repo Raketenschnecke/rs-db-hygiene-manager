@@ -3790,5 +3790,14 @@
  "Entfernt wird nur der Eintrag in der Regel; an HA und an den Daten in der DB ändert sich nichts. Die Altdaten einer entfernten Entität fallen danach unter Regeln vom Typ „verwaist“ bzw. den Standard. Vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen).": "Only the entry in the rule is removed; nothing changes in HA or in the data in the DB. The old data of a removed entity then falls under rules of the “orphan” type or the default. The app backs up the rules beforehand (Manage rules… › Backups).",
  "Alte ID (in der Regel)": "Old ID (in the rule)",
  "Neue ID (in HA)": "New ID (in HA)",
- "Einträge umbenannter Entitäten entfernen": "Remove entries of renamed entities"
+ "Einträge umbenannter Entitäten entfernen": "Remove entries of renamed entities",
+ "Alle Regeln": "All rules",
+ "Umbenannte Entitäten": "Renamed entities",
+ "umbenannt ({x})": "renamed ({x})",
+ "Umbenannte Einträge – oben gefiltert, in Klammern alle": "Renamed entries – filtered above, all in brackets",
+ "Klick: Dialog „Umbenannte Entitäten“ für diese Regel": "Click: dialog “Renamed entities” for this rule",
+ "Umbenannte Entitäten (heute unter neuer ID in HA) stehen nicht hier, sondern im eigenen Dialog.": "Renamed entities (now under a new ID in HA) are not listed here but in their own dialog.",
+ "Regel {x}: {x} umbenannte Entitäten": "Rule {x}: {x} renamed entities",
+ "{x} von {x} Entity-IDs stehen in HA heute unter neuer ID: {x}": "{x} of {x} entity IDs now have a new ID in HA: {x}",
+ "Sammelweise ersetzen: Knopf „Umbenannte Entitäten …“ im Regelwerk-Check.": "To replace them all at once: button “Renamed entities …” in the rules check."
 }

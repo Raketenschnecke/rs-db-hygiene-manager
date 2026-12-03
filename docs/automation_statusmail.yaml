@@ -144,7 +144,7 @@ actions:
                 target:
                   entity_id: notify.empfaenger
                 data:
-                  title: "RS DB Hygiene – Statusbericht nicht erstellt"
+                  title: "RS DB Hygiene Manager – Statusbericht nicht erstellt"
                   message: "Der Statusbericht konnte nicht erstellt werden. Bitte das Log der App und der Integration prüfen."
               - stop: "Kein Statusbericht"
           # Die App liefert die fertige Mail (ab 0.6.3b3); ältere App ohne Feld `mail`: Hinweis statt leerer Mail
@@ -152,7 +152,7 @@ actions:
             target:
               entity_id: notify.empfaenger        # Platzhalter: notify-Entität der SMTP-Integration
             data:
-              title: "{{ b.mail.betreff if b.mail is defined else 'RS DB Hygiene – Statusbericht (App zu alt)' }}"
+              title: "{{ b.mail.betreff if b.mail is defined else 'RS DB Hygiene Manager – Statusbericht (App zu alt)' }}"
               message: "{{ b.mail.text if b.mail is defined else 'Die App liefert noch keine fertige Mail. Bitte die App auf 0.6.3b3 oder neuer aktualisieren.' }}"
               html: "{{ b.mail.html if b.mail is defined else '' }}"
 
@@ -169,5 +169,5 @@ actions:
               message: >-
                 Tote Regelmuster: {{ states('sensor.rs_db_hygiene_tote_muster') }},
                 Regelcheck rot: {{ states('sensor.rs_db_hygiene_regelcheck_rot') }},
-                Ampel: {{ states('sensor.rs_db_hygiene_ampel') }}.
+                Ampelstatus: {{ states('sensor.rs_db_hygiene_ampel') }}.
                 Details im Reiter Regeln der App.

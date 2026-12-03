@@ -294,7 +294,8 @@ def zusammenlegen_variante(gruppe, ctx, name=None):
 
 # ---------------------------------------------------------------- Befunde
 
-def befunde(pl, bestand, ignoriert=(), live=None):
+def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
+    """umbenannt (Punkt 414): {alte ID: heutige ID} aus den Tagesständen (main._umbenennungen); None/leer = keine erkannt."""
     ents = pl.get("entitaeten", [])
     ctx = {"bestand": bestand, "ents": ents, "events": pl.get("events", []), "ignoriert": set(ignoriert),
            "pkd": int((pl.get("stand") or {}).get("purge_keep_days") or 3650),
@@ -406,9 +407,22 @@ def befunde(pl, bestand, ignoriert=(), live=None):
                            beispiele=[{"entity_id": eid, "wert": WERT_NAME[a],
                                        "gilt": wa, "statt": wu, "rows_24h": n} for eid, (a, wa, wu, n) in bsp[:BEISPIELE]]))
 
-    # 4. tote Muster (Punkt 281): genaue IDs (entity, glob, schutz), die es in HA nicht mehr gibt
+    # 4. tote Muster (Punkt 281): genaue IDs (entity, glob, schutz), die es in HA nicht mehr gibt.
+    # Punkt 414: Einträge, deren Entität laut den Tagesständen heute unter neuer ID steht, sind kein totes Muster, sondern ein
+    # eigener Befund „umbenannt“ – dieselbe Trennung wie die Chips im Regelwerk-Check. Ohne Variante: Klick auf den Chip öffnet in der
+    # App den Dialog „Umbenannte Entitäten“ für diese Regel (Ersetzen dort über tote.ersetze mit Sicherung).
+    # Der Befund „umbenannt“ entsteht für alle Regeln (auch passive), damit die Summe der Chips je Regel zum Knopf passt.
+    umb = umbenannt or {}
+    for r in bestand["regeln"]:
+        um = [t["muster"] for t in tote.tote_muster(r, bz) if umb.get(t["muster"])]
+        if um:
+            paare = [f"{m} → {umb[m]}" for m in um]
+            out.append(_befund(ctx, "umbenannt", "grau", [r["id"]], f"umbenannt ({len(um)})", f"Regel {r['id']}: {len(um)} umbenannte Entitäten",
+                               [f"{len(um)} von {len(r['muster'])} Entity-IDs stehen in HA heute unter neuer ID: {', '.join(paare[:6])}{' …' if len(paare) > 6 else ''}",
+                                "Sammelweise ersetzen: Knopf „Umbenannte Entitäten …“ im Regelwerk-Check."],
+                               umbenannt=len(um)))
     for r in aktiv:
-        tot = tote.tote_muster(r, bz)
+        tot = [t for t in tote.tote_muster(r, bz) if not umb.get(t["muster"])]
         if tot:
             namen = [t["muster"] for t in tot]
             nach_grund = Counter(tote.GRUND_TEXT[t["grund"]] for t in tot)
@@ -484,15 +498,19 @@ def befunde(pl, bestand, ignoriert=(), live=None):
                            [f"gewinnt bei {g}, überstimmt bei {u}", f"Vorrang haben: {text_von(r['id'])}"]))
 
     out.sort(key=lambda b: (STUFE_RANG[b["stufe"]], min(pos.get(i, 999) for i in b["regeln"])))
-    # Anzahl toter Muster über alle Regeln (auch passive) – so viele zeigt der Knopf „Tote Muster“ und die Sammelliste
-    tote_gesamt = sum(len(t) for t in tote.finde(bestand, bz).values())
-    return {"befunde": out, "zusammenfassung": {**zusammenfassung(out, bestand), "tote_gesamt": tote_gesamt}}
+    # Anzahl toter Muster über alle Regeln (auch passive) – so viele zeigt der Knopf „Tote Muster“ und die Sammelliste.
+    # Punkt 414: ohne die umbenannten; die zählt umbenannt_gesamt (Knopf „Umbenannte Entitäten“)
+    eintraege = [t["muster"] for lst in tote.finde(bestand, bz).values() for t in lst]
+    umbenannt_gesamt = sum(1 for m in eintraege if umb.get(m))
+    return {"befunde": out, "zusammenfassung": {**zusammenfassung(out, bestand), "tote_gesamt": len(eintraege) - umbenannt_gesamt,
+                                                "umbenannt_gesamt": umbenannt_gesamt}}
 
 
 def zusammenfassung(liste, bestand):
     """Zähler je Stufe und Regeln/Muster, wenn alle nicht ausgeblendeten Vorschläge (erste Variante) übernommen würden –
     nacheinander, Vorschläge zu schon geänderten Regeln entfallen."""
-    n = Counter("tot" if b["art"] == "tot" else b["stufe"] for b in liste if not b["ignoriert"])   # tote Muster zählen für sich (magenta), nicht als Hinweis
+    # tote Muster zählen für sich (magenta), nicht als Hinweis; Punkt 414: umbenannte ebenso
+    n = Counter(b["art"] if b["art"] in ("tot", "umbenannt") else b["stufe"] for b in liste if not b["ignoriert"])
     daten, beruehrt = bestand, set()
     for b in liste:
         # ohne Befunde, bei denen der Nutzer erst wählen muss (Vorrang) – dort gibt es keine Standard-Variante
@@ -504,14 +522,14 @@ def zusammenfassung(liste, bestand):
             continue
         beruehrt |= ids
         daten = _anwenden(daten, a)
-    return {"rot": n["rot"], "tot": n["tot"], "gelb": n["gelb"], "grau": n["grau"], "ausgeblendet": sum(1 for b in liste if b["ignoriert"]),
+    return {"rot": n["rot"], "tot": n["tot"], "umbenannt": n["umbenannt"], "gelb": n["gelb"], "grau": n["grau"], "ausgeblendet": sum(1 for b in liste if b["ignoriert"]),
             "vorher": _kennzahl(bestand["regeln"]), "nachher": _kennzahl(daten["regeln"])}
 
 
-def berechne(pl, bestand, ignoriert, schluessel, live=None):
-    """befunde() mit Zwischenspeicher je Stand (Analyse, Regeln, Ignorier-Liste, Live-Stand der Entitäten)."""
+def berechne(pl, bestand, ignoriert, schluessel, live=None, umbenannt=None):
+    """befunde() mit Zwischenspeicher je Stand (Analyse, Regeln, Ignorier-Liste, Live-Stand der Entitäten, Umbenennungen)."""
     if _CACHE["schl"] != schluessel:
-        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live))
+        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live, umbenannt))
     return _CACHE["daten"]
 
 
