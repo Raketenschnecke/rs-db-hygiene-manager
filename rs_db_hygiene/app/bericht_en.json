@@ -162,5 +162,10 @@
  "In {n} Tag(en) löscht die App erstmals Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage, ältester betroffener Datensatz vom {x}).": "In {n} day(s) the app will delete long-term statistics for the first time under rule HA:standard (long-term {n} days, oldest affected record from {x}).",
  "Vorlauf der Löschgrenzen": "Lead time of deletion limits",
  "Vorlauf der Löschgrenzen nicht geprüft (keine Daten).": "Lead time of deletion limits not checked (no data).",
- "purge_keep_days ({n} Tage, configuration.yaml) hat den ältesten Datensatz erreicht – HA löscht ältere Daten.": "purge_keep_days ({n} days, configuration.yaml) has reached the oldest record – HA deletes older data."
+ "purge_keep_days ({n} Tage, configuration.yaml) hat den ältesten Datensatz erreicht – HA löscht ältere Daten.": "purge_keep_days ({n} days, configuration.yaml) has reached the oldest record – HA deletes older data.",
+ "Gesamt": "Total",
+ "ok": "ok",
+ "Fehler": "Errors",
+ "Abgebrochen": "Cancelled",
+ "Nächte ohne Lauf": "Nights without a run"
 }

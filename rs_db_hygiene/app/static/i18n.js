@@ -122,8 +122,8 @@
     return undefined;
   }
   // 0.7.1b11: gekürzte Listen enden auf „ …“ (z. B. Regelcheck „… nicht mehr: a.b, c.d, … …“) – zählt mit zur Liste
-  const DATENLISTE = /^[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*)*(?: …)?$/;       // eine ID oder Liste, jedes Glied mit . * oder |
-  const DATENLISTE_G = /[\w*?:-]*[.*|][\w.*?|:-]*(?:, [\w*?:-]*[.*|][\w.*?|:-]*){2,}(?: …)?/g;
+  const DATENLISTE = /^(?=[\w*?:-]*[.*|])[\w.*?|:-]+(?:, (?=[\w*?:-]*[.*|])[\w.*?|:-]+)*(?: …)?$/;       // eine ID oder Liste, jedes Glied mit . * oder |
+  const DATENLISTE_G = /(?=[\w*?:-]*[.*|])[\w.*?|:-]+(?:, (?=[\w*?:-]*[.*|])[\w.*?|:-]+){2,}(?: …)?/g;
   function vorlage(text, tiefe) {
     if (tiefe > 12) return undefined;
     // Listen von Entity-IDs/Mustern („a.b_*, c.d, …“) sind Daten: sie zählen weder zur Länge noch als langer Text (Punkt 394)

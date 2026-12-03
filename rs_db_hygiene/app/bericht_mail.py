@@ -24,6 +24,8 @@ import berichttext as bt
 t_ = bt.t_
 AMPEL_TEXT = {"gruen": t_("grün"), "gelb": t_("gelb"), "rot": t_("rot")}
 AMPEL_FARBE = {"gruen": "#2e7d32", "gelb": "#f9a825", "rot": "#c62828"}
+# Punkt 423: Werte der Karte „Läufe“; Gelb dunkler als die Ampelfarbe, damit Schrift auf Weiß lesbar bleibt (Kontrast ≥ 3:1)
+LAUF_FARBE = {"ok": "#2e7d32", "fehler": "#c62828", "gelb": "#b07800"}
 WERTUNG_FARBE = {"besser": "#2e7d32", "schlechter": "#c62828"}
 GRUPPEN = (("abdeckung", t_("Abdeckung")), ("drift", t_("Drift")), ("wirkung", t_("Wirkung")))
 # (Stufe im Bericht, Farbe, Anzeigename, Erklärung)
@@ -513,11 +515,17 @@ def _fazit_karte(b, s):
 
 
 def _laeufe_karte(b, s, link=None):
-    werte = [_g(b, "laeufe", k) for k in ("gesamt", "ok", "fehler", "abgebrochen", "naechte_ohne_lauf")]
-    zeile = _e(s.t("Gesamt {n}, ok {n}, Fehler {n}, abgebrochen {n}, Nächte ohne Lauf {n}", *(s.z(w) for w in werte)))
-    auffaellig = any(bt.zahl_ok(w) and w > 0 for w in werte[2:])
-    return _karte(s.t("Läufe"), f'<div style="padding:8px {EINZUG}px 2px;{LH}'
-                                 + (";color:#c62828;font-weight:bold" if auffaellig else "") + f'">{zeile}</div>', s, link, "laeufe")
+    """Punkt 423 (0.7.1b33, Andreas): eine Zeile je Kennzahl wie in „Kennzahlen“; eingefärbt ist nur der Wert und nur bei > 0
+    (Gesamt immer schwarz, ok grün, Fehler rot, Abgebrochen und Nächte ohne Lauf gelb)."""
+    zeilen = []
+    for i, (k, name, farbe) in enumerate((("gesamt", s.t("Gesamt"), None), ("ok", s.t("ok"), LAUF_FARBE["ok"]),
+                                          ("fehler", s.t("Fehler"), LAUF_FARBE["fehler"]),
+                                          ("abgebrochen", s.t("Abgebrochen"), LAUF_FARBE["gelb"]),
+                                          ("naechte_ohne_lauf", s.t("Nächte ohne Lauf"), LAUF_FARBE["gelb"]))):
+        w = _g(b, "laeufe", k)
+        stil = f";color:{farbe};font-weight:bold" if farbe and bt.zahl_ok(w) and w > 0 else ""
+        zeilen.append(_tr([_td(_e(name)), _td(_e(s.z(w)), rechts=True, extra=stil)], i))
+    return _karte(s.t("Läufe"), _tab(zeilen), s, link, "laeufe")
 
 
 def _regelcheck_karte(b, s, link=None):

@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b33 (Beta) – Integration ebenfalls 0.7.1b33 (unverändert)
+- **Statusmail: Karte „Läufe“ als Liste (Punkt 423):** Gesamt, ok, Fehler, Abgebrochen und Nächte ohne Lauf stehen untereinander, je eine Zeile wie in „Kennzahlen“, statt in einer Zeile. Eingefärbt ist nur der Wert und nur, wenn er größer als 0 ist: ok grün, Fehler rot, Abgebrochen und Nächte ohne Lauf gelb, Gesamt immer schwarz. Die Textfassung der Mail ändert sich nicht. Neue Texte deutsch und englisch.
+- **Knopf „Betroffene Entitäten“ nur für den Warnzeitraum (Punkt 424):** Bei der Regel HA:standard zeigt die Tabelle jetzt nur noch Entitäten, deren erster Datensatz in den nächsten 60 Tagen die Löschgrenze erreicht. Entitäten, die erst seit Kurzem Daten schreiben, erscheinen nicht mehr. Das gilt für Kurzzeit und Langzeit; bei purge_keep_days war es schon so.
+- **Sicherheit (CodeQL, Punkt 425):** Zwei reguläre Ausdrücke in `static/i18n.js` (Erkennung von ID-Listen) konnten bei ungünstiger Eingabe exponentiell lange laufen (js/redos); sie sind umgeschrieben und liefern dieselben Treffer. Das Prüfwerkzeug `tools/i18n_pruefen.py` erkennt Script-Blöcke jetzt auch in Großschreibung und mit Leerzeichen im End-Tag (py/bad-tag-filter).
+
 ## 0.7.1b32 (Beta) – Integration ebenfalls 0.7.1b32 (unverändert)
 - **Statusbericht: tote Regelmuster nur noch gelb (Punkt 422):** Tote Regelmuster färben die Ampel jetzt gelb statt rot. Die Option `bericht_tote_muster_rot` behält ihren Namen (damit bestehende Einstellungen gültig bleiben), ist aber jetzt die Schwelle für Gelb.
 - Schreibratensprünge („… schreiben mehr als n-mal so oft wie im Zeitraum davor“) waren schon immer gelb. In der Mail sahen sie rot aus, weil alle Marker die Farbe der Gesamtampel hatten. Jetzt hat jeder Grund den Marker seiner eigenen Stufe; dafür neues Feld `ampel_stufen` im Bericht.

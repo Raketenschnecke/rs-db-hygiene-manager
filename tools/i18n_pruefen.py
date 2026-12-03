@@ -123,7 +123,7 @@ def sammle(quelle):
                 walk(v, in_kette)
 
     with tempfile.TemporaryDirectory() as tmp:
-        for i, skript in enumerate(re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", quelle)):
+        for i, skript in enumerate(re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script[^>]*>", quelle, re.IGNORECASE)):
             if not skript.strip():
                 continue
             pfad = os.path.join(tmp, f"s{i}.js")
@@ -131,7 +131,7 @@ def sammle(quelle):
                 f.write(skript)
             aus = subprocess.run(ACORN + ["--ecma2024", pfad], capture_output=True, text=True, check=True).stdout
             walk(json.loads(aus))
-    add(werte, re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", "", quelle), html_text=True)
+    add(werte, re.sub(r"<script[\s\S]*?</script[^>]*>|<style[\s\S]*?</style[^>]*>", "", quelle, flags=re.IGNORECASE), html_text=True)
     return werte
 
 
