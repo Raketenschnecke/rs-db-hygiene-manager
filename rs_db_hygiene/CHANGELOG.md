@@ -4,6 +4,17 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b30 (Beta) – Integration ebenfalls 0.7.1b30 (unverändert)
+- **Warnung, bevor eine Löschgrenze alte Daten erreicht (Punkt 419):** Die App rechnet aus, in wie vielen Tagen eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen, und zeigt ab 60 Tagen ein gelbes, ab 14 Tagen ein rotes Banner. Zwei Grenzen werden geprüft:
+  - `purge_keep_days` aus der `configuration.yaml`: HA löscht danach States, Events und 5-Minuten-Statistik – bei `auto_purge` jede Nacht um 04:12, ohne `auto_purge` bei jedem Aufruf von `recorder.purge` ohne `keep_days`, auch beim Repack. Maßgeblich ist der älteste Datensatz der ganzen Datenbank.
+  - die Regel HA:standard, wenn sie aktiv ist: die App löscht danach. Maßgeblich sind nur die Entitäten und Event-Typen ohne eigene Regel (ohne geschützte); Kurzzeit und, falls gesetzt, Langzeit getrennt.
+- Der Knopf „Verstanden“ blendet eine Warnung aus; ändert sich die Grenze, erscheint sie wieder. Ist eine Grenze erreicht, löscht HA bzw. die App laufend – das Banner bleibt dann bis zur Quittung stehen.
+- **Statusbericht:** Nicht quittierte Warnungen färben die Ampel gelb bzw. rot und stehen unter den Gründen; neuer Block `vorlauf` im Bericht. Neue Texte deutsch und englisch.
+- Grundlage ist der Stand der letzten Analyse. Die Integration ändert sich nicht, sie trägt nur die gemeinsame Versionsnummer.
+- **Drei Beispiel-Automationen statt einer (Punkt 418):** `docs/example_automation_deletion_run.yaml` (Löschlauf täglich 00:30, wartet auf die Analyse von 23:55, bei „nichts zu tun“ ohne Meldung), `docs/example_automation_repack.yaml` (Repack sonntags 04:00, optional monatlich, danach neue Analyse) und `docs/example_automation_status_report.yaml` (Statusbericht sonntags 05:30 per `smtp.send_message`). Kommentare englisch und deutsch, Sprache der eigenen Meldungen über die Variable `sprache`; die Mail selbst folgt wie bisher der Systemsprache. Sie verwenden die festen IDs aus Punkt 417 mit Hinweis für ältere Installationen.
+  - Ersetzt `docs/automation_statusmail.yaml` (Nachtlauf, Bericht und Alarm in einer Automation); der Alarm-Zweig entfällt in den Beispielen, die Sensoren `tote_muster` und `ampel` bleiben.
+  - README: Abschnitte „Deletion run“, „Repack“ und „Status report“ verweisen auf die neuen Dateien statt eigene YAML-Blöcke zu zeigen.
+
 ## 0.7.1b29 (Beta) – Integration ebenfalls 0.7.1b29
 - **Feste Entity-IDs (Punkt 417, Integration 0.7.1b29):** Alle Entitäten der Integration bekommen beim ersten Anlegen die feste ID `<domain>.rs_db_hygiene_<schlüssel>`, unabhängig von Systemsprache und Gerätename – z. B. `sensor.rs_db_hygiene_status`, `sensor.rs_db_hygiene_geplante_zeilen`, `binary_sensor.rs_db_hygiene_laeuft`, `button.rs_db_hygiene_loeschlauf_starten`. Bisher galt das nur für die Sensoren aus Punkt 376; die übrigen hießen bei Neuinstallationen seit 0.5.6 `…_rs_db_hygiene_manager_…` und je nach Sprache deutsch oder englisch, sodass die Beispiel-Automationen nicht passten.
   - Bestehende Entitäten behalten ihre IDs (HA nimmt eine vorgegebene ID nur für neue Einträge).

@@ -143,6 +143,9 @@ h2 { font-size: 12px; margin: 0 0 6px; font-weight: 600; color: var(--muted); te
 /* Punkt 89: je Hinweis ein eigenes Banner, Titel fett */
 .banner { margin: 0 20px 8px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); overflow-wrap: anywhere; }
 .banner b { font-weight: 700; }
+/* Punkt 419: Vorlauf der Löschgrenzen – rot mit rotem Rand, Knopf „Verstanden“ am Ende des Textes */
+.banner.rot { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--text); border: 1px solid var(--bad); }
+.banner button.quittieren { margin-left: 8px; padding: 1px 8px; font-size: 12px; }
 /* Punkt 164 (0.5.4): Verbindungswächter – rotes Banner, ändernde Knöpfe gesperrt; Kennung Beta/Version neben der Überschrift */
 .banner.offline { background: color-mix(in srgb, var(--bad) 22%, var(--panel)); color: var(--text); border: 1px solid var(--bad); }
 body.offline #btnAnalyse, body.offline #lStart, body.offline #dlg button.primaer, body.offline .schalter,
@@ -2028,7 +2031,7 @@ async function ladeStatus() {
     // Punkt 112: aktuelle Werte in der Hilfe
     document.querySelectorAll('[data-live="pkd"]').forEach(el => el.textContent = s.analyse?.purge_keep_days ? tageJahre(+s.analyse.purge_keep_days) : "–");
     setzeBedienTooltips();
-    zeigeBanner(s.optionen || {}, s.pruefung);
+    zeigeBanner(s.optionen || {}, s.pruefung, s.vorlauf);
     zeigeStand(s);
     zeigeLauf(s);
     return s;
@@ -2047,7 +2050,9 @@ function zeigeKennung(a) {
   el.classList.toggle("beta", beta); el.hidden = false;
   document.title = beta ? "RS DB Hygiene Manager (Beta)" : "RS DB Hygiene Manager";
 }
-function zeigeBanner(o, pruefung) {
+// Punkt 419 (0.7.1b30): Vorlauf der Löschgrenzen (purge_keep_days, Regel HA:standard) – gelb ab 60, rot ab 14 Tagen; quittierbar
+const VORLAUF_TIP = "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder.";
+function zeigeBanner(o, pruefung, vorlauf) {
   const t = [];
   if (!o.loeschen_freigegeben) t.push(["Löschen gesperrt:", `„Löschen freigegeben“ ist aus (${SCHALTER_ORT}).`, ""]);
   if (!o.automatik_freigegeben) t.push(["Automatik gesperrt:", `Läufe aus HA (Knopf, Dienst, Automation) sind aus${o.loeschen_freigegeben ? " – manuelles Löschen im Tab „Löschen“ geht weiter" : ""} („Automatik freigegeben“, ${SCHALTER_ORT}).`, ""]);
@@ -2056,13 +2061,24 @@ function zeigeBanner(o, pruefung) {
     const m = w.titel ? null : /^([^:]{1,60}:)\s*(.*)$/s.exec(w.text || "");
     t.push([w.titel || (m ? m[1] : ""), w.titel ? w.text : (m ? m[2] : w.text), PKD_TIP, w.hilfe, w.hilfe_text]);
   }
+  for (const w of vorlauf || []) if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot"]);
   // Punkt 133 (0.5.3): Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
-  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText]) =>
-    `<div class="banner"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
-    `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}</div>`).join("");
+  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot]) =>
+    `<div class="banner${rot ? " rot" : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
+    `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}` +
+    `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert">Verstanden</button>` : ""}</div>`).join("");
   $("#banner").hidden = !t.length;
 }
-$("#banner").addEventListener("click", ev => {
+$("#banner").addEventListener("click", async ev => {
+  const q = ev.target.closest("button[data-quitt]");
+  if (q) {     // Punkt 419: Vorlauf-Warnung quittieren
+    q.disabled = true;
+    try { const r = await postJson("vorlauf/quittieren", { schluessel: q.dataset.quitt, quittiert: true });
+          if (S.status) S.status.vorlauf = r.vorlauf;
+          zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, r.vorlauf); }
+    catch (e) { q.disabled = false; meldung("Quittieren fehlgeschlagen", e.message); }
+    return;
+  }
   const a = ev.target.closest("a[href^='#h-']"); if (!a) return;
   ev.preventDefault();
   springeHilfe(a.getAttribute("href").slice(1));

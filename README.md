@@ -86,42 +86,20 @@ recorder:
 
 - **`purge_keep_days`** is the longest retention time; 3650 days (10 years) is an example and our recommended starting value. Everything without its own rule (“global”) stays in the database this long. Rules can only shorten it; a rule with a longer time is capped at this value.
 - **`auto_purge: false`** switches off HA's own purge at 04:12. The database is then managed solely by the Hygiene Manager and its deletion run.
-- **`auto_repack: false`** switches off HA's own repack on the 2nd Sunday of the month (it only runs together with `auto_purge` anyway). The repack is done by the “Repack” automation on the same schedule.
+- **`auto_repack: false`** switches off HA's own repack on the 2nd Sunday of the month (it only runs together with `auto_purge` anyway). The repack is done by the “Repack” automation (example: weekly, optionally monthly).
 - Important: only switch off `auto_repack` once the “Repack” automation is in place, otherwise the file never shrinks after deletion runs. After the change, check the configuration and restart HA.
 
 **Entity IDs:** from integration 0.7.1 every entity of the integration gets a fixed ID `<domain>.rs_db_hygiene_<key>`, independent of the system language and the device name; the examples in this README and in `docs/` use these IDs: `sensor.rs_db_hygiene_status`, `sensor.rs_db_hygiene_geplante_zeilen`, `sensor.rs_db_hygiene_fortschritt`, `sensor.rs_db_hygiene_letzter_lauf`, `sensor.rs_db_hygiene_letzter_lauf_geloescht`, `sensor.rs_db_hygiene_db_groesse`, `sensor.rs_db_hygiene_prognose`, `sensor.rs_db_hygiene_analyse_stand`, `sensor.rs_db_hygiene_letzte_attribut_analyse`, `sensor.rs_db_hygiene_version_integration`, `sensor.rs_db_hygiene_tote_muster`, `sensor.rs_db_hygiene_regelcheck_rot`, `sensor.rs_db_hygiene_neu_ohne_regel`, `sensor.rs_db_hygiene_ampel`, `binary_sensor.rs_db_hygiene_laeuft`, `button.rs_db_hygiene_loeschlauf_starten`, `button.rs_db_hygiene_analyse_starten`, `button.rs_db_hygiene_attribut_analyse_starten`, `button.rs_db_hygiene_abbrechen`. Existing entities keep their IDs. If the integration was set up earlier, your IDs can differ (e.g. `sensor.rs_db_hygiene_manager_status` or names in English such as `sensor.rs_db_hygiene_manager_planned_rows`); look them up under Settings → Devices & services → Devices → RS DB Hygiene Manager and adapt the examples.
 
 ### 2. Automation “Deletion run”
 
-Starts a deletion run in the RS DB Hygiene Manager every night (and thus merely automates “pressing the delete button” by hand).
+Starts a deletion run in the RS DB Hygiene Manager every night at 00:30 (and thus merely automates “pressing the delete button” by hand). The app analyses the database right before deleting; if the nightly analysis (23:55) is still running, the automation waits for it.
 
-```yaml
-alias: RS DB Hygiene – Deletion run
-mode: single
-triggers:
-  - trigger: time
-    at: "03:00:00"
-conditions:
-  - condition: state
-    entity_id: sensor.rs_db_hygiene_status
-    state: bereit
-actions:
-  - action: rs_db_hygiene.loeschlauf_starten
-  - wait_for_trigger:
-      - trigger: event
-        event_type: rs_db_hygiene_lauf_beendet
-    timeout: "03:00:00"
-    continue_on_timeout: true
-  - action: persistent_notification.create
-    data:
-      title: RS DB Hygiene
-      message: >-
-        {% if wait.trigger %}Deletion run {{ wait.trigger.event.data.status }}:
-        {{ wait.trigger.event.data.geloescht }} rows in {{ wait.trigger.event.data.dauer_s }} s.
-        {% else %}Deletion run not finished after 3 h.{% endif %}
-```
+Example YAML: [`docs/example_automation_deletion_run.yaml`](docs/example_automation_deletion_run.yaml) – paste it under Settings → Automations & scenes → new automation → Edit in YAML (comments in English and German).
 
-The notification at the end is optional. The event `rs_db_hygiene_lauf_beendet` also provides `attributzeilen` (attribute rows), `umfang` (scope) and `fehler` (error). The state `bereit` of `sensor.rs_db_hygiene_status` is shown as “ready” in the UI; in automations the internal value `bereit` is used.
+- If there is nothing to delete (state `nichts_zu_tun`), it ends quietly. Otherwise a notification shows the result or the reason why no run was possible. The variable `sprache` (`en`/`de`) sets the language of this notification.
+- The event `rs_db_hygiene_lauf_beendet` provides `status`, `geloescht` (deleted rows), `attributzeilen` (attribute rows), `dauer_s` (duration), `umfang` (scope) and `fehler` (error).
+- The state `bereit` of `sensor.rs_db_hygiene_status` is shown as “ready” in the UI; in automations the internal, language independent value `bereit` is used.
 
 ### 3. Automation “Repack”
 
@@ -135,24 +113,8 @@ This is useful or necessary above all:
 
 If, on the other hand, the database stays roughly the same size because about as much is deleted each day as is newly written, a repack achieves little. Once a month is then entirely sufficient.
 
-```yaml
-alias: RS DB Hygiene – Repack
-mode: single
-triggers:
-  - trigger: time
-    at: "05:00:00"
-conditions:
-  # once a month: 2nd Sunday (like HA's own auto_repack)
-  - condition: template
-    value_template: "{{ now().weekday() == 6 and 8 <= now().day <= 14 }}"
-actions:
-  # if a deletion run is still active, wait for it to finish first
-  - wait_template: "{{ not is_state('sensor.rs_db_hygiene_status', 'loeschlauf') }}"
-    timeout: "03:00:00"
-  - action: recorder.purge
-    data:
-      repack: true
-```
+Example YAML: [`docs/example_automation_repack.yaml`](docs/example_automation_repack.yaml) – every Sunday at 04:00, with enough distance to the deletion run (if a run is still active, it waits up to 3 hours, otherwise it skips the week). For a monthly repack (2nd Sunday, like HA's own `auto_repack`) enable the prepared condition. After the repack the app analyses again, so the status report sees the new file size.
+
 
 - HA has no service just for the repack; it runs through `recorder.purge` with `repack: true`. Without `keep_days`, the service only deletes what is older than `purge_keep_days`, i.e. nothing your setting does not already allow.
 - A repack locks the recorder for a few minutes, with large databases also longer. The recorder buffers new values during this time and writes them afterwards.
@@ -166,7 +128,7 @@ From version 0.6.2 the app can summarise how well your rules still work while en
 - From 0.7.0 the response also contains the finished mail in `mail.betreff`, `mail.text` and `mail.html`. From 0.7.1 the report and the mail follow the system language of Home Assistant (German for `de`, English for every other language). The automation only sends it, e.g. `smtp.send_message` with `title: "{{ b.mail.betreff }}"`, `message: "{{ b.mail.text }}"`, `html: "{{ b.mail.html }}"`. The report is never stored in sensor attributes.
 - Comparison ("new since …"): after every analysis the app stores a daily snapshot in its data folder (last 14 days): active entities, registry, active rule IDs and (from 0.7.0) the report figures. A report compares against the snapshot from `zeitraum_tage` days ago, or the oldest one if the history is shorter, and shows a short summary plus a table "then – now – change" (block `vergleich`). Beta and release app each keep their own history.
 - Sensors for alarms: `sensor.rs_db_hygiene_tote_muster`, `sensor.rs_db_hygiene_regelcheck_rot`, `sensor.rs_db_hygiene_neu_ohne_regel`, `sensor.rs_db_hygiene_ampel`.
-- A complete example (nightly run, Sunday mail after the repack, alarm in one automation) is in [`docs/automation_statusmail.yaml`](docs/automation_statusmail.yaml). Thresholds are optional app options `bericht_*`.
+- Example YAML: [`docs/example_automation_status_report.yaml`](docs/example_automation_status_report.yaml) – every Sunday at 05:30, after the deletion run (00:30) and the repack (04:00); replace the placeholder `notify.recipient` with the notify entity of your SMTP integration. Remove the weekday condition for a daily report. Thresholds are optional app options `bericht_*`.
 - Privacy: the content of the mail reaches your mail provider. The default `details: zahlen` contains numbers and rule names only, no entity IDs or rule patterns.
 
 ## Updates

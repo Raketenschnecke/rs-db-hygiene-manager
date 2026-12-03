@@ -1,0 +1,105 @@
+# RS DB Hygiene Manager – example automation "Deletion run" / Beispiel-Automation „Löschlauf“
+#
+# EN: Starts the deletion run of the app every night shortly after midnight. The app analyses the database right before
+#     deleting, so no separate analysis is needed. Paste into Settings → Automations & scenes → new automation → Edit in YAML,
+#     or into automations.yaml.
+# DE: Startet jede Nacht kurz nach Mitternacht den Löschlauf der App. Die App analysiert die Datenbank unmittelbar vor dem
+#     Löschen selbst, eine eigene Analyse ist nicht nötig. Einfügen unter Einstellungen → Automationen & Szenen → neue
+#     Automation → In YAML bearbeiten, oder in automations.yaml.
+#
+# Requirements / Voraussetzungen
+#   EN: App and integration RS DB Hygiene Manager 0.7.1 or newer. App options "Deletion enabled" and "Automation enabled" on.
+#   DE: App und Integration RS DB Hygiene Manager ab 0.7.1. App-Optionen „Löschen freigegeben“ und „Automatik freigegeben“ an.
+#
+# Entity IDs / Entity-IDs
+#   EN: From integration 0.7.1 the IDs are fixed: sensor.rs_db_hygiene_<key>, as used here. If the integration was set up
+#       earlier, your IDs may differ (e.g. sensor.rs_db_hygiene_manager_status). Check Settings → Devices & services →
+#       Devices → RS DB Hygiene Manager and replace sensor.rs_db_hygiene_status below.
+#   DE: Ab Integration 0.7.1 sind die IDs fest: sensor.rs_db_hygiene_<schlüssel>, wie hier verwendet. Wurde die Integration
+#       früher eingerichtet, können sie abweichen (z. B. sensor.rs_db_hygiene_manager_status). Nachsehen unter Einstellungen →
+#       Geräte & Dienste → Geräte → RS DB Hygiene Manager und unten sensor.rs_db_hygiene_status ersetzen.
+#
+# Timing / Zeitplan
+#   EN: The app's nightly analysis runs at 23:55, this automation at 00:30. A deletion run can take a few hours on large
+#       databases – keep enough distance to the repack (example: Sunday 04:00).
+#   DE: Die nächtliche Analyse der App läuft um 23:55, diese Automation um 00:30. Ein Löschlauf kann bei großen Datenbanken
+#       einige Stunden dauern – genug Abstand zum Repack lassen (Beispiel: sonntags 04:00).
+#
+# State values / Zustandswerte
+#   EN: In templates and conditions the internal, language independent values are used: bereit (ready), nichts_zu_tun
+#       (nothing to do), gesperrt (blocked), analyse, attribut_analyse, loeschlauf (deletion run), fehler (error),
+#       nicht_erreichbar (not reachable). The UI shows them translated.
+#   DE: In Templates und Bedingungen gelten die internen, sprachunabhängigen Werte (bereit, nichts_zu_tun, gesperrt, analyse,
+#       attribut_analyse, loeschlauf, fehler, nicht_erreichbar). Die Oberfläche zeigt sie übersetzt.
+alias: RS DB Hygiene – Deletion run
+description: Nightly deletion run of the RS DB Hygiene Manager (00:30) / Nächtlicher Löschlauf des RS DB Hygiene Managers (00:30)
+mode: single
+max_exceeded: silent
+
+variables:
+  # EN: language of the notifications (en or de) / DE: Sprache der Benachrichtigungen (en oder de)
+  sprache: en
+
+triggers:
+  - trigger: time
+    at: "00:30:00"
+
+actions:
+  # EN: the nightly analysis may still be running: wait until the app is idle (max. 1 h)
+  # DE: die nächtliche Analyse kann noch laufen: warten, bis die App frei ist (höchstens 1 h)
+  - wait_template: "{{ states('sensor.rs_db_hygiene_status') not in ['analyse', 'attribut_analyse', 'loeschlauf'] }}"
+    timeout: "01:00:00"
+    continue_on_timeout: true
+
+  # EN: nothing to delete → end quietly, no notification
+  # DE: nichts zu löschen → still beenden, keine Benachrichtigung
+  - if:
+      - condition: state
+        entity_id: sensor.rs_db_hygiene_status
+        state: nichts_zu_tun
+    then:
+      - stop: "Nothing to delete / Nichts zu löschen"
+
+  - if:
+      - condition: state
+        entity_id: sensor.rs_db_hygiene_status
+        state: bereit
+    then:
+      - action: rs_db_hygiene.loeschlauf_starten
+      # EN: the integration fires this event at the end of every run (data: status, geloescht = deleted rows,
+      #     attributzeilen = attribute rows, dauer_s = duration, umfang, ausgeloest, fehler = error)
+      # DE: die Integration meldet das Ende jedes Laufs mit diesem Event (Daten: status, geloescht, attributzeilen,
+      #     dauer_s, umfang, ausgeloest, fehler)
+      - wait_for_trigger:
+          - trigger: event
+            event_type: rs_db_hygiene_lauf_beendet
+        timeout: "04:00:00"
+        continue_on_timeout: true
+      # EN: optional – remove this step if you do not want a notification
+      # DE: optional – diesen Schritt entfernen, wenn keine Benachrichtigung gewünscht ist
+      - action: persistent_notification.create
+        data:
+          notification_id: rs_db_hygiene_deletion_run
+          title: "{{ 'RS DB Hygiene – Löschlauf' if sprache == 'de' else 'RS DB Hygiene – Deletion run' }}"
+          message: >-
+            {% if wait.trigger %}
+            {%- set d = wait.trigger.event.data -%}
+            {%- if sprache == 'de' -%}
+            Löschlauf {{ d.status }}: {{ d.geloescht or 0 }} Zeilen, {{ d.attributzeilen or 0 }} Attributzeilen, {{ d.dauer_s or 0 }} s.
+            {%- else -%}
+            Deletion run {{ d.status }}: {{ d.geloescht or 0 }} rows, {{ d.attributzeilen or 0 }} attribute rows, {{ d.dauer_s or 0 }} s.
+            {%- endif -%}
+            {%- if d.fehler %} {{ d.fehler }}{% endif %}
+            {%- else -%}
+            {{ 'Löschlauf nach 4 h nicht beendet.' if sprache == 'de' else 'Deletion run not finished after 4 h.' }}
+            {%- endif %}
+    else:
+      # EN: blocked, error or app not reachable: report the state and the reasons of the app (attribute "sperren")
+      # DE: gesperrt, Fehler oder App nicht erreichbar: Zustand und Gründe der App melden (Attribut „sperren“)
+      - action: persistent_notification.create
+        data:
+          notification_id: rs_db_hygiene_deletion_run
+          title: "{{ 'RS DB Hygiene – Löschlauf' if sprache == 'de' else 'RS DB Hygiene – Deletion run' }}"
+          message: >-
+            {{ 'Kein Löschlauf, Status' if sprache == 'de' else 'No deletion run, state' }}: {{ states('sensor.rs_db_hygiene_status') }}.
+            {{ state_attr('sensor.rs_db_hygiene_status', 'sperren') | join(' ') if state_attr('sensor.rs_db_hygiene_status', 'sperren') }}

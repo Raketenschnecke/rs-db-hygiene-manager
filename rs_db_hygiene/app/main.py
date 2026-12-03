@@ -62,6 +62,7 @@ BERICHT_STAENDE = os.path.join(DATA, "bericht_staende")          # Punkt 379: Ta
 LAEUFE_SUMME = os.path.join(DATA, "laeufe_summe.json")
 VORLAGE = os.path.join(APP_DIR, "regeln_vorlage.json")
 SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")   # Punkt 123
+VORLAUF_QUITT = os.path.join(DATA, "vorlauf_quittiert.json")   # Punkt 419: quittierte Vorlauf-Warnungen {schlüssel: Zeitpunkt}
 HA_CONFIG = "/homeassistant"
 ENTITY_REGISTRY = f"{HA_CONFIG}/.storage/core.entity_registry"
 INGRESS_IP = "172.30.32.2"
@@ -437,6 +438,7 @@ async def status(_request):
                               "analyse": info, "attribute": attr, "optionen": optionen(), "integration": integration,
                               "regeln_geaendert": Z.mtime(REGELN), "app": APP,
                               "pruefung": await asyncio.to_thread(pkd_pruefung),
+                              "vorlauf": await vorlauf_status(),        # Punkt 419: Banner „Löschgrenze erreicht bald alte Daten“
                               "kompatibilitaet": await asyncio.to_thread(_schema_befund)})     # Punkt 302: Chip
 
 
@@ -459,6 +461,68 @@ def pkd_pruefung():
                                     "option_purge_keep_days": int(optionen().get("purge_keep_days") or 0),
                                     "warnungen": warnungen.pkd_pruefung(rec, optionen().get("purge_keep_days"), regel_daten)})
     return _PKD["erg"]
+
+
+# Punkt 419 (0.7.1b30): Vorlauf bis zur ersten Löschung durch purge_keep_days bzw. die Regel HA:standard
+_VORLAUF = {"schl": None, "erg": [], "task": None}
+
+
+def _vorlauf_quittiert():
+    d = bericht.lies_json(VORLAUF_QUITT)
+    return d if isinstance(d, dict) else {}
+
+
+def _vorlauf_schluessel():
+    cfg = f"{HA_CONFIG}/configuration.yaml"
+    return (Z.mtime(CACHE), Z.mtime(REGELN), Z.mtime(cfg), Z.mtime(_PKD["include"]) if _PKD.get("include") else None,
+            Z.mtime(VORLAUF_QUITT), probelauf.heute_lokal())
+
+
+def _vorlauf_rechnen(pl=False):
+    """Warnungen aus warnungen.vorlauf_pruefung; pl=False → Probelauf (aktive Regeln, Zeitraum purge_keep_days) holen."""
+    if pl is False:
+        pl = Z.probelauf(None, False)
+    rec = analyse.lies_recorder(f"{HA_CONFIG}/configuration.yaml")
+    return warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert())
+
+
+async def vorlauf_status():
+    """Für /api/status: wartet nie auf eine Rechnung. Ist der Stand veraltet, rechnet ein Hintergrund-Task neu; bis dahin gilt
+    das letzte Ergebnis (die Statusabfrage zeigt während eines Jobs den Fortschritt und darf nicht hängen)."""
+    schl = _vorlauf_schluessel()
+    if _VORLAUF["schl"] != schl and (_VORLAUF["task"] is None or _VORLAUF["task"].done()):
+        async def rechne():
+            try:
+                erg = await asyncio.to_thread(_vorlauf_rechnen)
+                for w in erg:
+                    if not w["quittiert"] and not any(a.get("schluessel") == w["schluessel"] for a in _VORLAUF["erg"]):
+                        _LOG.warning("%s %s", w["titel"], w["text"])
+                _VORLAUF.update(schl=schl, erg=erg)
+            except Exception:  # noqa: BLE001 – die Prüfung darf die Oberfläche nicht stören
+                _LOG.exception("Prüfung Vorlauf der Löschgrenzen fehlgeschlagen")
+                _VORLAUF["schl"] = schl
+        _VORLAUF["task"] = asyncio.create_task(rechne())
+    return _VORLAUF["erg"]
+
+
+async def vorlauf_quittieren(request):
+    """Punkt 419: Vorlauf-Warnung quittieren ({schluessel, quittiert: true}) oder die Quittung zurücknehmen (quittiert: false).
+    Der Schlüssel enthält den Grenzwert – ändert sich purge_keep_days bzw. HA:standard, erscheint die Warnung neu."""
+    body = await request.json()
+    schl = str(body.get("schluessel") or "")
+    if not re.fullmatch(r"(pkd|ha_standard):(kurzzeit|langzeit):\d{1,5}", schl):
+        return web.json_response({"fehler": "Unbekannter Schlüssel"}, status=400)
+    q = await asyncio.to_thread(_vorlauf_quittiert)
+    if body.get("quittiert", True):
+        q[schl] = time.time()
+    else:
+        q.pop(schl, None)
+    await asyncio.to_thread(bericht.schreibe_json, VORLAUF_QUITT, q)
+    for w in _VORLAUF["erg"]:
+        w["quittiert"] = w["schluessel"] in q
+    _VORLAUF["schl"] = _vorlauf_schluessel()
+    _LOG.info("Vorlauf-Warnung %s %s", schl, "quittiert" if body.get("quittiert", True) else "wieder aktiv")
+    return web.json_response({"quittiert": sorted(q), "vorlauf": _VORLAUF["erg"]})
 
 
 async def job_starten(request):
@@ -1811,12 +1875,15 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None):
     async def prog_b():
         return (pl.get("summe") or {}).get("prognose_bytes")
 
+    async def vorlauf_f():         # Punkt 419: Vorlauf der Löschgrenzen (quittierte zählen nicht für die Ampel)
+        return await asyncio.to_thread(_vorlauf_rechnen, pl)
+
     async def prog_t():
         return (pl.get("stand") or {}).get("ziel_tage")
 
     for name, fn in (("regelcheck", regelcheck_f), ("tote", tote_f), ("umbenannt", umbenannt_f), ("db_bytes", _db_bytes_bericht), ("laeufe", laeufe_f),
                      ("registry", registry_f), ("regeln", regeln_f), ("lts_ohne", lts_f), ("stichtag", stichtag_f),
-                     ("prognose_bytes", prog_b), ("prognose_tage", prog_t)):
+                     ("prognose_bytes", prog_b), ("prognose_tage", prog_t), ("vorlauf", vorlauf_f)):
         await baustein(name, fn)
     return e
 
@@ -2248,6 +2315,7 @@ def erstelle_app():
         web.post("/api/regeln/pruefen", regel_pruefen),
         web.get("/api/optimierungen", optimierungen),
         web.post("/api/optimierungen/ignorieren", optimierung_ignorieren),
+        web.post("/api/vorlauf/quittieren", vorlauf_quittieren),       # Punkt 419
         web.post("/api/idliste", idliste_ablegen),
         web.get("/api/regelcheck", regelcheck_lesen),
         web.post("/api/regelcheck/vorschau", regelcheck_vorschau),

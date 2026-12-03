@@ -8,7 +8,8 @@ baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Fel
 
 Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werden null, der Grund steht in ampel_gruende):
   probelauf, tote, regelcheck, vorschlaege, laeufe, zuwachs_pfad, registry, stichtag, db_bytes, prognose_bytes,
-  prognose_tage, lts_ohne, app_version, regeln, umbenannt
+  prognose_tage, lts_ohne, app_version, regeln, umbenannt, vorlauf
+  vorlauf = Punkt 419: Liste aus warnungen.vorlauf_pruefung (Vorlauf bis purge_keep_days bzw. HA:standard alte Daten erreichen)
   stichtag = der Vergleichsstand (Punkt 379: von main.py per vergleich_waehlen aus den Tagesständen gewählt)
   umbenannt = Punkt 414: {alte ID: heutige ID} über alle Tagesstände (umbenennungen(), in main.py zwischengespeichert);
               None = Registry nicht lesbar
@@ -502,6 +503,7 @@ def _leer():
             "laeufe": {"gesamt": None, "ok": None, "fehler": None, "abgebrochen": None, "naechte_ohne_lauf": None,
                        "letzter": {"start": None, "ende": None, "status": None, "geloescht": None}},
             "regelcheck": {"rot": None, "gelb": None, "grau": None, "tot": None},
+            "vorlauf": [],
             "empfehlungen": [],
             "vergleich": {"basis_zeit": None, "basis_tage": None, "voll": False, "hinweis": None, "neu": None, "weggefallen": None,
                           "neu_ohne_regel": None, "regeln_neu": None, "regeln_entfernt": None, "zeilen": [], "fazit": [],
@@ -729,6 +731,38 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if zahl_ok(rc.get("rot")) and rc["rot"] >= s["regelcheck_rot"] > 0:
             rot.append(T("Regelcheck meldet {n} Befund(e) der Stufe rot.", Z(rc['rot'])))
 
+    def vorlauf():
+        """Punkt 419: Vorlauf bis zur ersten Löschung durch purge_keep_days (HA) bzw. die Regel HA:standard (App).
+        Nicht quittierte Warnungen färben die Ampel (Stufe gelb ab 60, rot ab 14 Tagen Vorlauf, warnungen.VORLAUF_*)."""
+        vl = e.get("vorlauf")
+        if not isinstance(vl, list):
+            gr.append(T("Vorlauf der Löschgrenzen nicht geprüft (keine Daten)."))
+            return
+        liste = []
+        for w in vl:
+            if not isinstance(w, dict) or not zahl_ok(w.get("tage")) or not zahl_ok(w.get("grenze")):
+                continue
+            liste.append({k: w.get(k) for k in ("quelle", "wert", "stufe", "tage", "grenze", "aeltester_tag", "anzahl", "quittiert")})
+            if w.get("quittiert"):
+                continue
+            n, g = int(w["tage"]), int(w["grenze"])
+            tag = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])))
+                   if zahl_ok(w.get("aeltester_tag")) else "–")
+            if w.get("quelle") == "pkd":
+                text = (T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
+                          "danach löscht HA diese Daten.", Z(n), Z(g), tag) if n > 0 else
+                        T("purge_keep_days ({n} Tage, configuration.yaml) hat den ältesten Datensatz erreicht – HA löscht ältere Daten.", Z(g)))
+            elif w.get("wert") == "langzeit":
+                text = (T("In {n} Tag(en) löscht die App erstmals Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage, "
+                          "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag) if n > 0 else
+                        T("Die App löscht laufend Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage).", Z(g)))
+            else:
+                text = (T("In {n} Tag(en) löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit {n} Tage, "
+                          "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag) if n > 0 else
+                        T("Die App löscht laufend Daten nach der Regel HA:standard (Kurzzeit {n} Tage).", Z(g)))
+            (rot if w.get("stufe") == "rot" else gelb).append(text)
+        out["vorlauf"] = liste
+
     def empfehlungen():
         vs = e.get("vorschlaege")
         if not isinstance(vs, list):
@@ -812,7 +846,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     for name, fn in ((t_("Abdeckung"), abdeckung if pl is not None else None), (t_("Tote Muster"), tote),
                      (t_("Regeln ohne Treffer"), ohne_treffer), (t_("Umbenennungen"), umbenennung), (t_("Zuwachs"), zuwachs),
                      (t_("Prognose"), prognose), (t_("Läufe"), laeufe), (t_("Regelcheck"), regelcheck),
-                     (t_("Empfehlungen"), empfehlungen), (t_("Vergleich"), vergleich)):
+                     (t_("Vorlauf der Löschgrenzen"), vorlauf), (t_("Empfehlungen"), empfehlungen), (t_("Vergleich"), vergleich)):
         if fn is None:
             continue
         try:

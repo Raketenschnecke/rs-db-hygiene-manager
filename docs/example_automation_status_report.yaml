@@ -1,0 +1,98 @@
+# RS DB Hygiene Manager – example automation "Status report" / Beispiel-Automation „Statusbericht“
+#
+# EN: Sends the status report by mail every Sunday at 05:30, after the deletion run (00:30) and the repack (04:00).
+#     The app builds the complete mail (subject, text, HTML) in the system language of Home Assistant (German for de,
+#     English for every other language); this automation only fetches and sends it. The app itself never sends anything
+#     to the network. For a daily report remove the weekday condition.
+# DE: Verschickt den Statusbericht jeden Sonntag um 05:30 per Mail, nach Löschlauf (00:30) und Repack (04:00).
+#     Die App erzeugt die komplette Mail (Betreff, Text, HTML) in der Systemsprache von Home Assistant (Deutsch bei de,
+#     sonst Englisch); diese Automation holt sie nur ab und versendet sie. Die App selbst sendet nichts ins Netz.
+#     Für einen täglichen Bericht die Bedingung mit dem Wochentag entfernen.
+#
+# Requirements / Voraussetzungen
+#   EN: App and integration RS DB Hygiene Manager 0.7.1 or newer. SMTP integration (Settings → Devices & services → Add
+#       integration → SMTP); it creates one notify entity per recipient. Replace the placeholder notify.recipient below.
+#       Action smtp.send_message (HA 2026.8 or newer): https://www.home-assistant.io/actions/smtp.send_message/
+#   DE: App und Integration RS DB Hygiene Manager ab 0.7.1. SMTP-Integration (Einstellungen → Geräte & Dienste → Integration
+#       hinzufügen → SMTP); sie legt je Empfänger eine notify-Entität an. Unten den Platzhalter notify.recipient ersetzen.
+#       Aktion smtp.send_message (ab HA 2026.8): https://www.home-assistant.io/actions/smtp.send_message/
+#
+# Entity IDs / Entity-IDs
+#   EN: From integration 0.7.1 fixed: sensor.rs_db_hygiene_status. Older installations may use another ID
+#       (e.g. sensor.rs_db_hygiene_manager_status) – check the device RS DB Hygiene Manager and replace it below.
+#   DE: Ab Integration 0.7.1 fest: sensor.rs_db_hygiene_status. Ältere Installationen haben ggf. eine andere ID
+#       (z. B. sensor.rs_db_hygiene_manager_status) – am Gerät RS DB Hygiene Manager nachsehen und unten ersetzen.
+#
+# Privacy / Datenschutz
+#   EN: The mail content reaches your mail provider. details: zahlen (numbers) contains no entity IDs or rule patterns;
+#       details: ids adds them – only if you trust your mail provider.
+#   DE: Der Inhalt der Mail erreicht Ihren Mail-Anbieter. details: zahlen enthält keine Entity-IDs und keine Regelmuster;
+#       details: ids fügt sie hinzu – nur wählen, wenn Sie dem Mail-Anbieter vertrauen.
+#
+# EN: The report lives only in the variable b of this run – never in a sensor attribute (it would end up in the recorder database).
+# DE: Der Bericht liegt nur in der Variable b dieses Laufs – nie in einem Sensor-Attribut (das landete sonst in der Recorder-Datenbank).
+alias: RS DB Hygiene – Status report
+description: Weekly status report by mail (Sunday 05:30) / Wöchentlicher Statusbericht per Mail (sonntags 05:30)
+mode: single
+max_exceeded: silent
+
+variables:
+  # EN: language of the short error mail (en or de); the report itself follows the HA system language
+  # DE: Sprache der kurzen Fehlermail (en oder de); der Bericht selbst folgt der HA-Systemsprache
+  sprache: en
+
+triggers:
+  - trigger: time
+    at: "05:30:00"
+
+conditions:
+  - condition: time
+    weekday: sun
+
+actions:
+  # EN: wait until the app is idle (analyses after deletion run and repack finished), at most 1 h
+  # DE: warten, bis die App frei ist (Analysen nach Löschlauf und Repack fertig), höchstens 1 h
+  - wait_template: "{{ states('sensor.rs_db_hygiene_status') in ['bereit', 'nichts_zu_tun', 'gesperrt', 'fehler'] }}"
+    timeout: "01:00:00"
+    continue_on_timeout: true
+
+  # EN: zeitraum_tage = compare with the app's daily snapshot from this many days ago (7 = previous week, max. 14 kept);
+  #     top_n = entries per list; details = zahlen (numbers) or ids
+  # DE: zeitraum_tage = Vergleich mit dem Tagesstand der App von vor so vielen Tagen (7 = Vorwoche, höchstens 14 vorgehalten);
+  #     top_n = Einträge je Liste; details = zahlen oder ids
+  - action: rs_db_hygiene.bericht_erstellen
+    continue_on_error: true
+    data:
+      zeitraum_tage: 7
+      top_n: 5
+      details: zahlen
+    response_variable: b
+
+  # EN: action failed (app not reachable, timeout) or app too old (no field "mail"): short notice instead of the report
+  # DE: Aktion fehlgeschlagen (App nicht erreichbar, Zeitüberschreitung) oder App zu alt (kein Feld „mail“): kurzer Hinweis statt Bericht
+  - if:
+      - condition: template
+        value_template: "{{ b is not defined or b is none or b.mail is not defined }}"
+    then:
+      - action: smtp.send_message
+        target:
+          entity_id: notify.recipient        # EN: placeholder / DE: Platzhalter
+        data:
+          title: >-
+            {{ 'RS DB Hygiene Manager – Statusbericht nicht erstellt' if sprache == 'de'
+               else 'RS DB Hygiene Manager – status report not created' }}
+          message: >-
+            {{ 'Der Statusbericht konnte nicht erstellt werden. Bitte die Protokolle der App und der Integration prüfen (App und Integration ab 0.7.1).'
+               if sprache == 'de' else
+               'The status report could not be created. Please check the logs of the app and the integration (app and integration 0.7.1 or newer).' }}
+      - stop: "No status report / Kein Statusbericht"
+
+  # EN: the app delivers the complete mail; nothing to adapt here
+  # DE: die App liefert die fertige Mail; hier ist nichts anzupassen
+  - action: smtp.send_message
+    target:
+      entity_id: notify.recipient            # EN: placeholder / DE: Platzhalter
+    data:
+      title: "{{ b.mail.betreff }}"
+      message: "{{ b.mail.text }}"
+      html: "{{ b.mail.html }}"
