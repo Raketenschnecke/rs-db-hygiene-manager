@@ -1006,15 +1006,20 @@ class Lauf:
                        # Punkt 277: Plan je Auftrag (Zeilen bzw. Attributzeilen dieses Laufs) – Grundlage der Spalte „Überhang“ im Löschprotokoll
                        "geplant": a.get("zeilen_lauf", a["zeilen"])}
             self.prot["pakete"].append(eintrag)
+            grund = ""
             if a.get("mit_meta"):
                 # Punkt 407: samt statistics_meta nur, wenn es die Entität in HA jetzt nicht gibt (Registry und Zustände live)
                 grund = self._meta_sperre(a["name"])
-                if grund:
-                    eintrag["ergebnis"] = grund
-                    eintrag["uebersprungen"] = [a["name"]]
-                    _LOG.info("%s %s: %s", ART_NAME[a["art"]], a["name"], grund)
-                    self._schreibe()
-                    continue
+            elif rg.ist_verwaist(a.get("status") or ""):
+                # Punkt 428: auch Langzeit, 5-Min-Statistik und Attribute einer laut Analyse verwaisten Entität nur, wenn es sie
+                # jetzt nicht wieder gibt – sonst gälte für sie die Verwaist-Regel statt ihrer eigenen (States: Punkt 84)
+                grund = self._in_ha_sperre(a["name"])
+            if grund:
+                eintrag["ergebnis"] = grund
+                eintrag["uebersprungen"] = [a["name"]]
+                _LOG.info("%s %s: %s", ART_NAME[a["art"]], a["name"], grund)
+                self._schreibe()
+                continue
             if rest <= 0:
                 eintrag["ergebnis"] = "Obergrenze erreicht"
                 self._schreibe()
@@ -1120,6 +1125,12 @@ class Lauf:
             return "Energie- und Helfer-Quellen nicht lesbar – übersprungen"
         if name in sperre:
             return "Quelle des Energie-Dashboards oder eines Helfers – übersprungen"
+        return self._in_ha_sperre(name)
+
+    def _in_ha_sperre(self, name):
+        """Punkte 407/428: Grund, warum ein Auftrag für name jetzt entfällt, weil es die Entität in HA (wieder) gibt (Registry
+        aktiv oder deaktiviert, oder ein aktueller Zustand) – leer = darf. Ist die Prüfung nicht möglich, entfällt er ebenfalls.
+        Der Stand der Prüfung gilt 2 Minuten."""
         if self._in_ha_stand is None or time.time() - self._in_ha_stand[0] > 120:
             self._in_ha_stand = (time.time(), self.in_ha(self.token))
         da = self._in_ha_stand[1]

@@ -995,8 +995,11 @@ async def regeln_lesen(_request):
 
 async def regeln_schreiben(request):
     body = await request.json()
-    if float(body.get("version") or 0) != Z.mtime(REGELN):
-        return web.json_response({"fehler": "Regeln wurden zwischenzeitlich geändert – bitte neu laden"}, status=409)
+    # Punkt 429: wie Ersetzen gesperrt, solange ein Löschlauf läuft – der Lauf arbeitet nach dem Plan vom Start und sähe
+    # eine Änderung (z. B. eine neue Schutz-Regel) nicht mehr
+    gesperrt = _ersetzen_gesperrt(body)
+    if gesperrt is not None:
+        return gesperrt
     neu = body["daten"]
     # Punkt 127: HA-Standard ist nicht löschbar – fehlt sie in der Eingabe, bleibt sie mit ihrem bisherigen Schalter erhalten
     if all(r.get("id") != rg.HA_STANDARD_ID for r in neu.get("regeln") or []):
@@ -2048,19 +2051,15 @@ async def auto_loeschlauf(request):
         return web.json_response({"gestartet": False, "sperren": ["Noch keine Analyse vorhanden."]}, status=409)
     if p["sperren_auto"]:
         return web.json_response({"gestartet": False, "sperren": p["sperren_auto"]}, status=409)
-    if p["analyse_veraltet"]:
-        # Punkt 83: Analyse älter als 6 h oder purge_keep_days geändert – erst analysieren, dann mit frischem Plan löschen
-        grund = p["analyse_veraltet"]
-        if not await starte_job("analyse", danach=lambda: _auto_lauf_nach_analyse(regel, grund)):
-            return web.json_response({"gestartet": False, "sperren": ["Es läuft bereits ein Job."]}, status=409)
-        _AUTO["zeit"] = 0
-        _LOG.info("Lauf aus HA: zuerst Analyse (%s)", grund)
-        return web.json_response({"gestartet": True, "analyse_vorher": True, "grund": grund, "plan": None, "risiken": []}, status=202)
-    if not await _starte_lauf(p, "automatik"):
+    # Punkt 427: Jeder Lauf aus HA analysiert unmittelbar vorher neu und löscht dann nach dem frischen Plan – nicht nur bei altem
+    # Stand (Punkt 83: älter als 6 h, purge_keep_days geändert, Analyse vom Vortag). Die Sperren oben prüfen nur, ob ein Lauf
+    # überhaupt in Frage kommt; maßgeblich sind die Sperren des frischen Plans in _auto_lauf_nach_analyse.
+    grund = p["analyse_veraltet"] or "Analyse unmittelbar vor jedem Lauf aus HA"
+    if not await starte_job("analyse", danach=lambda: _auto_lauf_nach_analyse(regel, grund)):
         return web.json_response({"gestartet": False, "sperren": ["Es läuft bereits ein Job."]}, status=409)
     _AUTO["zeit"] = 0
-    st = automatik.status(p, Z.job, None, {}, None, None, optionen(), [])
-    return web.json_response({"gestartet": True, "plan": st["plan"], "risiken": [r["text"] for r in p.get("risiken", [])]}, status=202)
+    _LOG.info("Lauf aus HA: zuerst Analyse (%s)", grund)
+    return web.json_response({"gestartet": True, "analyse_vorher": True, "grund": grund, "plan": None, "risiken": []}, status=202)
 
 
 async def _auto_lauf_nach_analyse(regel, grund):

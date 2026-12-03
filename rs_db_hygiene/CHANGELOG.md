@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b35 (Beta) – Integration ebenfalls 0.7.1b35 (unverändert)
+- **Löschlauf aus HA analysiert immer vorher neu (Punkt 427):** Jeder Lauf, den HA startet (Knopf, Dienst, Automation), startet zuerst eine Analyse und löscht danach nach diesem frischen Stand. Bisher geschah das nur, wenn die letzte Analyse älter als 6 Stunden war, `purge_keep_days` sich geändert hatte oder (mit Integration) die Analyse vom Vortag stammte. Der Nachtlauf hat schon bisher neu analysiert, betroffen waren Läufe aus HA tagsüber. Ein Lauf aus HA dauert dadurch um eine Analyse länger. Der Hilfetext ist angepasst (deutsch und englisch).
+- **Keine Statistik-Löschung für Entitäten, die wieder da sind (Punkt 428):** Galt eine Entität bei der Analyse als verwaist und gibt es sie beim Lauf wieder (Registry oder aktueller Zustand), überspringt der Lauf jetzt auch ihre Aufträge für Langzeit, 5-Minuten-Statistik und Attribute. Bisher wurde das nur bei den States (Punkt 84) und beim Löschen samt `statistics_meta` (Punkt 407) geprüft, sodass für eine zurückgekehrte Entität noch die Verwaist-Regel greifen konnte. Ist die Prüfung nicht möglich, werden diese Aufträge ebenfalls übersprungen.
+- **Regeln speichern während eines Löschlaufs gesperrt (Punkt 429):** Wie schon Zurücksetzen, Import und Wiederherstellen. Ein laufender Lauf arbeitet nach seinem Plan vom Start und hätte eine Änderung, etwa eine neue Schutz-Regel, nicht mehr berücksichtigt.
+
+## 0.7.1b34 (Beta) – Integration ebenfalls 0.7.1b34 (unverändert)
+- **Warnbanner HA:standard: Zahl im Warnzeitraum (Punkt 426):** Der Text nennt neben allen Entitäten ohne eigene Regel jetzt auch, wie viele davon in den nächsten 60 Tagen betroffen sind – das ist die Zahl, die der Knopf „Betroffene Entitäten“ in der Tabelle zeigt (bei Kurzzeit zählen Event-Typen mit, die die Tabelle nicht zeigt). Neues Feld `anzahl_fenster` in der Warnung. Texte deutsch und englisch.
+
 ## 0.7.1b33 (Beta) – Integration ebenfalls 0.7.1b33 (unverändert)
 - **Statusmail: Karte „Läufe“ als Liste (Punkt 423):** Gesamt, ok, Fehler, Abgebrochen und Nächte ohne Lauf stehen untereinander, je eine Zeile wie in „Kennzahlen“, statt in einer Zeile. Eingefärbt ist nur der Wert und nur, wenn er größer als 0 ist: ok grün, Fehler rot, Abgebrochen und Nächte ohne Lauf gelb, Gesamt immer schwarz. Die Textfassung der Mail ändert sich nicht. Neue Texte deutsch und englisch.
 - **Knopf „Betroffene Entitäten“ nur für den Warnzeitraum (Punkt 424):** Bei der Regel HA:standard zeigt die Tabelle jetzt nur noch Entitäten, deren erster Datensatz in den nächsten 60 Tagen die Löschgrenze erreicht. Entitäten, die erst seit Kurzem Daten schreiben, erscheinen nicht mehr. Das gilt für Kurzzeit und Langzeit; bei purge_keep_days war es schon so.

@@ -1084,7 +1084,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
           <li><b>Attribute kürzer als die States:</b> über die Integration; abgetrennt werden nur States, deren Attributzeile danach frei wird. Bleibt eine Zeile ohnehin (neuere States benutzen dieselben Attribute), behalten auch die alten States ihre Attribute – das spart viel Schreibarbeit ohne Platzverlust. Läuft nach den States.</li>
           <li><b>Obergrenzen je Lauf:</b> States 5 Mio. Zeilen, Statistik und Events 2 Mio., Abtrennen der Attribute 2 Mio. States (App-Konfiguration). Was nicht mehr passt (Spalte Überhang), folgt im nächsten Lauf (manuell oder durch eine HA-Automation gestartet).</li>
           <li>Vor jedem Paket zählt die App genau nach. Die App selbst schreibt nie in die Datenbank. Im App-Protokoll steht jede Minute der Fortschritt.</li>
-          <li>Vor einem Löschlauf startet die App zunächst eine Analyse, wenn die letzte Analyse älter als 6 h ist.</li>
+          <li>Ein Löschlauf aus HA (Knopf, Dienst, Automation) startet immer zuerst eine Analyse und löscht danach nach diesem frischen Stand. Solange ein Löschlauf läuft, lassen sich Regeln nicht speichern.</li>
           <li><b>Abbrechen:</b> „Nach diesem Paket abbrechen“. Was HA schon übernommen hat, löscht HA zu Ende, danach bricht der Löschlauf ab.</li>
           <li><b>HA-Neustart oder Backup während eines Laufs:</b> siehe <a class="hverweis" href="#h-faq-neustart">FAQ: HA-Neustart</a> und <a class="hverweis" href="#h-faq-backup">FAQ: Backup</a>.</li>
         </ul>
