@@ -10,11 +10,27 @@ Interne Namen (loeschbar_*, mit_vorgemerkten) bleiben für API und Links unverä
 import fnmatch
 import os
 import sqlite3
+import time
 
 import bytewerte
 import regeln as rg
 
 MIN_KEEP_DAYS = 0      # Punkt 100/121: Kurzzeit „keine“ = alles vor heute 0:00 (ab 0.4.12; bis 0.4.11 Untergrenze 1 Tag wie loeschen.MIN_KEEP_DAYS)
+
+
+def heute_lokal(jetzt=None):
+    """Heutiger lokaler Kalendertag (Tage seit 1.1.1970, Ortszeit) – wie analyse.lokaler_tag."""
+    jetzt = time.time() if jetzt is None else jetzt
+    return int((jetzt + time.localtime(jetzt).tm_gmtoff) // 86400)
+
+
+def stichtag(heute_tag, jetzt=None):
+    """Punkt 416 (0.7.1b28): Stichtag für Plan, Probelauf und Löschvorschläge – der spätere von Analysetag (heute_tag des
+    Analyse-Caches) und heutigem lokalem Datum. Seit 0.7.1b18 läuft die tägliche Analyse um 23:55; ihr Analysetag ist beim
+    Nachtlauf am Morgen schon der Vortag. Mit dem Analysetag als Stichtag rechnete der Plan einen Tag zurück (am 03.12.2026
+    0 geplante Zeilen, kein Löschlauf). Die Tageshistogramme bleiben gültig; Zeilen nach der Analyse fehlen in der Schätzung,
+    der Lauf zählt vor jedem Paket ohnehin genau nach."""
+    return max(int(heute_tag), heute_lokal(jetzt))
 
 
 def histogramm(con, sql):
@@ -42,7 +58,7 @@ def _lade(cache_pfad, attr_pfad):
     """Analyse-Cache und Attribut-Analyse einlesen (gemeinsam für rechne und verlauf)."""
     con = sqlite3.connect(f"file:{cache_pfad}?mode=ro", uri=True)
     info = dict(con.execute("SELECT schluessel, wert FROM info"))
-    heute = int(info["heute_tag"])
+    heute = stichtag(info["heute_tag"])      # Punkt 416
     pkd = int(info["purge_keep_days"])
     st = histogramm(con, "SELECT metadata_id, tag, n FROM st_tage")
     lts = histogramm(con, "SELECT lts_id, tag, n FROM lts_tage")

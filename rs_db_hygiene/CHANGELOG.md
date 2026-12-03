@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b28 (Beta)
+- **Löschplan nach der Analyse um 23:55 (Punkt 416):** Plan, Probelauf und Löschvorschläge rechnen ab dem späteren von zwei Tagen: Tag der letzten Analyse oder heutiges Datum. Seit 0.7.1b18 läuft die tägliche Analyse um 23:55; beim Nachtlauf am Morgen stammt sie schon vom Vortag. Bisher galt dieser Vortag als „heute“. Der Plan lag deshalb einen Tag zurück und zeigte am ersten Morgen nach der Umstellung 0 geplante Zeilen, der Status „nichts zu tun“, und die Automation startete keinen Löschlauf.
+  - Nach Mitternacht rechnen Plan und Status für HA ohne neue Analyse mit dem neuen Tag; Zeilen nach der Analyse fehlen in der Schätzung, der Lauf zählt vor jedem Paket genau nach.
+  - Kurzzeit „keine“, die Untergrenze von 1 Tag und die Grenze lokale Mitternacht bleiben unverändert. Ein Lauf aus HA mit einer Analyse vom Vortag analysiert wie bisher vorher neu.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b27 (Beta)
 - **Umbenannte Entitäten zählen nirgends mehr als tote Muster (Punkt 414):** Statusbericht und Statusmail zählen unter „Tote Regelmuster“ nur noch Einträge ohne neue ID; nur sie machen die Ampel rot. Umbenannte Entitäten stehen allein unter „Verdacht auf Umbenennung“ (gelb). Erkannt werden sie jetzt überall gleich, über alle gespeicherten Tagesstände (bisher im Bericht nur über den Vergleichsstand). Der Sensor „Tote Muster“ und die Ampel der Integration übernehmen diese Zahlen; die Integration selbst ändert sich nicht und bleibt 0.6.2.
 - **Regeltabelle, Spalte Empfehlung:** Der Chip „tote Muster“ je Regel zeigt nur noch wirklich tote Einträge. Neu ist der Chip „umbenannt (n)“ je Regel, auch bei passiven Regeln; ein Klick öffnet den Dialog „Umbenannte Entitäten“ nur für diese Regel. Der Spaltenfilter hat die Option „Umbenannte Entitäten“; mit ihr zählt die Summe der Spalte die umbenannten Einträge, passend zum Knopf „Umbenannte Entitäten (n)“ im Regelwerk-Check.

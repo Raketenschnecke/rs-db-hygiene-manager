@@ -118,11 +118,12 @@ def histogramme(cache_pfad, attr_pfad=None):
     """Tageshistogramme States, 5-Min, Langzeit und heute_tag/pkd – je Cache-Stand einmal gelesen.
     Punkt 254: mit attr_pfad zusätzlich die Attributzeilen je Tag der letzten Nutzung (für die Löschmenge einer Attribut-Regel)."""
     schl = (os.path.getmtime(cache_pfad) if os.path.exists(cache_pfad) else None,
-            os.path.getmtime(attr_pfad) if attr_pfad and os.path.exists(attr_pfad) else None)
+            os.path.getmtime(attr_pfad) if attr_pfad and os.path.exists(attr_pfad) else None,
+            pl_.heute_lokal())      # Punkt 416: nach Mitternacht neuer Stichtag, auch ohne neue Analyse
     if _HIST["schl"] != schl:
         con = sqlite3.connect(f"file:{cache_pfad}?mode=ro", uri=True)
         info = dict(con.execute("SELECT schluessel, wert FROM info"))
-        _HIST.update(schl=schl, heute=int(info["heute_tag"]), pkd=int(info["purge_keep_days"]),
+        _HIST.update(schl=schl, heute=pl_.stichtag(info["heute_tag"]), pkd=int(info["purge_keep_days"]),
                      st=pl_.histogramm(con, "SELECT metadata_id, tag, n FROM st_tage"),
                      kurz=pl_.histogramm(con, "SELECT lts_id, tag, n FROM kurz_tage"),
                      lts=pl_.histogramm(con, "SELECT lts_id, tag, n FROM lts_tage"),

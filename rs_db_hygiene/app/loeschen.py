@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.request
 
+import probelauf as pl_
 import regeln as rg
 
 _LOG = logging.getLogger("loeschen")
@@ -138,7 +139,7 @@ def _histogramme(cache_pfad):
     for lid, tag, n in con.execute("SELECT lts_id, tag, n FROM kurz_tage"):
         hk.setdefault(lid, []).append((tag, n))
     con.close()
-    return int(info["heute_tag"]), mid_von, h, lid_von, hk
+    return pl_.stichtag(info["heute_tag"]), mid_von, h, lid_von, hk      # Punkt 416: nicht vor dem heutigen Datum
 
 
 def _alt_zaehler(h, heute):
@@ -557,13 +558,13 @@ def sperren(p, freigegeben, job, token, aktuell_pkd=None, analyse_pruefen=True):
 def attr_cache_bereinigen(attr_pfad, cache_pfad, eintraege):
     """Punkt 260: erledigte Attributzeilen aus der Attribut-Analyse (attribute.db) nehmen, damit Plan und Löschmenge nach einem Lauf sofort
     stimmen. eintraege: [(entity_id, keep_days)] – gelöscht wurden Attributzeilen, die zuletzt vor heute-keep_days benutzt wurden
-    (Tag der Analyse, wie im Probelauf). Liefert die Zahl entfernter Tageszeilen; Fehler sind nicht schlimm (die nächste Attribut-Analyse
+    (Stichtag wie im Probelauf, Punkt 416). Liefert die Zahl entfernter Tageszeilen; Fehler sind nicht schlimm (die nächste Attribut-Analyse
     rechnet ohnehin neu)."""
     if not attr_pfad or not cache_pfad or not eintraege or not os.path.exists(attr_pfad):
         return 0
     try:
         cc = sqlite3.connect(f"file:{cache_pfad}?mode=ro", uri=True)
-        heute = int(dict(cc.execute("SELECT schluessel, wert FROM info"))["heute_tag"])
+        heute = pl_.stichtag(dict(cc.execute("SELECT schluessel, wert FROM info"))["heute_tag"])   # Punkt 416: wie der Plan
         mid_von = dict(cc.execute("SELECT entity_id, metadata_id FROM entitaet"))
         cc.close()
         ac = sqlite3.connect(attr_pfad, timeout=30)

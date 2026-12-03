@@ -106,7 +106,9 @@ class Zustand:
             return None
         bytewerte.messwerte_setzen(STRUKTUR)        # Punkt 293: gemessene Zeilengrößen (Datei-Zeit steckt im Schlüssel)
         verwendet, verwendet_info, stempel = self.verwendung_stempel()      # Punkt 372
-        schluessel = (ziel, vorgemerkt, self.mtime(CACHE), self.mtime(ATTR), self.mtime(REGELN), self.mtime(STRUKTUR), stempel)
+        # Punkt 416: der Tag gehört in den Schlüssel – nach Mitternacht rechnet der Probelauf mit dem neuen Stichtag
+        schluessel = (ziel, vorgemerkt, self.mtime(CACHE), self.mtime(ATTR), self.mtime(REGELN), self.mtime(STRUKTUR), stempel,
+                      probelauf.heute_lokal())
         if schluessel in self._pl_cache:           # Treffer ohne Warten, auch während eine andere Rechnung läuft
             return self._pl_cache[schluessel]
         # Punkt 189: Rechnungen nacheinander – gleichzeitige Anfragen (Kacheln, Entitäten, Plan der Integration) rechnen
@@ -135,7 +137,7 @@ class Zustand:
             _LOG.exception("Probelauf vor dem Verlauf fehlgeschlagen – Regeltyp unbenutzt ggf. mit altem Stand")
         # Punkt 372: die Treffer der Regel unbenutzt hängen von der Verwendung ab – deren Fingerabdruck gehört in den Schlüssel
         schluessel = (ziel, passiv, self.mtime(CACHE), self.mtime(ATTR), self.mtime(REGELN), self.mtime(STRUKTUR),
-                      self.verwendung_stempel()[2])
+                      self.verwendung_stempel()[2], probelauf.heute_lokal())      # Punkt 416: Stichtag
         if schluessel in self._vl_cache:
             return self._vl_cache[schluessel]
         with self._rechnen:                         # Punkt 189: wie probelauf
@@ -1712,7 +1714,8 @@ def _prognose_ziel():
 
 def _basis_stempel(pl):
     return {"analyse_zeit": (pl.get("stand") or {}).get("analyse_zeit"), "ziel_tage": (pl.get("stand") or {}).get("ziel_tage"), "regeln_mtime": Z.mtime(REGELN), "attr_mtime": Z.mtime(ATTR),
-            "struktur_mtime": Z.mtime(STRUKTUR), "ignoriert": sorted(optimierung.lies_ignoriert(DATA))}
+            "struktur_mtime": Z.mtime(STRUKTUR), "ignoriert": sorted(optimierung.lies_ignoriert(DATA)),
+            "stichtag": probelauf.heute_lokal()}      # Punkt 416
 
 
 async def _bericht_vorschlaege(pl, frisch=False):
