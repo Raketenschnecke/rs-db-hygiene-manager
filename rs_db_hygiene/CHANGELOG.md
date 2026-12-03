@@ -4,6 +4,10 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b32 (Beta) – Integration ebenfalls 0.7.1b32 (unverändert)
+- **Statusbericht: tote Regelmuster nur noch gelb (Punkt 422):** Tote Regelmuster färben die Ampel jetzt gelb statt rot. Die Option `bericht_tote_muster_rot` behält ihren Namen (damit bestehende Einstellungen gültig bleiben), ist aber jetzt die Schwelle für Gelb.
+- Schreibratensprünge („… schreiben mehr als n-mal so oft wie im Zeitraum davor“) waren schon immer gelb. In der Mail sahen sie rot aus, weil alle Marker die Farbe der Gesamtampel hatten. Jetzt hat jeder Grund den Marker seiner eigenen Stufe; dafür neues Feld `ampel_stufen` im Bericht.
+
 ## 0.7.1b31 (Beta) – Integration ebenfalls 0.7.1b31 (unverändert)
 - **Knopf „Betroffene Entitäten“ im Warnbanner (Punkt 420):** Öffnet die Tabelle Entitäten mit dem passenden Filter, älteste Daten zuerst:
   - Regel HA:standard: alle Entitäten, deren Kurzzeit (bzw. Langzeit) aus HA:standard stammt, sortiert nach dem ersten Kurzzeit- bzw. Langzeit-Datensatz.

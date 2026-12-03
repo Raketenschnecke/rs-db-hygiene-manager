@@ -37,7 +37,7 @@ configuration:
     description: Gehört eine neue Entität ohne eigene Regel zu dieser Anzahl der stärksten Schreiber, färbt der Statusbericht die Ampel gelb. Erlaubt sind 1 bis 100, Vorgabe 10.
   bericht_tote_muster_rot:
     name: "Statusbericht: Schwelle tote Muster (Anzahl)"
-    description: Ab dieser Anzahl toter Regelmuster färbt der Statusbericht die Ampel rot. Erlaubt sind 1 bis 10000, Vorgabe 1.
+    description: Ab dieser Anzahl toter Regelmuster färbt der Statusbericht die Ampel gelb. Erlaubt sind 1 bis 10000, Vorgabe 1.
   bericht_regelcheck_rot:
     name: "Statusbericht: Schwelle Regelcheck rot (Anzahl)"
     description: Ab dieser Anzahl Regelcheck-Befunde der Stufe rot färbt der Statusbericht die Ampel rot. Erlaubt sind 1 bis 10000, Vorgabe 1.

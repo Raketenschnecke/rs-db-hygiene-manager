@@ -51,7 +51,8 @@ Festlegungen
                     nur, wenn eine Regel die alte ID fest nennt (tote.feste_ids). Punkt 414: erkannt über alle Tagesstände (Eingabe
                     umbenannt, wie Dialog und Regelwerk-Check der App), nicht mehr nur über den Vergleichsstand.
   Tote Muster       Punkt 414: nur Einträge ohne neue ID; umbenannte zählen allein unter „Verdacht auf Umbenennung“ (gelb),
-                    nicht zusätzlich als totes Muster (rot).
+                    nicht zusätzlich als totes Muster. Punkt 422: tote Muster färben die Ampel gelb (bis 0.7.1b31 rot).
+  ampel_stufen      Punkt 422: Stufe je Eintrag von ampel_gruende (rot, gelb, grau = Datenlage), gleiche Reihenfolge.
   purge_keep_days   aus dem Probelauf (stand), zum Vergleich: damit rechnet der Prognose-Sensor der Integration.
   prognose_tage     ziel_tage des Probelaufs: Zeitraum, für den prognose_gb und die Ersparnis rechnen (ohne Angabe = purge_keep_days).
   ersparnis_mb der Empfehlungen
@@ -604,8 +605,10 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                     je[m["grund"]] += 1
         n = sum(je.values())
         out["drift"]["tote_muster"], out["drift"]["tote_je_grund"] = n, je
+        # Punkt 422 (0.7.1b32, Andreas): tote Muster färben die Ampel nur noch gelb; der Schlüssel der Option heißt aus
+        # Kompatibilität weiter bericht_tote_muster_rot, ist aber die Schwelle für Gelb
         if n and n >= s["tote_muster_rot"] > 0:
-            rot.append(T("{n} tote Regelmuster (Entität gelöscht, unbekannt oder verwaist).", Z(n)))
+            gelb.append(T("{n} tote Regelmuster (Entität gelöscht, unbekannt oder verwaist).", Z(n)))
 
     def ohne_treffer():
         if not regeldaten or pl is None:
@@ -856,6 +859,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
 
     out["ampel"] = None if pl is None else "rot" if rot else "gelb" if gelb else "gruen"
     out["ampel_gruende"] = rot + gelb + gr
+    out["ampel_stufen"] = ["rot"] * len(rot) + ["gelb"] * len(gelb) + ["grau"] * len(gr)   # Punkt 422: Marker je Grund in der Mail
     out["datenlage"] = list(gr)     # Punkt 401: die Hinweise zur Datenlage am Ende von ampel_gruende (Mail zeigt sie getrennt)
     if not ids:
         # Regel-ID und Name: Regeln vom Typ E: heißen nach ihrer Entität (E:sensor.x) – dann laufende Nummer statt ID

@@ -367,6 +367,9 @@ def _ampel_karte(b, s):
     dl = b.get("datenlage") if isinstance(b.get("datenlage"), list) else []
     n = max(len(ag) - len(dl), 0) if ag[len(ag) - len(dl):] == dl else len(ag)
     gruende, daten = ag[:n], ag[n:]
+    # Punkt 422: Marker in der Farbe des einzelnen Grundes (rot/gelb), nicht der Gesamtampel; ohne ampel_stufen (ältere Berichte) wie bisher
+    st = b.get("ampel_stufen") if isinstance(b.get("ampel_stufen"), list) and len(b.get("ampel_stufen")) == len(ag) else None
+    marker = [AMPEL_FARBE.get(st[i], farbe) if st else farbe for i in range(len(gruende))]
     # eigene Zellen statt <span>: Outlook (Word) ignoriert padding an Inline-Elementen
     titel_html = ('<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>'
                   f'<td style="padding:0 8px 0 0;font-size:16px;font-weight:bold;color:#263238;{LH}">{_e(s.t("Ampelstatus:"))}</td>'
@@ -374,8 +377,8 @@ def _ampel_karte(b, s):
                   f'{_e(_ampel(b, s))}</td></tr></table>')
     p = []
     if gruende:
-        p.append(_tab([f'<tr><td valign="top" style="padding:6px 8px 0 {EINZUG}px;color:{farbe};{LH}">■</td>'
-                       f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(g)}</td></tr>' for g in gruende]))
+        p.append(_tab([f'<tr><td valign="top" style="padding:6px 8px 0 {EINZUG}px;color:{m};{LH}">■</td>'
+                       f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(g)}</td></tr>' for g, m in zip(gruende, marker)]))
     if daten:
         p.append(f'<div style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU}">{_e(s.t("Datenlage"))}</div>')
         p.append(_tab([f'<tr><td style="padding:2px {EINZUG}px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'

@@ -37,7 +37,7 @@ configuration:
     description: If a new entity without a rule of its own is among this many heaviest writers, the status report turns the traffic light yellow. Allowed are 1 to 100, default 10.
   bericht_tote_muster_rot:
     name: "Status report: dead patterns threshold (count)"
-    description: From this number of dead rule patterns on, the status report turns the traffic light red. Allowed are 1 to 10000, default 1.
+    description: From this number of dead rule patterns on, the status report turns the traffic light yellow. Allowed are 1 to 10000, default 1.
   bericht_regelcheck_rot:
     name: "Status report: rules check red threshold (count)"
     description: From this number of red rules check findings on, the status report turns the traffic light red. Allowed are 1 to 10000, default 1.
