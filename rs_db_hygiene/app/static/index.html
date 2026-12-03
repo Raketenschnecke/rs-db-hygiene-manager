@@ -1111,14 +1111,15 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <ul>
           <li><b>Löschen freigegeben (Hauptschalter):</b> einschalten, sobald du wirklich löschen willst. Solange er aus ist, löscht die App nichts.</li>
           <li><b>Automatik freigegeben:</b> nur erforderlich, wenn Löschläufe aus HA gesteuert werden sollen (Schritt 3).</li>
-          <li><b>Uhrzeit der nächtlichen Analyse:</b> vor den Löschlauf legen, z. B. 02:15 bei einem Löschlauf um 03:00.</li>
+          <li><b>Nächtliche Analyse:</b> läuft fest um 23:55 (keine Einstellung); den Löschlauf danach legen, z. B. um 03:00.</li>
           <li>Alles andere kann so bleiben.</li>
         </ul>
         <p>Speichern, App neu starten. Danach weiter mit den <a class="hverweis" href="#h-start">Ersten Schritten</a>: Analyse, Regeln anlegen, Löschplan ansehen.</p>
         <p><b>3. Optional: automatisch löschen und verdichten</b><br>Wer nur von Hand im Reiter Löschen arbeitet, braucht diesen Schritt nicht.</p>
         <p><i>a) Integration installieren:</i> HACS → ⋮ → Benutzerdefinierte Repositories → <code>https://github.com/Raketenschnecke/rs-db-hygiene-manager</code>, Typ „Integration“.
-          „RS DB Hygiene“ herunterladen und HA neu starten. HA findet die App selbst: Einstellungen → Geräte &amp; Dienste → „Entdeckt“ → Hinzufügen.</p>
+          „RS DB Hygiene Manager“ herunterladen und HA neu starten. HA findet die App selbst: Einstellungen → Geräte &amp; Dienste → „Entdeckt“ → Hinzufügen.</p>
         <p><i>b) Automation (Beispiel) „Löschlauf“</i> – startet jede Nacht um 03:00 einen Löschlauf und meldet das Ergebnis:</p>
+        <p>Hinweis zu den Entity-IDs: Ab Integration 0.7.1 heißen alle Entitäten fest rs_db_hygiene_ plus Schlüssel, so wie in den Beispielen. Wurde die Integration früher eingerichtet, können die IDs anders lauten (z. B. mit _manager_ oder auf Englisch). Nachsehen unter Einstellungen → Geräte &amp; Dienste → Geräte → RS DB Hygiene Manager und im Beispiel anpassen.</p>
 <pre>alias: RS DB Hygiene – Löschlauf
 mode: single
 triggers:

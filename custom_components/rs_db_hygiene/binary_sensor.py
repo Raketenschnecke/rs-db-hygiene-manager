@@ -11,6 +11,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class DbhLaeuft(DbhEntitaet, BinarySensorEntity):
+    PLATTFORM = "binary_sensor"      # Punkt 417: feste ID binary_sensor.rs_db_hygiene_laeuft
     _attr_device_class = BinarySensorDeviceClass.RUNNING
 
     @property

@@ -1,5 +1,5 @@
 # Beispiel-Automation „RS DB Hygiene – Nachtlauf, Statusbericht und Alarm“ (Punkt 376) – zum Einfügen unter
-# Einstellungen → Automationen (YAML-Modus) oder in automations.yaml. Eine Automation für das Gerät „RS DB Hygiene“ mit drei Zweigen
+# Einstellungen → Automationen (YAML-Modus) oder in automations.yaml. Eine Automation für das Gerät „RS DB Hygiene Manager“ mit drei Zweigen
 # (Auswahl über trigger_id):
 #   nachtlauf  03:00           Löschlauf, Purge, sonntags Repack mit anschließender Analyse (Analysen sonst durch die App selbst)
 #   bericht    sonntags 07:00  Statusbericht zum Regelwerk (Aktion rs_db_hygiene.bericht_erstellen) und Versand per Mail
@@ -9,6 +9,10 @@
 # Voraussetzungen
 #   - App und Integration RS DB Hygiene ≥ 0.6.2 (Integration nach dem Update: Home Assistant neu starten); fertige Mail ab App 0.6.3b3.
 #   - Für den Nachtlauf-Zweig: App-Optionen „Löschen freigegeben“ und „Automatik freigegeben“.
+#   - Entity-IDs (Punkt 417): Ab Integration 0.7.1 heißen alle Entitäten fest <domain>.rs_db_hygiene_<schlüssel>, so wie hier
+#     (z. B. sensor.rs_db_hygiene_status, sensor.rs_db_hygiene_geplante_zeilen, sensor.rs_db_hygiene_ampel). Wurde die Integration
+#     früher eingerichtet, können die IDs anders lauten (z. B. sensor.rs_db_hygiene_manager_status oder englisch …_planned_rows):
+#     nachsehen unter Einstellungen → Geräte & Dienste → Geräte → RS DB Hygiene Manager und unten anpassen.
 #   - Mailversand: SMTP-Integration in HA einrichten (Einstellungen → Geräte & Dienste → Integration hinzufügen → SMTP). Je Empfänger
 #     entsteht eine notify-Entität; ihren Namen unten bei `notify.empfaenger` einsetzen (Platzhalter!).
 #     Quelle: https://www.home-assistant.io/integrations/smtp/

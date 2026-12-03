@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b29 (Beta) – Integration ebenfalls 0.7.1b29
+- **Feste Entity-IDs (Punkt 417, Integration 0.7.1b29):** Alle Entitäten der Integration bekommen beim ersten Anlegen die feste ID `<domain>.rs_db_hygiene_<schlüssel>`, unabhängig von Systemsprache und Gerätename – z. B. `sensor.rs_db_hygiene_status`, `sensor.rs_db_hygiene_geplante_zeilen`, `binary_sensor.rs_db_hygiene_laeuft`, `button.rs_db_hygiene_loeschlauf_starten`. Bisher galt das nur für die Sensoren aus Punkt 376; die übrigen hießen bei Neuinstallationen seit 0.5.6 `…_rs_db_hygiene_manager_…` und je nach Sprache deutsch oder englisch, sodass die Beispiel-Automationen nicht passten.
+  - Bestehende Entitäten behalten ihre IDs (HA nimmt eine vorgegebene ID nur für neue Einträge).
+  - README, `docs/automation_statusmail.yaml` und die Hilfe der App nennen diese IDs und weisen darauf hin, dass ältere Installationen andere IDs haben können.
+- App und Integration führen ab jetzt dieselbe Versionsnummer (Integration bisher 0.6.2); im Release beide 0.7.1.
+- Die App ändert sich nur in der Hilfe (deutsch und englisch): Hinweis zu den Entity-IDs; Schritt 2 nennt statt der entfallenen Option „Uhrzeit der nächtlichen Analyse“ die feste Analyse um 23:55; Schritt 3a heißt die Integration „RS DB Hygiene Manager“.
+
 ## 0.7.1b28 (Beta)
 - **Löschplan nach der Analyse um 23:55 (Punkt 416):** Plan, Probelauf und Löschvorschläge rechnen ab dem späteren von zwei Tagen: Tag der letzten Analyse oder heutiges Datum. Seit 0.7.1b18 läuft die tägliche Analyse um 23:55; beim Nachtlauf am Morgen stammt sie schon vom Vortag. Bisher galt dieser Vortag als „heute“. Der Plan lag deshalb einen Tag zurück und zeigte am ersten Morgen nach der Umstellung 0 geplante Zeilen, der Status „nichts zu tun“, und die Automation startete keinen Löschlauf.
   - Nach Mitternacht rechnen Plan und Status für HA ohne neue Analyse mit dem neuen Tag; Zeilen nach der Analyse fehlen in der Schätzung, der Lauf zählt vor jedem Paket genau nach.

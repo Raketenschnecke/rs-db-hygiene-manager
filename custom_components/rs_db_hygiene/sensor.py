@@ -7,7 +7,6 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfInformation
 
 from . import bruecke
-from .const import DOMAIN
 from .entitaet import DbhEntitaet
 
 SENSOREN = {
@@ -31,9 +30,6 @@ SENSOREN = {
     "ampel": (SensorDeviceClass.ENUM, None, None, bruecke.AMPEL, False),
 }
 
-# Punkt 376: neue Sensoren bekommen auf Neuinstallationen ebenfalls die feste ID sensor.rs_db_hygiene_<schlüssel>
-FESTE_ID = {"version_integration", "tote_muster", "regelcheck_rot", "neu_ohne_regel", "ampel"}
-
 # Punkt 244 (0.5.6b6): Sekunden, höchstens so oft übernimmt der Sensor einen neuen Wert (der Koordinator läuft weiter alle 30 s)
 DROSSELUNG = {"db_groesse": 1800}
 
@@ -44,6 +40,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class DbhSensor(DbhEntitaet, SensorEntity):
+    PLATTFORM = "sensor"      # Punkt 417: feste ID sensor.rs_db_hygiene_<schlüssel> (vorher nur die Sensoren aus Punkt 376)
+
     def __init__(self, coordinator, schluessel, klasse, einheit, art, optionen, diagnose):
         super().__init__(coordinator, schluessel)
         self._attr_device_class = klasse
@@ -56,10 +54,6 @@ class DbhSensor(DbhEntitaet, SensorEntity):
         self._drossel = DROSSELUNG.get(schluessel)
         self._gehalten = None      # zuletzt übernommener Wert
         self._uebernommen = None   # monotone Zeit der letzten Übernahme
-        if schluessel in FESTE_ID:
-            # feste ID wie die übrigen (sensor.rs_db_hygiene_…), nicht vom neuen Gerätenamen „… Manager“ abgeleitet.
-            # Bestehende Einträge behalten ihre ID aus der Registry; das gilt nur für neu angelegte Entitäten.
-            self.entity_id = f"sensor.{DOMAIN}_{schluessel}"
 
     @property
     def available(self):

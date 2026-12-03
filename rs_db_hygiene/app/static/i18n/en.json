@@ -141,7 +141,7 @@
  ", Langzeit": ", long term",
  ", Start = Datei heute ohne freie Seiten (wie nach einem Repack)": ", Start = file today without free pages (like after a repack)",
  ", Typ „Integration“.": ", “Integration” type.",
- ", Typ „Integration“. „RS DB Hygiene“ herunterladen und HA neu starten. HA findet die App selbst: Einstellungen → Geräte & Dienste → „Entdeckt“ → Hinzufügen.": ", type “Integration”. Download “RS DB Hygiene” and restart HA. HA finds the app by itself: Settings → Devices & services → “Discovered” → Add.",
+ ", Typ „Integration“. „RS DB Hygiene Manager“ herunterladen und HA neu starten. HA findet die App selbst: Einstellungen → Geräte & Dienste → „Entdeckt“ → Hinzufügen.": ", type “Integration”. Download “RS DB Hygiene Manager” and restart HA. HA finds the app by itself: Settings → Devices & services → “Discovered” → Add.",
  ", ab": ", from",
  ", aber für ganze Kalendertage, siehe": ", but for entire calendar days, see",
  ", alle Entitäten)": ", all entities)",
@@ -1502,7 +1502,7 @@
  "UI": "UI",
  "UI-Helfer": "UI helper",
  "UNIQUE": "UNIQUE",
- "Uhrzeit der nächtlichen Analyse:": "Nightly analysis time:",
+ "Nächtliche Analyse:": "Nightly analysis:",
  "Umfang": "Scope",
  "Umfang des Laufs": "Scope of the run",
  "Umfang:": "Scope:",
@@ -2334,7 +2334,7 @@
  "von {n}": "of {n}",
  "vor (ohne den Tag)": "before (without the day)",
  "vor dem": "before",
- "vor den Löschlauf legen, z. B. 02:15 bei einem Löschlauf um 03:00.": "place before the deletion run, e.g. 02:15 for a fire deletion run at 03:00.",
+ "läuft fest um 23:55 (keine Einstellung); den Löschlauf danach legen, z. B. um 03:00.": "runs at 23:55 (not configurable); schedule the deletion run after it, e.g. at 03:00.",
  "vorbeugend: derzeit keine verwaisten Entitäten – die Regel greift, sobald eine Entität verschwindet · Langzeit bleibt unverändert (unbegrenzt) – lässt sich in der Maske ändern": "preventive: currently no orphaned entities – the rule applies as soon as an entity disappears · long-term stays unchanged (unlimited) – can be changed in the form",
  "vorgeschlagene Kurzzeit (States, 5-Min-Statistik bzw. Events; Attribute folgen ihr höchstens); leer = die Kurzzeit bleibt unverändert": "suggested short-term retention (states, 5-minute statistics or events; attributes follow it at most); empty = the short-term retention stays unchanged",
  "vorgeschlagene Langzeit (Stundenstatistik); leer = die Langzeit bleibt unverändert. Punkt 249: Empfehlungen der Art „Langzeit“ setzen nur diese": "suggested long-term retention (hourly statistics); empty = the long-term retention stays unchanged. Item 249: recommendations of the kind “Long-term” only set this",
@@ -2560,7 +2560,7 @@
  "„Löschen freigegeben“ ist aus (": "“Delete enabled” is off (",
  "„Löschen freigegeben“ ist aus (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration).": "“Deletion enabled” is off (Settings → Apps → RS DB Hygiene Manager → Configuration).",
  "„Nach diesem Paket abbrechen“. Was HA schon übernommen hat, löscht HA zu Ende, danach bricht der Löschlauf ab.": "“Abort after this package”. What HA has already taken over, HA deletes to the end, then the deletion run stops.",
- "„RS DB Hygiene“ herunterladen und HA neu starten. HA findet die App selbst: Einstellungen → Geräte & Dienste → „Entdeckt“ → Hinzufügen.": "Download “RS DB Hygiene” and restart HA. HA finds the app by itself: Settings → Devices & services → “Discovered” → Add.",
+ "„RS DB Hygiene Manager“ herunterladen und HA neu starten. HA findet die App selbst: Einstellungen → Geräte & Dienste → „Entdeckt“ → Hinzufügen.": "Download “RS DB Hygiene Manager” and restart HA. HA finds the app by itself: Settings → Devices & services → “Discovered” → Add.",
  "„keine“ verwenden": "use “none”.",
  "• Attribute: ca.": "• Attributes: approx.",
  "• Attributzeilen: ca.": "• Attribute lines: approx.",
@@ -3799,5 +3799,6 @@
  "Umbenannte Entitäten (heute unter neuer ID in HA) stehen nicht hier, sondern im eigenen Dialog.": "Renamed entities (now under a new ID in HA) are not listed here but in their own dialog.",
  "Regel {x}: {x} umbenannte Entitäten": "Rule {x}: {x} renamed entities",
  "{x} von {x} Entity-IDs stehen in HA heute unter neuer ID: {x}": "{x} of {x} entity IDs now have a new ID in HA: {x}",
- "Sammelweise ersetzen: Knopf „Umbenannte Entitäten …“ im Regelwerk-Check.": "To replace them all at once: button “Renamed entities …” in the rules check."
+ "Sammelweise ersetzen: Knopf „Umbenannte Entitäten …“ im Regelwerk-Check.": "To replace them all at once: button “Renamed entities …” in the rules check.",
+ "Hinweis zu den Entity-IDs: Ab Integration 0.7.1 heißen alle Entitäten fest rs_db_hygiene_ plus Schlüssel, so wie in den Beispielen. Wurde die Integration früher eingerichtet, können die IDs anders lauten (z. B. mit _manager_ oder auf Englisch). Nachsehen unter Einstellungen → Geräte & Dienste → Geräte → RS DB Hygiene Manager und im Beispiel anpassen.": "Note on entity IDs: from integration 0.7.1 all entities have fixed IDs rs_db_hygiene_ plus key, as in the examples. If the integration was set up earlier, the IDs can differ (e.g. with _manager_ or in English). Look them up under Settings → Devices & services → Devices → RS DB Hygiene Manager and adapt the example."
 }
