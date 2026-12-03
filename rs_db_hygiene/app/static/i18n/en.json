@@ -3822,5 +3822,7 @@
  "Quittieren fehlgeschlagen": "Acknowledging failed",
  "Verstanden": "Got it",
  "Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert": "Hide warning – it reappears when the limit changes",
- "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder.": "Lead time = limit minus age of the oldest affected record (as of the last analysis). “Got it” hides the warning and removes it from the status report's traffic light; if the limit changes, it reappears."
+ "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder.": "Lead time = limit minus age of the oldest affected record (as of the last analysis). “Got it” hides the warning and removes it from the status report's traffic light; if the limit changes, it reappears.",
+ "Betroffene Entitäten": "Affected entities",
+ "Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst": "Open the Entities table with the affected entities, oldest first"
 }

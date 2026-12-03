@@ -335,9 +335,12 @@ def _a(link, ziel, inhalt_html, stil="", extra=None):
     return f'<a href="{_e(href)}" style="color:{LINK_FARBE};text-decoration:none{stil}">{inhalt_html}</a>'
 
 
-def _karte(titel, inhalt, s=None, link=None, ziel=None):
-    """Themenblock als Karte: Rahmen, Kopfbalken (Ebene 2) und Inhalt in einer Tabelle. Mit link: rechts im Balken „Im Browser öffnen“ (nicht „App“: klingt nach der Companion-App)."""
-    titel_html = _e(titel) if titel is not None else ""
+def _karte(titel, inhalt, s=None, link=None, ziel=None, titel_html=None):
+    """Themenblock als Karte: Rahmen, Kopfbalken (Ebene 2) und Inhalt in einer Tabelle. Mit link: rechts im Balken „Im Browser öffnen“ (nicht „App“: klingt nach der Companion-App).
+    titel_html (Punkt 421): fertiges HTML für den Kopfbalken statt des Textes titel (Statuskarte mit eingefärbtem Statuswort)."""
+    if titel_html is not None:
+        titel = ""
+    titel_html = titel_html if titel_html is not None else _e(titel) if titel is not None else ""
     if titel is not None and s is not None and _link_ok(link) and ziel in LINK_ZIEL:
         titel_html = ('<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>'
                       f'<td style="font-size:16px;font-weight:bold;color:#263238;{LH}">{titel_html}</td>'
@@ -355,8 +358,34 @@ def _abstand(h=20):
     return f'<tr><td height="{h}" style="height:{h}px;font-size:0;line-height:0">&nbsp;</td></tr>'
 
 
+def _ampel_karte(b, s):
+    """Punkt 421 (0.7.1b31): Ampel als Karte wie die Blöcke darunter – Kopfbalken „Ampelstatus: <Statuswort>“ (nur das Statuswort
+    eingefärbt, Punkt 415), Gründe als Liste mit quadratischen Markern in der Ampelfarbe und gleichem Einzug wie „Was hat sich
+    verändert?“, die Hinweise zur Datenlage (b["datenlage"], Ende von ampel_gruende) grau darunter."""
+    farbe = AMPEL_FARBE.get(b.get("ampel"), "#757575")
+    ag = [g for g in b.get("ampel_gruende") or [] if isinstance(g, str)]
+    dl = b.get("datenlage") if isinstance(b.get("datenlage"), list) else []
+    n = max(len(ag) - len(dl), 0) if ag[len(ag) - len(dl):] == dl else len(ag)
+    gruende, daten = ag[:n], ag[n:]
+    # eigene Zellen statt <span>: Outlook (Word) ignoriert padding an Inline-Elementen
+    titel_html = ('<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>'
+                  f'<td style="padding:0 8px 0 0;font-size:16px;font-weight:bold;color:#263238;{LH}">{_e(s.t("Ampelstatus:"))}</td>'
+                  f'<td bgcolor="{farbe}" style="background:{farbe};color:#ffffff;padding:1px 14px;font-size:16px;font-weight:bold;{LH}">'
+                  f'{_e(_ampel(b, s))}</td></tr></table>')
+    p = []
+    if gruende:
+        p.append(_tab([f'<tr><td valign="top" style="padding:6px 8px 0 {EINZUG}px;color:{farbe};{LH}">■</td>'
+                       f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(g)}</td></tr>' for g in gruende]))
+    if daten:
+        p.append(f'<div style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU}">{_e(s.t("Datenlage"))}</div>')
+        p.append(_tab([f'<tr><td style="padding:2px {EINZUG}px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
+                       f"{_e(g)}</td></tr>" for g in daten]))
+    return _karte(None, "".join(p) or "&nbsp;", titel_html=titel_html)
+
+
 def _ampel_teil(b, s):
-    """Ampel mit Gründen; die Hinweise zur Datenlage (b["datenlage"], Ende von ampel_gruende) grau darunter."""
+    """Ampel mit Gründen; die Hinweise zur Datenlage (b["datenlage"], Ende von ampel_gruende) grau darunter.
+    Seit Punkt 421 nicht mehr in der Mail (dort _ampel_karte); bleibt für Aufrufer außerhalb."""
     farbe = AMPEL_FARBE.get(b.get("ampel"), "#757575")
     ag = [g for g in b.get("ampel_gruende") or [] if isinstance(g, str)]
     dl = b.get("datenlage") if isinstance(b.get("datenlage"), list) else []
@@ -522,12 +551,12 @@ def _empfehlungen_karte(b, s, link=None):
 def html_mail(b, s=None, link=None):
     s = s or _S(_sprache_von(b))
     t = s.t
-    kopf = (f'<div style="padding:14px {EINZUG}px 12px">'
-            f'<div style="font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
-            f'{_e(t("RS DB Hygiene Manager – Statusbericht"))}</div>'
-            f'<div style="padding:2px 0 10px;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</div>'
-            f"{_ampel_teil(b, s)}</div>")
-    karten = [_karte(None, kopf), _fazit_karte(b, s), _kennzahlen(b, s, link), _laeufe_karte(b, s, link),
+    # Punkt 421: Titel und Kopfzeile ohne Rahmen über den Karten, der Status als eigene Karte wie die Blöcke darunter
+    kopf = ('<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">'
+            f'<tr><td style="padding:0 2px;font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
+            f'{_e(t("RS DB Hygiene Manager – Statusbericht"))}</td></tr>'
+            f'<tr><td style="padding:2px 2px 0;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</td></tr></table>')
+    karten = [kopf, _ampel_karte(b, s), _fazit_karte(b, s), _kennzahlen(b, s, link), _laeufe_karte(b, s, link),
               _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link)]
     innen = "".join((_abstand() if i else "") + f'<tr><td style="padding:0">{k}</td></tr>' for i, k in enumerate(k for k in karten if k))
     fuss = (f'<tr><td style="padding:14px {EINZUG}px 0;color:{GRAU};font-size:12px">'

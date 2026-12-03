@@ -2061,15 +2061,32 @@ function zeigeBanner(o, pruefung, vorlauf) {
     const m = w.titel ? null : /^([^:]{1,60}:)\s*(.*)$/s.exec(w.text || "");
     t.push([w.titel || (m ? m[1] : ""), w.titel ? w.text : (m ? m[2] : w.text), PKD_TIP, w.hilfe, w.hilfe_text]);
   }
-  for (const w of vorlauf || []) if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot"]);
+  for (const w of vorlauf || []) if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
   // Punkt 133 (0.5.3): Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
-  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot]) =>
+  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen]) =>
     `<div class="banner${rot ? " rot" : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
     `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}` +
+    `${zeigen ? `<button class="quittieren" data-zeigen="${esc(zeigen)}" title="Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst">Betroffene Entitäten</button>` : ""}` +
     `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert">Verstanden</button>` : ""}</div>`).join("");
   $("#banner").hidden = !t.length;
 }
+// Punkt 420 (0.7.1b31): Knopf „Betroffene Entitäten“ – Tabelle Entitäten mit dem Filter der Warnung (Feld tabelle), älteste zuerst.
+// Die Spalten von Filter und Sortierung werden eingeblendet (sonst wirkt ihr Filter nicht), wie bei den Links der Statusmail.
+function zeigeVorlaufEntitaeten(schl) {
+  const w = (S.status?.vorlauf || []).find(x => x.schluessel === schl); if (!w?.tabelle) return;
+  document.querySelector('#tabs button[data-tab="ent"]').click();
+  anaFilterLeeren();
+  const f = w.tabelle.filter || {}, k = w.tabelle.sort;
+  const neu = [...Object.keys(f), k].filter(x => x && !S.sichtbar.has(x));
+  neu.forEach(x => S.sichtbar.add(x)); if (neu.length) baueKopf();
+  if (k) { S.sortierung = [{ k, desc: false }]; zeigeSortierung(); }
+  Object.entries(f).forEach(([sp, v]) => { S.f[sp] = v; const el = $(`#tEntKopf [data-f="${sp}"]`); if (el) el.value = v; });
+  ladeEntitaeten();
+  $("#tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+}
 $("#banner").addEventListener("click", async ev => {
+  const z = ev.target.closest("button[data-zeigen]");
+  if (z) return zeigeVorlaufEntitaeten(z.dataset.zeigen);
   const q = ev.target.closest("button[data-quitt]");
   if (q) {     // Punkt 419: Vorlauf-Warnung quittieren
     q.disabled = true;

@@ -318,7 +318,10 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
     quittiert: {schlüssel: Zeitpunkt} – „Quelle:Art:Grenze“; quittierte Warnungen bleiben in der Liste (Feld quittiert), die
     GUI blendet sie aus, der Bericht wertet sie nicht für die Ampel. Ändert sich die Grenze, gilt die Quittung nicht mehr.
     Liefert eine Liste {art: "vorlauf", quelle, wert, stufe, tage, grenze, aeltester_tag, anzahl, schluessel, quittiert, titel,
-    text}; leer = keine Grenze in Sicht oder kein Probelauf.
+    text, tabelle}; leer = keine Grenze in Sicht oder kein Probelauf.
+    tabelle (Punkt 420): Spaltenfilter und Sortierspalte für den Knopf „Betroffene Entitäten“ (Tabelle Entitäten): HA:standard =
+    Kurzzeit- bzw. Langzeit-Regel HA:standard (wie anzahl, ohne Event-Typen), älteste zuerst; purge_keep_days = Entitäten, deren
+    erster Kurzzeit-Datensatz in den nächsten VORLAUF_GELB_TAGE die Grenze erreicht.
     """
     if not isinstance(pl, dict) or not pl.get("entitaeten") and not pl.get("events"):
         return []
@@ -335,7 +338,7 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
         except (TypeError, ValueError, OverflowError, OSError):
             return None
 
-    def warnung(quelle, wert, grenze, aeltester, anzahl, titel_bald, text_bald, titel_da, text_da):
+    def warnung(quelle, wert, grenze, aeltester, anzahl, titel_bald, text_bald, titel_da, text_da, tabelle=None):
         if grenze is None or aeltester is None:
             return
         tage = aeltester + int(grenze) - heute
@@ -345,7 +348,8 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
         da = tage <= 0
         out.append({"art": "vorlauf", "quelle": quelle, "wert": wert, "stufe": "rot" if tage <= VORLAUF_ROT_TAGE else "gelb",
                     "tage": tage, "grenze": int(grenze), "aeltester_tag": aeltester, "anzahl": anzahl, "schluessel": schl,
-                    "quittiert": schl in quittiert, "titel": titel_da if da else titel_bald, "text": text_da if da else text_bald})
+                    "quittiert": schl in quittiert, "titel": titel_da if da else titel_bald, "text": text_da if da else text_bald,
+                    "tabelle": tabelle})
 
     # Quelle pkd: HA selbst
     pkd = int(recorder.get("purge_keep_days") or 10)
@@ -367,7 +371,9 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
                 f"ältester Datensatz vom {_datum_tag(alt_tag)}. HA löscht dann {wann}. Wer die Daten behalten will: purge_keep_days "
                 "in der configuration.yaml erhöhen, „ha core check“ ausführen und HA neu starten.",
                 "Löschgrenze von HA erreicht:",
-                da)
+                da,
+                # Punkt 420: Entitäten, deren älteste Kurzzeitdaten in den nächsten VORLAUF_GELB_TAGE die Grenze erreichen
+                {"filter": {"kz_first_ts": "<" + _datum_tag(heute - pkd + VORLAUF_GELB_TAGE + 1)}, "sort": "kz_first_ts"})
 
     # Quelle ha_standard: die App nach der Regel HA:standard
     std = next((r for r in (regel_daten or {}).get("regeln", []) if isinstance(r, dict) and r.get("id") == rg.HA_STANDARD_ID), None)
@@ -391,7 +397,8 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
                     "Regel HA:standard löscht:",
                     f"Die App löscht nach der Regel HA:standard laufend Daten älter als {rg.anzeige(std.get('kurzzeit'))} "
                     f"(Kurzzeit, {anz} Entitäten und Event-Typen ohne eigene Regel). Wer ältere Daten behalten will: eine eigene "
-                    "Regel anlegen, die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.")
+                    "Regel anlegen, die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.",
+                    {"filter": {"kurzzeit": "regel:" + rg.HA_STANDARD_ID}, "sort": "kz_first_ts"})     # Punkt 420
         lz = rg.in_tagen(std.get("langzeit"))
         if lz is not None:
             lt = [e for e in ents if not e.get("schutz") and e.get("lts_first_ts")
@@ -409,6 +416,7 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
                         "Regel HA:standard löscht Langzeitstatistik:",
                         f"Die App löscht nach der Regel HA:standard laufend Langzeitstatistik älter als {rg.anzeige(std.get('langzeit'))} "
                         f"({len(lt)} Entitäten ohne eigene Regel). Wer ältere Daten behalten will: eine eigene Regel anlegen, "
-                        "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.")
+                        "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.",
+                        {"filter": {"langzeit": "regel:" + rg.HA_STANDARD_ID}, "sort": "lts_first_ts"})     # Punkt 420
     out.sort(key=lambda w: w["tage"])
     return out

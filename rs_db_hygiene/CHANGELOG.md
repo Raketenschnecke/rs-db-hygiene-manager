@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b31 (Beta) – Integration ebenfalls 0.7.1b31 (unverändert)
+- **Knopf „Betroffene Entitäten“ im Warnbanner (Punkt 420):** Öffnet die Tabelle Entitäten mit dem passenden Filter, älteste Daten zuerst:
+  - Regel HA:standard: alle Entitäten, deren Kurzzeit (bzw. Langzeit) aus HA:standard stammt, sortiert nach dem ersten Kurzzeit- bzw. Langzeit-Datensatz.
+  - purge_keep_days: die Entitäten, deren erster Kurzzeit-Datensatz in den nächsten 60 Tagen die Grenze erreicht.
+- Spalten, die der Filter braucht, werden eingeblendet; „Filter zurücksetzen“ hebt ihn wieder auf. Event-Typen erscheinen dort nicht (die Tabelle zeigt nur Entitäten). Neue Texte deutsch und englisch.
+- **Statusmail: Ampel als Karte (Punkt 421):** Der Ampelstatus steht jetzt in einer Karte wie die Blöcke darunter – Kopfbalken „Ampelstatus: rot“ (nur das Statuswort eingefärbt), darunter die Gründe mit gleichem Einzug, die Hinweise zur Datenlage grau. Titel und Kopfzeile des Berichts stehen ohne Rahmen darüber. Die Textfassung der Mail ändert sich nicht.
+
 ## 0.7.1b30 (Beta) – Integration ebenfalls 0.7.1b30 (unverändert)
 - **Warnung, bevor eine Löschgrenze alte Daten erreicht (Punkt 419):** Die App rechnet aus, in wie vielen Tagen eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen, und zeigt ab 60 Tagen ein gelbes, ab 14 Tagen ein rotes Banner. Zwei Grenzen werden geprüft:
   - `purge_keep_days` aus der `configuration.yaml`: HA löscht danach States, Events und 5-Minuten-Statistik – bei `auto_purge` jede Nacht um 04:12, ohne `auto_purge` bei jedem Aufruf von `recorder.purge` ohne `keep_days`, auch beim Repack. Maßgeblich ist der älteste Datensatz der ganzen Datenbank.
