@@ -1216,10 +1216,22 @@ async def regeln_entitaeten_hinzufuegen(request):
 
 async def regelcheck_lesen(_request):
     t0 = time.time()
-    _r, _b, daten = await _regelcheck_daten()
+    r, bestand, daten = await _regelcheck_daten()
     if daten is None:
         return web.json_response({"befunde": [], "fehler": "Noch keine Analyse vorhanden"})
-    return web.json_response({**daten, "dauer_s": round(time.time() - t0, 2)})
+    # Punkt 413: davon umbenannt (eigener Chip „Umbenannte Entitäten“); nur in dieser Antwort, die Zusammenfassung für
+    # Statusbericht und Integration bleibt unverändert
+    umb = await asyncio.to_thread(_tote_umbenannt_anzahl, r, bestand) if (daten.get("zusammenfassung") or {}).get("tote_gesamt") else 0
+    return web.json_response({**daten, "tote_umbenannt": umb, "dauer_s": round(time.time() - t0, 2)})
+
+
+def _tote_umbenannt_anzahl(r, bestand):
+    """Punkt 413: Zahl der toten Einträge, deren Entität laut den Tagesständen heute unter neuer ID steht (wie „neu“ in regeln_tote)."""
+    umb = _umbenennungen()
+    if not umb:
+        return 0
+    bz = tote.bezug(r.get("entitaeten", []), tote.live_oder_none(ENTITY_REGISTRY))
+    return sum(1 for lst in tote.finde(bestand, bz).values() for t in lst if umb.get(t["muster"]))
 
 
 async def _regelcheck_variante(body):
@@ -2116,10 +2128,38 @@ def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
             "attr_bytes": su.get("loeschbar_attr_bytes"), "events_zeilen": su.get("loeschbar_events", 0), "stufe_b": stufe_b}
 
 
+# Punkt 412: App-Optionen, die es nicht mehr gibt. Ein früher gespeicherter Wert bleibt sonst in der Konfiguration beim Supervisor
+# stehen, und der meldet ihn bei jedem API-Aufruf der App als unbekannte Option (bei Läufen alle 5 s wegen /jobs/info).
+VERALTETE_OPTIONEN = ("analyse_uhrzeit",)      # entfallen mit 0.7.1b18
+
+
+def veraltete_optionen(optionen):
+    """Punkt 412: (Namen der gespeicherten veralteten Optionen, Optionen ohne sie) – ohne Fund ([], None)."""
+    if not isinstance(optionen, dict):
+        return [], None
+    alt = [k for k in VERALTETE_OPTIONEN if k in optionen]
+    return (alt, {k: v for k, v in optionen.items() if k not in alt}) if alt else ([], None)
+
+
+def _veraltete_optionen_entfernen(d):
+    """Punkt 412: veraltete Optionen einmal beim Start aus der gespeicherten Konfiguration entfernen (POST /addons/self/options
+    mit allen übrigen Werten unverändert). Wirkt wie einmal „Speichern“ in der App-Konfiguration; ein Fehler stört den Start nicht."""
+    alt, neu = veraltete_optionen(d.get("options"))
+    if not alt:
+        return
+    try:
+        automatik.supervisor_api("/addons/self/options", {"options": neu})
+        _LOG.info("Veraltete App-Option entfernt: %s", ", ".join(alt))
+    except Exception as e:  # noqa: BLE001 – nur Aufräumen
+        _LOG.info("Veraltete App-Option %s nicht entfernt (%s) – einmal die App-Konfiguration speichern behebt die Meldung des Supervisors",
+                  ", ".join(alt), e)
+
+
 def _app_info():
     try:
         d = automatik.supervisor_api("/addons/self/info")["data"]
         APP.update(name=d.get("name"), version=d.get("version"), slug=d.get("slug"))   # Punkt 402: slug für die Links der Mail
+        _veraltete_optionen_entfernen(d)
     except Exception as e:  # noqa: BLE001 – nur Anzeige
         _LOG.warning("Name und Version der App nicht lesbar: %s", e)
     try:   # Punkt 404: Rückfall für die Links der Mail, wenn in HA keine interne URL gespeichert ist

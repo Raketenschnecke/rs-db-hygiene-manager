@@ -454,6 +454,7 @@ td.geraetklick:hover { text-decoration: underline; }
 /* Punkt 232: Regelwerk-Check – Chips in der Spalte Empfehlung und im Kasten über der Tabelle */
 .chip.bad.check, .chip.tot { font-weight: 700; }   /* rot und magenta fett */
 .chip.tot { background: color-mix(in srgb, var(--tot) 16%, var(--panel)); color: var(--tot); }   /* Punkt 281: tote Muster in Magenta, Stufe bleibt grau */
+.chip.umb { background: var(--accent-weak); color: var(--accent); font-weight: 700; }   /* Punkt 413: umbenannte Entitäten in Regeln */
 .chip.check { cursor: pointer; margin: 1px 4px 1px 0; }
 .chip.check:hover { outline: 1px solid currentColor; }
 #regelCheck { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 8px; }
@@ -1050,7 +1051,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
           <li><b>gelb:</b> Verdichtung, z. B. ein Muster doppelt, Regeln mit gleichen Werten zusammenlegen, Platzhalter statt langer Listen;</li>
           <li><b>grau:</b> Hinweis, z. B. ein totes Muster oder eine meist überstimmte Regel.</li>
         </ul>
-        <p><b>Tote Muster:</b> Wird eine Entität gelöscht oder umbenannt, bleibt ihre ID in den Regeln stehen. Der Check prüft alle Muster, die eine einzelne Entität nennen (Typ entity, E:-Regeln, glob und schutz ohne Platzhalter), live gegen die Registry und die Zustände in HA; nur deaktivierte Entitäten gelten als lebendig. Der Knopf <b>Tote Muster …</b> im Kasten listet alle toten Einträge über alle Regeln – mit Befund (in der Registry gelöscht, nirgends bekannt oder in HA umbenannt samt neuer ID) und den Daten, die noch in der DB liegen. Umbenennungen erkennt die App über die Registry-Einträge der gespeicherten Tagesstände (bis 14 Tage zurück); der Link „Verdacht auf Umbenennung“ im Statusbericht öffnet die Liste nur mit diesen Einträgen. Mit „Ausgewählte ersetzen“ stellt die App gewählte umbenannte Einträge in der Regel auf die neue ID um. Ausgewählte Einträge lassen sich entfernen; bleibt einer Regel kein Muster, entfällt sie. Die Regeln werden vorher gesichert, an HA und den Daten ändert sich nichts.</p>
+        <p><b>Tote Muster:</b> Wird eine Entität gelöscht oder umbenannt, bleibt ihre ID in den Regeln stehen. Der Check prüft alle Muster, die eine einzelne Entität nennen (Typ entity, E:-Regeln, glob und schutz ohne Platzhalter), live gegen die Registry und die Zustände in HA; nur deaktivierte Entitäten gelten als lebendig. Der Knopf <b>Tote Muster …</b> im Kasten listet die toten Einträge über alle Regeln – mit Befund (in der Registry gelöscht oder nirgends bekannt) und den Daten, die noch in der DB liegen; dort lassen sie sich auswählen und entfernen. Entitäten, die in HA nur umbenannt wurden, zeigt der eigene Knopf <b>Umbenannte Entitäten …</b> mit alter und neuer ID. Umbenennungen erkennt die App über die Registry-Einträge der gespeicherten Tagesstände (bis 14 Tage zurück); der Link „Verdacht auf Umbenennung“ im Statusbericht öffnet diesen Dialog. Mit „Ausgewählte ersetzen“ stellt die App gewählte Einträge in der Regel auf die neue ID um; entfernen lassen sie sich dort ebenfalls. Bleibt einer Regel kein Muster, entfällt sie. Die Regeln werden vorher gesichert, an HA und den Daten ändert sich nichts.</p>
         <p>Ein Klick auf den Chip zeigt Begründung und Wirkung, wo möglich mit „Übernehmen“. Jede Variante ist auf allen Entitäten durchgerechnet: Sie ist entweder „wirkungsneutral“ oder nennt die Entitäten, bei denen sich etwas ändert. Vor dem Übernehmen sichert die App die Regeln. „Bewusst so“ blendet einen Befund aus; die Zähler im Kasten filtern die Tabelle nach Befunden.</p>
       </details>
 
@@ -4752,10 +4753,13 @@ function zeigeRegelCheckKasten() {
   if (!d || d.fehler) { el.hidden = true; return; }
   const z = d.zusammenfassung, filter = st => `<span class="chip check ${CHECK_STUFE[st][0]}" data-rc-filter="${st}" title="Filter: nur Regeln mit diesem Befund
 Klick: Tabelle filtern">${zahl(z[st])} ${I18N.t(CHECK_STUFE[st][1])}</span>`;   // Punkt 394: Name einzeln übersetzen („5 Verdichtung“)
-  // Chips und Haken nur, wenn es Werte gibt; ohne jeden Eintrag verschwindet das ganze Banner. Reihenfolge: rot, magenta (tote Muster, Punkt 281), gelb, grau
+  // Chips und Haken nur, wenn es Werte gibt; ohne jeden Eintrag verschwindet das ganze Banner. Reihenfolge: rot, magenta (tote Muster, Punkt 281),
+  // umbenannte Entitäten (Punkt 413), gelb, grau. Punkt 413: tote_gesamt zählt die umbenannten mit – die stehen jetzt im eigenen Chip.
+  const nUmb = Math.min(d.tote_umbenannt || 0, z.tote_gesamt || 0), nTot = (z.tote_gesamt || 0) - nUmb;
   const teile = [
     z.rot ? filter("rot") : "",
-    z.tote_gesamt ? `<button id="rcTote" class="chip tot" style="cursor:pointer;margin:0" title="Liste aller Muster, die Entitäten nennen, die es in HA nicht mehr gibt – mit Auswahl und Entfernen">Tote Muster (${zahl(z.tote_gesamt)}) …</button>` : "",
+    nTot ? `<button id="rcTote" class="chip tot" style="cursor:pointer;margin:0" title="Liste aller Muster, die Entitäten nennen, die es in HA nicht mehr gibt und die auch nicht unter neuer ID weiterleben – mit Auswahl und Entfernen">Tote Muster (${zahl(nTot)}) …</button>` : "",
+    nUmb ? `<button id="rcUmbenannt" class="chip umb" style="cursor:pointer;margin:0" title="Regeln nennen Entitäten noch unter ihrer alten ID; in HA stehen sie heute unter neuer ID – mit Auswahl und Ersetzen">Umbenannte Entitäten (${zahl(nUmb)}) …</button>` : "",
     ...["gelb", "grau"].map(st => z[st] ? filter(st) : ""),
     z.ausgeblendet ? `<label class="sub" title="Befunde, die mit „Bewusst so“ ausgeblendet wurden"><input type="checkbox" id="rcAlle" ${S.checkAlle ? "checked" : ""}> ${zahl(z.ausgeblendet)} ausgeblendete zeigen</label>` : "",
   ].filter(Boolean);
@@ -4768,12 +4772,15 @@ Klick: Tabelle filtern">${zahl(z[st])} ${I18N.t(CHECK_STUFE[st][1])}</span>`;   
 // Punkt 409: nurUmbenannt (Link „Verdacht auf Umbenennung“ der Statusmail) zeigt nur die toten Einträge, deren Entität laut den
 // Tagesständen heute unter anderer ID in HA steht. Punkt 410: hinweis = Ergebnis des letzten Ersetzens; der Dialog bleibt danach offen
 // und zeigt den neuen Stand (ist nichts mehr übrig, steht der Hinweis allein im Dialog statt einer Meldung darüber).
+// Punkt 413: aufgeteilt – der Dialog „Tote Muster“ zeigt nur noch Einträge ohne neue ID (wirklich tot, nur Entfernen); die umbenannten
+// stehen im eigenen Dialog „Umbenannte Entitäten“ (nurUmbenannt = true, Chip „Umbenannte Entitäten“ und Mail-Link) mit Ersetzen und Entfernen.
 async function toteDialog(nurUmbenannt = false, hinweis = []) {
   const hinweisHtml = hinweis.length ? `<p><b>✓ ${hinweis.map(esc).join("<br>")}</b></p>` : "";   // je Satz eine Zeile (Übersetzung zeilenweise)
   let t;
   try { t = await api("regeln/tote"); } catch (e) { return meldung("Prüfung nicht möglich", e.message); }
   if (!t.verfuegbar) return meldung("Prüfung nicht möglich", t.grund || "Der Befund liegt nicht vor.");
-  if (nurUmbenannt) t.regeln = t.regeln.map(r => ({ ...r, eintraege: r.eintraege.filter(e => e.neu) })).filter(r => r.eintraege.length);
+  const nUmb = t.umbenannt || 0;
+  t.regeln = t.regeln.map(r => ({ ...r, eintraege: r.eintraege.filter(e => !!e.neu === nurUmbenannt) })).filter(r => r.eintraege.length);
   if (!t.regeln.length) {
     const [titel, text] = nurUmbenannt ? ["Keine Umbenennung", "Keine Regel nennt mehr eine Entität unter einer alten ID, die laut den gespeicherten Tagesständen in HA umbenannt wurde."]
       : ["Keine toten Muster", "Kein Muster nennt eine Entität, die es in HA nicht mehr gibt."];
@@ -4782,12 +4789,15 @@ async function toteDialog(nurUmbenannt = false, hinweis = []) {
   }
   const flach = [];
   const daten = e => !e.analyse ? "–" : e.rows || e.lts_rows ? `${zahl(e.rows)} States · ${zahl(e.lts_rows)} Langzeit` : "keine Daten in der DB";
+  // Punkt 413: „Regel bleibt ohne Muster“ nur, wenn die in diesem Dialog gezeigten Einträge alle Muster der Regel sind
   const zeilen = t.regeln.map(r => `<tr><td colspan="4"><b class="mono">${esc(r.regel)}</b> ${esc(r.name)}${r.aktiv ? "" : ` <span class="chip">passiv</span>`}
-      ${r.ganz ? `<span class="chip warn" title="Alle Muster dieser Regel sind tot – sie entfällt, wenn du alle ihre Einträge wählst">Regel bleibt ohne Muster</span>` : ""}</td></tr>` +
+      ${r.eintraege.length === r.muster_gesamt ? `<span class="chip warn" title="${nurUmbenannt ? "Alle Muster dieser Regel nennen umbenannte Entitäten – sie entfällt, wenn du alle ihre Einträge entfernst" : "Alle Muster dieser Regel sind tot – sie entfällt, wenn du alle ihre Einträge wählst"}">Regel bleibt ohne Muster</span>` : ""}</td></tr>` +
     r.eintraege.map(e => {
       flach.push({ regel: r.regel, muster: e.muster, neu: e.neu });
       return `<tr><td><input type="checkbox" class="toteWahl" data-i="${flach.length - 1}" aria-label="${esc(e.muster)} wählen"></td>
-        <td class="mono" style="overflow-wrap:anywhere">${esc(e.muster)}</td><td class="sub">${esc(e.text)}${e.neu ? `<div class="mono" style="overflow-wrap:anywhere">→ ${esc(e.neu)}</div>` : ""}</td><td class="sub">${esc(daten(e))}</td></tr>`;
+        <td class="mono" style="overflow-wrap:anywhere">${esc(e.muster)}</td>${nurUmbenannt
+          ? `<td class="mono" style="overflow-wrap:anywhere">→ ${esc(e.neu)}</td>`
+          : `<td class="sub">${esc(e.text)}</td>`}<td class="sub">${esc(daten(e))}</td></tr>`;
     }).join("")).join("");
   const wahl = () => [...$("#dlgInhalt").querySelectorAll(".toteWahl")].filter(c => c.checked).map(c => flach[+c.dataset.i]);
   // Punkt 411: nichts vorgewählt; der Sammelhaken im Tabellenkopf zeigt „alle“, „keiner“ oder „teilweise“ (unbestimmt)
@@ -4795,19 +4805,23 @@ async function toteDialog(nurUmbenannt = false, hinweis = []) {
     $("#toteAnzahl").textContent = `${zahl(n)} von ${zahl(flach.length)} gewählt`;
     a.checked = n > 0 && n === flach.length; a.indeterminate = n > 0 && n < flach.length; };
   dialog(nurUmbenannt ? "Umbenannte Entitäten in Regeln" : "Tote Muster in Regeln", `${nurUmbenannt ? `
-    <p class="sub">Diese Regeln nennen Entitäten noch unter ihrer alten ID; in HA stehen sie heute unter der neuen ID (→). Erkannt über die Registry-Einträge der gespeicherten Tagesstände; ältere Umbenennungen erscheinen nur in der vollständigen Liste. Soll die Regel weiter greifen: Einträge wählen und „Ausgewählte ersetzen“ – die alte ID wird in der Regel durch die neue ersetzt, der Dialog bleibt offen.</p>` : ""}${hinweisHtml}
-    <p class="sub">Diese Muster nennen Entitäten, die weder in der Registry stehen noch einen Zustand in HA haben${t.live ? "" : " (HA nicht erreichbar – Stand der letzten Analyse)"}.
-      Entfernt wird nur der Eintrag in der Regel; an HA und an den Daten in der DB ändert sich nichts. Die Altdaten einer entfernten Entität
+    <p class="sub">Diese Regeln nennen Entitäten noch unter ihrer alten ID; in HA stehen sie heute unter der neuen ID (→). Erkannt über die Registry-Einträge der gespeicherten Tagesstände; ältere Umbenennungen erscheinen als tote Muster. Soll die Regel weiter greifen: Einträge wählen und „Ausgewählte ersetzen“ – die alte ID wird in der Regel durch die neue ersetzt, der Dialog bleibt offen. Soll die Regel die Entität nicht mehr nennen: „Ausgewählte entfernen“.</p>` : ""}${hinweisHtml}
+    ${nurUmbenannt ? "" : `<p class="sub">Diese Muster nennen Entitäten, die weder in der Registry stehen noch einen Zustand in HA haben${t.live ? "" : " (HA nicht erreichbar – Stand der letzten Analyse)"}.
+      Umbenannte Entitäten (heute unter neuer ID in HA) stehen nicht hier, sondern im eigenen Dialog.</p>`}
+    <p class="sub">Entfernt wird nur der Eintrag in der Regel; an HA und an den Daten in der DB ändert sich nichts. Die Altdaten einer entfernten Entität
       fallen danach unter Regeln vom Typ „verwaist“ bzw. den Standard. Vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen).</p>
     <p class="sub" id="toteAnzahl"></p>
-    <div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left"><input type="checkbox" id="toteAlle" title="Alle ein/aus" aria-label="Alle ein/aus"></th><th align="left">Entität im Muster</th><th align="left">Befund</th><th align="left">Daten in der DB</th></tr></thead>
+    <div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left"><input type="checkbox" id="toteAlle" title="Alle ein/aus" aria-label="Alle ein/aus"></th>${nurUmbenannt
+      ? `<th align="left">Alte ID (in der Regel)</th><th align="left">Neue ID (in HA)</th>` : `<th align="left">Entität im Muster</th><th align="left">Befund</th>`}<th align="left">Daten in der DB</th></tr></thead>
       <tbody>${zeilen}</tbody></table></div><div id="dlgFehler" class="fehler"></div>`, [
-    ...(nurUmbenannt ? [["Alle toten Muster", () => toteDialog()]] : []),
+    // Punkt 413: Wechsel zwischen den beiden Dialogen
+    ...(nurUmbenannt ? [["Tote Muster", () => toteDialog()]] : nUmb ? [[`Umbenannte Entitäten (${zahl(nUmb)})`, () => toteDialog(true)]] : []),
     ["Abbrechen", () => $("#dlg").close()],
-    // Punkt 410: alte ID durch die heutige ersetzen (nur gewählte Einträge mit neuer ID); der Dialog bleibt offen und lädt neu
-    ...(flach.some(f => f.neu) ? [["Ausgewählte ersetzen", async () => {
+    // Punkt 410: alte ID durch die heutige ersetzen (nur gewählte Einträge mit neuer ID); der Dialog bleibt offen und lädt neu.
+    // Punkt 413: nur noch im Dialog „Umbenannte Entitäten“
+    ...(nurUmbenannt ? [["Ausgewählte ersetzen", async () => {
       const alle = wahl(), auswahl = alle.filter(a => a.neu);
-      if (!auswahl.length) { $("#dlgFehler").textContent = "Keine umbenannte Entität gewählt – ersetzen lassen sich nur Einträge mit neuer ID (→)."; return; }
+      if (!auswahl.length) { $("#dlgFehler").textContent = "Nichts gewählt."; return; }
       try {
         const r = await api("regeln/tote/ersetzen", { method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ version: S.version, auswahl: auswahl.map(a => [a.regel, a.muster]) }) });
@@ -4824,7 +4838,7 @@ async function toteDialog(nurUmbenannt = false, hinweis = []) {
       if (!auswahl.length) { $("#dlgFehler").textContent = "Nichts gewählt."; return; }
       const proRegel = {}; auswahl.forEach(a => proRegel[a.regel] = (proRegel[a.regel] || 0) + 1);
       const nRegeln = Object.keys(proRegel).length, ganz = t.regeln.filter(r => proRegel[r.regel] === r.muster_gesamt).map(r => r.regel);
-      if (!await frage("Tote Muster entfernen", `${mzahl(auswahl.length, "Eintrag", "Einträge")} aus ${mzahl(nRegeln, "Regel", "Regeln")} entfernen.` +
+      if (!await frage(nurUmbenannt ? "Einträge umbenannter Entitäten entfernen" : "Tote Muster entfernen", `${mzahl(auswahl.length, "Eintrag", "Einträge")} aus ${mzahl(nRegeln, "Regel", "Regeln")} entfernen.` +
         (ganz.length ? `\n\nDabei bleibt ohne Muster und entfällt ganz: ${ganz.join(", ")}.` : "") +
         "\n\nEs ändert sich nur die Regeldatei der App (mit Sicherung). An HA und den Daten wird nichts gelöscht.", "Entfernen")) return;
       try {
@@ -4844,6 +4858,7 @@ async function toteDialog(nurUmbenannt = false, hinweis = []) {
 }
 $("#regelCheck").addEventListener("click", ev => {
   if (ev.target.closest("#rcTote")) return toteDialog();
+  if (ev.target.closest("#rcUmbenannt")) return toteDialog(true);   // Punkt 413
   const f = ev.target.closest("[data-rc-filter]"); if (!f) return;
   T.regeln.f.empfehlung = T.regeln.f.empfehlung === f.dataset.rcFilter ? "" : f.dataset.rcFilter;
   T.regeln.baueKopf(); T.regeln.zeige();
@@ -7749,7 +7764,7 @@ function springeZuLink() {
     sprungTabelle(T.regeln, SPRUNG_REGELN[z.filter]);
     if (z.filter === "tot") toteDialog();   // die Liste der toten Muster selbst; darunter die gefilterte Tabelle
   } else if (z.reiter === "regeln" && z.filter === "umbenannt") {
-    // Punkt 409: „Verdacht auf Umbenennung“ – Dialog nur mit den umbenannten Einträgen, darunter die Regeln mit toten Mustern
+    // Punkt 409/413: „Verdacht auf Umbenennung“ – Dialog „Umbenannte Entitäten“, darunter die Regeln mit toten Mustern
     sprungTabelle(T.regeln, SPRUNG_REGELN.tot); toteDialog(true);
   } else if (z.reiter === "opt" && Object.hasOwn(OPT_ART, z.filter || "")) sprungTabelle(T.opt, { art: OPT_ART[z.filter] });
 }

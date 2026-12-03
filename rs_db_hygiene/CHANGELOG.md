@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b26 (Beta)
+- **Tote Muster und umbenannte Entitäten getrennt (Punkt 413):** Der Chip „Tote Muster“ im Regelwerk-Check und sein Dialog zeigen nur noch Einträge, deren Entität es in HA wirklich nicht mehr gibt (in der Registry gelöscht oder nirgends bekannt); dort lassen sie sich wie bisher entfernen, der Knopf „Ausgewählte ersetzen“ entfällt dort.
+- **Neuer Chip „Umbenannte Entitäten“:** Er erscheint, sobald Regeln Entitäten noch unter einer alten ID nennen, die laut den gespeicherten Tagesständen in HA umbenannt wurde, und zeigt deren Anzahl. Klick öffnet den Dialog „Umbenannte Entitäten“: je Regel alte ID → neue ID, Häkchen leer, Sammelhaken im Tabellenkopf, „Ausgewählte ersetzen“ (wie Punkt 410, Sicherung `umbenannt_ersetzt`) und „Ausgewählte entfernen“. Beide Dialoge verweisen aufeinander. Der Link „Verdacht auf Umbenennung“ der Statusmail öffnet diesen Dialog.
+- Statusbericht, Ampel und der Sensor „Tote Muster“ zählen unverändert alle toten Einträge einschließlich der umbenannten. Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b25 (Beta)
+- **Veraltete Option `analyse_uhrzeit` wird beim Start entfernt (Punkt 412):** Wer die Option früher gespeichert hatte, bekam seit 0.7.1b18 im Protokoll des Supervisors bei jedem Zugriff der App die Warnung „Option 'analyse_uhrzeit' does not exist in the schema“, während eines Laufs etwa alle 5 Sekunden. Die App entfernt die Option jetzt einmal beim Start aus ihrer gespeicherten Konfiguration; alle übrigen Werte bleiben unverändert. Das wirkt wie einmal „Speichern“ in der App-Konfiguration. Klappt das nicht, steht ein Hinweis im App-Protokoll, und einmal Speichern behebt es wie bisher.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.1b24 (Beta)
 - **Dialog „Tote Muster“: nichts mehr vorgewählt (Punkt 411):** Die Häkchen je Zeile sind beim Öffnen leer, damit ein Klick auf „Ausgewählte ersetzen“ oder „Ausgewählte entfernen“ nicht versehentlich alle Einträge trifft. Der Sammelhaken für alle ein/aus sitzt jetzt im Tabellenkopf über der Häkchenspalte und zeigt auch eine Teilauswahl an.
 - Die Integration ändert sich nicht und bleibt 0.6.2
