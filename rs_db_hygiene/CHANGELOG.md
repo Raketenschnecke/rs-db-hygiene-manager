@@ -4,6 +4,24 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.2 – App und Integration 0.7.2
+Release mit den Betas 0.7.2b1 bis 0.7.2b3; Einzelheiten in deren Abschnitten unten. **Beide aktualisieren und Home Assistant danach neu starten.** Die Integration selbst ändert sich nicht.
+- **Englische Oberfläche überarbeitet:** Wortwahl an vielen Stellen überarbeitet, Begriffe in Beschriftungen und Hilfetexten vereinheitlicht; die letzten deutschen Reste (Tooltips, Kurzangaben wie „7d/2y“, Hilfesätze) sind übersetzt.
+- **Regeltypen auf Englisch:** class, protection, unused, heavy writer, orphaned. Gespeichert, im Export und in YAML bleiben die Schlüssel unverändert.
+- Keine Änderung an Funktionen, Optionen oder Entitäten; die deutsche Oberfläche bleibt unverändert.
+
+## 0.7.2b3 (Beta) – Integration ebenfalls 0.7.2b3 (unverändert)
+- **Englisch, Nachtrag (Punkt 451):** Kurzangaben der Vorhaltezeiten werden jetzt auch mitten in Regelanzeigen umgestellt („Orphaned: all – 7T/1W“ → „7d/1w“, „A 3T“ → „A 3d“); W und M nur in Angaben mit „/“, damit Watt- oder Millionenangaben unberührt bleiben. Die Kachel „Current“ zeigt „As of last analysis“ statt „Analysis as of“.
+
+## 0.7.2b2 (Beta) – Integration ebenfalls 0.7.2b2 (unverändert)
+- **Regeltypen auf Englisch (Punkt 450):** In der englischen Oberfläche heißen die Regeltypen jetzt class, protection, unused, heavy writer und orphaned (wie schon integration statt herkunft). Gespeichert, im Export und in YAML bleiben die Schlüssel `klasse`, `schutz`, `unbenutzt`, `vielschreiber`, `verwaist`; Fehlermeldungen zur YAML-Prüfung nennen weiter die Schlüssel.
+- **Letzte deutsche Reste der englischen Oberfläche (Punkt 450):** Tooltips der Labels („… – click to filter“), „Platform:“ im Tooltip der Herkunft, Kurzangaben der Vorhaltezeiten in Regelanzeigen („7T/2J“ → „7d/2y“, auch bei zusammengefassten Regeln mit „+“), Wartungshinweise mit „7 Tage / Attribute 3 Tage“ und einige Hilfesätze direkt nach Code-Begriffen.
+- Begriffe vereinheitlicht: Hilfetexte zitieren Knöpfe und Auswahlen jetzt genau so, wie sie heißen (u. a. „Abort after this batch“, „same as short-term“, „HA default“).
+- Technisch: Das Prüfskript `tools/i18n_pruefen.py` erfasst jetzt auch Texte, die mit „. “ direkt nach einem Code-Begriff beginnen (vorher als Code übersprungen).
+
+## 0.7.2b1 (Beta) – Integration ebenfalls 0.7.2b1 (unverändert)
+- Englische Oberfläche: Wortwahl an vielen Stellen überarbeitet.
+
 ## 0.7.1 – App und Integration 0.7.1
 Release mit den Betas 0.7.1b1 bis 0.7.1b41; Einzelheiten in deren Abschnitten unten. App und Integration tragen ab jetzt dieselbe Versionsnummer. **Beide aktualisieren und Home Assistant danach neu starten.** Die Integration 0.7.1 läuft auch mit der App 0.7.0, die App 0.7.1 auch mit der Integration 0.6.2; die neuen Felder des Statusberichts (`vergleich_monate`, `sprache`) brauchen aber beide.
 - **Neu: Deutsch und Englisch.** Die App-Oberfläche folgt der Sprache im HA-Profil (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch), Datum und Zahlen dem Format im Profil. Statusbericht und Mail folgen der Systemsprache von HA oder dem neuen Feld `sprache`. Die Integration (Aktionen, Einrichtung, Fehler- und Reparaturmeldungen) und die App-Konfiguration sind übersetzt. Deutsch bleiben das Log der App, die Einträge der Löschprotokolle und die Namen von Regeln und Vorschlägen.
@@ -17,7 +35,7 @@ Release mit den Betas 0.7.1b1 bis 0.7.1b41; Einzelheiten in deren Abschnitten un
 - **Sicherheit:** zwei CodeQL-Befunde behoben (ReDoS in `i18n.js`, Tag-Filter im Prüfskript); Recorder-Schema 53 auch für HA 2026.12 freigegeben.
 
 ## 0.7.1b41 (Beta) – Integration ebenfalls 0.7.1b41 (unverändert)
-- **Englische Oberfläche nachgebessert (Punkt 448):** Begriffe der Maschinenübersetzung vereinheitlicht: „Zeilen“ (Datenbankzeilen) heißt jetzt „rows“ statt „lines“ (Linien in Diagrammen bleiben „line“), „Speicher“ „Size“/„Space freed“ statt „Memory“, „Platz“ „Space“ statt „Place“, „Art“ „Type“, „Treffer“ „Hits“, „Top“ statt „Great“, „nach Integration/DB-Tabelle“ „by integration/DB table“, „davon frei“ „of which free“. Zuwachs-Prognose: Monate der Zeitachse und „heute“ englisch, „Grau“ und „(ist sie)“ richtig übersetzt. Deutsch unverändert.
+- **Englische Oberfläche nachgebessert (Punkt 448):** Begriffe vereinheitlicht: „Zeilen“ (Datenbankzeilen) heißt jetzt „rows“ statt „lines“ (Linien in Diagrammen bleiben „line“), „Speicher“ „Size“/„Space freed“ statt „Memory“, „Platz“ „Space“ statt „Place“, „Art“ „Type“, „Treffer“ „Hits“, „Top“ statt „Great“, „nach Integration/DB-Tabelle“ „by integration/DB table“, „davon frei“ „of which free“. Zuwachs-Prognose: Monate der Zeitachse und „heute“ englisch, „Grau“ und „(ist sie)“ richtig übersetzt. Deutsch unverändert.
 
 ## 0.7.1b40 (Beta) – Integration ebenfalls 0.7.1b40 (übersetzt, neuer Parameter `sprache`)
 - **Integration vollständig deutsch und englisch (Punkt 445):** Die Aktionen `purge` und `purge_states`, die Einrichtung und die Meldung „bereits eingerichtet“ waren in der englischen Fassung noch deutsch; „add-on“ heißt jetzt „app“. Fehlermeldungen der Aktionen erscheinen in der Sprache von Home Assistant (Übersetzungsschlüssel unter `exceptions`); Eingabefehler wie `vor_ts` in der Zukunft melden sich als Eingabefehler statt als allgemeiner Fehler. Die Reparaturmeldung „Löschen pausiert“ nennt den Grund jetzt in der Sprache von HA (drei Varianten: Datenbank geändert, HA zu alt, Freigabe-Datei ungültig) und verweist auf den Marketplace statt auf HACS.
@@ -278,7 +296,6 @@ Release mit den Betas 0.7.1b1 bis 0.7.1b41; Einzelheiten in deren Abschnitten un
 - **Oberfläche auf Englisch (Punkt 390):** Oben neben „Analyse starten“ wählt der Knopf DE/EN die Sprache der App-Oberfläche (im Browser gemerkt). Ohne Wahl gilt die neue App-Option `sprache`: `auto` (Vorgabe) folgt der Sprache von Home Assistant (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch), `de` oder `en` legen sie fest. Bei Englisch auch Zahlen und Datum im englischen Format.
 - Übersetzt werden Beschriftungen, Hilfetexte, Tooltips und Dialoge. Vorerst deutsch bleiben die Einträge der Löschprotokolle, das Log der App, die Statusmail, Namen von Regeln und Meldungen, die die App selbst zusammensetzt.
 - Bei Deutsch ändert sich an der Oberfläche nichts.
-- Die englischen Texte beruhen zum Teil auf der Übersetzung aus dem Fork „UGSo MariaDB Hygiene Manager“ (MIT, © 2026 UGSo / Uwe Grimm); danke dafür.
 - Die Integration ändert sich nicht und bleibt 0.6.2
 
 ## 0.7.1b1 (Beta)

@@ -4,8 +4,7 @@
  * (Textknoten sowie title, aria-label, placeholder, label) über das Wörterbuch i18n/en.json: Schlüssel = deutscher Originaltext.
  * Bei Deutsch tut es nichts (kein Wörterbuch, kein Beobachter).
  *
- * Ansatz nach ugso.js aus „UGSo MariaDB Hygiene Manager“ (Fork dieser App), MIT-Lizenz,
- * Copyright (c) 2026 UGSo / Uwe Grimm. Gegenüber dem Vorbild:
+ * Regeln:
  *  - Teile eines Textes werden nur ersetzt, wenn der Wörterbucheintrag mindestens zwei Wörter hat und an Wortgrenzen steht
  *    (einzelne Wörter wie „Zähler“ in Entitätsnamen bleiben unberührt); ein Durchlauf, Übersetztes wird nie erneut ersetzt.
  *  - Zeilen mit Zahlen über Einträge mit Platzhalter {n} (z. B. „{n} Zeilen“).
@@ -101,8 +100,10 @@
 
   // Punkt 391: zusammengesetzte Zeilen („Thema: Text“, „A · B“, „A – B“, „A (B)“) – Teile einzeln übersetzen.
   // Greift erst, wenn es für die ganze Zeile keinen Eintrag gibt; Teile ohne Eintrag bleiben, wie sie sind.
-  const TRENNER = [/^([^:]{1,60}?):\s(.+)$/su, /^(.+?)\s·\s(.+)$/su, /^(.+?)\s–\s(.+)$/su, /^(.+?);\s(.+)$/su, /^(.+?),\s(.+)$/su];
-  const ZEICHEN = [": ", " · ", " – ", "; ", ", "];
+  // 0.7.2b2: auch „A / B“ (z. B. „7 Tage / Attribute 3 Tage / unbegrenzt“) und „A + B“ (zusammengefasste Regeln)
+  const TRENNER = [/^([^:]{1,60}?):\s(.+)$/su, /^(.+?)\s·\s(.+)$/su, /^(.+?)\s–\s(.+)$/su, /^(.+?);\s(.+)$/su, /^(.+?),\s(.+)$/su,
+                   /^(.+?)\s\/\s(.+)$/su, /^(.+?)\s\+\s(.+)$/su];
+  const ZEICHEN = [": ", " · ", " – ", "; ", ", ", " / ", " + "];
   function zerlegen(text, tiefe) {
     if (tiefe > 12) return undefined;
     let best;
@@ -172,6 +173,13 @@
     return datumText(d, { day: "numeric", month: "numeric", year: j.length === 2 ? "2-digit" : "numeric" }, "datum");
   });
   const zahlenEN = s => datumEN(s).replace(ZAHL_DE, z => z.replace(/\./g, "\u0000").replace(",", ".").replace(/\u0000/g, ","));
+  // 0.7.2b2/b3: Kurzangaben der Vorhaltezeiten auch mitten im Text („7T/2J“, „1J/∞“, „global/7T“, „A 3T“) – T/W/M/J → d/w/mo/y.
+  // W und M nur in Gruppen mit „/“ (sonst Watt bzw. Millionen), T und J auch einzeln
+  const EINHEIT = { T: "d", W: "w", M: "mo", J: "y" };
+  const KURZ_GRUPPE = /(?<![\p{L}\p{N}_.])(?:\d+[TWMJ]|∞|global)(?:\/(?:\d+[TWMJ]|∞|global))+(?![\p{L}\p{N}_])/gu;
+  const KURZ_EINZELN = /(?<![\p{L}\p{N}_.,\/])(\d+)([TJ])(?![\p{L}\p{N}_\/])/gu;
+  const kurzformen = s => !/\d[TWMJ]/.test(s) ? s : s.replace(KURZ_GRUPPE, g => g.replace(/(\d+)([TWMJ])/g, (z, n, e) => n + EINHEIT[e]))
+    .replace(KURZ_EINZELN, (z, n, e) => n + EINHEIT[e]);
   function muster(schluessel) {
     if (!/\d/.test(schluessel)) return undefined;
     const zahlen = schluessel.match(ZAHL), ziel = woerter[schluessel.replace(ZAHL, "{n}")];
@@ -200,6 +208,7 @@
         return z !== undefined && !reste(z) ? z : besser(z, satzweise(schluessel, tiefe));
       })();
       if (erg === undefined) erg = teile ? schluessel.replace(teile, m => woerter[m] ?? m) : schluessel;
+      if (tiefe === 0) erg = kurzformen(erg);
       if (cache.size > 20000) cache.clear();
       cache.set(schluessel, erg);
     }

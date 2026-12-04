@@ -15,8 +15,8 @@ Aufruf:  python3 tools/i18n_pruefen.py            Prüfung (für die GitHub-Akti
          python3 tools/i18n_pruefen.py --json X   zusätzlich alle gefundenen Texte als JSON-Liste nach X schreiben
          ACORN="node pfad/zu/acorn/bin/acorn" python3 tools/i18n_pruefen.py   eigener acorn-Aufruf statt npx
 
-Die Regeln für einen Text (Zerlegung an Tags und Zeilenumbrüchen, Leerraum zusammengefasst) folgen extract-i18n.mjs aus
-„UGSo MariaDB Hygiene Manager“ (MIT, Copyright (c) 2026 UGSo / Uwe Grimm); sie müssen zu i18n.js passen (zeilenweise Übersetzung).
+Die Regeln für einen Text (Zerlegung an Tags und Zeilenumbrüchen, Leerraum zusammengefasst) müssen zu i18n.js passen
+(zeilenweise Übersetzung).
 """
 import ast
 import glob
@@ -44,7 +44,7 @@ ACORN = shlex.split(os.environ.get("ACORN", "npx --yes acorn@8.15.0"))
 
 # Zeichenketten, die Code sind und nie als Text erscheinen (Selektoren, Parameter, Attributschnipsel)
 PLATZ = "\x01"   # Platzhalter für eingesetzte Werte (Punkt 391)
-CODE = re.compile(r'^[a-z]{2}-[A-Z]{2}$|^[#.&\[@]|^:(?! )|\[data-|:not\(|^[a-z]+:[a-z_]+$|="|^["\'>]|^[A-Z_]+:'
+CODE = re.compile(r'^[a-z]{2}-[A-Z]{2}$|^[#&\[@]|^\.(?! )|^:(?! )|\[data-|:not\(|^[a-z]+:[a-z_]+$|="|^["\'>]|^[A-Z_]+:'
                   # Punkt 391: CSS-Funktionen, Klassenlisten, API-Pfade, Dateinamen in zusammengesetzten Zeichenketten
                   r'|^[a-z-]+\(|^url\(|[?&][a-z_]+=|^[a-z_]+/[a-z_]|\.csv$|^; |^[a-z]+(?:-[a-z]+)* [a-z]+-')
 

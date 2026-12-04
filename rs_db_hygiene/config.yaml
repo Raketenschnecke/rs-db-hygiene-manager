@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager
-version: "0.7.1"
+version: "0.7.2"
 slug: rs_db_hygiene
 # Punkt 398: die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
 description: >-
