@@ -173,10 +173,13 @@
     return datumText(d, { day: "numeric", month: "numeric", year: j.length === 2 ? "2-digit" : "numeric" }, "datum");
   });
   const zahlenEN = s => datumEN(s).replace(ZAHL_DE, z => z.replace(/\./g, "\u0000").replace(",", ".").replace(/\u0000/g, ","));
-  // 0.7.2b2: Kurzangaben der Vorhaltezeiten („7T/2J“, „1J/∞“, „global/∞“) – T/W/M/J → d/w/mo/y
-  const KURZ = /^(?:\d+[TWMJ]|∞|global)(?:\/(?:\d+[TWMJ]|∞|global))+$/;
+  // 0.7.2b2/b3: Kurzangaben der Vorhaltezeiten auch mitten im Text („7T/2J“, „1J/∞“, „global/7T“, „A 3T“) – T/W/M/J → d/w/mo/y.
+  // W und M nur in Gruppen mit „/“ (sonst Watt bzw. Millionen), T und J auch einzeln
   const EINHEIT = { T: "d", W: "w", M: "mo", J: "y" };
-  const kurz = s => KURZ.test(s) ? s.replace(/(\d+)([TWMJ])/g, (z, n, e) => n + EINHEIT[e]) : undefined;
+  const KURZ_GRUPPE = /(?<![\p{L}\p{N}_.])(?:\d+[TWMJ]|∞|global)(?:\/(?:\d+[TWMJ]|∞|global))+(?![\p{L}\p{N}_])/gu;
+  const KURZ_EINZELN = /(?<![\p{L}\p{N}_.,\/])(\d+)([TJ])(?![\p{L}\p{N}_\/])/gu;
+  const kurzformen = s => !/\d[TWMJ]/.test(s) ? s : s.replace(KURZ_GRUPPE, g => g.replace(/(\d+)([TWMJ])/g, (z, n, e) => n + EINHEIT[e]))
+    .replace(KURZ_EINZELN, (z, n, e) => n + EINHEIT[e]);
   function muster(schluessel) {
     if (!/\d/.test(schluessel)) return undefined;
     const zahlen = schluessel.match(ZAHL), ziel = woerter[schluessel.replace(ZAHL, "{n}")];
@@ -197,7 +200,7 @@
     const schluessel = norm(text);
     let erg = cache.get(schluessel);
     if (erg === undefined) {
-      erg = woerter[schluessel] ?? ohnePunkt(schluessel) ?? kurz(schluessel) ?? muster(schluessel) ?? (() => {
+      erg = woerter[schluessel] ?? ohnePunkt(schluessel) ?? muster(schluessel) ?? (() => {
         // Vorlage zuerst; bleiben darin deutsche Reste, gewinnt die Zerlegung mit weniger Resten
         const v = vorlage(schluessel, tiefe);
         if (v !== undefined && !reste(v)) return v;
@@ -205,6 +208,7 @@
         return z !== undefined && !reste(z) ? z : besser(z, satzweise(schluessel, tiefe));
       })();
       if (erg === undefined) erg = teile ? schluessel.replace(teile, m => woerter[m] ?? m) : schluessel;
+      if (tiefe === 0) erg = kurzformen(erg);
       if (cache.size > 20000) cache.clear();
       cache.set(schluessel, erg);
     }

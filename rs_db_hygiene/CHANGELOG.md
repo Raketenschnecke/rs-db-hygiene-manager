@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.2b3 (Beta) – Integration ebenfalls 0.7.2b3 (unverändert)
+- **Englisch, Nachtrag (Punkt 451):** Kurzangaben der Vorhaltezeiten werden jetzt auch mitten in Regelanzeigen umgestellt („Orphaned: all – 7T/1W“ → „7d/1w“, „A 3T“ → „A 3d“); W und M nur in Angaben mit „/“, damit Watt- oder Millionenangaben unberührt bleiben. Die Kachel „Current“ zeigt „As of last analysis“ statt „Analysis as of“.
+
 ## 0.7.2b2 (Beta) – Integration ebenfalls 0.7.2b2 (unverändert)
 - **Regeltypen auf Englisch (Punkt 450):** In der englischen Oberfläche heißen die Regeltypen jetzt class, protection, unused, heavy writer und orphaned (wie schon integration statt herkunft). Gespeichert, im Export und in YAML bleiben die Schlüssel `klasse`, `schutz`, `unbenutzt`, `vielschreiber`, `verwaist`; Fehlermeldungen zur YAML-Prüfung nennen weiter die Schlüssel.
 - **Letzte deutsche Reste der englischen Oberfläche (Punkt 450):** Tooltips der Labels („… – click to filter“), „Platform:“ im Tooltip der Herkunft, Kurzangaben der Vorhaltezeiten in Regelanzeigen („7T/2J“ → „7d/2y“, auch bei zusammengefassten Regeln mit „+“), Wartungshinweise mit „7 Tage / Attribute 3 Tage“ und einige Hilfesätze direkt nach Code-Begriffen.
