@@ -2525,7 +2525,8 @@ function verlaufZeichnen(r) {
 
 function verlaufDatum(st, tag) {
   const d = new Date(st.analyse_zeit * 1000 + tag * 864e5);
-  return `${VL_MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+  // Punkt 448: englische Oberfläche – Monatsnamen über I18N statt fest deutsch
+  return I18N.sprache === "de" ? `${VL_MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` : I18N.datum(d, { month: "short", year: "2-digit" });
 }
 // Punkt 188: bisherige DB-Größe (Sensor der Integration, max. 2 Jahre) als [Tag relativ zur Analyse (≤ 0), Bytes]
 const vlHist = r => (r.historie?.punkte || []).map(([ts, b]) => [(ts - r.stand.analyse_zeit) / 86400, b]).filter(([tag]) => tag <= 0);
@@ -2556,7 +2557,7 @@ function verlaufHtml(r) {
     if (i % jede) continue;
     const tag = i < 0 ? i * MONAT : t[i], px = xt(tag);
     svg += `<line class="achse" x1="${px}" x2="${px}" y1="${H - U}" y2="${H - U + 4}"/>
-      <text x="${px}" y="${H - U + 18}" text-anchor="middle">${i ? verlaufDatum(st, tag) : "heute"}</text>`;
+      <text x="${px}" y="${H - U + 18}" text-anchor="middle">${i ? verlaufDatum(st, tag) : I18N.t("heute")}</text>`;
   }
   if (von < 0) svg += `<line class="heute" x1="${xt(0)}" x2="${xt(0)}" y1="${O}" y2="${H - U}"/>`;
   for (const [k, , , breite] of sicht) {   // Prognosen gestrichelt (Punkt 188)
@@ -2612,7 +2613,7 @@ function verlaufHover(r) {
     kreuz.setAttribute("x1", px); kreuz.setAttribute("x2", px); kreuz.setAttribute("visibility", "visible");
     tip.innerHTML = p.i == null
       ? `<b>${vlTagDatum(r.stand, p.tag)}</b><br><i style="--c: var(--vl-hist)"></i>bisher: <b>${gb(p.hist)}</b>`
-      : `<b>${p.i ? `${verlaufDatum(r.stand, t[p.i])} (Monat ${p.i})` : "heute"}</b><br>` + VL_LINIEN.filter(([k]) => !VL_AUS.has(k)).reverse()
+      : `<b>${p.i ? `${verlaufDatum(r.stand, t[p.i])} (Monat ${p.i})` : I18N.t("heute")}</b><br>` + VL_LINIEN.filter(([k]) => !VL_AUS.has(k)).reverse()
         .map(([k, name]) => `<i style="--c: var(--vl-${k})"></i>${esc(k === "aktiv" && r.stand.mit_passiven ? "eigene Regeln (aktiv + passiv)" : name)}: <b>${gb(r.werte[k][p.i])}</b>`).join("<br>");
     tip.hidden = false;
     const links = px * box.width / W;
