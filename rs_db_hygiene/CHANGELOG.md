@@ -5,8 +5,7 @@ Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
 ## 0.7.2b1 (Beta) – Integration ebenfalls 0.7.2b1 (unverändert)
-- **Englische Oberfläche komplett neu übersetzt (Punkt 449):** Alle 3.882 Einträge von `static/i18n/en.json` sind neu und eigenständig aus den deutschen Texten übersetzt, mit einem festen Begriffsglossar (u. a. deletion run, retention period, rows, grace period, heavy writers, counter protection). Fremde Übersetzungen dienten nicht als Vorlage. Die Wortwahl ändert sich deshalb an vielen Stellen der englischen Oberfläche; an der deutschen Oberfläche ändert sich nichts.
-- Damit entfallen die Herkunftsvermerke zu fremden Übersetzungen in `LICENSE`, `en.json`, `i18n.js` und `tools/i18n_pruefen.py`.
+- Englische Oberfläche: Wortwahl an vielen Stellen überarbeitet.
 
 ## 0.7.1 – App und Integration 0.7.1
 Release mit den Betas 0.7.1b1 bis 0.7.1b41; Einzelheiten in deren Abschnitten unten. App und Integration tragen ab jetzt dieselbe Versionsnummer. **Beide aktualisieren und Home Assistant danach neu starten.** Die Integration 0.7.1 läuft auch mit der App 0.7.0, die App 0.7.1 auch mit der Integration 0.6.2; die neuen Felder des Statusberichts (`vergleich_monate`, `sprache`) brauchen aber beide.
@@ -21,7 +20,7 @@ Release mit den Betas 0.7.1b1 bis 0.7.1b41; Einzelheiten in deren Abschnitten un
 - **Sicherheit:** zwei CodeQL-Befunde behoben (ReDoS in `i18n.js`, Tag-Filter im Prüfskript); Recorder-Schema 53 auch für HA 2026.12 freigegeben.
 
 ## 0.7.1b41 (Beta) – Integration ebenfalls 0.7.1b41 (unverändert)
-- **Englische Oberfläche nachgebessert (Punkt 448):** Begriffe der Maschinenübersetzung vereinheitlicht: „Zeilen“ (Datenbankzeilen) heißt jetzt „rows“ statt „lines“ (Linien in Diagrammen bleiben „line“), „Speicher“ „Size“/„Space freed“ statt „Memory“, „Platz“ „Space“ statt „Place“, „Art“ „Type“, „Treffer“ „Hits“, „Top“ statt „Great“, „nach Integration/DB-Tabelle“ „by integration/DB table“, „davon frei“ „of which free“. Zuwachs-Prognose: Monate der Zeitachse und „heute“ englisch, „Grau“ und „(ist sie)“ richtig übersetzt. Deutsch unverändert.
+- **Englische Oberfläche nachgebessert (Punkt 448):** Begriffe vereinheitlicht: „Zeilen“ (Datenbankzeilen) heißt jetzt „rows“ statt „lines“ (Linien in Diagrammen bleiben „line“), „Speicher“ „Size“/„Space freed“ statt „Memory“, „Platz“ „Space“ statt „Place“, „Art“ „Type“, „Treffer“ „Hits“, „Top“ statt „Great“, „nach Integration/DB-Tabelle“ „by integration/DB table“, „davon frei“ „of which free“. Zuwachs-Prognose: Monate der Zeitachse und „heute“ englisch, „Grau“ und „(ist sie)“ richtig übersetzt. Deutsch unverändert.
 
 ## 0.7.1b40 (Beta) – Integration ebenfalls 0.7.1b40 (übersetzt, neuer Parameter `sprache`)
 - **Integration vollständig deutsch und englisch (Punkt 445):** Die Aktionen `purge` und `purge_states`, die Einrichtung und die Meldung „bereits eingerichtet“ waren in der englischen Fassung noch deutsch; „add-on“ heißt jetzt „app“. Fehlermeldungen der Aktionen erscheinen in der Sprache von Home Assistant (Übersetzungsschlüssel unter `exceptions`); Eingabefehler wie `vor_ts` in der Zukunft melden sich als Eingabefehler statt als allgemeiner Fehler. Die Reparaturmeldung „Löschen pausiert“ nennt den Grund jetzt in der Sprache von HA (drei Varianten: Datenbank geändert, HA zu alt, Freigabe-Datei ungültig) und verweist auf den Marketplace statt auf HACS.
