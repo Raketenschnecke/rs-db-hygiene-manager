@@ -92,7 +92,11 @@
       "fields": {
         "zeitraum_tage": {
           "name": "Zeitraum (Tage)",
-          "description": "Zeitraum, den der Bericht abdeckt (1–90)"
+          "description": "Zeitraum, den der Bericht abdeckt (1–90). Nicht zusammen mit Vergleich über Monate."
+        },
+        "vergleich_monate": {
+          "name": "Vergleich über Monate",
+          "description": "Statt Zeitraum (Tage): verglichen wird mit dem letzten Stand vor dem Monatsbeginn n Monate zurück (1–24). Beispiel am 04.12. mit 3: Stand vom 31.08., Zeitraum ab 01.09. Nicht zusammen mit Zeitraum (Tage)."
         },
         "top_n": {
           "name": "Top N",

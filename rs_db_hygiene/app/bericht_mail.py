@@ -180,9 +180,23 @@ def _schreibraten_text(b, s):
     return s.t("Schreibratensprünge ({n} Tage gegen die {n} Tage davor)", zt, zt)
 
 
+def _zeitraum_text(b, s):
+    """Punkt 444: bei vergleich_monate „Zeitraum 3 Monate (seit 01.09.2026)“, sonst „Zeitraum 7 Tage“."""
+    m, von = _g(b, "stand", "vergleich_monate"), _g(b, "stand", "zeitraum_von")
+    if m and von:
+        try:
+            d = datetime.date.fromisoformat(von)
+        except (TypeError, ValueError):
+            d = None
+        if d is not None:
+            return (s.t("Zeitraum 1 Monat (seit {x})", s.zeit(d, "datum")) if m == 1
+                    else s.t("Zeitraum {n} Monate (seit {x})", s.z(m), s.zeit(d, "datum")))
+    return s.t("Zeitraum {n} Tage", s.z(_g(b, "stand", "zeitraum_tage")))
+
+
 def _kopfzeile(b, s):
     k = _vergleich_kopf(b, s)
-    return (s.t("Zeitraum {n} Tage · Analyse {x}", s.z(_g(b, "stand", "zeitraum_tage")), s.zeit(_g(b, "stand", "analyse_zeit")))
+    return (_zeitraum_text(b, s) + " · " + s.t("Analyse {x}", s.zeit(_g(b, "stand", "analyse_zeit")))
             + (" · " + s.t("Vergleichsstand {x}", k) if k else ""))
 
 
@@ -402,8 +416,9 @@ def _ampel_karte(b, s, link=None):
               f'<b style="color:{GELB_TEXT}">{_e(s.t("Gelb:"))}</b> {_e(s.t("Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten"))}'] + [_e(g) for g in daten]
     p.append(_tab([f'<tr><td style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU};{LH}">'
                    f'{_e(s.t("Hinweis"))}</td></tr>']
-                  + [f'<tr><td style="padding:2px {EINZUG}px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
-                     f"{z}</td></tr>" for z in zeilen]))
+                  # Punkt 443: 8 px Abstand zwischen der Rot/Gelb-Erläuterung und der ersten Datenlage-Zeile (padding statt margin: Outlook)
+                  + [f'<tr><td style="padding:{8 if i == 2 else 2}px {EINZUG}px 2px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
+                     f"{z}</td></tr>" for i, z in enumerate(zeilen)]))
     # Punkt 434: „Im Browser öffnen ›“ auch im Kopf der Statuskarte (Ziel: Start der App, Reiter Entitäten)
     return _karte(None, "".join(p) or "&nbsp;", s, link, "entitaeten", titel_html=titel_html)
 

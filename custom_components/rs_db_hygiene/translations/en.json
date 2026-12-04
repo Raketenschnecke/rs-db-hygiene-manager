@@ -92,7 +92,11 @@
       "fields": {
         "zeitraum_tage": {
           "name": "Period (days)",
-          "description": "Period the report covers (1-90)"
+          "description": "Period the report covers (1-90). Not together with compare over months."
+        },
+        "vergleich_monate": {
+          "name": "Compare over months",
+          "description": "Instead of period (days): compares with the last snapshot before the start of the month n months back (1-24). Example on Dec 4 with 3: snapshot of Aug 31, period from Sep 1. Not together with period (days)."
         },
         "top_n": {
           "name": "Top N",

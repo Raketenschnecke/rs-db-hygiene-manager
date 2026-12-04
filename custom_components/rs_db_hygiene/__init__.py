@@ -55,8 +55,12 @@ PLATTFORMEN = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
 DIENSTE_BRUECKE = ("loeschlauf_starten", "analyse_starten", "attribut_analyse_starten", "bericht_erstellen")
 SCHEMA_START = vol.Schema({vol.Optional("regel"): cv.string})
 # Punkt 376 (0.6.2b1): Statusbericht der App als Antwortdaten der Aktion bericht_erstellen
+# Punkt 444 (0.7.1b39): vergleich_monate (Vergleich über Kalendermonate) schließt zeitraum_tage aus; ohne beide gilt die
+# Vorgabe der App (7 Tage), daher hat zeitraum_tage hier keinen Standardwert mehr
+NUR_EINS = "zeitraum_tage und vergleich_monate nicht zusammen angeben"
 SCHEMA_BERICHT = vol.Schema({
-    vol.Optional("zeitraum_tage", default=7): vol.All(vol.Coerce(int), vol.Range(min=1, max=90)),
+    vol.Exclusive("zeitraum_tage", "vergleichsbasis", msg=NUR_EINS): vol.All(vol.Coerce(int), vol.Range(min=1, max=90)),
+    vol.Exclusive("vergleich_monate", "vergleichsbasis", msg=NUR_EINS): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
     vol.Optional("top_n", default=5): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
     vol.Optional("details", default="zahlen"): vol.In(["zahlen", "ids"]),
     vol.Optional("stichtag_setzen", default=False): cv.boolean,

@@ -1826,16 +1826,17 @@ async def _db_bytes_bericht():
     return await asyncio.to_thread(analyse.db_belegt_bytes, db) if os.path.exists(db) else None
 
 
-def _vergleich_laden(zeitraum):
-    """Punkt 379: einmalig alten Stichtag übernehmen, dann den Vergleichsstand für den Zeitraum wählen (Dateizugriff, im Thread)."""
+def _vergleich_laden(zeitraum, monate=None):
+    """Punkt 379: einmalig alten Stichtag übernehmen, dann den Vergleichsstand für den Zeitraum wählen (Dateizugriff, im Thread).
+    Punkt 444: mit monate der letzte Stand vor dem Monatsbeginn (bericht.vergleich_waehlen)."""
     try:
         bericht.migriere_stichtag(BERICHT_STICHTAG, BERICHT_STAENDE)
     except Exception:  # noqa: BLE001 – eine kaputte Altdatei darf den Vergleich nicht verhindern
         _LOG.exception("Statusbericht: alter Stichtag nicht übernommen")
-    return bericht.vergleich_waehlen(BERICHT_STAENDE, zeitraum)
+    return bericht.vergleich_waehlen(BERICHT_STAENDE, zeitraum, monate=monate)
 
 
-async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None):
+async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None, monate=None):
     """Eingabe-Dict für bericht.baue. Jeder Baustein für sich: Fehler → Eintrag None, nie ein Abbruch.
     zeitraum bestimmt den Vergleichsstand (Punkt 379), ohne Angabe der des Standardberichts."""
     e = {"probelauf": pl, "zuwachs_pfad": ZUWACHS, "app_version": APP["version"]}
@@ -1872,7 +1873,7 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None):
         return await asyncio.to_thread(_lts_ohne_anzahl)
 
     async def stichtag_f():
-        return await asyncio.to_thread(_vergleich_laden, zeitraum or STANDARD_BERICHT[0])
+        return await asyncio.to_thread(_vergleich_laden, zeitraum or STANDARD_BERICHT[0], monate)
 
     async def prog_b():
         return (pl.get("summe") or {}).get("prognose_bytes")
@@ -1941,8 +1942,9 @@ def _bericht_vorberechnen():
 
 
 def _bericht_parameter(q):
-    """(zeitraum_tage, top_n, details, stichtag_setzen) aus der Query; ValueError mit Text bei ungültigen Werten.
-    stichtag_setzen wird seit Punkt 379 nur noch geprüft und nicht mehr ausgewertet (still ignoriert, Kompatibilität)."""
+    """(zeitraum_tage, top_n, details, stichtag_setzen, vergleich_monate) aus der Query; ValueError mit Text bei ungültigen Werten.
+    stichtag_setzen wird seit Punkt 379 nur noch geprüft und nicht mehr ausgewertet (still ignoriert, Kompatibilität).
+    Punkt 444: vergleich_monate (1–24) vergleicht über Kalendermonate; zusammen mit zeitraum_tage ist das ein Fehler."""
     def zahl(name, vorgabe, lo, hi):
         roh = q.get(name)
         if roh is None or roh == "":
@@ -1960,7 +1962,10 @@ def _bericht_parameter(q):
     setzen = q.get("stichtag_setzen", "0")
     if setzen not in ("0", "1"):
         raise ValueError("stichtag_setzen muss 0 oder 1 sein")
-    return zahl("zeitraum_tage", 7, 1, 90), zahl("top_n", 5, 1, 50), details, setzen == "1"
+    monate = zahl("vergleich_monate", None, 1, bericht.MONATE_MAX)
+    if monate is not None and q.get("zeitraum_tage") not in (None, ""):
+        raise ValueError("zeitraum_tage und vergleich_monate nicht zusammen angeben")
+    return zahl("zeitraum_tage", 7, 1, 90), zahl("top_n", 5, 1, 50), details, setzen == "1", monate
 
 
 _SPRACHCODE = re.compile(r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$")
@@ -2009,7 +2014,7 @@ def gui_link(opt=None, pfad=HA_CORE_CONFIG):
 async def auto_bericht(request):
     """Punkt 376: Statusbericht für die wöchentliche Mail der Integration (Schlüsselschutz über nur_ingress)."""
     try:
-        zeitraum, top_n, details, _setzen = _bericht_parameter(request.query)    # Punkt 379: _setzen ohne Wirkung
+        zeitraum, top_n, details, _setzen, monate = _bericht_parameter(request.query)    # Punkt 379: _setzen ohne Wirkung
         sp = await _bericht_sprache(request.query)
     except ValueError as f:
         return web.json_response({"fehler": str(f)}, status=400)
@@ -2024,12 +2029,15 @@ async def auto_bericht(request):
             pl = await asyncio.to_thread(Z.probelauf, _prognose_ziel(), False)
             if not pl:
                 return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=409)
-            e = await _bericht_eingabe(pl, zeitraum=zeitraum)
-            b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()), None, sp)
+            if monate:                         # Punkt 444: Zeitraum vom Monatsbeginn bis heute
+                zeitraum = bericht.zeitraum_monate(monate)
+            e = await _bericht_eingabe(pl, zeitraum=zeitraum, monate=monate)
+            b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()), None, sp,
+                                        monate)
             # Punkt 380: fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch; Punkt 400: in der Sprache sp
             link = await asyncio.to_thread(gui_link)        # Punkt 402: Links aus der Mail in die App
             b["mail"] = await asyncio.to_thread(bericht_mail.mail, b, sp, link)
-            await _bericht_speichern(b, (zeitraum, top_n, details) == STANDARD_BERICHT)
+            await _bericht_speichern(b, not monate and (zeitraum, top_n, details) == STANDARD_BERICHT)
     except Exception as f:  # noqa: BLE001 – klare Antwort statt 500 ohne Text
         _LOG.exception("Statusbericht fehlgeschlagen")
         return web.json_response({"fehler": f"Statusbericht fehlgeschlagen: {f}"}, status=500)

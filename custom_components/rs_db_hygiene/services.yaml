@@ -70,6 +70,12 @@ bericht_erstellen:
           min: 1
           max: 90
           mode: box
+    vergleich_monate:
+      selector:
+        number:
+          min: 1
+          max: 24
+          mode: box
     top_n:
       default: 5
       selector:

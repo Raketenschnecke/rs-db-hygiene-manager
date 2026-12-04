@@ -93,8 +93,11 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def bericht(self, params: dict) -> dict:
         """Punkt 376 (0.6.2b1): Statusbericht der App (GET /bericht) holen und unverändert zurückgeben. Eigener, längerer
         Timeout; kein Refresh nötig, der Aufruf ändert nichts am Status (außer stichtag_setzen in der App)."""
-        query = {"zeitraum_tage": str(int(params["zeitraum_tage"])), "top_n": str(int(params["top_n"])),
+        query = {"top_n": str(int(params["top_n"])),
                  "details": str(params["details"]), "stichtag_setzen": "1" if params.get("stichtag_setzen") else "0"}
+        for k in ("zeitraum_tage", "vergleich_monate"):       # Punkt 444: nur mitschicken, was gesetzt ist (schließen sich aus)
+            if params.get(k) is not None:
+                query[k] = str(int(params[k]))
         try:
             status, d = await self._anfrage("GET", "bericht", params=query, timeout_s=BERICHT_TIMEOUT_S)
         except (aiohttp.ClientError, TimeoutError) as e:

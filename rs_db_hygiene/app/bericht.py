@@ -17,7 +17,8 @@ Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werd
 Festlegungen
   Vergleichsstand  Punkt 379: Nach jeder erfolgreichen Analyse legt main.py einen Tagesstand ab (stand_sichern, Ordner
                     bericht_staende, eine Datei je Kalendertag Ortszeit, eine spätere Analyse am selben Tag überschreibt sie,
-                    die STAENDE_BEHALTEN jüngsten bleiben). Verglichen wird gegen den jüngsten Stand, der mindestens
+                    die STAENDE_BEHALTEN jüngsten bleiben, Punkt 444: dazu der letzte Stand jedes der MONATE_BEHALTEN
+                    jüngsten abgeschlossenen Monate). Mit vergleich_monate gilt der jüngste Stand vor dem Monatsbeginn. Verglichen wird gegen den jüngsten Stand, der mindestens
                     zeitraum_tage alt ist; fehlt er, gegen den ältesten Stand vor heute (dann Hinweis „nur über n Tage“).
                     Ein Stand von heute ist nie Vergleichsbasis.
   Eigene Regel      Der wirksame Kurzzeit-Wert einer aktiven Entität stammt aus einer Regel (werte.kurzzeit.regel gesetzt), die
@@ -105,7 +106,9 @@ _ID_MUSTER = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 STATUS_OK, STATUS_FEHLER, STATUS_ABBRUCH = ("fertig",), ("Fehler",), ("abgebrochen", "unterbrochen")
 OHNE_ZUORDNUNG = "ohne_zuordnung"
 GRUENDE = ("geloescht", "unbekannt", "verwaist")
-STAENDE_BEHALTEN = 14         # Punkt 379: so viele Tagesstände bleiben (Entscheidung Andreas 28.11.2026)
+STAENDE_BEHALTEN = 31         # Punkt 444: so viele Tagesstände bleiben (Andreas 04.12.2026; vorher 14, Punkt 379)
+MONATE_BEHALTEN = 25          # Punkt 444: zusätzlich der letzte Stand jedes der so vielen jüngsten abgeschlossenen Monate
+MONATE_MAX = 24               # Punkt 444: größter Wert für vergleich_monate (braucht das Ende des Monats davor)
 _STAND_MUSTER = re.compile(r"^stand_(\d{8})\.json\.gz$")
 MIGRIERT = ".stichtag_migriert"   # Marker im Ordner der Tagesstände: alte bericht_stichtag.json einmalig übernommen
 # Punkt 380: Kennzahlen, die im Tagesstand landen (Abschnitt → Feld des Berichts)
@@ -240,11 +243,23 @@ def _schreibe_gz(pfad, daten):
         raise
 
 
-def staende_aufraeumen(ordner, behalten=STAENDE_BEHALTEN):
-    """Nur die `behalten` jüngsten Tagesstände lassen; gibt die Zahl der gelöschten zurück. Andere Dateien bleiben."""
+def staende_aufraeumen(ordner, behalten=STAENDE_BEHALTEN, monate=MONATE_BEHALTEN):
+    """Die `behalten` jüngsten Tagesstände lassen, dazu (Punkt 444) den letzten Stand jedes der `monate` jüngsten Monate vor dem
+    Monat des jüngsten Stands (Monatsstand = Vergleichsbasis für vergleich_monate). Gibt die Zahl der gelöschten zurück.
+    Andere Dateien bleiben."""
     alle = staende(ordner)
+    bleibt = {p for _d, p in alle[max(0, len(alle) - behalten):]}
+    if alle and monate > 0:
+        juengster = alle[-1][0]
+        letzter_je_monat = {}
+        for d, p in alle:                  # älteste zuerst: der letzte Eintrag je Monat gewinnt
+            if (d.year, d.month) < (juengster.year, juengster.month):
+                letzter_je_monat[(d.year, d.month)] = p
+        bleibt |= {letzter_je_monat[m] for m in sorted(letzter_je_monat)[-monate:]}
     weg = 0
-    for _d, p in alle[:max(0, len(alle) - behalten)]:
+    for _d, p in alle:
+        if p in bleibt:
+            continue
         try:
             os.remove(p)
             weg += 1
@@ -293,13 +308,31 @@ def migriere_stichtag(alt_pfad, ordner):
     return neu
 
 
-def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None):
+def monatsbeginn(heute, monate):
+    """Punkt 444: erster Tag des Monats `monate` Monate vor dem Monat von `heute` (date). 04.12.2026, 3 → 01.09.2026."""
+    jahr, monat = divmod(heute.year * 12 + heute.month - 1 - int(monate), 12)
+    return datetime.date(jahr, monat + 1, 1)
+
+
+def zeitraum_monate(monate, jetzt=None):
+    """Punkt 444: Zeitraum in Tagen für vergleich_monate – vom Monatsbeginn (monatsbeginn) bis heute, beide Tage mitgezählt.
+    04.12.2026, 3 Monate → 01.09. bis 04.12. = 95 Tage. Vergleichsbasis ist der letzte Stand vor dem Monatsbeginn (31.08.)."""
+    jetzt = time.time() if not zahl_ok(jetzt) else jetzt
+    heute = _datum(jetzt)
+    return (heute - monatsbeginn(heute, monate)).days + 1
+
+
+def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None, monate=None):
     """Vergleichsstand für einen Bericht: jüngster Tagesstand mit Datum ≤ heute − zeitraum_tage, sonst der älteste vor heute.
+    Punkt 444: mit `monate` statt dessen der jüngste Stand vor dem Monatsbeginn (monatsbeginn), sonst der älteste vor heute.
     None, wenn es keinen Stand vor heute gibt oder er nicht lesbar ist (dann der nächstältere lesbare)."""
     jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     heute = _datum(jetzt)
     try:
-        grenze = heute - datetime.timedelta(days=max(1, int(zeitraum_tage or 7)))
+        if monate:
+            grenze = monatsbeginn(heute, monate) - datetime.timedelta(days=1)
+        else:
+            grenze = heute - datetime.timedelta(days=max(1, int(zeitraum_tage or 7)))
     except (TypeError, ValueError):
         grenze = heute - datetime.timedelta(days=7)
     vor_heute = [x for x in staende(ordner) if x[0] < heute]
@@ -363,17 +396,18 @@ def _umbenannt(alt_registry, neu_map):
     return out
 
 
-def umbenennungen(registry, ordner):
-    """Punkt 409: {alte entity_id: heutige entity_id} über alle Tagesstände in ordner (jüngster zuerst; eine ID, die mehrmals
-    umbenannt wurde, zeigt auf ihren heutigen Namen). registry = Inhalt von core.entity_registry; nicht lesbar → {}.
-    Umbenennungen vor dem ältesten Tagesstand sind nicht erkennbar."""
+def umbenennungen(registry, ordner, anzahl=STAENDE_BEHALTEN):
+    """Punkt 409: {alte entity_id: heutige entity_id} über die `anzahl` jüngsten Tagesstände in ordner (jüngster zuerst; eine ID,
+    die mehrmals umbenannt wurde, zeigt auf ihren heutigen Namen). registry = Inhalt von core.entity_registry; nicht lesbar → {}.
+    Umbenennungen vor dem ältesten gelesenen Tagesstand sind nicht erkennbar. Punkt 444: die zusätzlich gehaltenen Monatsstände
+    liest diese Erkennung nicht (jeder Stand kostet Entpacken und Parsen), sie bleibt bei den Tagesständen."""
     ein = _registry_eintraege(registry)
     if ein is None:
         return {}
     neu_map = _reg_map(ein)
     heute = {v[0] for v in neu_map.values()}
     out = {}
-    for _d, p in reversed(staende(ordner)):
+    for _d, p in reversed(staende(ordner)[-max(1, int(anzahl)):]):
         st = lies_stand(p)
         for alt_id, neu_id in _umbenannt((st or {}).get("registry"), neu_map):
             if alt_id not in heute:          # alte ID heute wieder vergeben: keine Umbenennung mehr, die ID lebt
@@ -516,7 +550,8 @@ def _unkritisch(text, kritisch):
 
 
 def _leer():
-    return {"stand": {"analyse_zeit": None, "erstellt": None, "zeitraum_tage": None, "stichtag": None, "vergleich_zeit": None,
+    return {"stand": {"analyse_zeit": None, "erstellt": None, "zeitraum_tage": None, "vergleich_monate": None, "zeitraum_von": None,
+                      "stichtag": None, "vergleich_zeit": None,
                       "vergleich_tage": None, "app_version": None},
             "ampel": None, "ampel_gruende": [], "datenlage": [],
             "abdeckung": {"entitaeten": None, "eigene_regel": None, "eigene_regel_pct": None, "nur_standard": None,
@@ -540,9 +575,10 @@ def _zahl(x, n=1):
     return None if x is None else round(x, n)
 
 
-def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=None, sprache="de"):
+def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=None, sprache="de", monate=None):
     """Statusbericht als Dict (Struktur siehe Modulkopf und Schnittstelle). Wirft nie wegen fehlender oder kaputter Eingaben.
-    sprache (Punkt 400): Sprache der Texte (ampel_gruende, fazit, hinweis, Empfehlungen, Zeilentexte), „de“ oder „en“."""
+    sprache (Punkt 400): Sprache der Texte (ampel_gruende, fazit, hinweis, Empfehlungen, Zeilentexte), „de“ oder „en“.
+    monate (Punkt 444): Vergleich über Kalendermonate; der Zeitraum ergibt sich dann aus zeitraum_monate (zeitraum_tage entfällt)."""
     e = e if isinstance(e, dict) else {}
     sp = bt.sprache_norm(sprache)
 
@@ -554,7 +590,13 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     s = {**VORGABEN, **(schwellen if isinstance(schwellen, dict) else {})}
     jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     try:
-        zeitraum = max(1, int(zeitraum_tage or 7))
+        monate = int(monate) if monate else None
+        if monate is not None and not 1 <= monate <= MONATE_MAX:
+            monate = None
+    except (TypeError, ValueError):
+        monate = None
+    try:
+        zeitraum = zeitraum_monate(monate, jetzt) if monate else max(1, int(zeitraum_tage or 7))
         top_n = max(0, int(top_n))
     except (TypeError, ValueError):
         zeitraum, top_n = 7, 5
@@ -566,7 +608,9 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     regeldaten = e.get("regeln") if isinstance(e.get("regeln"), dict) else None
     st = e.get("stichtag") if isinstance(e.get("stichtag"), dict) else None
     out["stand"].update(analyse_zeit=((pl or {}).get("stand") or {}).get("analyse_zeit"), erstellt=jetzt,
-                        zeitraum_tage=zeitraum, stichtag=(st or {}).get("zeit"), app_version=e.get("app_version"), sprache=sp)
+                        zeitraum_tage=zeitraum, vergleich_monate=monate,
+                        zeitraum_von=(monatsbeginn(_datum(jetzt), monate).isoformat() if monate else None),
+                        stichtag=(st or {}).get("zeit"), app_version=e.get("app_version"), sprache=sp)
     if st is not None and zahl_ok(st.get("zeit")):
         try:
             out["stand"].update(vergleich_zeit=st["zeit"], vergleich_tage=heute - _tag(st["zeit"]))

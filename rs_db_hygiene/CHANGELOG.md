@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b39 (Beta) – Integration ebenfalls 0.7.1b39 (neuer Parameter `vergleich_monate`)
+- **Statusbericht, Abschnitt „Hinweis“ (Punkt 443):** Etwas Abstand zwischen der Erläuterung von Rot und Gelb und den Hinweisen zur Datenlage.
+- **Statusbericht über Monate (Punkt 444):** Die App hält jetzt 31 Tagesstände (vorher 14) und zusätzlich den letzten Stand jedes der 25 vorangegangenen Monate. Die Aktion `rs_db_hygiene.bericht_erstellen` kennt den neuen Parameter `vergleich_monate` (1–24): Verglichen wird dann mit dem letzten Stand vor dem Monatsbeginn so viele Monate zurück, z. B. am 04.12. mit 3 der Stand vom 31.08.; der Zeitraum für Zuwachs, Schreibratensprünge und Läufe reicht vom 01.09. bis heute. Die Kopfzeile der Mail zeigt dann „Zeitraum 3 Monate (seit 01.09.2026)“. `vergleich_monate` und `zeitraum_tage` gehen nicht zusammen. Die Integration schickt `zeitraum_tage` nur noch, wenn er gesetzt ist; ohne Angabe gelten wie bisher 7 Tage.
+  - Die Erkennung umbenannter Entitäten liest weiter nur die Tagesstände (jetzt bis 31 Tage zurück), nicht die Monatsstände.
+
 ## 0.7.1b38 (Beta) – Integration ebenfalls 0.7.1b38 (unverändert)
 - **App-Konfiguration, Adresse für die Berichtslinks (Punkt 438):** Der Hinweistext sagt jetzt genauer, worauf es ankommt: Eine eingetragene externe Adresse steht im Klartext in jeder Mail und damit auch auf allen Mailservern, über die die Mail läuft.
 - **Ampel: Rot nur bei möglichem Datenverlust (Punkt 439):** Rot heißt jetzt immer, dass das Regelwerk möglicherweise ungewollt Daten durch den Manager löschen lässt; alles andere ist Gelb (Pflegeaufforderung, kein drohender Datenverlust). Der Statusbericht erklärt die beiden Farben (Punkt 440).
