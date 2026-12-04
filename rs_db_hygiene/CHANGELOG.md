@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.2 – App und Integration 0.7.2
+Release mit den Betas 0.7.2b1 bis 0.7.2b3; Einzelheiten in deren Abschnitten unten. **Beide aktualisieren und Home Assistant danach neu starten.** Die Integration selbst ändert sich nicht.
+- **Englische Oberfläche überarbeitet:** Wortwahl an vielen Stellen überarbeitet, Begriffe in Beschriftungen und Hilfetexten vereinheitlicht; die letzten deutschen Reste (Tooltips, Kurzangaben wie „7d/2y“, Hilfesätze) sind übersetzt.
+- **Regeltypen auf Englisch:** class, protection, unused, heavy writer, orphaned. Gespeichert, im Export und in YAML bleiben die Schlüssel unverändert.
+- Keine Änderung an Funktionen, Optionen oder Entitäten; die deutsche Oberfläche bleibt unverändert.
+
 ## 0.7.2b3 (Beta) – Integration ebenfalls 0.7.2b3 (unverändert)
 - **Englisch, Nachtrag (Punkt 451):** Kurzangaben der Vorhaltezeiten werden jetzt auch mitten in Regelanzeigen umgestellt („Orphaned: all – 7T/1W“ → „7d/1w“, „A 3T“ → „A 3d“); W und M nur in Angaben mit „/“, damit Watt- oder Millionenangaben unberührt bleiben. Die Kachel „Current“ zeigt „As of last analysis“ statt „Analysis as of“.
 
