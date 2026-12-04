@@ -44,7 +44,7 @@ ACORN = shlex.split(os.environ.get("ACORN", "npx --yes acorn@8.15.0"))
 
 # Zeichenketten, die Code sind und nie als Text erscheinen (Selektoren, Parameter, Attributschnipsel)
 PLATZ = "\x01"   # Platzhalter für eingesetzte Werte (Punkt 391)
-CODE = re.compile(r'^[a-z]{2}-[A-Z]{2}$|^[#.&\[@]|^:(?! )|\[data-|:not\(|^[a-z]+:[a-z_]+$|="|^["\'>]|^[A-Z_]+:'
+CODE = re.compile(r'^[a-z]{2}-[A-Z]{2}$|^[#&\[@]|^\.(?! )|^:(?! )|\[data-|:not\(|^[a-z]+:[a-z_]+$|="|^["\'>]|^[A-Z_]+:'
                   # Punkt 391: CSS-Funktionen, Klassenlisten, API-Pfade, Dateinamen in zusammengesetzten Zeichenketten
                   r'|^[a-z-]+\(|^url\(|[?&][a-z_]+=|^[a-z_]+/[a-z_]|\.csv$|^; |^[a-z]+(?:-[a-z]+)* [a-z]+-')
 

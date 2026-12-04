@@ -100,8 +100,10 @@
 
   // Punkt 391: zusammengesetzte Zeilen („Thema: Text“, „A · B“, „A – B“, „A (B)“) – Teile einzeln übersetzen.
   // Greift erst, wenn es für die ganze Zeile keinen Eintrag gibt; Teile ohne Eintrag bleiben, wie sie sind.
-  const TRENNER = [/^([^:]{1,60}?):\s(.+)$/su, /^(.+?)\s·\s(.+)$/su, /^(.+?)\s–\s(.+)$/su, /^(.+?);\s(.+)$/su, /^(.+?),\s(.+)$/su];
-  const ZEICHEN = [": ", " · ", " – ", "; ", ", "];
+  // 0.7.2b2: auch „A / B“ (z. B. „7 Tage / Attribute 3 Tage / unbegrenzt“) und „A + B“ (zusammengefasste Regeln)
+  const TRENNER = [/^([^:]{1,60}?):\s(.+)$/su, /^(.+?)\s·\s(.+)$/su, /^(.+?)\s–\s(.+)$/su, /^(.+?);\s(.+)$/su, /^(.+?),\s(.+)$/su,
+                   /^(.+?)\s\/\s(.+)$/su, /^(.+?)\s\+\s(.+)$/su];
+  const ZEICHEN = [": ", " · ", " – ", "; ", ", ", " / ", " + "];
   function zerlegen(text, tiefe) {
     if (tiefe > 12) return undefined;
     let best;
@@ -171,6 +173,10 @@
     return datumText(d, { day: "numeric", month: "numeric", year: j.length === 2 ? "2-digit" : "numeric" }, "datum");
   });
   const zahlenEN = s => datumEN(s).replace(ZAHL_DE, z => z.replace(/\./g, "\u0000").replace(",", ".").replace(/\u0000/g, ","));
+  // 0.7.2b2: Kurzangaben der Vorhaltezeiten („7T/2J“, „1J/∞“, „global/∞“) – T/W/M/J → d/w/mo/y
+  const KURZ = /^(?:\d+[TWMJ]|∞|global)(?:\/(?:\d+[TWMJ]|∞|global))+$/;
+  const EINHEIT = { T: "d", W: "w", M: "mo", J: "y" };
+  const kurz = s => KURZ.test(s) ? s.replace(/(\d+)([TWMJ])/g, (z, n, e) => n + EINHEIT[e]) : undefined;
   function muster(schluessel) {
     if (!/\d/.test(schluessel)) return undefined;
     const zahlen = schluessel.match(ZAHL), ziel = woerter[schluessel.replace(ZAHL, "{n}")];
@@ -191,7 +197,7 @@
     const schluessel = norm(text);
     let erg = cache.get(schluessel);
     if (erg === undefined) {
-      erg = woerter[schluessel] ?? ohnePunkt(schluessel) ?? muster(schluessel) ?? (() => {
+      erg = woerter[schluessel] ?? ohnePunkt(schluessel) ?? kurz(schluessel) ?? muster(schluessel) ?? (() => {
         // Vorlage zuerst; bleiben darin deutsche Reste, gewinnt die Zerlegung mit weniger Resten
         const v = vorlage(schluessel, tiefe);
         if (v !== undefined && !reste(v)) return v;
