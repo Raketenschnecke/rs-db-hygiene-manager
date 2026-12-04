@@ -30,7 +30,7 @@ BERICHT_TIMEOUT_S = 120   # Punkt 376 (0.6.2b1): die Berechnung des Berichts in 
 def fehler_text(e, timeout_s: int = ANFRAGE_TIMEOUT_S) -> str:
     """Fehlermeldung mit Typ – ein TimeoutError hat keinen Text."""
     if isinstance(e, TimeoutError):
-        return f"Zeitüberschreitung nach {timeout_s} s"
+        return f"TimeoutError ({timeout_s} s)"
     return f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
 
 
@@ -84,10 +84,12 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             status, d = await self._anfrage("POST", pfad, daten or {})
         except (aiohttp.ClientError, TimeoutError) as e:
-            raise HomeAssistantError(f"RS DB Hygiene: App nicht erreichbar ({fehler_text(e)})") from e
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="app_nicht_erreichbar",
+                                     translation_placeholders={"fehler": fehler_text(e)}) from e
         await self.async_request_refresh()
         if status >= 300:
-            raise HomeAssistantError("RS DB Hygiene: " + (" ".join(d.get("sperren") or []) or str(d.get("fehler") or f"HTTP {status}")))
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="app_meldet", translation_placeholders={
+                "text": " ".join(d.get("sperren") or []) or str(d.get("fehler") or f"HTTP {status}")})
         return d
 
     async def bericht(self, params: dict) -> dict:
@@ -98,10 +100,14 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for k in ("zeitraum_tage", "vergleich_monate"):       # Punkt 444: nur mitschicken, was gesetzt ist (schließen sich aus)
             if params.get(k) is not None:
                 query[k] = str(int(params[k]))
+        if params.get("sprache"):                              # Punkt 445: sonst wählt die App die Systemsprache von HA
+            query["sprache"] = str(params["sprache"])
         try:
             status, d = await self._anfrage("GET", "bericht", params=query, timeout_s=BERICHT_TIMEOUT_S)
         except (aiohttp.ClientError, TimeoutError) as e:
-            raise HomeAssistantError(f"RS DB Hygiene: App nicht erreichbar bzw. Bericht nicht rechtzeitig fertig ({fehler_text(e, BERICHT_TIMEOUT_S)})") from e
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="bericht_nicht_erreichbar",
+                                     translation_placeholders={"fehler": fehler_text(e, BERICHT_TIMEOUT_S)}) from e
         if status >= 300:
-            raise HomeAssistantError("RS DB Hygiene: Bericht fehlgeschlagen – " + str(d.get("fehler") or f"HTTP {status}"))
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="bericht_fehlgeschlagen",
+                                     translation_placeholders={"fehler": str(d.get("fehler") or f"HTTP {status}")})
         return d

@@ -64,7 +64,7 @@ attribut_analyse_starten:
 bericht_erstellen:
   fields:
     zeitraum_tage:
-      default: 7
+      example: 7
       selector:
         number:
           min: 1
@@ -88,6 +88,15 @@ bericht_erstellen:
       selector:
         select:
           options: ["zahlen", "ids"]
+          translation_key: details
+    sprache:
+      required: false
+      example: "en"
+      selector:
+        select:
+          options: ["de", "en"]
+          custom_value: true
+          translation_key: sprache
     stichtag_setzen:
       default: false
       selector:

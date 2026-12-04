@@ -34,6 +34,9 @@
   let sprache = "de";
   let woerter = {}, teile = null, teilMusterRe = null;
   const cache = new Map();
+  // Punkt 447 (0.7.1b40): schon übersetzte Texte nicht noch einmal übersetzen. Setzt die Seite einen Text, meldet der
+  // MutationObserver danach auch die eigene Änderung; „10,77 Mio“ → „10.77M“ wurde so ein zweites Mal zu „10.77mo“ (Monate).
+  const ergebnisse = new Set();
   const norm = s => s.replace(/\s+/g, " ").trim();
   const BUCHSTABE = /[A-Za-zÄÖÜäöüß]/;
 
@@ -146,6 +149,7 @@
 
   function t(text) {
     if (sprache === "de" || typeof text !== "string") return text;
+    if (ergebnisse.has(text)) return text;                     // Punkt 447: eigenes Ergebnis
     // Punkt 396: deutsche Datumsangaben (auch in Beispielen wie „<1.9.2026“ und in Texten ohne Wörterbucheintrag) im Format des HA-Profils
     if (!BUCHSTABE.test(text)) return HAT_DATUM_DE.test(text) ? datumEN(text) : text;
     // mehrzeilige Texte (title mit Zeilenumbrüchen) zeilenweise – die Schlüssel sind einzelne Zeilen
@@ -200,7 +204,10 @@
       cache.set(schluessel, erg);
     }
     if (erg === schluessel) return text;
-    return text.match(/^\s*/)[0] + erg + text.match(/\s*$/)[0];
+    const aus = text.match(/^\s*/)[0] + erg + text.match(/\s*$/)[0];
+    if (ergebnisse.size > 20000) ergebnisse.clear();
+    ergebnisse.add(aus);                                       // Punkt 447
+    return aus;
   }
 
   // Punkt 390 (Vorgabe Andreas 01.12.): Inhalte der Löschprotokolle bleiben vorerst deutsch, nur Köpfe und Bedienung werden übersetzt

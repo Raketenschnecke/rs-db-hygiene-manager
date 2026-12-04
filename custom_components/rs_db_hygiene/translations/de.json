@@ -88,11 +88,11 @@
     },
     "bericht_erstellen": {
       "name": "Statusbericht erstellen (RS DB Hygiene Manager)",
-      "description": "Holt einen Statusbericht von der App und gibt ihn als Antwortdaten zurück (tote Muster, Regelcheck, neue Entitäten ohne Regel).",
+      "description": "Holt den Statusbericht von der App und gibt ihn als Antwortdaten zurück, samt fertiger Mail (mail.betreff, mail.text, mail.html).",
       "fields": {
         "zeitraum_tage": {
           "name": "Zeitraum (Tage)",
-          "description": "Zeitraum, den der Bericht abdeckt (1–90). Nicht zusammen mit Vergleich über Monate."
+          "description": "Zeitraum, den der Bericht abdeckt (1–90). Ohne Angabe und ohne Vergleich über Monate: 7 Tage. Nicht zusammen mit Vergleich über Monate."
         },
         "vergleich_monate": {
           "name": "Vergleich über Monate",
@@ -106,9 +106,13 @@
           "name": "Details",
           "description": "zahlen = nur Anzahlen, ids = mit Entitäts-IDs"
         },
+        "sprache": {
+          "name": "Sprache",
+          "description": "Sprache von Bericht und Mail, z. B. de oder en (auch en-GB). Leer = Systemsprache von Home Assistant; Deutsch bei de, Englisch bei jeder anderen Sprache."
+        },
         "stichtag_setzen": {
           "name": "Stichtag setzen",
-          "description": "Setzt in der App den Stichtag für den nächsten Bericht"
+          "description": "Ohne Wirkung seit 0.7.0 (bleibt für bestehende Automationen)"
         }
       }
     }
@@ -196,7 +200,70 @@
   "issues": {
     "schema_nicht_freigegeben": {
       "title": "RS DB Hygiene Manager: Löschen pausiert",
-      "description": "{grund}\n\nBis dahin löscht der RS DB Hygiene Manager nichts; Analysen laufen weiter, deine Daten bleiben unverändert.\n\nEinzelheiten: Datenbank-Schema {schema}, freigegeben {freigegeben}."
+      "description": "Home Assistant hat den Aufbau der Datenbank geändert. Diese Version der Integration ist dafür noch nicht freigegeben. Bitte die Integration im Marketplace aktualisieren, sobald ein Update erscheint, und Home Assistant neu starten.\n\nBis dahin löscht der RS DB Hygiene Manager nichts; Analysen laufen weiter, deine Daten bleiben unverändert.\n\nEinzelheiten: Datenbank-Schema {schema}, freigegeben {freigegeben}."
+    },
+    "schema_ha_zu_alt": {
+      "title": "RS DB Hygiene Manager: Löschen pausiert",
+      "description": "Diese Version der Integration braucht ein neueres Home Assistant (mindestens {mindest}). Bitte Home Assistant aktualisieren.\n\nBis dahin löscht der RS DB Hygiene Manager nichts; Analysen laufen weiter, deine Daten bleiben unverändert.\n\nEinzelheiten: Datenbank-Schema {schema}, freigegeben {freigegeben}."
+    },
+    "schema_datei_ungueltig": {
+      "title": "RS DB Hygiene Manager: Löschen pausiert",
+      "description": "Die Freigabe-Datei ist ungültig ({fehler}). Wenn du eine eigene Datei /homeassistant/rs_db_hygiene_kompatibilitaet.json verwendest, korrigiere oder entferne sie.\n\nBis dahin löscht der RS DB Hygiene Manager nichts; Analysen laufen weiter, deine Daten bleiben unverändert.\n\nEinzelheiten: Datenbank-Schema {schema}, freigegeben {freigegeben}."
+    }
+  },
+  "selector": {
+    "details": {
+      "options": {
+        "zahlen": "Nur Anzahlen",
+        "ids": "Mit Entitäts-IDs"
+      }
+    },
+    "sprache": {
+      "options": {
+        "de": "Deutsch",
+        "en": "Englisch"
+      }
+    }
+  },
+  "exceptions": {
+    "nur_sqlite": {
+      "message": "RS DB Hygiene Manager: Nur SQLite wird unterstützt (gefunden: {dialekt})."
+    },
+    "schema_nicht_freigegeben": {
+      "message": "RS DB Hygiene Manager: Recorder-Schema {schema} ist nicht freigegeben (freigegeben: {freigegeben}). Löschen pausiert, bis App und Integration aktualisiert sind."
+    },
+    "keep_days_fehlt": {
+      "message": "RS DB Hygiene Manager: keep_days bzw. vor_ts fehlt (oder alle: true für Langzeit „keine“)."
+    },
+    "vor_ts_zukunft": {
+      "message": "RS DB Hygiene Manager: vor_ts liegt in der Zukunft."
+    },
+    "alle_events": {
+      "message": "RS DB Hygiene Manager: alle: true ist für Events nicht erlaubt."
+    },
+    "mit_meta": {
+      "message": "RS DB Hygiene Manager: mit_meta nur zusammen mit alle: true für statistics."
+    },
+    "recorder_timeout": {
+      "message": "RS DB Hygiene Manager: Keine Antwort des Recorders nach {sekunden} s (läuft ggf. weiter)."
+    },
+    "purge_states_leer": {
+      "message": "RS DB Hygiene Manager: purge_states ohne Entitäten verhindert."
+    },
+    "zeitraum_und_monate": {
+      "message": "RS DB Hygiene Manager: zeitraum_tage und vergleich_monate nicht zusammen angeben."
+    },
+    "app_nicht_erreichbar": {
+      "message": "RS DB Hygiene Manager: App nicht erreichbar ({fehler})."
+    },
+    "app_meldet": {
+      "message": "RS DB Hygiene Manager: {text}"
+    },
+    "bericht_nicht_erreichbar": {
+      "message": "RS DB Hygiene Manager: App nicht erreichbar bzw. Bericht nicht rechtzeitig fertig ({fehler})."
+    },
+    "bericht_fehlgeschlagen": {
+      "message": "RS DB Hygiene Manager: Bericht fehlgeschlagen – {fehler}"
     }
   }
 }

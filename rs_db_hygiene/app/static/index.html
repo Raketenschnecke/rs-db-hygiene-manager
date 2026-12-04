@@ -1122,20 +1122,22 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <ul>
           <li><b>Löschen freigegeben (Hauptschalter):</b> einschalten, sobald du wirklich löschen willst. Solange er aus ist, löscht die App nichts.</li>
           <li><b>Automatik freigegeben:</b> nur erforderlich, wenn Löschläufe aus HA gesteuert werden sollen (Schritt 3).</li>
-          <li><b>Nächtliche Analyse:</b> läuft fest um 23:55 (keine Einstellung); den Löschlauf danach legen, z. B. um 03:00.</li>
+          <li><b>Nächtliche Analyse:</b> läuft fest um 23:55 (keine Einstellung); den Löschlauf danach legen, z. B. um 00:30.</li>
           <li>Alles andere kann so bleiben.</li>
         </ul>
         <p>Speichern, App neu starten. Danach weiter mit den <a class="hverweis" href="#h-start">Ersten Schritten</a>: Analyse, Regeln anlegen, Löschplan ansehen.</p>
         <p><b>3. Optional: automatisch löschen und verdichten</b><br>Wer nur von Hand im Reiter Löschen arbeitet, braucht diesen Schritt nicht.</p>
-        <p><i>a) Integration installieren:</i> HACS → ⋮ → Benutzerdefinierte Repositories → <code>https://github.com/Raketenschnecke/rs-db-hygiene-manager</code>, Typ „Integration“.
-          „RS DB Hygiene Manager“ herunterladen und HA neu starten. HA findet die App selbst: Einstellungen → Geräte &amp; Dienste → „Entdeckt“ → Hinzufügen.</p>
-        <p><i>b) Automation (Beispiel) „Löschlauf“</i> – startet jede Nacht um 03:00 einen Löschlauf und meldet das Ergebnis:</p>
+        <!-- Punkt 446 (0.7.1b40): Marketplace statt HACS, Beispielzeiten wie in docs/, Verweis auf die Beispiel-YAMLs -->
+        <p><i>a) Integration installieren:</i> Einstellungen → Marketplace → „RS DB Hygiene Manager“ suchen und herunterladen (bis HA 2026.10 über HACS).
+          Danach HA neu starten. HA findet die App selbst: Einstellungen → Geräte &amp; Dienste → „Entdeckt“ → Hinzufügen.</p>
+        <p>Ausführliche Beispiel-Automationen (Löschlauf, Repack, Statusbericht per Mail; Kommentare deutsch und englisch) liegen auf GitHub im Ordner <a href="https://github.com/Raketenschnecke/rs-db-hygiene-manager/tree/main/docs" target="_blank" rel="noopener noreferrer">docs</a>. Die beiden Beispiele hier sind die Kurzfassung.</p>
+        <p><i>b) Automation (Beispiel) „Löschlauf“</i> – startet jede Nacht um 00:30 einen Löschlauf und meldet das Ergebnis:</p>
         <p>Hinweis zu den Entity-IDs: Ab Integration 0.7.1 heißen alle Entitäten fest rs_db_hygiene_ plus Schlüssel, so wie in den Beispielen. Wurde die Integration früher eingerichtet, können die IDs anders lauten (z. B. mit _manager_ oder auf Englisch). Nachsehen unter Einstellungen → Geräte &amp; Dienste → Geräte → RS DB Hygiene Manager und im Beispiel anpassen.</p>
 <pre>alias: RS DB Hygiene – Löschlauf
 mode: single
 triggers:
   - trigger: time
-    at: "03:00:00"
+    at: "00:30:00"
 actions:
   - if:
       - condition: state
@@ -1177,8 +1179,19 @@ actions:
   - delay: "00:10:00"
   - action: recorder.purge
     data:
-      keep_days: 7300   # immer derselbe Wert wie purge_keep_days, sonst löscht HA hier Daten!
-      repack: true</pre>
+      repack: true      # ohne keep_days: HA löscht nur, was älter als purge_keep_days ist</pre>
+        <p><i>d) Statusbericht per Mail</i> – siehe <a class="hverweis" href="#h-faq-bericht">FAQ: Wie bekomme ich den Statusbericht per Mail?</a></p>
+        <!-- Punkt 446 (0.7.1b40): Statusbericht und NOTAD in der Hilfe -->
+        <h3 id="h-faq-bericht">Wie bekomme ich den Statusbericht per Mail?</h3>
+        <p>Die App rechnet nach jeder Analyse einen Statusbericht: Ampel (grün, gelb, rot) mit Gründen, Kennzahlen mit Veränderung zum Vergleichsstand, Regelwerk-Check, Läufe und Empfehlungen. <b>Rot</b> heißt immer möglicher ungewollter Datenverlust durch das Regelwerk, alles andere ist <b>gelb</b> (Pflege). Die App selbst verschickt nichts; die Mail schickt Home Assistant mit der Integration und einer Automation:</p>
+        <ul>
+          <li>Die Aktion <code>rs_db_hygiene.bericht_erstellen</code> gibt den Bericht als Antwortdaten zurück, samt fertiger Mail in <code>mail.betreff</code>, <code>mail.text</code> und <code>mail.html</code>. Die Automation versendet sie nur, z. B. mit <code>smtp.send_message</code>. Vorlage: <code>docs/example_automation_status_report.yaml</code> auf GitHub (sonntags 05:30).</li>
+          <li><b>Vergleichsbasis:</b> <code>zeitraum_tage</code> (1 bis 90, Vorgabe 7) vergleicht mit dem Stand vor so vielen Tagen, <code>vergleich_monate</code> (1 bis 24) mit dem letzten Stand vor dem Monatsbeginn so viele Monate zurück. Nur eines von beiden angeben. Die App hält dafür die letzten 31 Tagesstände und den letzten Stand jedes der 25 vorangegangenen Monate; reicht die Geschichte noch nicht so weit zurück, nimmt sie den ältesten vorhandenen Stand.</li>
+          <li><b>Sprache:</b> Bericht und Mail folgen der Systemsprache von Home Assistant (Deutsch bei de, sonst Englisch); der Parameter <code>sprache</code> (z. B. <code>de</code>, <code>en</code>) legt sie fest.</li>
+          <li><b>Inhalt:</b> <code>details: zahlen</code> enthält keine Entity-IDs, <code>ids</code> nennt sie. Die Links in der Mail führen über die interne Adresse von HA in die App; eine andere Adresse lässt sich in der App-Option <code>bericht_link_adresse</code> eintragen – sie steht dann im Klartext in jeder Mail.</li>
+        </ul>
+        <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAD“?</h3>
+        <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 60 Tage, erscheint oben ein gelbes Banner, ab 14 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. Ist das so gewollt, blendet „Verstanden“ die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Ändert sich die Grenze, erscheint sie wieder. Der Knopf <b>NOTAD</b> (Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
           Das Komprimieren der HA-SQLite-DB muss der Anwender selbst in HA einrichten (z. B. per Automation).</p>

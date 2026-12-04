@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.1b39"
+version: "0.7.1b40"
 slug: rs_db_hygiene
 stage: experimental
 # Punkt 398: die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
