@@ -3827,7 +3827,8 @@
  "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder.": "Lead time = limit minus age of the oldest affected record (as of the last analysis). “Got it” hides the warning and removes it from the status report's traffic light; if the limit changes, it reappears.",
  "Betroffene Entitäten": "Affected entities",
  "Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst": "Open the Entities table with the affected entities, oldest first",
- "Hinweise": "Notices",
+ "NOTAD": "NOTAD",
+ "NOTAD: Notice to Admin": "NOTAD: Notice to Admin",
  "Ausgeblendete Warnungen: {x} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.": "Hidden warnings: {x} acknowledged with “Got it”, they do not count towards the status report traffic light.",
  "Klick blendet sie wieder ein – danach zählen sie wieder in der Ampel.": "Click to show them again – they will then count towards the traffic light again.",
  "Wieder einblenden fehlgeschlagen": "Showing again failed"

@@ -66,13 +66,18 @@ def zahl_ok(x):
 
 
 def zahl(sprache, x, n=None):
-    """Zahl formatiert; n = Nachkommastellen. Deutsch: Komma, ohne Tausenderpunkt (wie bisher). Englisch: 1,234.5."""
+    """Zahl formatiert; n = Nachkommastellen. Deutsch: 1.234,5 (Tausenderpunkt seit Punkt 437, Andreas 04.12.2026). Englisch: 1,234.5."""
     if not zahl_ok(x):
         return "–"
+    if n is not None:
+        t = f"{x:,.{n}f}"
+    elif isinstance(x, float):              # ohne feste Stellen: bis 6 Nachkommastellen, Nullen weg, nie Exponent (statt :g)
+        t = f"{x:,.6f}".rstrip("0").rstrip(".")
+    else:
+        t = f"{x:,}"
     if sprache == "en":
-        return f"{x:,.{n}f}" if n is not None else (f"{x:,g}" if isinstance(x, float) else f"{x:,}")
-    t = f"{x:.{n}f}" if n is not None else (f"{x:g}" if isinstance(x, float) else str(x))
-    return t.replace(".", ",")
+        return t
+    return t.translate(str.maketrans(",.", ".,"))
 
 
 def vz(sprache, x, n=None):

@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b37 (Beta) – Integration ebenfalls 0.7.1b37 (unverändert)
+- **Knopf „NOTAD“ (Punkt 435):** Der Knopf für ausgeblendete Vorlauf-Warnungen (Punkt 433) heißt jetzt in allen Sprachen „NOTAD (n)“; der Tooltip erklärt die Abkürzung (Notice to Admin).
+- **Statusmail, „Mit eigener Regel“ (Punkt 436):** Die Veränderung zeigt zuerst den Anteil, dann die Anzahl, z. B. „▼ −1,0 %-Pkt. (+18)“. Pfeil und Farbe richten sich beide nach dem Anteil; vorher zeigte der Pfeil nach oben, obwohl der Anteil fiel.
+- **Statusmail, Zahlen und Prognosezeile (Punkt 437):** Auf Deutsch alle Zahlen mit Tausenderpunkt (z. B. 6.293.814, 1.329,6 MB). Die Zeile der Prognose heißt kurz „Prognose nach ≈ 5 Jahren“ und bricht nicht mehr um; der genaue Zeitraum in Tagen steht im Hinweis unter der Tabelle.
+
 ## 0.7.1b36 (Beta) – Integration ebenfalls 0.7.1b36 (unverändert)
 - **Dialog „Regel erweitern“: Häkchen mit Beschriftung (Punkt 430):** Das Häkchen „alle Regeln mit Entitätenliste zeigen“ stand mittig allein in einer Zeile, sein Text getrennt darunter. Jetzt steht es links mit dem Text direkt daneben; ein Klick auf den Text schaltet es ebenfalls. Ein Tooltip erklärt, was das Häkchen ändert. Der Hinweis bei leerer Liste nennt das Häkchen mit seinem Namen. Texte deutsch und englisch.
 - **Dialoge „Regel erweitern“ und „Aus Regel entfernen“: Spalten sortierbar (Punkte 431, 432):** Regel, Name, Typ und Treffer lassen sich per Klick auf die Überschrift sortieren, wie in den anderen Tabellen (Umschalt+Klick = weitere Sortierstufe). Ohne eigene Sortierung bleibt die bisherige Reihenfolge; die Sortierung merkt sich der Browser. Die gewählte Regel bleibt beim Umsortieren (und beim Umschalten des Häkchens) gewählt.

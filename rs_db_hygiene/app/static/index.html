@@ -2078,15 +2078,16 @@ function zeigeBanner(o, pruefung, vorlauf) {
   $("#banner").hidden = !t.length;
   zeigeQuittiert(vorlauf);
 }
-// Punkt 433 (0.7.1b36): quittierte Vorlauf-Warnungen über den Knopf „Hinweise (n)“ wieder einblenden. Gezählt werden nur Quittungen,
+// Punkt 433 (0.7.1b36): quittierte Vorlauf-Warnungen über den Knopf „NOTAD (n)“ wieder einblenden (Punkt 435, 0.7.1b37: Name NOTAD
+// = Notice to Admin in allen Sprachen gleich, Andreas 04.12.2026; vorher „Hinweise“). Gezählt werden nur Quittungen,
 // die noch gelten (Warnung in der aktuellen Liste mit quittiert = true); ändert sich die Grenze, ist die alte Quittung ohnehin wirkungslos.
 function zeigeQuittiert(vorlauf) {
   const q = (vorlauf || []).filter(w => w.quittiert), k = $("#btnQuittiert");
   k.hidden = !q.length;
   if (!q.length) return;
   k.dataset.schluessel = q.map(w => w.schluessel).join(" ");
-  k.innerHTML = `${esc("Hinweise")}<br>(${zahl(q.length)})`;
-  k.title = [`Ausgeblendete Warnungen: ${zahl(q.length)} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.`,
+  k.innerHTML = `${esc("NOTAD")}<br>(${zahl(q.length)})`;
+  k.title = ["NOTAD: Notice to Admin", `Ausgeblendete Warnungen: ${zahl(q.length)} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.`,
              ...q.map(w => w.titel || ""), "Klick blendet sie wieder ein – danach zählen sie wieder in der Ampel."].filter(Boolean).join("\n");
 }
 $("#btnQuittiert").addEventListener("click", async ev => {

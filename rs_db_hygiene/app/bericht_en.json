@@ -1,5 +1,5 @@
 {
- "({n} Pp)": "({n} pp)",
+ "{n} %-Pkt. ({n})": "{n} pp ({n})",
  ", davon {n} ohne eigene Regel": ", {n} of them without their own rule",
  "; {n} Entität weggefallen": "; {n} entity gone",
  "; {n} Entitäten weggefallen": "; {n} entities gone",
@@ -126,6 +126,8 @@
  "im Prognosezeitraum": "in the forecast period",
  "keine": "none",
  "nach {n} Tagen (≈ {n} Jahr)": "after {n} days (≈ {n} year)",
+ "nach ≈ {n} Jahr": "after ≈ {n} year",
+ "nach ≈ {n} Jahren": "after ≈ {n} years",
  "nach {n} Tagen (≈ {n} Jahren)": "after {n} days (≈ {n} years)",
  "neu / weggefallen": "new / gone",
  "neu {n}, weggefallen {n}": "new {n}, gone {n}",

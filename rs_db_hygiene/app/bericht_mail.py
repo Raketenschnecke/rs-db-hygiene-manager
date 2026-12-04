@@ -80,13 +80,16 @@ def _sprache_von(b):
     return (b.get("stand") or {}).get("sprache") if isinstance(b, dict) and isinstance(b.get("stand"), dict) else None
 
 
-def _tage(t, nach=False, s=None):
-    """1825 → „1825 Tage (≈ 5 Jahre)“ bzw. mit nach=True „nach 1825 Tagen (≈ 5 Jahren)“."""
+def _tage(t, nach=False, s=None, kurz=False):
+    """1825 → „1.825 Tage (≈ 5 Jahre)“ bzw. mit nach=True „nach 1.825 Tagen (≈ 5 Jahren)“.
+    kurz=True (Punkt 437, Zeilentext der Kennzahlen-Tabelle): ab einem Jahr nur „nach ≈ 5 Jahren“, sonst wie nach=True."""
     s = s or _S("de")
     if not bt.zahl_ok(t) or t <= 0:
         return s.t("im Prognosezeitraum") if nach else "–"
     j = round(t / 365, 1)
     js = s.z(int(j) if j == int(j) else j)
+    if nach and kurz and t >= 365:
+        return s.t("nach ≈ {n} Jahr", js) if j == 1 else s.t("nach ≈ {n} Jahren", js)
     if nach:
         return s.t("nach {n} Tagen (≈ {n} Jahr)", s.z(t), js) if j == 1 else s.t("nach {n} Tagen (≈ {n} Jahren)", s.z(t), js)
     return s.t("{n} Tage (≈ {n} Jahr)", s.z(t), js) if j == 1 else s.t("{n} Tage (≈ {n} Jahre)", s.z(t), js)
@@ -116,15 +119,17 @@ def _delta(z, v, s):
     n = 2 if z["einheit"] == "GB" else 1 if z["einheit"] == "MB" else None
     t = f"{s.vz(z['delta'], n)} {z['einheit']}".strip()
     if z["schluessel"] == "eigene_regel" and bt.zahl_ok(z.get("delta_pp")):
-        t += " " + s.t("({n} Pp)", s.vz(z["delta_pp"], 1))
-    elif bt.zahl_ok(z.get("delta_pct")):
+        # Punkt 436 (Andreas 04.12.2026): Anteil zuerst, danach die Anzahl – Pfeil und Farbe richten sich nach dem Anteil;
+        # Einheit Prozentpunkte („%-Pkt.“, englisch „pp“), nicht „%“ (das wäre eine relative Änderung)
+        return s.t("{n} %-Pkt. ({n})", s.vz(z["delta_pp"], 1), t)
+    if bt.zahl_ok(z.get("delta_pct")):
         t += f" ({s.vz(z['delta_pct'], 1)} %)"
     return t
 
 
 def _zeilen_text(z, s):
     if z["schluessel"] == "prognose_gb" and z.get("prognose_tage"):
-        return s.t("Prognose {x}", _tage(z.get("prognose_tage"), True, s))
+        return s.t("Prognose {x}", _tage(z.get("prognose_tage"), True, s, kurz=True))
     return z["text"]
 
 
@@ -427,6 +432,12 @@ def _wert_heute(b, gruppe, k, einheit, s):
     return f"{s.z(w, n)} {einheit}".strip() if bt.zahl_ok(w) else "–"
 
 
+def _umbruch(k):
+    """Punkt 437 (Andreas 04.12.2026): „Prognose nach … ↗“ bleibt einzeilig (vorher Pfeil allein in Zeile 2). Passt in 680 px nur
+    mit dem kurzen Zeilentext aus _tage(kurz=True); die Tage stehen im Hinweis unter der Tabelle."""
+    return ";white-space:nowrap" if k == "prognose_gb" else ""
+
+
 def _kennzahlen(b, s, link=None):
     """Eine Tabelle für Abdeckung, Drift und Wirkung: mit Vergleichsstand Vorher/Heute/Veränderung, sonst nur der Wert.
     Zeilen ohne Vergleichswert (z. B. erwarteter Zuwachs) stehen mit „–“ in den Vergleichsspalten."""
@@ -469,7 +480,7 @@ def _kennzahlen(b, s, link=None):
                 k, einheit = eintrag[1:]
                 r = vz.get(k)
                 if k == "prognose_gb":
-                    text_ = _zeilen_text(r, s) if r else t("Prognose {x}", _tage(_g(b, "wirkung", "prognose_tage"), True, s))
+                    text_ = _zeilen_text(r, s) if r else t("Prognose {x}", _tage(_g(b, "wirkung", "prognose_tage"), True, s, kurz=True))
                 else:
                     text_ = (r or {}).get("text") or texte.get(k, k)
                 if mit:
@@ -479,13 +490,17 @@ def _kennzahlen(b, s, link=None):
                     farbe = WERTUNG_FARBE.get(r.get("wertung"))
                     if farbe:
                         mass = r.get("delta") or 0       # Pfeil = Richtung der angezeigten Zahl, Farbe = Bewertung
+                        # Punkt 436 (Andreas 04.12.2026): „Mit eigener Regel“ – Pfeil nach dem Anteil (Prozentpunkte) wie die Farbe,
+                        # sonst „▲ +18 (−1,0 Pp)“ in Rot, wenn die Zahl steigt und der Anteil fällt
+                        if k == "eigene_regel" and bt.zahl_ok(r.get("delta_pp")) and r.get("delta_pp"):
+                            mass = r["delta_pp"]
                         d = f'<span style="color:{farbe};font-weight:bold">{"▲ " if mass > 0 else "▼ "}{d}</span>'
-                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True)), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True), extra=_umbruch(k)), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
                               _td(d, True)]
                 else:
                     if k == "regeln_aktiv":
                         continue
-                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True)), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True), extra=_umbruch(k)), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
             else:
                 text_, wert, unter = eintrag[1:4]
                 ziel = eintrag[4] if len(eintrag) > 4 else None
