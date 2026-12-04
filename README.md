@@ -35,7 +35,7 @@ Click an image to open it in full size. The version shown is noted under each im
   </tr>
   <tr>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule: effect, savings and current rows (0.7.1)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast.png" alt="Growth forecast of the database (2 years) with the previous size and the forecasts with and without rules"></a><br><sub>Growth forecast (2 years, 0.7.1). The drop in October 2026 from about 22 GB to 4 GB shows the first deletion runs of the Hygiene Manager</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png" alt="Growth forecast of the database (2 years) with the previous size and the forecasts with and without rules, with the start of the Hygiene Manager highlighted"></a><br><sub>Growth forecast (2 years, 0.7.1). The highlighted area marks the RS DB Hygiene Manager in action since its first deletion run on 10 Oct 2026: the database dropped from about 22 GB to 4 GB</sub></td>
   </tr>
 </table>
 
