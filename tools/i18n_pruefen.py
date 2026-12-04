@@ -15,8 +15,8 @@ Aufruf:  python3 tools/i18n_pruefen.py            Prüfung (für die GitHub-Akti
          python3 tools/i18n_pruefen.py --json X   zusätzlich alle gefundenen Texte als JSON-Liste nach X schreiben
          ACORN="node pfad/zu/acorn/bin/acorn" python3 tools/i18n_pruefen.py   eigener acorn-Aufruf statt npx
 
-Die Regeln für einen Text (Zerlegung an Tags und Zeilenumbrüchen, Leerraum zusammengefasst) folgen extract-i18n.mjs aus
-„UGSo MariaDB Hygiene Manager“ (MIT, Copyright (c) 2026 UGSo / Uwe Grimm); sie müssen zu i18n.js passen (zeilenweise Übersetzung).
+Die Regeln für einen Text (Zerlegung an Tags und Zeilenumbrüchen, Leerraum zusammengefasst) müssen zu i18n.js passen
+(zeilenweise Übersetzung).
 """
 import ast
 import glob

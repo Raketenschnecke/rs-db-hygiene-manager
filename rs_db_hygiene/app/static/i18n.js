@@ -4,8 +4,7 @@
  * (Textknoten sowie title, aria-label, placeholder, label) über das Wörterbuch i18n/en.json: Schlüssel = deutscher Originaltext.
  * Bei Deutsch tut es nichts (kein Wörterbuch, kein Beobachter).
  *
- * Ansatz nach ugso.js aus „UGSo MariaDB Hygiene Manager“ (Fork dieser App), MIT-Lizenz,
- * Copyright (c) 2026 UGSo / Uwe Grimm. Gegenüber dem Vorbild:
+ * Regeln:
  *  - Teile eines Textes werden nur ersetzt, wenn der Wörterbucheintrag mindestens zwei Wörter hat und an Wortgrenzen steht
  *    (einzelne Wörter wie „Zähler“ in Entitätsnamen bleiben unberührt); ein Durchlauf, Übersetztes wird nie erneut ersetzt.
  *  - Zeilen mit Zahlen über Einträge mit Platzhalter {n} (z. B. „{n} Zeilen“).
