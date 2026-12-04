@@ -95,8 +95,8 @@ ART_TEXT = {"gruppe": t_("Gruppenregel für gleichartige Entitäten (ein Muster 
             "verwaist": t_("Regel für verwaiste Entitäten")}
 ART_NEU = t_("Neue Regel")
 
-VORGABEN = {"abdeckung_gelb_pct": 80, "schreibrate_faktor": 3.0, "zuwachs_prognose_pct": 120,
-            "top_n_ohne_regel": 10, "tote_muster_rot": 1, "regelcheck_rot": 1}
+VORGABEN = {"schreibrate_faktor": 3.0, "zuwachs_prognose_pct": 120,
+            "top_n_ohne_regel": 10, "tote_muster_rot": 1}
 MIN_ZEILEN_TAG = 100          # Schreibratensprung zählt erst ab so vielen Zeilen je Tag im aktuellen Zeitraum
 NACHT_ENDE_STUNDE = 6         # ab dieser Uhrzeit zählt der heutige Tag als Nacht, in der ein Lauf hätte stattfinden müssen
 MB = 10 ** 6          # wie Sensor und Oberfläche (dezimal)
@@ -144,6 +144,31 @@ def schwellen_aus_optionen(opt):
         else:
             out[k] = int(w)
     return out
+
+
+def _umbenennung_kuerzer(paare, regeldaten, pl):
+    """Punkt 439: markiert Paare mit kuerzer=True, wenn das Regelwerk die neue ID für mindestens einen Wert kürzer hält (oder
+    nicht mehr schützt), als es dieselbe Entität unter der alten ID hielte. Grundlage: Merkmale der Entität aus dem Probelauf;
+    fehlen sie oder das Regelwerk, bleibt das Paar unmarkiert (gelb)."""
+    pk = ((pl or {}).get("stand") or {}).get("purge_keep_days")
+    if not paare or not isinstance(regeldaten, dict) or not zahl_ok(pk) or pk <= 0:
+        return
+    ents = {x["entity_id"]: x for x in (pl or {}).get("entitaeten", []) if isinstance(x, dict) and x.get("entity_id")}
+    try:
+        aufl = rg.Aufloeser(regeldaten)
+        for p in paare:
+            e_neu = ents.get(p["neu"])
+            if not e_neu:
+                continue
+            erg_neu, erg_alt = aufl.loese_e(e_neu), aufl.loese_e({**e_neu, "entity_id": p["alt"]})
+            neu, _h = rg.wirksame_tage(erg_neu, int(pk))
+            alt, _h = rg.wirksame_tage(erg_alt, int(pk))
+            # None = unbegrenzt
+            kurz = any(n is not None and (a is None or n < a) for n, a in ((neu[w], alt[w]) for w in ("kurzzeit", "attribute", "langzeit")))
+            if kurz or (erg_alt.get("schutz") and not erg_neu.get("schutz")):
+                p["kuerzer"] = True
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return
 
 
 def lies_json(pfad):
@@ -503,7 +528,7 @@ def _leer():
                         "geloescht_zeilen": None, "je_regel": [], "top_ohne_regel": []},
             "laeufe": {"gesamt": None, "ok": None, "fehler": None, "abgebrochen": None, "naechte_ohne_lauf": None,
                        "letzter": {"start": None, "ende": None, "status": None, "geloescht": None}},
-            "regelcheck": {"rot": None, "gelb": None, "grau": None, "tot": None},
+            "regelcheck": {"rot": None, "gelb": None, "grau": None, "tot": None, "unwirksam_gelb": None},
             "vorlauf": [],
             "empfehlungen": [],
             "vergleich": {"basis_zeit": None, "basis_tage": None, "voll": False, "hinweis": None, "neu": None, "weggefallen": None,
@@ -587,9 +612,9 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                         "und Zuwachs rechnen unabhängig davon aus der Zuwachs-Statistik.",
                         Z(out['stand']['vergleich_tage']), Z(zeitraum), bt.datum(sp, _datum(st['zeit']))))
         out["drift"]["verwaist"] = sum(1 for x in pl.get("entitaeten") or [] if isinstance(x, dict) and rg.ist_verwaist(x.get("status")))
-        if ab["eigene_regel_pct"] is not None and ab["eigene_regel_pct"] < s["abdeckung_gelb_pct"]:
-            gelb.append(T("Nur {n} % der aktiven Entitäten haben eine eigene Regel (Schwelle {n} %).",
-                          Z(ab['eigene_regel_pct']), Z(s['abdeckung_gelb_pct'])))
+        # Punkt 441: Die Abdeckung färbt die Ampel nicht mehr (Grundsatz Punkt 439: viele Entitäten nur unter HA:standard sind eine
+        # bewusste Entscheidung, kein Pflegefehler; drohender Verlust über HA:standard meldet der Vorlauf). Sie bleibt Kennzahl und
+        # Vergleichszeile; die Option bericht_abdeckung_gelb_pct entfällt (ein gespeicherter Wert wird ignoriert).
 
     umb = e.get("umbenannt") if isinstance(e.get("umbenannt"), dict) else None
 
@@ -632,9 +657,15 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         paare = [{"alt": alt_id, "neu": neu_id, "regeln": sorted(map(str, fest[alt_id]))}
                  for alt_id, neu_id in umb.items() if fest.get(alt_id)]
         paare.sort(key=lambda p: p["alt"])
+        _umbenennung_kuerzer(paare, regeldaten, pl)
         out["drift"]["umbenennung_verdacht_anzahl"], out["drift"]["umbenennung_verdacht"] = len(paare), paare
-        if paare:
-            gelb.append(T("{n} umbenannte Entität(en) werden noch von Regeln unter dem alten Namen geführt.", Z(len(paare))))
+        # Punkt 439: rot, wenn die neue ID dadurch kürzer gehalten wird als unter dem alten Namen (möglicher ungewollter Datenverlust)
+        n_kurz = sum(1 for p in paare if p.get("kuerzer"))
+        if n_kurz:
+            rot.append(T("{n} umbenannte Entität(en) werden unter der neuen ID kürzer gehalten als unter dem alten Namen in den Regeln "
+                         "(möglicher ungewollter Datenverlust).", Z(n_kurz)))
+        if len(paare) > n_kurz:
+            gelb.append(T("{n} umbenannte Entität(en) werden noch von Regeln unter dem alten Namen geführt.", Z(len(paare) - n_kurz)))
 
     def zuwachs():
         zp = e.get("zuwachs_pfad")
@@ -700,8 +731,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if letzter:
             lf["letzter"] = {"start": letzter["start"], "ende": letzter.get("ende"), "status": letzter.get("status"),
                              "geloescht": letzter.get("geloescht")}
-        if lf["fehler"]:
-            rot.append(T("{n} Löschlauf/-läufe mit Fehler im Zeitraum.", Z(lf['fehler'])))
+        if lf["fehler"]:      # Punkt 439: gelb – ein Fehler im Lauf löscht nichts ungewollt
+            gelb.append(T("{n} Löschlauf/-läufe mit Fehler im Zeitraum.", Z(lf['fehler'])))
         je = _entfernt_je_entitaet(im)
         gesamt = sum(je.values())
         out["wirkung"]["geloescht_zeilen"] = gesamt
@@ -730,9 +761,14 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if not isinstance(rc, dict):
             gr.append(T("Regelcheck nicht verfügbar."))
             return
-        out["regelcheck"] = {k: rc.get(k) for k in ("rot", "gelb", "grau", "tot")}
-        if zahl_ok(rc.get("rot")) and rc["rot"] >= s["regelcheck_rot"] > 0:
-            rot.append(T("Regelcheck meldet {n} Befund(e) der Stufe rot.", Z(rc['rot'])))
+        out["regelcheck"] = {k: rc.get(k) for k in ("rot", "gelb", "grau", "tot", "unwirksam_gelb")}
+        # Punkt 439 (Grundsatz Ampel): rot nur bei möglichem ungewolltem Datenverlust – eine geltende Regel hält kürzer als die
+        # überstimmte. Die Option bericht_regelcheck_rot entfällt (ein gespeicherter Wert wird ignoriert).
+        if zahl_ok(rc.get("rot")) and rc["rot"] > 0:
+            rot.append(T("Regelcheck: {n} Befund(e) mit möglichem ungewolltem Datenverlust (geltende Regel hält kürzer als die überstimmte).",
+                         Z(rc['rot'])))
+        if zahl_ok(rc.get("unwirksam_gelb")) and rc["unwirksam_gelb"] > 0:
+            gelb.append(T("Regelcheck: {n} Regel(n) ganz oder teilweise unwirksam, ohne drohenden Datenverlust.", Z(rc['unwirksam_gelb'])))
 
     def vorlauf():
         """Punkt 419: Vorlauf bis zur ersten Löschung durch purge_keep_days (HA) bzw. die Regel HA:standard (App).

@@ -446,7 +446,7 @@ _PKD = {"schl": None, "erg": None}
 
 
 def pkd_pruefung():
-    """Punkt 85: purge_keep_days der configuration.yaml gegen App-Option und aktive Regeln; neu nur bei geänderten Dateien."""
+    """Punkt 85: purge_keep_days der configuration.yaml gegen die aktiven Regeln; neu nur bei geänderten Dateien."""
     cfg = f"{HA_CONFIG}/configuration.yaml"
     # Punkt 133: bei `recorder: !include …` zählt auch die eingebundene Datei
     schl = (Z.mtime(cfg), Z.mtime(_PKD["include"]) if _PKD.get("include") else None, Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD))
@@ -458,8 +458,7 @@ def pkd_pruefung():
         except Exception:  # noqa: BLE001 – kaputte Regeldatei meldet der Tab Regeln; die Prüfung nutzt dann nur die Option
             regel_daten = {"standard": {}, "regeln": []}
         _PKD.update(schl=schl, erg={"ha_purge_keep_days": rec["purge_keep_days"], "auto_purge": rec["auto_purge"],
-                                    "option_purge_keep_days": int(optionen().get("purge_keep_days") or 0),
-                                    "warnungen": warnungen.pkd_pruefung(rec, optionen().get("purge_keep_days"), regel_daten)})
+                                    "warnungen": warnungen.pkd_pruefung(rec, None, regel_daten)})   # Punkt 442: ohne App-Option
     return _PKD["erg"]
 
 
@@ -1473,10 +1472,10 @@ def _loesch_optionen():
 
 
 def _pkd_wirksam():
-    """Punkt 103 (0.4.8): Die configuration.yaml hat Vorrang; die App-Option wirkt nur, wenn sie kleiner ist (0 = Wert der Datei)."""
-    yaml = analyse.lies_purge_keep_days(f"{HA_CONFIG}/configuration.yaml")
-    opt = int(optionen().get("purge_keep_days") or 0)
-    return min(opt, yaml) if opt else yaml
+    """purge_keep_days aus der configuration.yaml. Punkt 442: Die App-Option purge_keep_days (Punkt 103, wirkte nur nach unten)
+    entfällt – ein kleinerer Wert ließ Regeln zwischen beiden Werten unausgeführt, ohne dass HA früher löschte; ein gespeicherter
+    Wert wird ignoriert."""
+    return analyse.lies_purge_keep_days(f"{HA_CONFIG}/configuration.yaml")
 
 
 def _aktuelle_pkd():

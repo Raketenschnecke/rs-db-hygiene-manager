@@ -64,7 +64,6 @@
  "Noch kein älterer Vergleichsstand – die App legt nach jeder Analyse einen Tagesstand an, verglichen wird ab dem Folgetag.": "No older comparison snapshot yet – the app saves a daily snapshot after each analysis; comparison starts the following day.",
  "Nur Standard": "Default only",
  "Nur Standard: {n}": "Default only: {n}",
- "Nur {n} % der aktiven Entitäten haben eine eigene Regel (Schwelle {n} %).": "Only {n} % of active entities have their own rule (threshold {n} %).",
  "Offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“.": "Open findings of the rules check, see tab “Rules”.",
  "Prognose": "Forecast",
  "Prognose nicht verglichen: Der Prognosezeitraum wurde seit dem Vergleichsstand geändert.": "Forecast not compared: the forecast period was changed since the comparison snapshot.",
@@ -82,7 +81,6 @@
  "Regel {n}": "Rule {n}",
  "Regelcheck": "Rules check",
  "Regelcheck (offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“)": "Rules check (open findings of the rules check, see tab “Rules”)",
- "Regelcheck meldet {n} Befund(e) der Stufe rot.": "Rules check reports {n} red finding(s).",
  "Regelcheck nicht verfügbar.": "Rules check not available.",
  "Regeln mit Mustern, zu denen es keine Entität mehr gibt (gelöscht oder nirgends mehr bekannt); umbenannte Entitäten stehen unter „Verdacht auf Umbenennung“.": "Rules with patterns for which no entity exists anymore (deleted or no longer known anywhere); renamed entities are listed under “Suspected renames”.",
  "Regeln ohne Treffer": "Rules without matches",
@@ -169,5 +167,13 @@
  "ok": "ok",
  "Fehler": "Errors",
  "Abgebrochen": "Cancelled",
- "Nächte ohne Lauf": "Nights without a run"
+ "Nächte ohne Lauf": "Nights without a run",
+ "Regelcheck: {n} Befund(e) mit möglichem ungewolltem Datenverlust (geltende Regel hält kürzer als die überstimmte).": "Rules check: {n} finding(s) with possible unintended data loss (the applicable rule keeps data shorter than the overruled one).",
+ "Regelcheck: {n} Regel(n) ganz oder teilweise unwirksam, ohne drohenden Datenverlust.": "Rules check: {n} rule(s) wholly or partly ineffective, with no impending data loss.",
+ "{n} umbenannte Entität(en) werden unter der neuen ID kürzer gehalten als unter dem alten Namen in den Regeln (möglicher ungewollter Datenverlust).": "{n} renamed entity/entities are kept shorter under the new ID than under the old name in the rules (possible unintended data loss).",
+ "Hinweis": "Note",
+ "Rot:": "Red:",
+ "Gelb:": "Yellow:",
+ "möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk": "possible unintended data loss, e.g. due to inconsistent rules",
+ "Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten": "maintenance needed, e.g. inconsistent rules; no data loss expected"
 }

@@ -302,7 +302,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
         zeilen.append({**_basis(e), **attr, "aktion": ("verwaist" if rg.ist_verwaist(e["status"]) else "deaktiviert") if verwaist else "regeln",
                        "werte": {art: {"wert": erg[art]["wert"], "anzeige": rg.anzeige(erg[art]["wert"]),
                                        "tage": tage[art], "regel": erg[art]["regel"], "muster": erg[art]["muster"],
-                                       "ueberstimmt": [{"regel": u["regel"], "anzeige": rg.anzeige(u["wert"])}
+                                       "ueberstimmt": [{"regel": u["regel"], "anzeige": rg.anzeige(u["wert"]), "wert": u["wert"]}
                                                        for u in erg[art]["ueberstimmt"]]}
                                  for art in rg.WERTE},
                        "loeschbar": loesch, "prognose_bytes": sum(prog.values()), "prognose_teile": prog,

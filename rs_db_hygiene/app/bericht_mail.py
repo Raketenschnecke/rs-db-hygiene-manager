@@ -47,6 +47,7 @@ KOPF_GRUND, KOPF_LINIE = "#e8edf2", "#607d8b"
 ZEBRA = "#f6f8fa"
 LINIE = "#e3e7eb"
 GRAU = "#5f6b76"
+GELB_TEXT = "#b07d00"     # Punkt 440: Gelb als Schriftfarbe (Ampelgelb #f9a825 ist auf Weiß zu hell)
 
 
 def _e(x):
@@ -209,6 +210,11 @@ def text(b, s=None):
     a(t("Ampelstatus: {x}", _ampel(b, s)))
     for g in b.get("ampel_gruende") or []:
         a(f"- {g}")
+    # Punkt 440: Abschnitt „Hinweis“ wie in der HTML-Fassung
+    a("")
+    a(t("Hinweis"))
+    a(t("Rot:") + " " + t("möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk"))
+    a(t("Gelb:") + " " + t("Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten"))
     if v.get("basis_zeit") is not None:
         if v.get("fazit"):
             a("")
@@ -390,12 +396,14 @@ def _ampel_karte(b, s, link=None):
     if gruende:
         p.append(_tab([f'<tr><td valign="top" width="1" style="width:1px;white-space:nowrap;padding:6px 8px 0 {EINZUG}px;color:{m};{LH}">■</td>'
                        f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(g)}</td></tr>' for g, m in zip(gruende, marker)]))
-    if daten:
-        # Punkt 434: Überschrift „Datenlage“ als Tabellenzelle statt <div> – Outlook ignoriert das padding am div (kein Einzug)
-        p.append(_tab([f'<tr><td style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU};{LH}">'
-                       f'{_e(s.t("Datenlage"))}</td></tr>']
-                      + [f'<tr><td style="padding:2px {EINZUG}px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
-                         f"{_e(g)}</td></tr>" for g in daten]))
+    # Punkt 440: Abschnitt „Hinweis“ (vorher „Datenlage“): Erläuterung Rot/Gelb (Grundsatz Punkt 439) ohne Marker, nur das Farbwort
+    # eingefärbt – soll nicht wie ein Befund aussehen; danach die Hinweise zur Datenlage
+    zeilen = [f'<b style="color:{AMPEL_FARBE["rot"]}">{_e(s.t("Rot:"))}</b> {_e(s.t("möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk"))}',
+              f'<b style="color:{GELB_TEXT}">{_e(s.t("Gelb:"))}</b> {_e(s.t("Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten"))}'] + [_e(g) for g in daten]
+    p.append(_tab([f'<tr><td style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU};{LH}">'
+                   f'{_e(s.t("Hinweis"))}</td></tr>']
+                  + [f'<tr><td style="padding:2px {EINZUG}px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
+                     f"{z}</td></tr>" for z in zeilen]))
     # Punkt 434: „Im Browser öffnen ›“ auch im Kopf der Statuskarte (Ziel: Start der App, Reiter Entitäten)
     return _karte(None, "".join(p) or "&nbsp;", s, link, "entitaeten", titel_html=titel_html)
 

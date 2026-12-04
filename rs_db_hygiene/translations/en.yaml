@@ -2,9 +2,6 @@ configuration:
   db_pfad:
     name: Path of the recorder database
     description: Opened read-only.
-  purge_keep_days:
-    name: purge_keep_days (default)
-    description: 0 = value from configuration.yaml (recommended). configuration.yaml takes precedence – a value of your own only takes effect if it is smaller, and only in the app, not in Home Assistant.
   loeschen_freigegeben:
     name: Deletion enabled (main switch)
     description: Only when switched on can a deletion run start – in the “Delete” tab at the push of a button, or from HA if “Automation enabled” is also on.
@@ -23,12 +20,9 @@ configuration:
   zuwachs_monate:
     name: Growth data retention (months)
     description: The daily values of the growth charts (new rows per day) are kept for this many months; older ones are removed after each analysis. Allowed are 1 to 240, default 24. Values for deleted days cannot be restored.
-  bericht_abdeckung_gelb_pct:
-    name: "Status report: coverage threshold (percent)"
-    description: The status report turns the traffic light yellow if less than this share of the active entities (in percent) has a rule of its own. Allowed are 0 to 100, default 80.
   bericht_schreibrate_faktor:
     name: "Status report: write rate jump threshold (factor)"
-    description: In the status report an entity counts as a write rate jump if it writes at least this many times more often than in the period before. Allowed are 1 to 100, default 3.
+    description: The status report turns the traffic light yellow if an entity writes at least this many times more often than in the period before. Entities with fewer than 100 rows per day do not count. Allowed are 1 to 100, default 3.
   bericht_zuwachs_prognose_pct:
     name: "Status report: growth versus forecast threshold (percent)"
     description: The status report turns the traffic light yellow if the actual growth exceeds this percentage of the forecast growth. Allowed are 100 to 1000, default 120.
@@ -38,15 +32,12 @@ configuration:
   bericht_tote_muster_rot:
     name: "Status report: dead patterns threshold (count)"
     description: From this number of dead rule patterns on, the status report turns the traffic light yellow. Allowed are 1 to 10000, default 1.
-  bericht_regelcheck_rot:
-    name: "Status report: rules check red threshold (count)"
-    description: From this number of red rules check findings on, the status report turns the traffic light red. Allowed are 1 to 10000, default 1.
   prognose_jahre:
     name: "Forecast period for sensor and status report (years)"
     description: "The “Forecast” sensor of the integration and the status report calculate the database size forecast over this many years (the report also the savings of the recommendations). Allowed are 0.5 to 20, default 1. The app's tiles keep using the “Forecast period” field at the top of the app (remembered in the browser)."
   bericht_link_adresse:
     name: "Home Assistant address for the links in the status report"
-    description: "The status mail links key figures and sections directly to the matching tabs of the app. Leave empty: the app uses the internal address from the HA network settings; if that is set to “Automatic”, the host's IP with the HA port (links then only work in the home network). Only enter an external address deliberately, e.g. https://ha.example.org: the mail passes through third-party mail servers."
+    description: "The status mail links key figures and sections directly to the matching tabs of the app. Leave empty: the app uses the internal address from the HA network settings; if that is set to “Automatic”, the host's IP with the HA port (links then only work in the home network). Only enter an external address deliberately, e.g. https://ha.example.org. It then appears in plain text in every mail, including on every mail server the mail passes through."
   automatik_freigegeben:
     name: Automation enabled
     description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on.

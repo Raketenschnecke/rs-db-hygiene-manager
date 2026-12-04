@@ -292,6 +292,36 @@ def zusammenlegen_variante(gruppe, ctx, name=None):
     return w if w["neutral"] else v
 
 
+# ---------------------------------------------------------------- Datenverlust (Punkt 439)
+# Grundsatz Ampel (Andreas, 04.12.2026): rot nur, wenn das Regelwerk möglicherweise ungewollt Daten durch den Manager
+# löschen lässt. Ein Vorrang-/Unwirksam-Befund ist deshalb nur rot, wenn die geltende Regel bei mindestens einer Entität
+# (bzw. einem Event-Typ) für einen Wert KÜRZER hält als die überstimmte; sonst gelb (Pflege, kein drohender Datenverlust).
+
+VERLUST_TEXT = "möglicher ungewollter Datenverlust – die geltende Regel hält kürzer als die überstimmte"
+KEIN_VERLUST_TEXT = "kein drohender Datenverlust – die geltende Regel hält mindestens so lange wie die überstimmte"
+
+
+def wirksam(art, wert, pkd, kurz=None):
+    """Wirksame Tage eines Regelwerts wie regeln.wirksame_tage (None = unbegrenzt); unbekannt → False."""
+    if wert is None:
+        return False
+    if art == "kurzzeit":
+        return pkd if wert == "global" else 0 if wert == "keine" else min(rg.in_tagen(wert) or 0, pkd)
+    if art == "attribute":
+        k = pkd if kurz is None else kurz
+        return k if wert == "wie_kurzzeit" else 0 if wert == "keine" else min(rg.in_tagen(wert) or 0, k)
+    return None if wert == "unbegrenzt" else 0 if wert == "keine" else rg.in_tagen(wert)
+
+
+def kuerzer(sieger, unterlegen):
+    """True, wenn der Sieger kürzer hält (None = unbegrenzt). Unbekannter Wert (alte Analyse) zählt vorsichtshalber als kürzer."""
+    if sieger is False or unterlegen is False:
+        return True
+    if unterlegen is None:
+        return sieger is not None
+    return sieger is not None and sieger < unterlegen
+
+
 # ---------------------------------------------------------------- Befunde
 
 def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
@@ -309,6 +339,7 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
 
     # Gewinne und Überstimmungen je Regel aus dem Probelauf (je Entität und Wert)
     gewinnt, ueberstimmt, von = Counter(), Counter(), {}
+    verlust = set()   # Punkt 439: Regeln, die irgendwo von einer kürzer haltenden Regel überstimmt werden
     konflikt = {}   # (X, Y) → [Beispiele]: X wird von Y (anderer Typ) mit anderem Wert überstimmt
     for e in ents:
         w = e.get("werte") or {}
@@ -321,22 +352,27 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
             for u in x.get("ueberstimmt") or []:
                 if u["regel"] in sieger or not u.get("regel"):
                     continue
-                unterlegen.setdefault(u["regel"], []).append((a, x.get("regel"), x.get("anzeige"), u.get("anzeige")))
+                kz = (w.get("kurzzeit") or {}).get("tage")
+                kurz = kuerzer(x["tage"] if "tage" in x else False, wirksam(a, u.get("wert"), ctx["pkd"], kz))
+                if kurz:
+                    verlust.add(u["regel"])
+                unterlegen.setdefault(u["regel"], []).append((a, x.get("regel"), x.get("anzeige"), u.get("anzeige"), kurz))
         for u, l in unterlegen.items():
             ueberstimmt[u] += 1
-            for _a, s, _wa, _wu in l:
+            for _a, s, _wa, _wu, _k in l:
                 von.setdefault(u, Counter())[s] += 1
             # Rangkonflikt: Sieger ist ein anderer Typ (nicht Schutz, nicht E:) und setzt einen anderen Wert
             ru = nach_id.get(u)
             # Punkt 372: unbenutzt wie vielschreiber dynamisch – eine Ausnahme-Regel (entity, feste Liste) wäre für wechselnde Treffer falsch
             if not ru or ru["typ"] in DYNAMISCH + ("ha_standard", "schutz") or u.startswith("E:"):
                 continue
-            for a, s, wa, wu in l:
+            for a, s, wa, wu, kurz in l:
                 rs = nach_id.get(s)
                 # entity-Regeln (auch Ausnahmen aus diesem Check) sind bewusste Einzelentscheidungen – kein Konflikt
                 if not rs or rs["typ"] in ("schutz", "ha_standard", "entity") or s.startswith("E:") or rs["typ"] == ru["typ"] or wa == wu:
                     continue
-                konflikt.setdefault((u, s), {})[e["entity_id"]] = (a, wa, wu, e["rows_24h"] or 0)
+                alt = konflikt.setdefault((u, s), {}).get(e["entity_id"])
+                konflikt[(u, s)][e["entity_id"]] = (a, wa, wu, e["rows_24h"] or 0, kurz or bool(alt and alt[4]))
     # Event-Regeln: Gewinne und Überstimmungen je Event-Typ
     for t in ctx["events"]:
         x = rg.event_regel(bestand, t["event_type"], ctx["pkd"])
@@ -345,6 +381,8 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
         for u in x["ueberstimmt"]:
             if u["regel"] != rg.HA_STANDARD_ID:
                 ueberstimmt[u["regel"]] += 1
+                if kuerzer(x["tage"], wirksam("kurzzeit", u.get("wert"), ctx["pkd"])):
+                    verlust.add(u["regel"])
                 von.setdefault(u["regel"], Counter())[x["regel"]] += 1
 
     def text_von(rid, n=4):
@@ -375,9 +413,12 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
                                     f"{a['id']} steht weiter vorn und enthält dasselbe Muster – deshalb kommt {r['id']} nie zum Zug."))
         var.append(variante(f"{r['id']} entfernen", {"entfernen": [r["id"]]}, ctx, "Die Regel bewirkt heute nichts."))
         einheit = "Event-Typen" if r["typ"] == "event" else "Entitäten"
-        out.append(_befund(ctx, "wirkungslos", "rot", [r["id"]], "unwirksam", f"Regel {r['id']}: unwirksam",
+        # Punkt 439: rot nur, wenn eine geltende Regel irgendwo kürzer hält (möglicher ungewollter Datenverlust)
+        rot_ = r["id"] in verlust
+        out.append(_befund(ctx, "wirkungslos", "rot" if rot_ else "gelb", [r["id"]], "unwirksam", f"Regel {r['id']}: unwirksam",
                            [f"trifft {ueberstimmt[r['id']]} {einheit}, ist aber bei allen unwirksam – sie setzt nirgends einen Wert",
-                            f"Vorrang haben: {text_von(r['id'])}"], var))
+                            f"Vorrang haben: {text_von(r['id'])}",
+                            VERLUST_TEXT if rot_ else KEIN_VERLUST_TEXT], var))
 
     # 2. gleiche Muster in zwei Regeln desselben Typs (soweit nicht schon als wirkungslos gemeldet)
     for a, b, gem in doppelt:
@@ -395,17 +436,19 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
     #    Ausnahme (entity-Regel mit den Werten der unterlegenen Regel, bestehende gleichwertige wird erweitert) oder Werte angleichen
     for (u, s), betr in sorted(konflikt.items(), key=lambda kv: -len(kv[1])):
         ru, rs = nach_id[u], nach_id[s]
-        bsp = sorted(betr.items(), key=lambda kv: -kv[1][3])
+        bsp = sorted(betr.items(), key=lambda kv: (not kv[1][4], -kv[1][3]))
         arten = sorted({a for a, *_r in betr.values()})
         n_ = f"{len(betr)} {'Entität' if len(betr) == 1 else 'Entitäten'}"
-        out.append(_befund(ctx, "vorrang", "rot", [u, s], "teilweise unwirksam",
+        n_kurz = sum(1 for x in betr.values() if x[4])      # Punkt 439: dort hält die geltende Regel kürzer
+        out.append(_befund(ctx, "vorrang", "rot" if n_kurz else "gelb", [u, s], "teilweise unwirksam",
                            f"Regel {u}: bei {n_} unwirksam – {s} hat Vorrang",
                            [f"{u} ist bei {n_} unwirksam: dort gilt {s} mit anderem Wert, weil Typ {rs['typ']} Vorrang vor Typ {ru['typ']} hat "
                             f"(der Typ bestimmt den Vorrang, nicht die Reihenfolge). Bei allen übrigen Entitäten wirkt {u} weiter.",
+                            f"Bei {n_kurz} davon hält {s} kürzer als {u} – möglicher ungewollter Datenverlust." if n_kurz else KEIN_VERLUST_TEXT,
                             f"Soll {s} dort gelten, „bewusst so“ wählen – sonst einen Vorschlag."],
                            _vorrang_varianten(ru, rs, [eid for eid, _x in bsp], arten, ctx), wahl_pflicht=True,
                            beispiele=[{"entity_id": eid, "wert": WERT_NAME[a],
-                                       "gilt": wa, "statt": wu, "rows_24h": n} for eid, (a, wa, wu, n) in bsp[:BEISPIELE]]))
+                                       "gilt": wa, "statt": wu, "rows_24h": n, "kuerzer": k} for eid, (a, wa, wu, n, k) in bsp[:BEISPIELE]]))
 
     # 4. tote Muster (Punkt 281): genaue IDs (entity, glob, schutz), die es in HA nicht mehr gibt.
     # Punkt 414: Einträge, deren Entität laut den Tagesständen heute unter neuer ID steht, sind kein totes Muster, sondern ein
@@ -522,7 +565,9 @@ def zusammenfassung(liste, bestand):
             continue
         beruehrt |= ids
         daten = _anwenden(daten, a)
-    return {"rot": n["rot"], "tot": n["tot"], "umbenannt": n["umbenannt"], "gelb": n["gelb"], "grau": n["grau"], "ausgeblendet": sum(1 for b in liste if b["ignoriert"]),
+    # Punkt 439: unwirksame/teilweise unwirksame Regeln ohne drohenden Datenverlust – färben die Berichtsampel gelb
+    unwirksam_gelb = sum(1 for b in liste if not b["ignoriert"] and b["art"] in ("wirkungslos", "vorrang") and b["stufe"] == "gelb")
+    return {"rot": n["rot"], "unwirksam_gelb": unwirksam_gelb, "tot": n["tot"], "umbenannt": n["umbenannt"], "gelb": n["gelb"], "grau": n["grau"], "ausgeblendet": sum(1 for b in liste if b["ignoriert"]),
             "vorher": _kennzahl(bestand["regeln"]), "nachher": _kennzahl(daten["regeln"])}
 
 

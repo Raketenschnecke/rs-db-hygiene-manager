@@ -4,6 +4,18 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1b38 (Beta) – Integration ebenfalls 0.7.1b38 (unverändert)
+- **App-Konfiguration, Adresse für die Berichtslinks (Punkt 438):** Der Hinweistext sagt jetzt genauer, worauf es ankommt: Eine eingetragene externe Adresse steht im Klartext in jeder Mail und damit auch auf allen Mailservern, über die die Mail läuft.
+- **Ampel: Rot nur bei möglichem Datenverlust (Punkt 439):** Rot heißt jetzt immer, dass das Regelwerk möglicherweise ungewollt Daten durch den Manager löschen lässt; alles andere ist Gelb (Pflegeaufforderung, kein drohender Datenverlust). Der Statusbericht erklärt die beiden Farben (Punkt 440).
+  - Regelwerk-Check: Eine ganz oder teilweise unwirksame Regel ist nur noch rot, wenn die Regel, die stattdessen gilt, bei mindestens einer Entität einen Wert kürzer hält; sonst gelb. Die Beispieltabelle markiert diese Entitäten mit „▼ kürzer“. Die Stufen heißen jetzt „Datenverlust möglich“, „Pflege“ und „Hinweis“.
+  - Umbenannte Entität, die eine Regel noch unter der alten ID nennt: rot, wenn die neue ID dadurch kürzer gehalten (oder nicht mehr geschützt) wird, sonst wie bisher gelb.
+  - Löschlauf mit Fehler: gelb statt rot.
+  - Die Option `bericht_regelcheck_rot` entfällt. Ein gespeicherter Wert stört nicht; der Supervisor überspringt ihn und schreibt nur eine Warnung ins Supervisor-Log.
+- **Statusbericht, Abschnitt „Hinweis“ (Punkt 440):** Unter den Ampelgründen heißt der graue Abschnitt jetzt „Hinweis“ statt „Datenlage“. Er erklärt zuerst Rot (möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk) und Gelb (Pflegebedarf, kein Datenverlust zu erwarten), danach folgen wie bisher die Hinweise zur Datenlage. Ohne Marker, damit die Erklärung nicht wie ein Befund aussieht.
+- **Abdeckung färbt die Ampel nicht mehr (Punkt 441):** Viele Entitäten nur unter HA:standard sind eine bewusste Entscheidung und kein Pflegefehler; droht dadurch Datenverlust, meldet das der Vorlauf. Der Anteil mit eigener Regel bleibt Kennzahl und Vergleichszeile im Bericht. Die Option `bericht_abdeckung_gelb_pct` entfällt; ein gespeicherter Wert stört nicht (der Supervisor überspringt ihn mit einer Warnung im Supervisor-Log).
+- **Option `purge_keep_days` entfällt (Punkt 442):** Die App liest den Wert nur noch aus der configuration.yaml. Ein kleinerer eigener Wert hatte bisher nur bewirkt, dass die App Regeln zwischen beiden Werten nicht ausführte und Prognose und Vorlauf mit einer falschen Grenze rechneten; Home Assistant löschte deswegen nicht früher. Ein gespeicherter Wert wird ignoriert.
+- **Option Schreibratensprung (Punkt 442):** Der Hinweistext sagt jetzt, dass ein Sprung die Ampel gelb färbt und Entitäten unter 100 Zeilen pro Tag nicht zählen.
+
 ## 0.7.1b37 (Beta) – Integration ebenfalls 0.7.1b37 (unverändert)
 - **Knopf „NOTAD“ (Punkt 435):** Der Knopf für ausgeblendete Vorlauf-Warnungen (Punkt 433) heißt jetzt in allen Sprachen „NOTAD (n)“; der Tooltip erklärt die Abkürzung (Notice to Admin).
 - **Statusmail, „Mit eigener Regel“ (Punkt 436):** Die Veränderung zeigt zuerst den Anteil, dann die Anzahl, z. B. „▼ −1,0 %-Pkt. (+18)“. Pfeil und Farbe richten sich beide nach dem Anteil; vorher zeigte der Pfeil nach oben, obwohl der Anteil fiel.
