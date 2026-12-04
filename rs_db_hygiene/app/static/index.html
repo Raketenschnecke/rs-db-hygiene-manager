@@ -123,6 +123,13 @@ h1 { margin: 0; line-height: 0; flex: none; }
 #btnAnalyse { background: var(--panel); color: var(--zf-ana-fg); border: 1px solid var(--reiter-rand); border-top: 3px solid var(--zf-ana); }
 #btnAnalyse:hover:not(:disabled), #btnAnalyse:focus-visible { background: color-mix(in srgb, var(--zf-ana) 14%, var(--panel)); }
 .kopf-job { display: flex; align-items: center; gap: 10px; flex: none; }
+/* Punkt 433 (0.7.1b36): Knopf „Hinweise (n)“ links neben „Analyse starten“ – nur sichtbar, wenn Vorlauf-Warnungen quittiert sind;
+   gleiche Größe wie „Analyse starten“, Oberkante gelb (Hinweis, keine Aktion der Analyse) */
+#btnQuittiert { --knopf-h: max(var(--kopf-h), 40px); width: calc(2 * var(--knopf-h) + 40px); height: var(--logo-h); padding: 0 4px; flex: none;
+  font-size: 12.5px; line-height: 1.15; font-weight: 700; text-align: center; border-radius: 8px; color: var(--text);
+  background: var(--panel); border: 1px solid var(--reiter-rand); border-top: 3px solid #f5c400; }
+#btnQuittiert:hover:not(:disabled), #btnQuittiert:focus-visible { background: color-mix(in srgb, #f5c400 14%, var(--panel)); outline: none; }
+#btnQuittiert[hidden] { display: none; }
 /* Punkt 390: Sprachwahl DE/EN im Kopf */
 /* Punkt 216 (0.5.5b12): eigene Tooltip-Anzeige – „Thema:“ fett, Inhalt normal; Popover liegt auch über Dialogen */
 #tip { position: fixed; inset: auto; margin: 0; max-width: min(460px, 92vw); padding: 7px 10px; border-radius: 6px;
@@ -855,7 +862,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
     <text class="lg-t" x="212" y="96" font-weight="600" font-size="50">DB Hygiene</text>
     <text class="lg-t" x="213" y="152" font-weight="400" font-size="44">Manager</text>
   </svg></h1><span id="kennung" class="kennung" hidden></span></div>
-  <div class="kopf-job"><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
+  <div class="kopf-job"><button id="btnQuittiert" hidden></button><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
 </header>
 <div class="sub kopf-fehler" id="stand"></div>
 <!-- Punkt 164 (0.5.4): Verbindungswächter -->
@@ -2069,7 +2076,31 @@ function zeigeBanner(o, pruefung, vorlauf) {
     `${zeigen ? `<button class="quittieren" data-zeigen="${esc(zeigen)}" title="Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst">Betroffene Entitäten</button>` : ""}` +
     `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert">Verstanden</button>` : ""}</div>`).join("");
   $("#banner").hidden = !t.length;
+  zeigeQuittiert(vorlauf);
 }
+// Punkt 433 (0.7.1b36): quittierte Vorlauf-Warnungen über den Knopf „Hinweise (n)“ wieder einblenden. Gezählt werden nur Quittungen,
+// die noch gelten (Warnung in der aktuellen Liste mit quittiert = true); ändert sich die Grenze, ist die alte Quittung ohnehin wirkungslos.
+function zeigeQuittiert(vorlauf) {
+  const q = (vorlauf || []).filter(w => w.quittiert), k = $("#btnQuittiert");
+  k.hidden = !q.length;
+  if (!q.length) return;
+  k.dataset.schluessel = q.map(w => w.schluessel).join(" ");
+  k.innerHTML = `${esc("Hinweise")}<br>(${zahl(q.length)})`;
+  k.title = [`Ausgeblendete Warnungen: ${zahl(q.length)} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.`,
+             ...q.map(w => w.titel || ""), "Klick blendet sie wieder ein – danach zählen sie wieder in der Ampel."].filter(Boolean).join("\n");
+}
+$("#btnQuittiert").addEventListener("click", async ev => {
+  const k = ev.currentTarget, schl = (k.dataset.schluessel || "").split(" ").filter(Boolean);
+  if (!schl.length) return;
+  k.disabled = true;
+  try {
+    let r = null;
+    for (const s of schl) r = await postJson("vorlauf/quittieren", { schluessel: s, quittiert: false });
+    if (S.status) S.status.vorlauf = r.vorlauf;
+    zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, r.vorlauf);
+  } catch (e) { meldung("Wieder einblenden fehlgeschlagen", e.message); }
+  finally { k.disabled = false; }
+});
 // Punkt 420 (0.7.1b31): Knopf „Betroffene Entitäten“ – Tabelle Entitäten mit dem Filter der Warnung (Feld tabelle), älteste zuerst.
 // Die Spalten von Filter und Sortierung werden eingeblendet (sonst wirkt ihr Filter nicht), wie bei den Links der Statusmail.
 function zeigeVorlaufEntitaeten(schl) {
@@ -4213,30 +4244,74 @@ $("#massenEnt").addEventListener("click", async ev => {
     } catch (e) { meldung("CSV", e.message); }
   }
 });
+// Punkt 431/432: sortierbare Regel-Auswahltabelle in den Dialogen „Regel erweitern“ und „Aus Regel entfernen“.
+// Bedienung wie in den übrigen Tabellen (Punkt 74: Klick = nur diese Spalte, Umschalt+Klick = weitere Stufe), Sortierung im Browser gemerkt.
+// Bei Gleichstand bleibt die gelieferte Reihenfolge; die gewählte Regel (Radio) bleibt beim Umsortieren gewählt, sonst die erste Zeile.
+// o: { id (Radio-Name = id + „Regel“), schluessel, std, spalten: [{ k, t, rechts, wert }], schluesselVon(r), zeile(r, radioHtml), leer }
+function dlgRegelTabelle(o) {
+  let sort = ladeSort(o.schluessel, o.std).filter(st => o.spalten.some(sp => sp.k === st.k));
+  if (!sort.length) sort = [...o.std];
+  let liste = [];
+  const kopf = () => `<tr><th></th>${o.spalten.map(sp => `<th style="text-align:${sp.rechts ? "right" : "left"}" data-sort="${sp.k}" title="${esc(sp.t)}${SORT_TIP}">${esc(sp.t)}<span class="pfeil">${pfeilText(sort, sp.k)}</span></th>`).join("")}</tr>`;
+  const gewaehlt = () => document.querySelector(`#${o.id}Rumpf input[name=${o.id}Regel]:checked`)?.value;
+  const rumpf = wahlAlt => {
+    const rs = liste.map((r, i) => ({ r, i })).sort((a, b) => {
+      for (const st of sort) {
+        const sp = o.spalten.find(x => x.k === st.k), x = sp.wert(a.r), y = sp.wert(b.r);
+        const c = typeof x === "string" ? x.localeCompare(y, "de", { numeric: true, sensitivity: "base" }) : x - y;
+        if (c) return st.desc ? -c : c;
+      }
+      return a.i - b.i;
+    }).map(({ r }) => r);
+    if (!rs.length) return o.leer;
+    const wahl = rs.some(r => o.schluesselVon(r) === wahlAlt) ? wahlAlt : o.schluesselVon(rs[0]);
+    return rs.map(r => { const k = o.schluesselVon(r);
+      return o.zeile(r, `<input type="radio" name="${o.id}Regel" value="${esc(k)}" ${k === wahl ? "checked" : ""} aria-label="${esc(k)}">`); }).join("");
+  };
+  return {
+    html: l => { liste = l; return `<div style="max-height:45vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead id="${o.id}Kopf">${kopf()}</thead><tbody id="${o.id}Rumpf">${rumpf()}</tbody></table></div>`; },
+    neu: l => { liste = l; $(`#${o.id}Rumpf`).innerHTML = rumpf(gewaehlt()); },
+    binde: () => {
+      const k = $(`#${o.id}Kopf`);
+      k.addEventListener("mousedown", ev => { if (ev.shiftKey && ev.target.closest("th[data-sort]")) ev.preventDefault(); });
+      k.addEventListener("click", ev => {
+        const th = ev.target.closest("th[data-sort]"); if (!th) return;
+        const sp = o.spalten.find(x => x.k === th.dataset.sort);
+        sort = sortKlick(sort, sp.k, ev.shiftKey, typeof sp.wert(liste[0] || {}) !== "string");
+        if (!sort.length) sort = [...o.std];
+        speicher.schreib(o.schluessel, JSON.stringify(sort));
+        k.innerHTML = kopf(); $(`#${o.id}Rumpf`).innerHTML = rumpf(gewaehlt());
+      });
+    },
+  };
+}
 // Punkt 369: Auswahl in eine bestehende Regel mit Entitätenliste aufnehmen (Gegenstück zu „Aus Regel entfernen“).
-// Vorgeschlagen werden die Regeln, die in der gefilterten Entitätentabelle vorkommen; „alle Regeln zeigen“ erweitert auf jede Regel mit Entitätenliste.
+// Vorgeschlagen werden die Regeln, die in der gefilterten Entitätentabelle vorkommen; „alle Regeln mit Entitätenliste zeigen“ erweitert auf jede Regel mit Entitätenliste.
 async function regelErweiternDialog(ids) {
   let vorkommen = {};
   try { vorkommen = (await api("entitaeten?" + S.entFilter + "&nur_ids=1")).regeln || {}; }
   catch (e) { return meldung("Regel erweitern", e.message); }
   const geeignet = (S.regeln?.regeln || []).filter(r => ["entity", "glob", "schutz"].includes(r.typ));
   if (!geeignet.length) return meldung("Regel erweitern", "Es gibt noch keine Regel mit Entitätenliste (Typ entity, glob oder schutz).");
-  const zeigeListe = alle => {
-    const rs = geeignet.filter(r => alle || vorkommen[r.id]).sort((a, b) => (vorkommen[b.id] || 0) - (vorkommen[a.id] || 0));
-    if (!rs.length) return `<tr><td colspan="5" class="leer">Keine Regel der gefilterten Tabelle hat eine Entitätenliste – „alle Regeln zeigen“ wählen.</td></tr>`;
-    return rs.map((r, i) => {
+  // Punkt 431: Standard wie bisher Treffer absteigend, bei Gleichstand die Reihenfolge der Regeln
+  const tab = dlgRegelTabelle({ id: "erw", schluessel: "dbh_sort_erw", std: [{ k: "treffer", desc: true }],
+    spalten: [{ k: "regel", t: "Regel", wert: r => r.id }, { k: "name", t: "Name", wert: r => r.name || "" }, { k: "typ", t: "Typ", wert: r => r.typ },
+      { k: "treffer", t: "Treffer", rechts: 1, wert: r => vorkommen[r.id] || 0 }],
+    schluesselVon: r => r.id,
+    leer: `<tr><td colspan="5" class="leer">Keine Regel der gefilterten Tabelle hat eine Entitätenliste – „alle Regeln mit Entitätenliste zeigen“ anhaken.</td></tr>`,
+    zeile: (r, radio) => {
       const schon = ids.filter(id => r.muster.includes(id)).length;
-      return `<tr><td><input type="radio" name="erwRegel" value="${esc(r.id)}" ${i === 0 ? "checked" : ""} aria-label="${esc(r.id)}"></td>
+      return `<tr><td>${radio}</td>
         <td class="mono">${esc(r.id)}</td><td>${esc(r.name)}${r.aktiv ? "" : ' <span class="sub">(passiv)</span>'}</td><td class="sub">${esc(r.typ)}</td>
         <td class="n">${vorkommen[r.id] ? zahl(vorkommen[r.id]) + " in Tabelle" : "–"}${schon ? ` <span class="chip">${zahl(schon)} schon enthalten</span>` : ""}</td></tr>`;
-    }).join("");
-  };
+    } });
+  const liste = alle => geeignet.filter(r => alle || vorkommen[r.id]);
   dialog("Regel erweitern", `
     <p class="sub">${mzahl(ids.length, "ausgewählte Entität", "ausgewählte Entitäten")} werden als feste Einträge in eine bestehende Regel aufgenommen und erhalten damit deren Vorhaltezeiten.
       Vorgeschlagen sind die Regeln, die in der gefilterten Tabelle vorkommen. Gilt für die Entität schon eine Regel weiter oben in der Reihenfolge, bleibt diese maßgeblich.
       Vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen).</p>
-    <label class="feld" style="flex-direction:row;gap:.5em"><input type="checkbox" id="erwAlle"> alle Regeln mit Entitätenliste zeigen</label>
-    <div style="max-height:45vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th></th><th align="left">Regel</th><th align="left">Name</th><th align="left">Typ</th><th align="right">Treffer</th></tr></thead><tbody id="erwRumpf">${zeigeListe(false)}</tbody></table></div>
+    <p><label for="erwAlle" title="Aus: nur die Regeln, die in der gefilterten Tabelle vorkommen. An: jede Regel mit Entitätenliste (Typ entity, glob oder schutz)." style="display:inline-flex;align-items:center;gap:.5em;cursor:pointer"><input type="checkbox" id="erwAlle"> alle Regeln mit Entitätenliste zeigen</label></p>   <!-- Punkt 430: Häkchen links, Text direkt daneben (label.feld ist ein Grid und stellte beides untereinander) -->
+    ${tab.html(liste(false))}
     <div id="dlgFehler" class="fehler"></div>`, [
     ["Abbrechen", () => $("#dlg").close()],
     ["Zur Regel hinzufügen", async () => {
@@ -4256,7 +4331,8 @@ async function regelErweiternDialog(ids) {
       } catch (e) { $("#dlgFehler").textContent = e.message; }
     }, true]]);
   $("#dlg").classList.add("breit");
-  $("#erwAlle").addEventListener("change", ev => { $("#erwRumpf").innerHTML = zeigeListe(ev.target.checked); });
+  tab.binde();
+  $("#erwAlle").addEventListener("change", ev => tab.neu(liste(ev.target.checked)));
 }
 // Punkt 343: Auswahl aus einer festen Entitätenliste (Regel) nehmen – z. B. 6 AirQ-Entitäten aus einer Regel mit ~300 Einträgen
 async function ausRegelDialog(ids) {
@@ -4265,13 +4341,18 @@ async function ausRegelDialog(ids) {
   catch (e) { return meldung("Aus Regel entfernen", e.message); }
   if (!t.regeln.length)
     return meldung("Aus Regel entfernen", "Keine Regel nennt diese Entitäten mit ihrer festen ID. Treffer über Platzhalter, Klasse oder Integration lassen sich nicht einzeln herausnehmen – dafür die Regel selbst ändern.");
-  const zeilen = t.regeln.map((r, i) => `<tr><td><input type="radio" name="ausRegel" value="${esc(r.regel)}" ${i === 0 ? "checked" : ""} aria-label="${esc(r.regel)}"></td>
+  // Punkt 432: Spalten sortierbar wie in „Regel erweitern“; Standard ohne Stufe = Reihenfolge der App (Regelreihenfolge)
+  const tab = dlgRegelTabelle({ id: "aus", schluessel: "dbh_sort_aus", std: [],
+    spalten: [{ k: "regel", t: "Regel", wert: r => r.regel }, { k: "name", t: "Name", wert: r => r.name || "" }, { k: "typ", t: "Typ", wert: r => r.typ },
+      { k: "treffer", t: "Treffer", rechts: 1, wert: r => r.ids.length }],
+    schluesselVon: r => r.regel, leer: "",
+    zeile: (r, radio) => `<tr><td>${radio}</td>
     <td class="mono">${esc(r.regel)}</td><td>${esc(r.name)}${r.aktiv ? "" : ' <span class="sub">(passiv)</span>'}</td><td class="sub">${esc(r.typ)}</td>
-    <td class="n">${zahl(r.ids.length)} von ${zahl(r.muster_gesamt)}${r.ganz ? ' <span class="chip">Regel entfällt</span>' : ""}</td></tr>`).join("");
+    <td class="n">${zahl(r.ids.length)} von ${zahl(r.muster_gesamt)}${r.ganz ? ' <span class="chip">Regel entfällt</span>' : ""}</td></tr>` });
   dialog("Aus Regel entfernen", `
     <p class="sub">${mzahl(ids.length, "ausgewählte Entität", "ausgewählte Entitäten")}. Diese Regeln nennen davon Entitäten mit fester ID – gewählt wird, aus welcher Regel sie herausgenommen werden.
       Danach gilt für die Entitäten die nächste passende Regel bzw. der Standard. Entfernt wird nur der Eintrag in der Regel; vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen).</p>
-    <div style="max-height:45vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th></th><th align="left">Regel</th><th align="left">Name</th><th align="left">Typ</th><th align="right">Treffer</th></tr></thead><tbody>${zeilen}</tbody></table></div>
+    ${tab.html(t.regeln)}
     <div id="dlgFehler" class="fehler"></div>`, [
     ["Abbrechen", () => $("#dlg").close()],
     ["Aus Regel entfernen", async () => {
@@ -4290,6 +4371,7 @@ async function ausRegelDialog(ids) {
       } catch (e) { $("#dlgFehler").textContent = e.message; }
     }, true]]);
   $("#dlg").classList.add("breit");
+  tab.binde();
 }
 function zeigeAuswahlEv() {
   const sichtbar = (T.events?.angezeigt || []).map(r => r.event_type), gewaehlt = sichtbar.filter(x => S.auswahlEv.has(x)).length;

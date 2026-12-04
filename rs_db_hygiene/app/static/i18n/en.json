@@ -951,7 +951,7 @@
  "Keine Antwort der App nach 60 s – bitte erneut öffnen.": "No response from the app after 60 s – please reopen.",
  "Keine Daten im Zeitverlauf.": "No data over time.",
  "Keine Daten.": "No data.",
- "Keine Regel der gefilterten Tabelle hat eine Entitätenliste – „alle Regeln zeigen“ wählen.": "No rule in the filtered table has an entity list - select \"show all rules\".",
+ "Keine Regel der gefilterten Tabelle hat eine Entitätenliste – „alle Regeln mit Entitätenliste zeigen“ anhaken.": "No rule in the filtered table has an entity list - tick \"show all rules with entity list\".",
  "Keine Regel gewählt.": "No rule selected.",
  "Keine Regel nennt diese Entitäten mit ihrer festen ID. Treffer über Platzhalter, Klasse oder Integration lassen sich nicht einzeln herausnehmen – dafür die Regel selbst ändern.": "No rule names these entities by their fixed ID. Hits via wildcards, classes or integration cannot be removed individually - you can change the rule itself.",
  "Keine Regel würde sich ändern (": "No rule would change (",
@@ -1793,6 +1793,7 @@
  "alle Labels": "all labels",
  "alle Läufe mit Pause wegen eines Backups; ein Klick auf einen Lauf zeigt die Einzelheiten je Entität; dazu die Monatssumme je Entität": "all runs with a pause because of a backup; a click on a run shows the details per entity; plus the monthly total per entity",
  "alle Regeln mit Entitätenliste zeigen": "show all rules with entity list",
+ "Aus: nur die Regeln, die in der gefilterten Tabelle vorkommen. An: jede Regel mit Entitätenliste (Typ entity, glob oder schutz).": "Off: only the rules that occur in the filtered table. On: every rule with an entity list (type entity, glob or schutz).",
  "alle Regeln, auch die passiven und HA-Standard mit seiner eingestellten Kurzzeit.": "all rules, including the passive and HA standard with its set short time.",
  "alle Spalten- und Leistenfilter zurücksetzen": "reset all column and bar filters",
  "alle Spaltenbreiten auf Standard; einzelne Spalte: Doppelklick auf den Griff": "all column widths back to standard; single column: double-click on the handle",
@@ -3825,5 +3826,9 @@
  "Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert": "Hide warning – it reappears when the limit changes",
  "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder.": "Lead time = limit minus age of the oldest affected record (as of the last analysis). “Got it” hides the warning and removes it from the status report's traffic light; if the limit changes, it reappears.",
  "Betroffene Entitäten": "Affected entities",
- "Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst": "Open the Entities table with the affected entities, oldest first"
+ "Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst": "Open the Entities table with the affected entities, oldest first",
+ "Hinweise": "Notices",
+ "Ausgeblendete Warnungen: {x} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.": "Hidden warnings: {x} acknowledged with “Got it”, they do not count towards the status report traffic light.",
+ "Klick blendet sie wieder ein – danach zählen sie wieder in der Ampel.": "Click to show them again – they will then count towards the traffic light again.",
+ "Wieder einblenden fehlgeschlagen": "Showing again failed"
 }

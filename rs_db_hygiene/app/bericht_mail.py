@@ -267,6 +267,8 @@ GRUPPE_LINIE = "#b0bec5"
 EINZUG, EINZUG_UNTER = 14, 30
 LH = "line-height:20px;mso-line-height-rule:exactly"
 LINK_FARBE = "#1565c0"
+# Punkt 434: Pfeil hinter verlinkten Unterpunkten, einheitlich für alle Karten (zuerst im Regelcheck, Andreas 02.12.2026)
+LINK_PFEIL = f'<span style="color:{LINK_FARBE};font-weight:normal"> ↗</span>'
 # Punkt 402: Ziele der Links in die App (Reiter und Filter wie in index.html, sprungZiel); Schlüssel = Vergleichszeile oder Karte
 LINK_ZIEL = {"entitaeten": {"reiter": "ent"}, "nur_standard": {"reiter": "ent", "filter": "ohne_regel"},
              "ohne_regel": {"reiter": "ent", "filter": "ohne_regel"}, "regeln_aktiv": {"reiter": "regeln", "filter": "aktiv"},
@@ -328,13 +330,15 @@ def _link_ok(link):
     return isinstance(link, str) and (link.startswith("https://") or link.startswith("http://"))
 
 
-def _a(link, ziel, inhalt_html, stil="", extra=None):
+def _a(link, ziel, inhalt_html, stil="", extra=None, pfeil=False):
     """Punkt 402: inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Schlüssel in LINK_ZIEL); ohne link unverändert.
-    Punkt 406: extra = zusätzliche Parameter des Links (z. B. seit=JJJJ-MM-TT)."""
+    Punkt 406: extra = zusätzliche Parameter des Links (z. B. seit=JJJJ-MM-TT).
+    Punkt 434: pfeil = kleiner blauer Pfeil ↗ hinter dem Text wie im Regelcheck (nur wenn tatsächlich verlinkt)."""
     if not _link_ok(link) or ziel not in LINK_ZIEL:
         return inhalt_html
     href = link + "?" + urllib.parse.urlencode({**LINK_ZIEL[ziel], **(extra or {})})
-    return f'<a href="{_e(href)}" style="color:{LINK_FARBE};text-decoration:none{stil}">{inhalt_html}</a>'
+    return (f'<a href="{_e(href)}" style="color:{LINK_FARBE};text-decoration:none{stil}">{inhalt_html}'
+            f'{LINK_PFEIL if pfeil else ""}</a>')
 
 
 def _karte(titel, inhalt, s=None, link=None, ziel=None, titel_html=None):
@@ -360,7 +364,7 @@ def _abstand(h=20):
     return f'<tr><td height="{h}" style="height:{h}px;font-size:0;line-height:0">&nbsp;</td></tr>'
 
 
-def _ampel_karte(b, s):
+def _ampel_karte(b, s, link=None):
     """Punkt 421 (0.7.1b31): Ampel als Karte wie die Blöcke darunter – Kopfbalken „Ampelstatus: <Statuswort>“ (nur das Statuswort
     eingefärbt, Punkt 415), Gründe als Liste mit quadratischen Markern in der Ampelfarbe und gleichem Einzug wie „Was hat sich
     verändert?“, die Hinweise zur Datenlage (b["datenlage"], Ende von ampel_gruende) grau darunter."""
@@ -379,13 +383,16 @@ def _ampel_karte(b, s):
                   f'{_e(_ampel(b, s))}</td></tr></table>')
     p = []
     if gruende:
-        p.append(_tab([f'<tr><td valign="top" style="padding:6px 8px 0 {EINZUG}px;color:{m};{LH}">■</td>'
+        p.append(_tab([f'<tr><td valign="top" width="1" style="width:1px;white-space:nowrap;padding:6px 8px 0 {EINZUG}px;color:{m};{LH}">■</td>'
                        f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(g)}</td></tr>' for g, m in zip(gruende, marker)]))
     if daten:
-        p.append(f'<div style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU}">{_e(s.t("Datenlage"))}</div>')
-        p.append(_tab([f'<tr><td style="padding:2px {EINZUG}px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
-                       f"{_e(g)}</td></tr>" for g in daten]))
-    return _karte(None, "".join(p) or "&nbsp;", titel_html=titel_html)
+        # Punkt 434: Überschrift „Datenlage“ als Tabellenzelle statt <div> – Outlook ignoriert das padding am div (kein Einzug)
+        p.append(_tab([f'<tr><td style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU};{LH}">'
+                       f'{_e(s.t("Datenlage"))}</td></tr>']
+                      + [f'<tr><td style="padding:2px {EINZUG}px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
+                         f"{_e(g)}</td></tr>" for g in daten]))
+    # Punkt 434: „Im Browser öffnen ›“ auch im Kopf der Statuskarte (Ziel: Start der App, Reiter Entitäten)
+    return _karte(None, "".join(p) or "&nbsp;", s, link, "entitaeten", titel_html=titel_html)
 
 
 def _ampel_teil(b, s):
@@ -473,12 +480,12 @@ def _kennzahlen(b, s, link=None):
                     if farbe:
                         mass = r.get("delta") or 0       # Pfeil = Richtung der angezeigten Zahl, Farbe = Bewertung
                         d = f'<span style="color:{farbe};font-weight:bold">{"▲ " if mass > 0 else "▼ "}{d}</span>'
-                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_))), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True)), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
                               _td(d, True)]
                 else:
                     if k == "regeln_aktiv":
                         continue
-                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_))), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True)), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
             else:
                 text_, wert, unter = eintrag[1:4]
                 ziel = eintrag[4] if len(eintrag) > 4 else None
@@ -486,7 +493,7 @@ def _kennzahlen(b, s, link=None):
                 if ziel == "neu_ohne_regel":         # Punkt 406: ohne Datum des Vergleichsstands kein Link
                     seit = _seit(b)
                     ziel, extra = (ziel, {"seit": seit}) if seit else (None, None)
-                zellen = [_td(("└ " if unter else "") + _a(link, ziel, _e(text_), extra=extra), unter=unter)]
+                zellen = [_td(("└ " if unter else "") + _a(link, ziel, _e(text_), extra=extra, pfeil=True), unter=unter)]
                 zellen += ([_td("", True, unter=unter)] if mit else []) + [_td(_e(wert), True, unter=unter)]
                 zellen += [_td("", True, unter=unter)] if mit else []
             zeilen.append(_tr(zellen, i))
@@ -505,13 +512,13 @@ def _kennzahlen(b, s, link=None):
     return _karte(t("Veränderung zum Vergleichsstand") if mit else t("Kennzahlen"), "".join(teile), s, link, "entitaeten")
 
 
-def _fazit_karte(b, s):
+def _fazit_karte(b, s, link=None):
     v = b.get("vergleich") or {}
     if v.get("basis_zeit") is None or not v.get("fazit"):
         return ""
-    z = [f'<tr><td valign="top" style="padding:6px 8px 0 {EINZUG}px;color:#1565c0;{LH}">■</td>'
+    z = [f'<tr><td valign="top" width="1" style="width:1px;white-space:nowrap;padding:6px 8px 0 {EINZUG}px;color:#1565c0;{LH}">■</td>'
          f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(x)}</td></tr>' for x in v["fazit"]]
-    return _karte(s.t("Was hat sich seit {x} verändert?", s.zeit(v["basis_zeit"], "kurz")), _tab(z))
+    return _karte(s.t("Was hat sich seit {x} verändert?", s.zeit(v["basis_zeit"], "kurz")), _tab(z), s, link, "entitaeten")
 
 
 def _laeufe_karte(b, s, link=None):
@@ -538,8 +545,7 @@ def _regelcheck_karte(b, s, link=None):
         # Stufenname behält seine Farbe; ein kleiner blauer Pfeil dahinter zeigt den Link (Andreas, 02.12.2026).
         # Punkt 403: Link auf die Regeln mit genau diesem Befund; ohne Befund (0) kein Link
         ziel = None if null else "regelcheck_" + stufe
-        pfeil = f'<span style="color:{LINK_FARBE};font-weight:normal"> ↗</span>' if _link_ok(link) and ziel else ""
-        z.append(_tr([_td(_a(link, ziel, f'<b style="color:{farbe}">{_e(t(name))}</b>{pfeil}'), extra=";white-space:nowrap"),
+        z.append(_tr([_td(_a(link, ziel, f'<b style="color:{farbe}">{_e(t(name))}</b>', pfeil=True), extra=";white-space:nowrap"),
                       _td(_e(s.z(n)), True, extra=f";color:{'#9e9e9e' if null else '#222'}"),
                       _td(_e(t(erkl)), extra=f";color:{GRAU};font-size:13px")], i))
     return _karte(t("Regelcheck"), _klein(_e(t("Offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“.")),
@@ -552,7 +558,7 @@ def _empfehlungen_karte(b, s, link=None):
     teile = [_klein(_e(t("Aktuell offene Regel-Empfehlungen der App, siehe Reiter „Empfehlungen“.")), f"8px {EINZUG}px 4px")]
     if emp:
         teile.append(_tab(["<tr>" + _th(_e(t("Empfehlung"))) + _th(_e(t("Entitäten")), True) + _th(_e(t("Ersparnis")), True) + "</tr>"]
-                          + [_tr([_td(_a(link, f"empfehlung_{e.get('art')}", _e(e.get("text")))), _td(_e(_entitaeten(e.get("entitaeten"), s)), True),
+                          + [_tr([_td(_a(link, f"empfehlung_{e.get('art')}", _e(e.get("text")), pfeil=True)), _td(_e(_entitaeten(e.get("entitaeten"), s)), True),
                                   _td(_e(t("ca. {n} MB", s.z(e.get("ersparnis_mb"), 1))), True)], i) for i, e in enumerate(emp)]))
     else:
         teile.append(f'<div style="padding:4px {EINZUG}px;{LH}">{_e(t("keine"))}</div>')
@@ -567,7 +573,7 @@ def html_mail(b, s=None, link=None):
             f'<tr><td style="padding:0 2px;font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
             f'{_e(t("RS DB Hygiene Manager – Statusbericht"))}</td></tr>'
             f'<tr><td style="padding:2px 2px 0;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</td></tr></table>')
-    karten = [kopf, _ampel_karte(b, s), _fazit_karte(b, s), _kennzahlen(b, s, link), _laeufe_karte(b, s, link),
+    karten = [kopf, _ampel_karte(b, s, link), _fazit_karte(b, s, link), _kennzahlen(b, s, link), _laeufe_karte(b, s, link),
               _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link)]
     innen = "".join((_abstand() if i else "") + f'<tr><td style="padding:0">{k}</td></tr>' for i, k in enumerate(k for k in karten if k))
     fuss = (f'<tr><td style="padding:14px {EINZUG}px 0;color:{GRAU};font-size:12px">'
