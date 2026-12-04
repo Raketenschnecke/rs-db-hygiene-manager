@@ -41,7 +41,7 @@ def zugang_ok(request, key):
     return hmac.compare_digest(request.headers.get(KOPF, ""), key)
 
 
-def _supervisor(pfad, daten=None, token=None):
+def supervisor_api(pfad, daten=None, token=None):
     req = urllib.request.Request(f"http://supervisor{pfad}", method="POST" if daten is not None else "GET",
                                  data=json.dumps(daten).encode() if daten is not None else None,
                                  headers={"Authorization": f"Bearer {token or os.environ.get('SUPERVISOR_TOKEN')}",
@@ -54,8 +54,8 @@ def melde_discovery(key, versuche=10, pause=15):
     """App bei HA anmelden: Supervisor-Discovery mit Host, Port und Schlüssel (die Integration übernimmt die Daten)."""
     for i in range(versuche):
         try:
-            host = _supervisor("/addons/self/info")["data"]["hostname"]
-            antwort = _supervisor("/discovery", {"service": "rs_db_hygiene", "config": {"host": host, "port": PORT, "schluessel": key}})
+            host = supervisor_api("/addons/self/info")["data"]["hostname"]
+            antwort = supervisor_api("/discovery", {"service": "rs_db_hygiene", "config": {"host": host, "port": PORT, "schluessel": key}})
             # Punkt 384: ohne die UUID der Discovery-Meldung – Nutzer stellen ihr Log ins Forum, die ID braucht dort niemand
             _LOG.info("Discovery an HA gemeldet (Host %s, Port %s)%s", host, PORT, "" if (antwort.get("data") or {}).get("uuid") else " – ohne Bestätigung")
             return True

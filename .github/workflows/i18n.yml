@@ -1,0 +1,44 @@
+name: Check translations
+
+# Punkt 390: Jeder sichtbare deutsche Text der Oberfläche braucht einen Eintrag im englischen Wörterbuch
+# (rs_db_hygiene/app/static/i18n/en.json). Die Skripte der Seite zerlegt acorn (über npx), den Vergleich macht Python.
+# Punkt 392: außerdem Namen und Beschreibungen der App-Konfiguration in translations/de.yaml und en.yaml.
+# Punkt 400: außerdem die Texte der Statusmail gegen rs_db_hygiene/app/bericht_en.json.
+
+on:
+  push:
+    paths:
+      - "rs_db_hygiene/app/static/**"
+      - "rs_db_hygiene/app/*.py"
+      - "rs_db_hygiene/app/bericht_en.json"
+      - "rs_db_hygiene/translations/**"
+      - "rs_db_hygiene/config.yaml"
+      - "tools/i18n_pruefen.py"
+      - ".github/workflows/i18n.yml"
+  pull_request:
+    paths:
+      - "rs_db_hygiene/app/static/**"
+      - "rs_db_hygiene/app/*.py"
+      - "rs_db_hygiene/app/bericht_en.json"
+      - "rs_db_hygiene/translations/**"
+      - "rs_db_hygiene/config.yaml"
+      - "tools/i18n_pruefen.py"
+      - ".github/workflows/i18n.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  i18n:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check JSON and script syntax
+        run: |
+          python3 -c "import json; json.load(open('rs_db_hygiene/app/static/i18n/en.json', encoding='utf-8'))"
+          node --check rs_db_hygiene/app/static/i18n.js
+
+      - name: Every visible text has an English entry
+        run: python3 tools/i18n_pruefen.py

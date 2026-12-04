@@ -26,8 +26,9 @@ TAG = 86400
 # 4 = exakte erste/letzte Zeitstempel von 5-Min-Statistik und Langzeit, ab 0.4.11, Punkte 118/120;
 # 5 = Tage als lokale Kalendertage statt UTC-Tage, ab 0.4.12, Punkt 121;
 # 6 = Status deaktiviert, Klasse/Einheit deaktivierter Entitäten aus der Registry, ab 0.5.5b5, Punkte 185/186;
-# 7 = Integration (platform der Registry) je Entität für den Regeltyp herkunft, ab 0.5.5b9, Punkt 196)
-CACHE_VERSION = 7
+# 7 = Integration (platform der Registry) je Entität für den Regeltyp herkunft, ab 0.5.5b9, Punkt 196;
+# 8 = Entitäten in HA mit reiner Langzeitstatistik in entitaet, lts_ohne_entitaet nur noch nicht in HA mit Status, ab 0.7.1b20, Punkt 407)
+CACHE_VERSION = 8
 
 CACHE_SCHEMA = """
 CREATE TABLE info (schluessel TEXT PRIMARY KEY, wert TEXT);
@@ -42,7 +43,10 @@ CREATE TABLE entitaet (
 CREATE TABLE st_tage (metadata_id INTEGER, tag INTEGER, n INTEGER, PRIMARY KEY (metadata_id, tag));
 CREATE TABLE lts_tage (lts_id INTEGER, tag INTEGER, n INTEGER, PRIMARY KEY (lts_id, tag));
 CREATE TABLE kurz_tage (lts_id INTEGER, tag INTEGER, n INTEGER, PRIMARY KEY (lts_id, tag));
-CREATE TABLE lts_ohne_entitaet (statistic_id TEXT PRIMARY KEY, source TEXT, rows INTEGER, in_registry INTEGER);
+-- Punkt 407 (0.7.1b20): nur Statistiken, deren Entität es in HA nicht mehr gibt (status verwaist_geloescht oder verwaist);
+-- in_registry bleibt für ältere Abfragen und ist hier immer 0. has_sum = Zähler (Summe), kurz_rows = 5-Min-Zeilen.
+CREATE TABLE lts_ohne_entitaet (statistic_id TEXT PRIMARY KEY, source TEXT, rows INTEGER, in_registry INTEGER,
+  status TEXT, kurz_rows INTEGER, has_sum INTEGER);
 -- Events je Typ und Tag (ab 0.3.0, für Vorhaltezeiten je Event-Typ)
 CREATE TABLE ev_tage (event_type TEXT, tag INTEGER, n INTEGER, PRIMARY KEY (event_type, tag));
 """
@@ -304,6 +308,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
 
     t = time.time()
     lts_meta = ha.execute("SELECT id, statistic_id, source FROM statistics_meta").fetchall()
+    lts_summe = {sid for (sid,) in ha.execute("SELECT statistic_id FROM statistics_meta WHERE has_sum")}   # Punkt 407: Zähler
     # ab 0.4.11 (Punkte 118/120) mit exaktem erstem und letztem start_ts je Tag
     lts_tage = ha.execute(
         f"SELECT metadata_id, {tag_sql('start_ts', abschnitte)}, COUNT(*), MIN(start_ts), MAX(start_ts) FROM statistics GROUP BY 1, 2").fetchall()
@@ -332,7 +337,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
                              zeilen={"states": sum(r[2] for r in st_tage), "statistics": sum(r[2] for r in lts_tage),
                                      "statistics_short_term": sum(r[2] for r in kurz_tage), "events": sum(r[2] for r in ev_tage)},
                              extra={"kurz_ids": len({r[0] for r in kurz_tage}), "lts_ids": len({r[0] for r in lts_tage})},
-                             monate=zuwachs_monate)
+                             monate=zuwachs_monate, tag=heute)   # 0.7.1b18: Tag des Analysestarts
         except Exception:  # noqa: BLE001 – Zusatzanzeige, die Analyse soll trotzdem fertig werden
             _LOG.exception("Struktur der Datenbank konnte nicht erfasst werden")
     schritte["struktur"] = time.time() - t
@@ -367,48 +372,60 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     c = sqlite3.connect(neu)
     c.executescript(CACHE_SCHEMA)
 
-    zeilen = []
-    for mid, eid in meta.items():
-        n, mn, mx = info.get(mid, (0, None, None))
+    def status_von(eid):
+        """Status in HA (Punkte 186/407): aktiv / deaktiviert (Registry, abgeschaltet, ohne Zustand) / verwaist_geloescht
+        (nur noch unter den gelöschten Registry-Einträgen) / verwaist (keine Spur mehr in HA)."""
+        if eid in registry or eid in zust:
+            return "deaktiviert" if (reg_details.get(eid) or {}).get("deaktiviert") and eid not in zust else "aktiv"
+        return "verwaist_geloescht" if eid in geloescht else "verwaist"
+
+    def zeile(mid, eid):
+        n, mn, mx = info.get(mid, (0, None, None)) if mid is not None else (0, None, None)
         in_reg = eid in registry
         hat_state = eid in zust
         rd = reg_details.get(eid) or {}
-        if in_reg or hat_state:
-            status = "deaktiviert" if rd.get("deaktiviert") and not hat_state else "aktiv"     # Punkt 186
-        elif eid in geloescht:
-            status = "verwaist_geloescht"
-        else:
-            status = "verwaist"
+        status = status_von(eid)
         a = zust.get(eid) or {"state_class": rd.get("state_class"), "device_class": rd.get("device_class"),   # Punkt 185:
                               "unit_of_measurement": rd.get("unit")}                                         # ohne Zustand aus der Registry
         lid = lts_id_von.get(eid)
         h = herkunft.get(eid) or ({"art": "verwaist", "text": "verwaist, ohne Spur in der Registry", "info": ""}
                                   if status.startswith("verwaist") else {"art": "", "text": "", "info": ""})
-        zeilen.append((
-            eid, mid, eid.split(".", 1)[0], n, mn, mx, st_24h.get(mid, 0),
+        return (
+            eid, mid, eid.split(".", 1)[0], n, mn, mx, st_24h.get(mid, 0) if mid is not None else 0,
             int(in_reg), int(hat_state), status,
             a.get("state_class") or "", a.get("device_class") or "", a.get("unit_of_measurement") or "",
             lid, lts_sum.get(lid, 0) if lid else 0,
             lts_first.get(lid), lts_last.get(lid),
             kurz_sum.get(lid, 0) if lid else 0,
             h.get("art", ""), h.get("text", ""), h.get("info", ""), h.get("device_id"),
-            kurz_first.get(lid), kurz_last.get(lid), rd.get("plattform") or ""))
+            kurz_first.get(lid), kurz_last.get(lid), rd.get("plattform") or "")
+
+    zeilen = [zeile(mid, eid) for mid, eid in meta.items()]
+    # Punkt 407 (0.7.1b20): Statistiken (source recorder) ohne Zeile in states_meta. Gibt es die Entität in HA (Registry,
+    # aktiv oder deaktiviert, oder ein Zustand), steht sie wie jede andere im Reiter Entitäten – ohne States (metadata_id NULL),
+    # nur mit 5-Min- und Langzeitstatistik. Nur was es in HA nicht mehr gibt, kommt nach lts_ohne_entitaet.
+    bekannte = set(meta.values())
+    ohne = []
+    for lid, sid, src in lts_meta:
+        if src != "recorder" or sid in bekannte:
+            continue
+        if sid in registry or sid in zust:
+            zeilen.append(zeile(None, sid))
+        else:
+            ohne.append((sid, src, lts_sum.get(lid, 0), 0, status_von(sid), kurz_sum.get(lid, 0), int(sid in lts_summe)))
     c.executemany("INSERT INTO entitaet VALUES (" + ",".join("?" * 25) + ")", zeilen)
     c.executemany("INSERT INTO st_tage VALUES (?,?,?)", ((m, t_, n) for m, t_, n, _a, _b in st_tage))
     c.executemany("INSERT INTO lts_tage VALUES (?,?,?)", ((m, t_, n) for m, t_, n, _a, _b in lts_tage))
     c.executemany("INSERT INTO kurz_tage VALUES (?,?,?)", ((m, t_, n) for m, t_, n, _a, _b in kurz_tage))
 
-    bekannte = set(meta.values())
-    ohne = [(sid, src, lts_sum.get(lid, 0), int(sid in registry))
-            for lid, sid, src in lts_meta if src == "recorder" and sid not in bekannte and sid not in zust]
-    c.executemany("INSERT INTO lts_ohne_entitaet VALUES (?,?,?,?)", ohne)
+    c.executemany("INSERT INTO lts_ohne_entitaet VALUES (?,?,?,?,?,?,?)", ohne)
     c.executemany("INSERT OR REPLACE INTO ev_tage VALUES (?,?,?)", ev_tage)
 
     dauer = time.time() - start
     werte = {
         "analyse_zeit": jetzt, "analyse_dauer_s": round(dauer, 1), "heute_tag": heute,
         "db_bytes": db_belegt_bytes(db_pfad), "purge_keep_days": purge_keep_days,
-        "events_pro_tag": round(events_7d / 7), "entitaeten": len(meta), "cache_version": CACHE_VERSION,
+        "events_pro_tag": round(events_7d / 7), "entitaeten": len(zeilen), "cache_version": CACHE_VERSION,
         "schritte": json.dumps({k: round(v, 1) for k, v in schritte.items()}),
     }
     c.executemany("INSERT INTO info VALUES (?,?)", ((k, str(v)) for k, v in werte.items()))

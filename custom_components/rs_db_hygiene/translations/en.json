@@ -3,96 +3,100 @@
     "step": {
       "user": {
         "title": "RS DB Hygiene Manager",
-        "description": "Provides the service rs_db_hygiene.purge for the add-on RS DB Hygiene Manager. No settings required."
+        "description": "Provides the action rs_db_hygiene.purge for the app RS DB Hygiene Manager (deleting 5-minute statistics, long-term statistics and events). No settings required."
       },
       "hassio_confirm": {
         "title": "RS DB Hygiene Manager",
-        "description": "The add-on RS DB Hygiene Manager was discovered. Set up status entities, buttons and the service rs_db_hygiene.loeschlauf_starten?"
+        "description": "The app RS DB Hygiene Manager was discovered. Set it up so that status entities, buttons and the action rs_db_hygiene.loeschlauf_starten become available for automations?"
       }
     },
     "abort": {
-      "single_instance_allowed": "Die Integration ist bereits eingerichtet.",
-      "already_configured": "Already configured; connection data updated."
+      "single_instance_allowed": "The integration is already set up.",
+      "already_configured": "The integration is already set up; connection data updated."
     }
   },
   "services": {
     "purge": {
-      "name": "Recorder-Daten löschen (RS DB Hygiene Manager)",
-      "description": "Löscht Zeilen der 5-Min-Statistik, der Langzeitstatistik oder Events älter als keep_days bzw. vor vor_ts – nur für die genannten statistic_ids bzw. Event-Typen. Wird von der App aufgerufen.",
+      "name": "Delete recorder data (RS DB Hygiene Manager)",
+      "description": "Deletes rows of the 5-minute statistics, the long-term statistics or events older than keep_days or before vor_ts – only for the given statistic_ids or event types. Called by the app.",
       "fields": {
         "tabelle": {
-          "name": "Tabelle",
-          "description": "statistics (Langzeit), statistics_short_term (5 min) oder events"
+          "name": "Table",
+          "description": "statistics (long-term), statistics_short_term (5 min) or events"
         },
         "namen": {
-          "name": "Namen",
-          "description": "Liste der statistic_ids bzw. Event-Typen (nie leer)"
+          "name": "Names",
+          "description": "List of statistic_ids or event types (never empty)"
         },
         "keep_days": {
-          "name": "Tage behalten",
-          "description": "Zeilen älter als so viele Tage werden gelöscht"
+          "name": "Days to keep",
+          "description": "Rows older than this many days are deleted"
         },
         "alle": {
-          "name": "Alle",
-          "description": "Alle Zeilen löschen (Langzeit „keine“), nur Statistik"
+          "name": "All",
+          "description": "Delete all rows (long-term “none”), statistics only"
         },
         "mit_meta": {
-          "name": "Mit Meta",
-          "description": "Zusätzlich statistics_meta löschen (nur mit alle, nur statistics)"
+          "name": "With metadata",
+          "description": "Also delete statistics_meta (only with all, only statistics)"
         },
         "max_zeilen": {
-          "name": "Höchstens Zeilen",
-          "description": "Obergrenze je Aufruf"
+          "name": "Maximum rows",
+          "description": "Upper limit per call"
         },
         "nur_zaehlen": {
-          "name": "Nur zählen",
-          "description": "Nichts löschen, nur zählen"
+          "name": "Count only",
+          "description": "Delete nothing, only count"
         },
         "vor_ts": {
-          "name": "Vor Zeitpunkt",
-          "description": "Unix-Zeit; Zeilen davor werden gelöscht (z. B. lokale Mitternacht). Hat Vorrang vor keep_days."
+          "name": "Before timestamp",
+          "description": "Unix time; rows before it are deleted (e.g. local midnight). Takes precedence over keep_days."
         }
       }
     },
     "purge_states": {
-      "name": "States löschen bis Zeitpunkt (RS DB Hygiene Manager)",
-      "description": "Löscht die States der genannten Entitäten vor einem exakten Zeitpunkt – wie recorder.purge_entities, aber ohne Rundung auf ganze Tage ab jetzt. Wird von der App aufgerufen.",
+      "name": "Delete states up to a point in time (RS DB Hygiene Manager)",
+      "description": "Deletes the states of the given entities before an exact point in time – like recorder.purge_entities, but without rounding to whole days from now. Called by the app.",
       "fields": {
         "entity_id": {
-          "name": "Entitäten",
-          "description": "Liste der Entitäten (nie leer)"
+          "name": "Entities",
+          "description": "List of entities (never empty)"
         },
         "vor_ts": {
-          "name": "Vor Zeitpunkt",
-          "description": "Unix-Zeit; States davor werden gelöscht (z. B. lokale Mitternacht)"
+          "name": "Before timestamp",
+          "description": "Unix time; states before it are deleted (e.g. local midnight)"
         }
       }
     },
     "loeschlauf_starten": {
       "name": "Start deletion run (RS DB Hygiene Manager)",
-      "description": "Starts a deletion run in the add-on (all active rules or one rule).",
+      "description": "Starts a deletion run in the app with all active rules or one rule. Requires “Deletion enabled” and “Automation enabled” in the app; limits and locks apply as in the Delete tab.",
       "fields": {
         "regel": {
           "name": "Rule",
-          "description": "Optional rule id; empty = all active rules"
+          "description": "Optional: only this rule (e.g. EV:call_service); empty = all active rules"
         }
       }
     },
     "analyse_starten": {
       "name": "Start analysis (RS DB Hygiene Manager)",
-      "description": "Starts the read-only analysis in the add-on."
+      "description": "Starts the read-only analysis in the app."
     },
     "attribut_analyse_starten": {
       "name": "Start attribute analysis (RS DB Hygiene Manager)",
-      "description": "Starts the read-only attribute analysis in the add-on (≈ 5–10 min)."
+      "description": "Starts the read-only attribute analysis in the app (≈ 5–10 min)."
     },
     "bericht_erstellen": {
       "name": "Create status report (RS DB Hygiene Manager)",
-      "description": "Fetches a status report from the add-on and returns it as response data (dead patterns, rule check, new entities without rule).",
+      "description": "Fetches the status report from the app and returns it as response data, including the finished mail (mail.betreff, mail.text, mail.html).",
       "fields": {
         "zeitraum_tage": {
           "name": "Period (days)",
-          "description": "Period the report covers (1-90)"
+          "description": "Period the report covers (1–90). Without this and without compare over months: 7 days. Not together with compare over months."
+        },
+        "vergleich_monate": {
+          "name": "Compare over months",
+          "description": "Instead of period (days): compares with the last snapshot before the start of the month n months back (1–24). Example on Dec 4 with 3: snapshot of Aug 31, period from Sep 1. Not together with period (days)."
         },
         "top_n": {
           "name": "Top N",
@@ -102,9 +106,13 @@
           "name": "Details",
           "description": "zahlen = counts only, ids = include entity IDs"
         },
+        "sprache": {
+          "name": "Language",
+          "description": "Language of report and mail, e.g. de or en (en-GB also possible). Empty = system language of Home Assistant; German for de, English for every other language."
+        },
         "stichtag_setzen": {
           "name": "Set reference date",
-          "description": "Set the reference date for the next report in the add-on"
+          "description": "No effect since 0.7.0 (kept for existing automations)"
         }
       }
     }
@@ -192,7 +200,70 @@
   "issues": {
     "schema_nicht_freigegeben": {
       "title": "RS DB Hygiene Manager: deletion paused",
-      "description": "{grund}\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
+      "description": "Home Assistant has changed the structure of the database. This version of the integration is not yet released for it. Please update the integration in the Marketplace as soon as an update appears, and restart Home Assistant.\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
+    },
+    "schema_ha_zu_alt": {
+      "title": "RS DB Hygiene Manager: deletion paused",
+      "description": "This version of the integration needs a newer Home Assistant (at least {mindest}). Please update Home Assistant.\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
+    },
+    "schema_datei_ungueltig": {
+      "title": "RS DB Hygiene Manager: deletion paused",
+      "description": "The release file is invalid ({fehler}). If you use your own file /homeassistant/rs_db_hygiene_kompatibilitaet.json, correct or remove it.\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
+    }
+  },
+  "selector": {
+    "details": {
+      "options": {
+        "zahlen": "Counts only",
+        "ids": "With entity IDs"
+      }
+    },
+    "sprache": {
+      "options": {
+        "de": "German",
+        "en": "English"
+      }
+    }
+  },
+  "exceptions": {
+    "nur_sqlite": {
+      "message": "RS DB Hygiene Manager: only SQLite is supported (found: {dialekt})."
+    },
+    "schema_nicht_freigegeben": {
+      "message": "RS DB Hygiene Manager: recorder schema {schema} is not released (released: {freigegeben}). Deletion is paused until app and integration are updated."
+    },
+    "keep_days_fehlt": {
+      "message": "RS DB Hygiene Manager: keep_days or vor_ts is missing (or alle: true for long-term “none”)."
+    },
+    "vor_ts_zukunft": {
+      "message": "RS DB Hygiene Manager: vor_ts is in the future."
+    },
+    "alle_events": {
+      "message": "RS DB Hygiene Manager: alle: true is not allowed for events."
+    },
+    "mit_meta": {
+      "message": "RS DB Hygiene Manager: mit_meta only together with alle: true for statistics."
+    },
+    "recorder_timeout": {
+      "message": "RS DB Hygiene Manager: no response from the recorder after {sekunden} s (the task may still be running)."
+    },
+    "purge_states_leer": {
+      "message": "RS DB Hygiene Manager: purge_states without entities prevented."
+    },
+    "zeitraum_und_monate": {
+      "message": "RS DB Hygiene Manager: zeitraum_tage and vergleich_monate cannot be used together."
+    },
+    "app_nicht_erreichbar": {
+      "message": "RS DB Hygiene Manager: app not reachable ({fehler})."
+    },
+    "app_meldet": {
+      "message": "RS DB Hygiene Manager: {text}"
+    },
+    "bericht_nicht_erreichbar": {
+      "message": "RS DB Hygiene Manager: app not reachable or report not ready in time ({fehler})."
+    },
+    "bericht_fehlgeschlagen": {
+      "message": "RS DB Hygiene Manager: report failed – {fehler}"
     }
   }
 }

@@ -111,11 +111,13 @@ def _planer(ha):
     return {t: n for t, n in zeilen if n}
 
 
-def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None):
+def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
     """Stand der Datenbank erfassen und in ziel_pfad fortschreiben. ha: lesende Verbindung zur HA-Datenbank.
 
     zeilen: bereits bekannte Zeilenzahlen (z. B. aus der Analyse); fehlende Tabellen werden gezählt.
     extra: zusätzliche Werte für details (z. B. Zahl der Statistik-IDs mit 5-Min-Werten).
+    tag: lokaler Kalendertag, unter dem der Stand gespeichert wird (0.7.1b18: der Tag, an dem die Analyse gestartet ist –
+    die Analyse um 23:55 bleibt so beim alten Tag, auch wenn sie erst nach Mitternacht fertig wird); None = Tag beim Speichern.
     Liefert den Stand als dict."""
     start = time.time()
     zeilen = dict(zeilen or {})
@@ -169,7 +171,7 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None):
     stand = {"zeit": jetzt, "zeilen": zeilen, "bytes": groessen, "spalten": spalten, "datei": datei, "zeitraum": zeitraum,
              "details": d, "planer": _planer(ha), "dauer_s": round(jetzt - start, 1), "dbstat_s": round(t_dbstat, 1), "spalten_s": round(t_spalten, 1)}
 
-    heute = int((jetzt + time.localtime(jetzt).tm_gmtoff) // 86400)      # lokaler Kalendertag wie analyse.lokaler_tag
+    heute = int((jetzt + time.localtime(jetzt).tm_gmtoff) // 86400) if tag is None else int(tag)   # lokaler Kalendertag wie analyse.lokaler_tag
     con = sqlite3.connect(ziel_pfad)
     try:
         con.executescript(SCHEMA)
@@ -199,6 +201,65 @@ def lies(pfad):
         erg["stand"] = {"tag": zeilen[0][0], **json.loads(zeilen[0][1])}
     if len(zeilen) > 1:
         erg["vorher"] = {"tag": zeilen[1][0], **json.loads(zeilen[1][1])}
+    return erg
+
+
+# Punkt 405: Verlauf für die Sparklines der Kacheln (Zeile Bestand) – Speicherbedarf je Kachelspalte und Tag
+# Spalte → (Tabellen, deren Platz samt Indizes zählt; Zähltabelle; Festwert Bytes je Zeile, wenn dbstat an dem Tag fehlte)
+# Gleiche Abgrenzung wie bytewerte.zeilengroessen (Events samt event_data), aber mit dem Platz des jeweiligen Tages –
+# kein Wert von heute fließt in die Vortage ein (0.7.1b17).
+VERLAUF_SPALTEN = {"states": (("states",), "states", 181), "kurz": (("statistics_short_term",), "statistics_short_term", 82),
+                   "attr": (("state_attributes",), "state_attributes", None), "lts": (("statistics",), "statistics", 79),
+                   "events": (("events", "event_data"), "events", 145)}
+VERLAUF_MAX_TAGE = 400
+_VERLAUF_CACHE = {}                # (Pfad, mtime, Tage, gestern) → Antwort; nur der letzte Eintrag bleibt
+
+
+def _verlauf_bytes(stand):
+    """Speicherbedarf je Kachelspalte aus einem Tagesstand: Platz laut dbstat; fehlt er, Zeilen × Festwert (Attribute: None)."""
+    b, z = stand.get("bytes") or {}, stand.get("zeilen") or {}
+    out = {}
+    for k, (tabs, zaehl, fest) in VERLAUF_SPALTEN.items():
+        if all(x in b for x in tabs):
+            out[k] = sum((b[x].get("daten") or 0) + (b[x].get("indizes") or 0) for x in tabs)
+        else:
+            out[k] = z[zaehl] * fest if fest and isinstance(z.get(zaehl), (int, float)) else None
+    return out
+
+
+def verlauf(pfad, tage=30, jetzt=None):
+    """Punkt 405: Speicherbedarf je Kachelspalte der `tage` abgeschlossenen Tage bis gestern als [{tag, bytes: {spalte: n}}],
+    älteste zuerst.
+    Der laufende Tag zählt nie mit (Vorgabe Andreas 02.12.2026, 0.7.1b17): ein Tag ist erst nach seinem Ende vollständig.
+    `bis` = gestern (lokaler Kalendertag wie in erfasse). Lücken (Tage ohne Analyse) fehlen in der Liste; die Oberfläche setzt sie
+    über die Tageszahl ein. [] ohne Datei."""
+    tage = max(1, min(VERLAUF_MAX_TAGE, int(tage)))
+    jetzt = time.time() if jetzt is None else jetzt
+    bis = int((jetzt + time.localtime(jetzt).tm_gmtoff) // 86400) - 1      # gestern, lokaler Kalendertag
+    if not os.path.exists(pfad):
+        return {"tage": tage, "bis": bis, "staende": []}
+    schluessel = (pfad, os.path.getmtime(pfad), tage, bis)
+    if schluessel in _VERLAUF_CACHE:
+        return _VERLAUF_CACHE[schluessel]
+    try:
+        con = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True)
+        try:
+            zeilen = con.execute("SELECT tag, daten FROM stand WHERE tag > ? AND tag <= ? ORDER BY tag", (bis - tage, bis)).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error as e:                     # Zusatzanzeige – ohne Verlauf zeigen die Kacheln nur keine Sparkline
+        _LOG.warning("Verlauf nicht lesbar: %s", e)
+        return {"tage": tage, "bis": bis, "staende": []}
+    staende = []
+    for tag, z in zeilen:
+        try:
+            s = json.loads(z or "{}")
+            staende.append({"tag": tag, "bytes": _verlauf_bytes(s if isinstance(s, dict) else {})})
+        except (ValueError, TypeError, AttributeError):
+            continue
+    erg = {"tage": tage, "bis": bis, "staende": staende}
+    _VERLAUF_CACHE.clear()
+    _VERLAUF_CACHE[schluessel] = erg
     return erg
 
 

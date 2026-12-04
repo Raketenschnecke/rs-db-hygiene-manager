@@ -13,6 +13,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class DbhKnopf(DbhEntitaet, ButtonEntity):
+    PLATTFORM = "button"      # Punkt 417: feste ID button.rs_db_hygiene_<schlüssel>
+
     def __init__(self, coordinator, schluessel, pfad):
         super().__init__(coordinator, schluessel)
         self.pfad = pfad

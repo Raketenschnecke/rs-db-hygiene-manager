@@ -69,7 +69,7 @@ _CACHE_QUELLEN = {
 }
 
 
-def _migriere(con):
+def migriere(con):
     """Ältere zuwachs.db: Spalte events nachrüsten (die Daten bleiben)."""
     if "events" not in {z[1] for z in con.execute("PRAGMA table_info(tage)")}:
         con.execute("ALTER TABLE tage ADD COLUMN events INTEGER NOT NULL DEFAULT 0")
@@ -105,7 +105,7 @@ def datum_tag(text):
     return (datetime.date.fromisoformat(text) - datetime.date(1970, 1, 1)).days
 
 
-def _info_lesen(con):
+def info_lesen(con):
     return dict(con.execute("SELECT schluessel, wert FROM info"))
 
 
@@ -117,11 +117,11 @@ def _luecken(info, quelle):
         return set()
 
 
-def _info_setzen(con, **werte):
+def info_setzen(con, **werte):
     con.executemany("INSERT OR REPLACE INTO info VALUES (?,?)", ((k, str(v)) for k, v in werte.items()))
 
 
-def _schreibe(con, quelle, zeilen):
+def schreibe_zeilen(con, quelle, zeilen):
     con.executemany(
         f"INSERT INTO tage (entity_id, tag, {quelle}) VALUES (?,?,?) "
         f"ON CONFLICT(entity_id, tag) DO UPDATE SET {quelle} = MAX({quelle}, excluded.{quelle})", zeilen)
@@ -149,8 +149,8 @@ def _aus_cache(con, cache_pfad, heute, info, grenze=None):
             else:
                 ab, von = max(neu_von, int(alt_bis) - UEBERLAPP), min(int(alt_von), neu_von)
             zeilen = cache.execute(abfrage, (ab, bis)).fetchall()
-            _schreibe(con, quelle, zeilen)
-            _info_setzen(con, **{f"{quelle}_von": von, f"{quelle}_bis": max(bis, int(alt_bis or bis))})
+            schreibe_zeilen(con, quelle, zeilen)
+            info_setzen(con, **{f"{quelle}_von": von, f"{quelle}_bis": max(bis, int(alt_bis or bis))})
             _LOG.info("Zuwachs %s: %d Tageswerte bis %s", quelle, len(zeilen), tag_datum(bis))
     finally:
         cache.close()
@@ -161,16 +161,16 @@ def _beschneide(con, grenze):
     if grenze is None:
         return 0
     weg = con.execute("DELETE FROM tage WHERE tag < ?", (grenze,)).rowcount
-    info = _info_lesen(con)
+    info = info_lesen(con)
     for q in QUELLEN:
         if f"{q}_von" in info and int(info[f"{q}_von"]) < grenze:
-            _info_setzen(con, **{f"{q}_von": grenze})
+            info_setzen(con, **{f"{q}_von": grenze})
         if info.get(f"{q}_luecken"):         # Punkt 294: Lücken vor der Grenze sind mit ihren Tagen weg
             try:
                 rest = [l for l in json.loads(info[f"{q}_luecken"]) if int(l[1]) >= grenze]
             except (ValueError, TypeError):
                 rest = []
-            _info_setzen(con, **{f"{q}_luecken": json.dumps(rest)})
+            info_setzen(con, **{f"{q}_luecken": json.dumps(rest)})
     return weg
 
 
@@ -182,7 +182,7 @@ def _attribute(con, ha_pfad, meta, heute, info):
         bis = info.get("attr_bis")
         if bis is None or heute - 1 - int(bis) > MAX_NACHHOLEN:
             grenze = ha.execute("SELECT MAX(attributes_id) FROM states").fetchone()[0] or 0
-            _info_setzen(con, attr_bis=heute - 1, attr_grenze=grenze, attr_von=heute + 1)
+            info_setzen(con, attr_bis=heute - 1, attr_grenze=grenze, attr_von=heute + 1)
             _LOG.info("Zuwachs attr: Start, erfasst wird ab %s", tag_datum(heute + 1))
             return
         von = int(info["attr_von"])
@@ -193,9 +193,9 @@ def _attribute(con, ha_pfad, meta, heute, info):
                 "WHERE last_updated_ts >= ? AND last_updated_ts < ? AND attributes_id > ? GROUP BY metadata_id",
                 (tag_beginn(tag), tag_beginn(tag + 1), grenze)).fetchall()
             if tag >= von:
-                _schreibe(con, "attr", [(meta[m], tag, n) for m, n, _mx in zeilen if m in meta])
+                schreibe_zeilen(con, "attr", [(meta[m], tag, n) for m, n, _mx in zeilen if m in meta])
             grenze = max([grenze] + [mx for _m, _n, mx in zeilen])
-            _info_setzen(con, attr_bis=tag, attr_grenze=grenze)
+            info_setzen(con, attr_bis=tag, attr_grenze=grenze)
             con.commit()
     finally:
         ha.close()
@@ -208,16 +208,16 @@ def fortschreiben(zuwachs_pfad, cache_pfad, ha_pfad, meta, heute, monate=ZUWACHS
     con = sqlite3.connect(zuwachs_pfad, timeout=60)
     try:
         con.executescript(SCHEMA)
-        _migriere(con)
-        info = _info_lesen(con)
+        migriere(con)
+        info = info_lesen(con)
         grenze = grenze_tag(heute, monate)
         _aus_cache(con, cache_pfad, heute, info, grenze)
         con.commit()
-        _attribute(con, ha_pfad, meta, heute, _info_lesen(con))
+        _attribute(con, ha_pfad, meta, heute, info_lesen(con))
         weg = _beschneide(con, grenze)
         if weg:
             _LOG.info("Zuwachs: %d Tageswerte vor %s entfernt (Aufbewahrung %d Monate)", weg, tag_datum(grenze), monate)
-        _info_setzen(con, stand=time.time())
+        info_setzen(con, stand=time.time())
         con.commit()
     finally:
         con.close()
@@ -234,7 +234,7 @@ def lies_events(zuwachs_pfad, von=None, bis=None, muster=None):
     die Typen sind nach ihrer Summe im Bereich absteigend sortiert, "werte" läuft parallel zu "tage" (0 = keine Events an dem Tag)."""
     con = sqlite3.connect(f"file:{zuwachs_pfad}?mode=ro", uri=True, timeout=60)
     try:
-        info = _info_lesen(con)
+        info = info_lesen(con)
         if "events_von" not in info or "events_bis" not in info or int(info["events_von"]) > int(info["events_bis"]):
             return {"abdeckung": {}, "tage": [], "typen": []}
         a_von, a_bis = int(info["events_von"]), int(info["events_bis"])
@@ -269,7 +269,7 @@ def lies(zuwachs_pfad, entity_id=None, von=None, bis=None):
     ein Wert ist None, wenn der Tag außerhalb der Abdeckung dieser Quelle liegt, sonst eine Zahl (0 = keine neuen Zeilen)."""
     con = sqlite3.connect(f"file:{zuwachs_pfad}?mode=ro", uri=True, timeout=60)
     try:
-        info = _info_lesen(con)
+        info = info_lesen(con)
         abd = {q: {"von": int(info[f"{q}_von"]), "bis": int(info[f"{q}_bis"])} for q in QUELLEN
                if f"{q}_von" in info and f"{q}_bis" in info and int(info[f"{q}_von"]) <= int(info[f"{q}_bis"])}
         if not abd:

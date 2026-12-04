@@ -8,19 +8,23 @@ baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Fel
 
 Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werden null, der Grund steht in ampel_gruende):
   probelauf, tote, regelcheck, vorschlaege, laeufe, zuwachs_pfad, registry, stichtag, db_bytes, prognose_bytes,
-  prognose_tage, lts_ohne, app_version, regeln
+  prognose_tage, lts_ohne, app_version, regeln, umbenannt, vorlauf
+  vorlauf = Punkt 419: Liste aus warnungen.vorlauf_pruefung (Vorlauf bis purge_keep_days bzw. HA:standard alte Daten erreichen)
   stichtag = der Vergleichsstand (Punkt 379: von main.py per vergleich_waehlen aus den Tagesständen gewählt)
+  umbenannt = Punkt 414: {alte ID: heutige ID} über alle Tagesstände (umbenennungen(), in main.py zwischengespeichert);
+              None = Registry nicht lesbar
 
 Festlegungen
   Vergleichsstand  Punkt 379: Nach jeder erfolgreichen Analyse legt main.py einen Tagesstand ab (stand_sichern, Ordner
                     bericht_staende, eine Datei je Kalendertag Ortszeit, eine spätere Analyse am selben Tag überschreibt sie,
-                    die STAENDE_BEHALTEN jüngsten bleiben). Verglichen wird gegen den jüngsten Stand, der mindestens
+                    die STAENDE_BEHALTEN jüngsten bleiben, Punkt 444: dazu der letzte Stand jedes der MONATE_BEHALTEN
+                    jüngsten abgeschlossenen Monate). Mit vergleich_monate gilt der jüngste Stand vor dem Monatsbeginn. Verglichen wird gegen den jüngsten Stand, der mindestens
                     zeitraum_tage alt ist; fehlt er, gegen den ältesten Stand vor heute (dann Hinweis „nur über n Tage“).
                     Ein Stand von heute ist nie Vergleichsbasis.
   Eigene Regel      Der wirksame Kurzzeit-Wert einer aktiven Entität stammt aus einer Regel (werte.kurzzeit.regel gesetzt), die
                     weder den App-Standard (keine Regel-ID) noch die Regel HA-Standard (Typ ha_standard, ID HA:standard) ist.
                     Verwaiste und deaktivierte Entitäten zählen für die Abdeckung nicht.
-  Bytegewichte      wie verlauf._gewichte (probelauf.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
+  Bytegewichte      wie verlauf._gewichte (bytewerte.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
                     1 MB = 10⁶ Byte, 1 GB = 10⁹ Byte (dezimal, wie Sensor und Oberfläche der App).
   zuwachs_mb_woche  Ist: neue Zeilen je Tabelle aus zuwachs.db der letzten `zeitraum_tage` vollen Tage (ohne heute) mal
                     Bytegewicht, Ø je gemessenem Tag auf 7 Tage umgerechnet (inklusive Events der Kennung ev:). Gemessen heißt:
@@ -45,7 +49,11 @@ Festlegungen
                     (Event-Typen, Entitäten ohne Regel, Regeln nicht im Probelauf) steht unter „ohne_zuordnung“. Die Summe je
                     Regel ist damit immer gleich dem Gesamtwert.
   Umbenennung       Registry-Eintrag mit gleicher id (ersatzweise platform + unique_id) und anderer entity_id; als Verdacht zählt
-                    nur, wenn eine Regel die alte ID fest nennt (tote.feste_ids).
+                    nur, wenn eine Regel die alte ID fest nennt (tote.feste_ids). Punkt 414: erkannt über alle Tagesstände (Eingabe
+                    umbenannt, wie Dialog und Regelwerk-Check der App), nicht mehr nur über den Vergleichsstand.
+  Tote Muster       Punkt 414: nur Einträge ohne neue ID; umbenannte zählen allein unter „Verdacht auf Umbenennung“ (gelb),
+                    nicht zusätzlich als totes Muster. Punkt 422: tote Muster färben die Ampel gelb (bis 0.7.1b31 rot).
+  ampel_stufen      Punkt 422: Stufe je Eintrag von ampel_gruende (rot, gelb, grau = Datenlage), gleiche Reihenfolge.
   purge_keep_days   aus dem Probelauf (stand), zum Vergleich: damit rechnet der Prognose-Sensor der Integration.
   prognose_tage     ziel_tage des Probelaufs: Zeitraum, für den prognose_gb und die Ersparnis rechnen (ohne Angabe = purge_keep_days).
   ersparnis_mb der Empfehlungen
@@ -69,23 +77,27 @@ import tempfile
 import time
 import zlib
 
-import probelauf
+import berichttext as bt
+import bytewerte
 import regeln as rg
 import tote as tote_modul
 
 # Empfehlungstexte je Vorschlagsart (optimierung.vorschlaege, Feld art) – feste Texte, daher auch bei details=zahlen ohne IDs
-ART_TEXT = {"gruppe": "Gruppenregel für gleichartige Entitäten (ein Muster statt vieler Einzelregeln)",
-            "klasse": "Regel für eine Geräteklasse",
-            "herkunft": "Regel für eine Integration (alle Entitäten ohne eigene Kurzzeit, auch künftige)",
-            "entitaet": "Einzelregel für eine Entität (z. B. Vielschreiber, große Attribute, nirgends verwendet)",
-            "langzeit": "Langzeitstatistik nirgends verwendeter Entitäten begrenzen",
-            "attribute": "Attribute mit großem Zuwachs kürzer aufbewahren",
-            "event": "Regel für einen Event-Typ mit viel Volumen",
-            "unbenutzt": "Regel für nirgends verwendete Entitäten (passt sich bei jeder Analyse an)",
-            "verwaist": "Regel für verwaiste Entitäten"}
+# Punkt 400: Texte mit t_ markiert, übersetzt erst beim Einsetzen (berichttext.tr)
+t_ = bt.t_
+ART_TEXT = {"gruppe": t_("Gruppenregel für gleichartige Entitäten (ein Muster statt vieler Einzelregeln)"),
+            "klasse": t_("Regel für eine Geräteklasse"),
+            "herkunft": t_("Regel für eine Integration (alle Entitäten ohne eigene Kurzzeit, auch künftige)"),
+            "entitaet": t_("Einzelregel für eine Entität (z. B. Vielschreiber, große Attribute, nirgends verwendet)"),
+            "langzeit": t_("Langzeitstatistik nirgends verwendeter Entitäten begrenzen"),
+            "attribute": t_("Attribute mit großem Zuwachs kürzer aufbewahren"),
+            "event": t_("Regel für einen Event-Typ mit viel Volumen"),
+            "unbenutzt": t_("Regel für nirgends verwendete Entitäten (passt sich bei jeder Analyse an)"),
+            "verwaist": t_("Regel für verwaiste Entitäten")}
+ART_NEU = t_("Neue Regel")
 
-VORGABEN = {"abdeckung_gelb_pct": 80, "schreibrate_faktor": 3.0, "zuwachs_prognose_pct": 120,
-            "top_n_ohne_regel": 10, "tote_muster_rot": 1, "regelcheck_rot": 1}
+VORGABEN = {"schreibrate_faktor": 3.0, "zuwachs_prognose_pct": 120,
+            "top_n_ohne_regel": 10, "tote_muster_rot": 1}
 MIN_ZEILEN_TAG = 100          # Schreibratensprung zählt erst ab so vielen Zeilen je Tag im aktuellen Zeitraum
 NACHT_ENDE_STUNDE = 6         # ab dieser Uhrzeit zählt der heutige Tag als Nacht, in der ein Lauf hätte stattfinden müssen
 MB = 10 ** 6          # wie Sensor und Oberfläche (dezimal)
@@ -94,7 +106,9 @@ _ID_MUSTER = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 STATUS_OK, STATUS_FEHLER, STATUS_ABBRUCH = ("fertig",), ("Fehler",), ("abgebrochen", "unterbrochen")
 OHNE_ZUORDNUNG = "ohne_zuordnung"
 GRUENDE = ("geloescht", "unbekannt", "verwaist")
-STAENDE_BEHALTEN = 14         # Punkt 379: so viele Tagesstände bleiben (Entscheidung Andreas 28.11.2026)
+STAENDE_BEHALTEN = 31         # Punkt 444: so viele Tagesstände bleiben (Andreas 04.12.2026; vorher 14, Punkt 379)
+MONATE_BEHALTEN = 25          # Punkt 444: zusätzlich der letzte Stand jedes der so vielen jüngsten abgeschlossenen Monate
+MONATE_MAX = 24               # Punkt 444: größter Wert für vergleich_monate (braucht das Ende des Monats davor)
 _STAND_MUSTER = re.compile(r"^stand_(\d{8})\.json\.gz$")
 MIGRIERT = ".stichtag_migriert"   # Marker im Ordner der Tagesstände: alte bericht_stichtag.json einmalig übernommen
 # Punkt 380: Kennzahlen, die im Tagesstand landen (Abschnitt → Feld des Berichts)
@@ -103,17 +117,17 @@ KENNZAHLEN = (("abdeckung", "entitaeten"), ("abdeckung", "eigene_regel"), ("abde
               ("drift", "lts_ohne_entitaet"), ("wirkung", "db_gb"), ("wirkung", "prognose_gb"), ("wirkung", "prognose_tage"),
               ("wirkung", "zuwachs_mb_woche"))
 # Zeilen des Vergleichs: (Schlüssel, Gruppe, Text, Einheit, Richtung +1 = mehr ist besser, −1 = weniger ist besser, 0 = neutral)
-VERGLEICH_ZEILEN = (("entitaeten", "abdeckung", "Aktive Entitäten", "", 0),
-                    ("eigene_regel", "abdeckung", "Mit eigener Regel", "", 1),
-                    ("nur_standard", "abdeckung", "Nur Standard", "", -1),
-                    ("regeln_aktiv", "abdeckung", "Aktive Regeln", "", 0),
-                    ("tote_muster", "drift", "Tote Regelmuster", "", -1),
-                    ("regeln_ohne_treffer", "drift", "Regeln ohne Treffer", "", -1),
-                    ("verwaist", "drift", "Verwaiste Entitäten", "", -1),
-                    ("lts_ohne_entitaet", "drift", "Langzeitstatistik ohne Entität", "", -1),
-                    ("db_gb", "wirkung", "Datenbank", "GB", 0),
-                    ("prognose_gb", "wirkung", "Prognose", "GB", -1),
-                    ("zuwachs_mb_woche", "wirkung", "Zuwachs je Woche gemessen", "MB", -1))
+VERGLEICH_ZEILEN = (("entitaeten", "abdeckung", t_("Aktive Entitäten"), "", 0),
+                    ("eigene_regel", "abdeckung", t_("Mit eigener Regel"), "", 1),
+                    ("nur_standard", "abdeckung", t_("Nur Standard"), "", -1),
+                    ("regeln_aktiv", "abdeckung", t_("Aktive Regeln"), "", 0),
+                    ("tote_muster", "drift", t_("Tote Regelmuster"), "", -1),
+                    ("regeln_ohne_treffer", "drift", t_("Regeln ohne Treffer"), "", -1),
+                    ("verwaist", "drift", t_("Entitäten nicht in HA"), "", -1),
+                    ("lts_ohne_entitaet", "drift", t_("Langzeitstatistik ohne Entität"), "", -1),
+                    ("db_gb", "wirkung", t_("Datenbank"), "GB", 0),
+                    ("prognose_gb", "wirkung", t_("Prognose"), "GB", -1),
+                    ("zuwachs_mb_woche", "wirkung", t_("Zuwachs je Woche gemessen"), "MB", -1))
 FAZIT_ABDECKUNG_PP = 1.0      # Kurzfazit nennt die Abdeckung ab so vielen Prozentpunkten Veränderung
 FAZIT_PROGNOSE_PCT = 1.0      # … die Prognose ab so viel Prozent
 FAZIT_ZUWACHS_PCT = 20.0      # … den gemessenen Zuwachs je Woche ab so viel Prozent
@@ -133,6 +147,31 @@ def schwellen_aus_optionen(opt):
         else:
             out[k] = int(w)
     return out
+
+
+def _umbenennung_kuerzer(paare, regeldaten, pl):
+    """Punkt 439: markiert Paare mit kuerzer=True, wenn das Regelwerk die neue ID für mindestens einen Wert kürzer hält (oder
+    nicht mehr schützt), als es dieselbe Entität unter der alten ID hielte. Grundlage: Merkmale der Entität aus dem Probelauf;
+    fehlen sie oder das Regelwerk, bleibt das Paar unmarkiert (gelb)."""
+    pk = ((pl or {}).get("stand") or {}).get("purge_keep_days")
+    if not paare or not isinstance(regeldaten, dict) or not zahl_ok(pk) or pk <= 0:
+        return
+    ents = {x["entity_id"]: x for x in (pl or {}).get("entitaeten", []) if isinstance(x, dict) and x.get("entity_id")}
+    try:
+        aufl = rg.Aufloeser(regeldaten)
+        for p in paare:
+            e_neu = ents.get(p["neu"])
+            if not e_neu:
+                continue
+            erg_neu, erg_alt = aufl.loese_e(e_neu), aufl.loese_e({**e_neu, "entity_id": p["alt"]})
+            neu, _h = rg.wirksame_tage(erg_neu, int(pk))
+            alt, _h = rg.wirksame_tage(erg_alt, int(pk))
+            # None = unbegrenzt
+            kurz = any(n is not None and (a is None or n < a) for n, a in ((neu[w], alt[w]) for w in ("kurzzeit", "attribute", "langzeit")))
+            if kurz or (erg_alt.get("schutz") and not erg_neu.get("schutz")):
+                p["kuerzer"] = True
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return
 
 
 def lies_json(pfad):
@@ -204,11 +243,23 @@ def _schreibe_gz(pfad, daten):
         raise
 
 
-def staende_aufraeumen(ordner, behalten=STAENDE_BEHALTEN):
-    """Nur die `behalten` jüngsten Tagesstände lassen; gibt die Zahl der gelöschten zurück. Andere Dateien bleiben."""
+def staende_aufraeumen(ordner, behalten=STAENDE_BEHALTEN, monate=MONATE_BEHALTEN):
+    """Die `behalten` jüngsten Tagesstände lassen, dazu (Punkt 444) den letzten Stand jedes der `monate` jüngsten Monate vor dem
+    Monat des jüngsten Stands (Monatsstand = Vergleichsbasis für vergleich_monate). Gibt die Zahl der gelöschten zurück.
+    Andere Dateien bleiben."""
     alle = staende(ordner)
+    bleibt = {p for _d, p in alle[max(0, len(alle) - behalten):]}
+    if alle and monate > 0:
+        juengster = alle[-1][0]
+        letzter_je_monat = {}
+        for d, p in alle:                  # älteste zuerst: der letzte Eintrag je Monat gewinnt
+            if (d.year, d.month) < (juengster.year, juengster.month):
+                letzter_je_monat[(d.year, d.month)] = p
+        bleibt |= {letzter_je_monat[m] for m in sorted(letzter_je_monat)[-monate:]}
     weg = 0
-    for _d, p in alle[:max(0, len(alle) - behalten)]:
+    for _d, p in alle:
+        if p in bleibt:
+            continue
         try:
             os.remove(p)
             weg += 1
@@ -243,7 +294,7 @@ def migriere_stichtag(alt_pfad, ordner):
     os.makedirs(ordner, exist_ok=True)
     neu = False
     try:
-        if alt and _zahl_ok(alt.get("zeit")) and isinstance(alt.get("entitaeten"), list):
+        if alt and zahl_ok(alt.get("zeit")) and isinstance(alt.get("entitaeten"), list):
             try:
                 name = _stand_name(_datum(alt["zeit"]))
             except (OverflowError, OSError, ValueError):
@@ -257,13 +308,31 @@ def migriere_stichtag(alt_pfad, ordner):
     return neu
 
 
-def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None):
+def monatsbeginn(heute, monate):
+    """Punkt 444: erster Tag des Monats `monate` Monate vor dem Monat von `heute` (date). 04.12.2026, 3 → 01.09.2026."""
+    jahr, monat = divmod(heute.year * 12 + heute.month - 1 - int(monate), 12)
+    return datetime.date(jahr, monat + 1, 1)
+
+
+def zeitraum_monate(monate, jetzt=None):
+    """Punkt 444: Zeitraum in Tagen für vergleich_monate – vom Monatsbeginn (monatsbeginn) bis heute, beide Tage mitgezählt.
+    04.12.2026, 3 Monate → 01.09. bis 04.12. = 95 Tage. Vergleichsbasis ist der letzte Stand vor dem Monatsbeginn (31.08.)."""
+    jetzt = time.time() if not zahl_ok(jetzt) else jetzt
+    heute = _datum(jetzt)
+    return (heute - monatsbeginn(heute, monate)).days + 1
+
+
+def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None, monate=None):
     """Vergleichsstand für einen Bericht: jüngster Tagesstand mit Datum ≤ heute − zeitraum_tage, sonst der älteste vor heute.
+    Punkt 444: mit `monate` statt dessen der jüngste Stand vor dem Monatsbeginn (monatsbeginn), sonst der älteste vor heute.
     None, wenn es keinen Stand vor heute gibt oder er nicht lesbar ist (dann der nächstältere lesbare)."""
-    jetzt = time.time() if not _zahl_ok(jetzt) else jetzt
+    jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     heute = _datum(jetzt)
     try:
-        grenze = heute - datetime.timedelta(days=max(1, int(zeitraum_tage or 7)))
+        if monate:
+            grenze = monatsbeginn(heute, monate) - datetime.timedelta(days=1)
+        else:
+            grenze = heute - datetime.timedelta(days=max(1, int(zeitraum_tage or 7)))
     except (TypeError, ValueError):
         grenze = heute - datetime.timedelta(days=7)
     vor_heute = [x for x in staende(ordner) if x[0] < heute]
@@ -271,7 +340,7 @@ def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None):
     reihenfolge = list(reversed(passend)) + [x for x in vor_heute if x[0] > grenze]   # bevorzugt passend, sonst ältester
     for _d, p in reihenfolge:
         st = lies_stand(p)
-        if st is not None and _zahl_ok(st.get("zeit")):
+        if st is not None and zahl_ok(st.get("zeit")):
             return st
     return None
 
@@ -285,12 +354,11 @@ def _tag(ts):
 
 
 def _gewichte():
-    return {"states": probelauf.B_STATE, "kurz": probelauf.B_KURZ, "lts": probelauf.B_LTS,
-            "attr": probelauf.B_ATTR_FALLBACK * probelauf.B_ATTR_FAKTOR, "events": probelauf.B_EVENT}
+    return {"states": bytewerte.B_STATE, "kurz": bytewerte.B_KURZ, "lts": bytewerte.B_LTS,
+            "attr": bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR, "events": bytewerte.B_EVENT}
 
 
-def _zahl_ok(x):
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+zahl_ok = bt.zahl_ok
 
 
 def _aktive(pl):
@@ -313,6 +381,40 @@ def _reg_map(eintraege):
     return out
 
 
+def _umbenannt(alt_registry, neu_map):
+    """[(alte entity_id, neue entity_id)]: Registry-Einträge des Stands alt_registry ({Schlüssel: [entity_id, platform, unique_id]}),
+    die heute (neu_map, Form wie _reg_map) unter anderer entity_id stehen. Zuordnung über die Registry-ID, ersatzweise platform + unique_id."""
+    if not isinstance(alt_registry, dict):
+        return []
+    alt = {k: v for k, v in alt_registry.items() if isinstance(v, (list, tuple)) and len(v) >= 3}
+    nach_pu = {(v[1], v[2]): v[0] for v in alt.values() if v[2]}
+    out = []
+    for k, (neu_id, plat, uid) in neu_map.items():
+        alt_id = alt[k][0] if k in alt else nach_pu.get((plat, uid)) if uid else None
+        if alt_id and alt_id != neu_id:
+            out.append((alt_id, neu_id))
+    return out
+
+
+def umbenennungen(registry, ordner, anzahl=STAENDE_BEHALTEN):
+    """Punkt 409: {alte entity_id: heutige entity_id} über die `anzahl` jüngsten Tagesstände in ordner (jüngster zuerst; eine ID,
+    die mehrmals umbenannt wurde, zeigt auf ihren heutigen Namen). registry = Inhalt von core.entity_registry; nicht lesbar → {}.
+    Umbenennungen vor dem ältesten gelesenen Tagesstand sind nicht erkennbar. Punkt 444: die zusätzlich gehaltenen Monatsstände
+    liest diese Erkennung nicht (jeder Stand kostet Entpacken und Parsen), sie bleibt bei den Tagesständen."""
+    ein = _registry_eintraege(registry)
+    if ein is None:
+        return {}
+    neu_map = _reg_map(ein)
+    heute = {v[0] for v in neu_map.values()}
+    out = {}
+    for _d, p in reversed(staende(ordner)[-max(1, int(anzahl)):]):
+        st = lies_stand(p)
+        for alt_id, neu_id in _umbenannt((st or {}).get("registry"), neu_map):
+            if alt_id not in heute:          # alte ID heute wieder vergeben: keine Umbenennung mehr, die ID lebt
+                out.setdefault(alt_id, neu_id)
+    return out
+
+
 def _aktive_regeln(regeldaten):
     """Sortierte IDs der aktiven Regeln oder None, wenn keine Regeldaten vorliegen."""
     if not isinstance(regeldaten, dict) or not isinstance(regeldaten.get("regeln"), list):
@@ -328,7 +430,7 @@ def kennzahlen_aus(b):
     out = {}
     for abschnitt, feld in KENNZAHLEN:
         w = (b.get(abschnitt) or {}).get(feld)
-        out[feld] = w if _zahl_ok(w) else None
+        out[feld] = w if zahl_ok(w) else None
     return out
 
 
@@ -406,7 +508,7 @@ def _prognose_zufluss(pl):
         r = x.get("rows_24h") or 0
         summe += r * g["states"] + r * g["attr"]
         if (x.get("kurz_rows") or 0) > 0 or (x.get("lts_rows") or 0) > 0:
-            summe += probelauf.KURZ_PRO_TAG * g["kurz"] + probelauf.LTS_PRO_TAG * g["lts"]
+            summe += bytewerte.KURZ_PRO_TAG * g["kurz"] + bytewerte.LTS_PRO_TAG * g["lts"]
     summe += sum((v.get("pro_tag") or 0) for v in pl.get("events") or [] if isinstance(v, dict)) * g["events"]
     return summe * 7
 
@@ -448,9 +550,10 @@ def _unkritisch(text, kritisch):
 
 
 def _leer():
-    return {"stand": {"analyse_zeit": None, "erstellt": None, "zeitraum_tage": None, "stichtag": None, "vergleich_zeit": None,
+    return {"stand": {"analyse_zeit": None, "erstellt": None, "zeitraum_tage": None, "vergleich_monate": None, "zeitraum_von": None,
+                      "stichtag": None, "vergleich_zeit": None,
                       "vergleich_tage": None, "app_version": None},
-            "ampel": None, "ampel_gruende": [],
+            "ampel": None, "ampel_gruende": [], "datenlage": [],
             "abdeckung": {"entitaeten": None, "eigene_regel": None, "eigene_regel_pct": None, "nur_standard": None,
                           "neu_seit_stichtag": None, "neu_ohne_regel": None, "neu_ohne_regel_top": []},
             "drift": {"tote_muster": None, "tote_je_grund": {"geloescht": None, "unbekannt": None, "verwaist": None},
@@ -460,7 +563,8 @@ def _leer():
                         "geloescht_zeilen": None, "je_regel": [], "top_ohne_regel": []},
             "laeufe": {"gesamt": None, "ok": None, "fehler": None, "abgebrochen": None, "naechte_ohne_lauf": None,
                        "letzter": {"start": None, "ende": None, "status": None, "geloescht": None}},
-            "regelcheck": {"rot": None, "gelb": None, "grau": None, "tot": None},
+            "regelcheck": {"rot": None, "gelb": None, "grau": None, "tot": None, "unwirksam_gelb": None},
+            "vorlauf": [],
             "empfehlungen": [],
             "vergleich": {"basis_zeit": None, "basis_tage": None, "voll": False, "hinweis": None, "neu": None, "weggefallen": None,
                           "neu_ohne_regel": None, "regeln_neu": None, "regeln_entfernt": None, "zeilen": [], "fazit": [],
@@ -471,13 +575,28 @@ def _zahl(x, n=1):
     return None if x is None else round(x, n)
 
 
-def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=None):
-    """Statusbericht als Dict (Struktur siehe Modulkopf und Schnittstelle). Wirft nie wegen fehlender oder kaputter Eingaben."""
+def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=None, sprache="de", monate=None):
+    """Statusbericht als Dict (Struktur siehe Modulkopf und Schnittstelle). Wirft nie wegen fehlender oder kaputter Eingaben.
+    sprache (Punkt 400): Sprache der Texte (ampel_gruende, fazit, hinweis, Empfehlungen, Zeilentexte), „de“ oder „en“.
+    monate (Punkt 444): Vergleich über Kalendermonate; der Zeitraum ergibt sich dann aus zeitraum_monate (zeitraum_tage entfällt)."""
     e = e if isinstance(e, dict) else {}
+    sp = bt.sprache_norm(sprache)
+
+    def T(text, *werte):
+        return bt.tr(sp, text, *werte)
+
+    def Z(x, n=None):
+        return bt.zahl(sp, x, n)
     s = {**VORGABEN, **(schwellen if isinstance(schwellen, dict) else {})}
-    jetzt = time.time() if not _zahl_ok(jetzt) else jetzt
+    jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     try:
-        zeitraum = max(1, int(zeitraum_tage or 7))
+        monate = int(monate) if monate else None
+        if monate is not None and not 1 <= monate <= MONATE_MAX:
+            monate = None
+    except (TypeError, ValueError):
+        monate = None
+    try:
+        zeitraum = zeitraum_monate(monate, jetzt) if monate else max(1, int(zeitraum_tage or 7))
         top_n = max(0, int(top_n))
     except (TypeError, ValueError):
         zeitraum, top_n = 7, 5
@@ -489,8 +608,10 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     regeldaten = e.get("regeln") if isinstance(e.get("regeln"), dict) else None
     st = e.get("stichtag") if isinstance(e.get("stichtag"), dict) else None
     out["stand"].update(analyse_zeit=((pl or {}).get("stand") or {}).get("analyse_zeit"), erstellt=jetzt,
-                        zeitraum_tage=zeitraum, stichtag=(st or {}).get("zeit"), app_version=e.get("app_version"))
-    if st is not None and _zahl_ok(st.get("zeit")):
+                        zeitraum_tage=zeitraum, vergleich_monate=monate,
+                        zeitraum_von=(monatsbeginn(_datum(jetzt), monate).isoformat() if monate else None),
+                        stichtag=(st or {}).get("zeit"), app_version=e.get("app_version"), sprache=sp)
+    if st is not None and zahl_ok(st.get("zeit")):
         try:
             out["stand"].update(vergleich_zeit=st["zeit"], vergleich_tage=heute - _tag(st["zeit"]))
         except (OverflowError, OSError, ValueError):
@@ -526,37 +647,41 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             ab.update(neu_seit_stichtag=len(neu), neu_ohne_regel=len(neu_ohne), neu_ohne_regel_top=[zeile(x) for x in neu_ohne[:top_n]])
             treffer = {x["entity_id"] for x in neu_ohne} & rangliste
             if treffer:
-                gelb.append(f"{len(treffer)} neue Entität(en) ohne Regel gehören zu den {s['top_n_ohne_regel']} stärksten Schreibern.")
+                gelb.append(T("{n} neue Entität(en) ohne Regel gehören zu den {n} stärksten Schreibern.", Z(len(treffer)), Z(s['top_n_ohne_regel'])))
         else:
-            gr.append("Noch kein älterer Vergleichsstand – die App legt nach jeder Analyse einen Tagesstand an, "
-                      "verglichen wird ab dem Folgetag.")
+            gr.append(T("Noch kein älterer Vergleichsstand – die App legt nach jeder Analyse einen Tagesstand an, "
+                        "verglichen wird ab dem Folgetag."))
         if st is not None and out["stand"]["vergleich_tage"] is not None and 0 < out["stand"]["vergleich_tage"] < zeitraum:
-            gr.append(f"Vergleich mit dem Tagesstand nur über {out['stand']['vergleich_tage']} statt {zeitraum} Tage "
-                      f"(Verlauf beginnt am {_datum(st['zeit']):%d.%m.%Y}). Schreibratensprünge und Zuwachs rechnen unabhängig "
-                      f"davon aus der Zuwachs-Statistik.")
+            gr.append(T("Vergleich mit dem Tagesstand nur über {n} statt {n} Tage (Verlauf beginnt am {x}). Schreibratensprünge "
+                        "und Zuwachs rechnen unabhängig davon aus der Zuwachs-Statistik.",
+                        Z(out['stand']['vergleich_tage']), Z(zeitraum), bt.datum(sp, _datum(st['zeit']))))
         out["drift"]["verwaist"] = sum(1 for x in pl.get("entitaeten") or [] if isinstance(x, dict) and rg.ist_verwaist(x.get("status")))
-        if ab["eigene_regel_pct"] is not None and ab["eigene_regel_pct"] < s["abdeckung_gelb_pct"]:
-            gelb.append(f"Nur {de(ab['eigene_regel_pct'])} % der aktiven Entitäten haben eine eigene Regel "
-                        f"(Schwelle {s['abdeckung_gelb_pct']} %).")
+        # Punkt 441: Die Abdeckung färbt die Ampel nicht mehr (Grundsatz Punkt 439: viele Entitäten nur unter HA:standard sind eine
+        # bewusste Entscheidung, kein Pflegefehler; drohender Verlust über HA:standard meldet der Vorlauf). Sie bleibt Kennzahl und
+        # Vergleichszeile; die Option bericht_abdeckung_gelb_pct entfällt (ein gespeicherter Wert wird ignoriert).
+
+    umb = e.get("umbenannt") if isinstance(e.get("umbenannt"), dict) else None
 
     def tote():
         t = e.get("tote")
         if not isinstance(t, dict):
-            gr.append("Tote Muster nicht geprüft (keine Daten).")
+            gr.append(T("Tote Muster nicht geprüft (keine Daten)."))
             return
         je = dict.fromkeys(GRUENDE, 0)
         for lst in t.values():
             for m in lst or []:
-                if isinstance(m, dict) and m.get("grund") in je:
+                if isinstance(m, dict) and m.get("grund") in je and not (umb or {}).get(m.get("muster")):   # Punkt 414: ohne umbenannte
                     je[m["grund"]] += 1
         n = sum(je.values())
         out["drift"]["tote_muster"], out["drift"]["tote_je_grund"] = n, je
+        # Punkt 422 (0.7.1b32, Andreas): tote Muster färben die Ampel nur noch gelb; der Schlüssel der Option heißt aus
+        # Kompatibilität weiter bericht_tote_muster_rot, ist aber die Schwelle für Gelb
         if n and n >= s["tote_muster_rot"] > 0:
-            rot.append(f"{n} tote Regelmuster (Entität gelöscht, unbekannt oder verwaist).")
+            gelb.append(T("{n} tote Regelmuster (Entität gelöscht, unbekannt oder verwaist).", Z(n)))
 
     def ohne_treffer():
         if not regeldaten or pl is None:
-            gr.append("Regeln ohne Treffer nicht berechnet (Regeln oder Probelauf fehlen).")
+            gr.append(T("Regeln ohne Treffer nicht berechnet (Regeln oder Probelauf fehlen)."))
             return
         treffer = {r.get("regel"): r.get("entitaeten") or 0 for r in pl.get("regeln") or [] if isinstance(r, dict)}
         out["drift"]["regeln_ohne_treffer"] = sum(
@@ -564,57 +689,53 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             and r.get("typ") not in ("ha_standard", "event") and not treffer.get(r.get("id")))
 
     def umbenennung():
-        reg = _registry_eintraege(e.get("registry"))
-        if reg is None:
-            gr.append("Umbenennungen nicht geprüft (Registry nicht lesbar).")
+        # Punkt 414: Quelle ist die Eingabe umbenannt (alle Tagesstände, wie die App) statt des Vergleichsstands allein
+        if umb is None:
+            gr.append(T("Umbenennungen nicht geprüft (Registry nicht lesbar)."))
             return
-        if st is None:
-            return                      # Grund „kein Vergleichsstand“ steht schon bei der Abdeckung
-        if not isinstance(st.get("registry"), dict):
-            gr.append("Vergleichsstand ohne Registry – Umbenennungen sind erst mit einem neueren Stand prüfbar.")
-            return
-        alt = {k: v for k, v in st["registry"].items() if isinstance(v, (list, tuple)) and len(v) >= 3}
-        nach_pu = {(v[1], v[2]): v[0] for v in alt.values() if v[2]}
         fest = {}
         for r in (regeldaten or {}).get("regeln", []):
             if isinstance(r, dict) and r.get("id") is not None:
                 for m in tote_modul.feste_ids(r):
                     fest.setdefault(m, []).append(r["id"])
-        paare = []
-        for k, (neu_id, plat, uid) in _reg_map(reg).items():
-            alt_id = alt[k][0] if k in alt else nach_pu.get((plat, uid)) if uid else None
-            if alt_id and alt_id != neu_id and fest.get(alt_id):
-                paare.append({"alt": alt_id, "neu": neu_id, "regeln": sorted(map(str, fest[alt_id]))})
+        paare = [{"alt": alt_id, "neu": neu_id, "regeln": sorted(map(str, fest[alt_id]))}
+                 for alt_id, neu_id in umb.items() if fest.get(alt_id)]
         paare.sort(key=lambda p: p["alt"])
+        _umbenennung_kuerzer(paare, regeldaten, pl)
         out["drift"]["umbenennung_verdacht_anzahl"], out["drift"]["umbenennung_verdacht"] = len(paare), paare
-        if paare:
-            gelb.append(f"{len(paare)} umbenannte Entität(en) werden noch von Regeln unter dem alten Namen geführt.")
+        # Punkt 439: rot, wenn die neue ID dadurch kürzer gehalten wird als unter dem alten Namen (möglicher ungewollter Datenverlust)
+        n_kurz = sum(1 for p in paare if p.get("kuerzer"))
+        if n_kurz:
+            rot.append(T("{n} umbenannte Entität(en) werden unter der neuen ID kürzer gehalten als unter dem alten Namen in den Regeln "
+                         "(möglicher ungewollter Datenverlust).", Z(n_kurz)))
+        if len(paare) > n_kurz:
+            gelb.append(T("{n} umbenannte Entität(en) werden noch von Regeln unter dem alten Namen geführt.", Z(len(paare) - n_kurz)))
 
     def zuwachs():
         zp = e.get("zuwachs_pfad")
         if not zp or not os.path.exists(zp):
-            gr.append("Keine Zuwachs-Statistik vorhanden – Zuwachs und Schreibratensprung nicht berechnet.")
+            gr.append(T("Keine Zuwachs-Statistik vorhanden – Zuwachs und Schreibratensprung nicht berechnet."))
             return
         try:
             aktuell, davor, wo, n_jetzt, n_davor = _zuwachs_lesen(zp, heute, zeitraum)
         except (sqlite3.Error, OSError, ValueError):
-            gr.append("Zuwachs-Statistik nicht lesbar – Zuwachs und Schreibratensprung nicht berechnet.")
+            gr.append(T("Zuwachs-Statistik nicht lesbar – Zuwachs und Schreibratensprung nicht berechnet."))
             return
         if wo is None:
-            gr.append("Zuwachs-Statistik hat für den Zeitraum keine gemessenen Tage – Zuwachs und Schreibratensprung nicht berechnet.")
+            gr.append(T("Zuwachs-Statistik hat für den Zeitraum keine gemessenen Tage – Zuwachs und Schreibratensprung nicht berechnet."))
             return
         out["wirkung"]["zuwachs_mb_woche"] = round(wo / MB, 1)
         if n_jetzt < zeitraum:
-            gr.append(f"Zuwachs nur aus {n_jetzt} von {zeitraum} Tagen mit Messung berechnet.")
+            gr.append(T("Zuwachs nur aus {n} von {n} Tagen mit Messung berechnet.", Z(n_jetzt), Z(zeitraum)))
         if not n_davor:
-            gr.append("Schreibratensprung nicht berechnet (Zeitraum davor nicht gemessen).")
+            gr.append(T("Schreibratensprung nicht berechnet (Zeitraum davor nicht gemessen)."))
             return
-        sp = [{"entity_id": eid, "faktor": round(a / davor[eid], 1), "zeilen_tag": round(a)} for eid, a in aktuell.items()
-              if a >= MIN_ZEILEN_TAG and davor.get(eid, 0) > 0 and a / davor[eid] >= s["schreibrate_faktor"]]
-        sp.sort(key=lambda x: -x["zeilen_tag"])
-        out["drift"]["schreibrate_sprung_anzahl"], out["drift"]["schreibrate_sprung"] = len(sp), sp
-        if sp:
-            gelb.append(f"{len(sp)} Entität(en) schreiben mehr als {de(s['schreibrate_faktor'])}-mal so oft wie im Zeitraum davor.")
+        sprung = [{"entity_id": eid, "faktor": round(a / davor[eid], 1), "zeilen_tag": round(a)} for eid, a in aktuell.items()
+                  if a >= MIN_ZEILEN_TAG and davor.get(eid, 0) > 0 and a / davor[eid] >= s["schreibrate_faktor"]]
+        sprung.sort(key=lambda x: -x["zeilen_tag"])
+        out["drift"]["schreibrate_sprung_anzahl"], out["drift"]["schreibrate_sprung"] = len(sprung), sprung
+        if sprung:
+            gelb.append(T("{n} Entität(en) schreiben mehr als {n}-mal so oft wie im Zeitraum davor.", Z(len(sprung)), Z(s['schreibrate_faktor'])))
 
     def prognose():
         w = out["wirkung"]
@@ -622,23 +743,23 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             w["zuwachs_prognose_mb_woche"] = round(_prognose_zufluss(pl) / MB, 1)
             ist, soll = w["zuwachs_mb_woche"], w["zuwachs_prognose_mb_woche"]
             if ist is not None and soll and ist > soll * s["zuwachs_prognose_pct"] / 100:
-                gelb.append(f"Der Zuwachs liegt bei {round(100 * ist / soll)} % der Prognose (Schwelle {s['zuwachs_prognose_pct']} %).")
+                gelb.append(T("Der Zuwachs liegt bei {n} % der Prognose (Schwelle {n} %).", Z(round(100 * ist / soll)), Z(s['zuwachs_prognose_pct'])))
         db_b, pb = e.get("db_bytes"), e.get("prognose_bytes")
-        w["db_gb"] = _zahl(db_b / GB, 2) if _zahl_ok(db_b) else None
-        w["prognose_gb"] = _zahl(pb / GB, 2) if _zahl_ok(pb) else None
+        w["db_gb"] = _zahl(db_b / GB, 2) if zahl_ok(db_b) else None
+        w["prognose_gb"] = _zahl(pb / GB, 2) if zahl_ok(pb) else None
         pt = e.get("prognose_tage")
-        w["prognose_tage"] = int(pt) if _zahl_ok(pt) and pt > 0 else None
+        w["prognose_tage"] = int(pt) if zahl_ok(pt) and pt > 0 else None
         pk = ((pl or {}).get("stand") or {}).get("purge_keep_days")
-        w["purge_keep_days"] = int(pk) if _zahl_ok(pk) and pk > 0 else None
+        w["purge_keep_days"] = int(pk) if zahl_ok(pk) and pk > 0 else None
         lo = e.get("lts_ohne")
         out["drift"]["lts_ohne_entitaet"] = lo if isinstance(lo, int) and not isinstance(lo, bool) else None
 
     def laeufe():
         roh = e.get("laeufe")
         if not isinstance(roh, list):
-            gr.append("Keine Löschläufe übergeben – Läufe und Löschmenge nicht berechnet.")
+            gr.append(T("Keine Löschläufe übergeben – Läufe und Löschmenge nicht berechnet."))
             return
-        alle = [p for p in roh if isinstance(p, dict) and _zahl_ok(p.get("start"))]
+        alle = [p for p in roh if isinstance(p, dict) and zahl_ok(p.get("start"))]
         von_tag = heute - zeitraum + 1
         grenze = datetime.datetime.combine(datetime.date(1970, 1, 1) + datetime.timedelta(days=von_tag), datetime.time.min).timestamp()
         im = [p for p in alle if p["start"] >= grenze]
@@ -654,8 +775,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if letzter:
             lf["letzter"] = {"start": letzter["start"], "ende": letzter.get("ende"), "status": letzter.get("status"),
                              "geloescht": letzter.get("geloescht")}
-        if lf["fehler"]:
-            rot.append(f"{lf['fehler']} Löschlauf/-läufe mit Fehler im Zeitraum.")
+        if lf["fehler"]:      # Punkt 439: gelb – ein Fehler im Lauf löscht nichts ungewollt
+            gelb.append(T("{n} Löschlauf/-läufe mit Fehler im Zeitraum.", Z(lf['fehler'])))
         je = _entfernt_je_entitaet(im)
         gesamt = sum(je.values())
         out["wirkung"]["geloescht_zeilen"] = gesamt
@@ -675,29 +796,66 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                               "geloescht_zeilen": n, "ersparnis_mb": round((r.get("ersparnis_bytes") or 0) / MB, 1)})
         liste.sort(key=lambda x: -x["ersparnis_mb"])
         if gesamt - gelistet > 0:
-            liste.append({"regel": OHNE_ZUORDNUNG, "name": "ohne Zuordnung", "treffer": 0, "geloescht_zeilen": gesamt - gelistet,
+            liste.append({"regel": OHNE_ZUORDNUNG, "name": T("ohne Zuordnung"), "treffer": 0, "geloescht_zeilen": gesamt - gelistet,
                           "ersparnis_mb": 0.0})
         out["wirkung"]["je_regel"] = liste
 
     def regelcheck():
         rc = e.get("regelcheck")
         if not isinstance(rc, dict):
-            gr.append("Regelcheck nicht verfügbar.")
+            gr.append(T("Regelcheck nicht verfügbar."))
             return
-        out["regelcheck"] = {k: rc.get(k) for k in ("rot", "gelb", "grau", "tot")}
-        if _zahl_ok(rc.get("rot")) and rc["rot"] >= s["regelcheck_rot"] > 0:
-            rot.append(f"Regelcheck meldet {rc['rot']} Befund(e) der Stufe rot.")
+        out["regelcheck"] = {k: rc.get(k) for k in ("rot", "gelb", "grau", "tot", "unwirksam_gelb")}
+        # Punkt 439 (Grundsatz Ampel): rot nur bei möglichem ungewolltem Datenverlust – eine geltende Regel hält kürzer als die
+        # überstimmte. Die Option bericht_regelcheck_rot entfällt (ein gespeicherter Wert wird ignoriert).
+        if zahl_ok(rc.get("rot")) and rc["rot"] > 0:
+            rot.append(T("Regelcheck: {n} Befund(e) mit möglichem ungewolltem Datenverlust (geltende Regel hält kürzer als die überstimmte).",
+                         Z(rc['rot'])))
+        if zahl_ok(rc.get("unwirksam_gelb")) and rc["unwirksam_gelb"] > 0:
+            gelb.append(T("Regelcheck: {n} Regel(n) ganz oder teilweise unwirksam, ohne drohenden Datenverlust.", Z(rc['unwirksam_gelb'])))
+
+    def vorlauf():
+        """Punkt 419: Vorlauf bis zur ersten Löschung durch purge_keep_days (HA) bzw. die Regel HA:standard (App).
+        Nicht quittierte Warnungen färben die Ampel (Stufe gelb ab 60, rot ab 14 Tagen Vorlauf, warnungen.VORLAUF_*)."""
+        vl = e.get("vorlauf")
+        if not isinstance(vl, list):
+            gr.append(T("Vorlauf der Löschgrenzen nicht geprüft (keine Daten)."))
+            return
+        liste = []
+        for w in vl:
+            if not isinstance(w, dict) or not zahl_ok(w.get("tage")) or not zahl_ok(w.get("grenze")):
+                continue
+            liste.append({k: w.get(k) for k in ("quelle", "wert", "stufe", "tage", "grenze", "aeltester_tag", "anzahl", "quittiert")})
+            if w.get("quittiert"):
+                continue
+            n, g = int(w["tage"]), int(w["grenze"])
+            tag = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])))
+                   if zahl_ok(w.get("aeltester_tag")) else "–")
+            if w.get("quelle") == "pkd":
+                text = (T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
+                          "danach löscht HA diese Daten.", Z(n), Z(g), tag) if n > 0 else
+                        T("purge_keep_days ({n} Tage, configuration.yaml) hat den ältesten Datensatz erreicht – HA löscht ältere Daten.", Z(g)))
+            elif w.get("wert") == "langzeit":
+                text = (T("In {n} Tag(en) löscht die App erstmals Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage, "
+                          "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag) if n > 0 else
+                        T("Die App löscht laufend Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage).", Z(g)))
+            else:
+                text = (T("In {n} Tag(en) löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit {n} Tage, "
+                          "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag) if n > 0 else
+                        T("Die App löscht laufend Daten nach der Regel HA:standard (Kurzzeit {n} Tage).", Z(g)))
+            (rot if w.get("stufe") == "rot" else gelb).append(text)
+        out["vorlauf"] = liste
 
     def empfehlungen():
         vs = e.get("vorschlaege")
         if not isinstance(vs, list):
-            gr.append("Empfehlungen nicht verfügbar.")
+            gr.append(T("Empfehlungen nicht verfügbar."))
             return
         emp = []
         for v in sorted((v for v in vs if isinstance(v, dict) and not v.get("ignoriert")), key=lambda v: -(v.get("ersparnis_bytes") or 0)):
             n = v.get("anzahl") or 0
             art = v.get("art") if v.get("art") in ART_TEXT else None
-            text = str(v.get("titel") or "").strip() if ids and v.get("titel") else ART_TEXT.get(art, "Neue Regel")
+            text = str(v.get("titel") or "").strip() if ids and v.get("titel") else T(ART_TEXT.get(art, ART_NEU))
             emp.append({"text": text, "art": art, "entitaeten": n, "ersparnis_mb": round((v.get("ersparnis_bytes") or 0) / MB, 1)})
         out["empfehlungen"] = emp[:top_n]
 
@@ -729,18 +887,18 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                 v.update(regeln_neu=len(j - a), regeln_entfernt=len(a - j), regeln_neu_liste=sorted(j - a),
                          regeln_entfernt_liste=sorted(a - j))
         pt_alt, pt_neu = alt_k.get("prognose_tage"), neu_k.get("prognose_tage")
-        prognose_gleich = _zahl_ok(pt_alt) and pt_alt == pt_neu
-        prognose_geaendert = _zahl_ok(pt_alt) and _zahl_ok(pt_neu) and pt_alt != pt_neu
+        prognose_gleich = zahl_ok(pt_alt) and pt_alt == pt_neu
+        prognose_geaendert = zahl_ok(pt_alt) and zahl_ok(pt_neu) and pt_alt != pt_neu
         zeilen = []
         for k, gruppe, text, einheit, richtung in VERGLEICH_ZEILEN:
             alt, neu = alt_k.get(k), neu_k.get(k)
-            alt = alt if _zahl_ok(alt) else None
-            neu = neu if _zahl_ok(neu) else None
+            alt = alt if zahl_ok(alt) else None
+            neu = neu if zahl_ok(neu) else None
             if k == "prognose_gb" and not prognose_gleich:
                 alt = None
             if k == "zuwachs_mb_woche" and zeitraum != KENNZAHLEN_ZEITRAUM:
                 alt = None                # Kennzahl des Stands stammt aus einem 7-Tage-Fenster, dieser Bericht rechnet anders
-            z = {"schluessel": k, "gruppe": gruppe, "text": text, "einheit": einheit, "alt": alt, "neu": neu, "delta": None,
+            z = {"schluessel": k, "gruppe": gruppe, "text": T(text), "einheit": einheit, "alt": alt, "neu": neu, "delta": None,
                  "delta_pct": None, "wertung": None}
             if k == "eigene_regel":
                 z.update(alt_pct=alt_k.get("eigene_regel_pct") if alt is not None else None, neu_pct=neu_k.get("eigene_regel_pct"))
@@ -750,39 +908,44 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                 z["delta"] = round(neu - alt, 2) if einheit else neu - alt
                 if einheit and alt:
                     z["delta_pct"] = round(100 * (neu - alt) / alt, 1)
-                if k == "eigene_regel" and _zahl_ok(z.get("alt_pct")) and _zahl_ok(z.get("neu_pct")):
+                if k == "eigene_regel" and zahl_ok(z.get("alt_pct")) and zahl_ok(z.get("neu_pct")):
                     z["delta_pp"] = round(z["neu_pct"] - z["alt_pct"], 1)
                 mass = z.get("delta_pp", z["delta"])
                 z["wertung"] = "neutral" if not richtung or not mass else "besser" if (mass > 0) == (richtung > 0) else "schlechter"
             zeilen.append(z)
         v["zeilen"] = zeilen
         if not isinstance(st.get("kennzahlen"), dict) or not st["kennzahlen"]:
-            v["hinweis"] = (f"Der Vergleichsstand vom {_datum(st['zeit']):%d.%m.%Y} stammt von einer älteren App-Version und enthält "
-                            "noch keine Kennzahlen – verglichen werden nur Entitäten"
-                            + (" und Regeln" if r_alt is not None else "") + ".")
+            tag = bt.datum(sp, _datum(st['zeit']))
+            v["hinweis"] = (T("Der Vergleichsstand vom {x} stammt von einer älteren App-Version und enthält noch keine Kennzahlen – "
+                              "verglichen werden nur Entitäten und Regeln.", tag) if r_alt is not None else
+                            T("Der Vergleichsstand vom {x} stammt von einer älteren App-Version und enthält noch keine Kennzahlen – "
+                              "verglichen werden nur Entitäten.", tag))
         elif prognose_geaendert:
-            v["hinweis"] = "Prognose nicht verglichen: Der Prognosezeitraum wurde seit dem Vergleichsstand geändert."
-        v["fazit"] = _fazit(v)
+            v["hinweis"] = T("Prognose nicht verglichen: Der Prognosezeitraum wurde seit dem Vergleichsstand geändert.")
+        v["fazit"] = _fazit(v, sp)
 
     if pl is None:
-        gr.append("Kein Probelauf verfügbar – Abdeckung, Wirkung und Ampel nicht berechnet.")
-    for name, fn in (("Abdeckung", abdeckung if pl is not None else None), ("Tote Muster", tote), ("Regeln ohne Treffer", ohne_treffer),
-                     ("Umbenennungen", umbenennung), ("Zuwachs", zuwachs), ("Prognose", prognose), ("Läufe", laeufe),
-                     ("Regelcheck", regelcheck), ("Empfehlungen", empfehlungen), ("Vergleich", vergleich)):
+        gr.append(T("Kein Probelauf verfügbar – Abdeckung, Wirkung und Ampel nicht berechnet."))
+    for name, fn in ((t_("Abdeckung"), abdeckung if pl is not None else None), (t_("Tote Muster"), tote),
+                     (t_("Regeln ohne Treffer"), ohne_treffer), (t_("Umbenennungen"), umbenennung), (t_("Zuwachs"), zuwachs),
+                     (t_("Prognose"), prognose), (t_("Läufe"), laeufe), (t_("Regelcheck"), regelcheck),
+                     (t_("Vorlauf der Löschgrenzen"), vorlauf), (t_("Empfehlungen"), empfehlungen), (t_("Vergleich"), vergleich)):
         if fn is None:
             continue
         try:
             fn()
         except Exception:  # noqa: BLE001 – ein defekter Block darf den Bericht nicht verhindern
-            gr.append(f"{name}: Berechnung fehlgeschlagen (Eingabedaten unbrauchbar).")
+            gr.append(T("{x}: Berechnung fehlgeschlagen (Eingabedaten unbrauchbar).", T(name)))
 
     out["ampel"] = None if pl is None else "rot" if rot else "gelb" if gelb else "gruen"
     out["ampel_gruende"] = rot + gelb + gr
+    out["ampel_stufen"] = ["rot"] * len(rot) + ["gelb"] * len(gelb) + ["grau"] * len(gr)   # Punkt 422: Marker je Grund in der Mail
+    out["datenlage"] = list(gr)     # Punkt 401: die Hinweise zur Datenlage am Ende von ampel_gruende (Mail zeigt sie getrennt)
     if not ids:
         # Regel-ID und Name: Regeln vom Typ E: heißen nach ihrer Entität (E:sensor.x) – dann laufende Nummer statt ID
         for i, r in enumerate(out["wirkung"]["je_regel"], 1):
             if not _unkritisch(r["regel"], kritisch):
-                r["regel"] = f"Regel {i}"
+                r["regel"] = T("Regel {n}", Z(i))
             if not _unkritisch(r["name"], kritisch):
                 r["name"] = str(r["regel"])
         a, d, w = out["abdeckung"], out["drift"], out["wirkung"]
@@ -793,56 +956,67 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
 
 
 def de(x, n=None):
-    """Zahl deutsch formatiert: Komma als Dezimalzeichen, ohne Tausenderpunkt (wie bisher in der Mail); n = Nachkommastellen."""
-    if not _zahl_ok(x):
-        return "–"
-    t = f"{x:.{n}f}" if n is not None else (f"{x:g}" if isinstance(x, float) else str(x))
-    return t.replace(".", ",")
+    """Zahl deutsch formatiert: Komma als Dezimalzeichen, ohne Tausenderpunkt (wie bisher in der Mail); n = Nachkommastellen.
+    Punkt 400: Formatierung je Sprache in berichttext.zahl."""
+    return bt.zahl("de", x, n)
 
 
 def vz(x, n=None):
-    """Mit Vorzeichen (+, −, ±0)."""
-    if not _zahl_ok(x):
-        return "–"
-    if x == 0:
-        return "±0"
-    return ("+" if x > 0 else "−") + de(abs(x), n)
+    """Mit Vorzeichen (+, −, ±0), deutsch."""
+    return bt.vz("de", x, n)
 
 
-def _fazit(v):
-    """Kurzfazit (Punkt 380): nur Auffälliges, als feste Sätze ohne IDs."""
+def _fazit(v, sp="de"):
+    """Kurzfazit (Punkt 380): nur Auffälliges, als feste Sätze ohne IDs. Punkt 400: in der Sprache sp."""
+    def T(text, *werte):
+        return bt.tr(sp, text, *werte)
+
+    def Z(x, n=None):
+        return bt.zahl(sp, x, n)
+
+    def V(x, n=None):
+        return bt.vz(sp, x, n)
+
     z = {r["schluessel"]: r for r in v.get("zeilen") or []}
     s = []
     if v.get("neu") or v.get("weggefallen"):
         ohne = v.get("neu_ohne_regel")
-        teil = f"{v['neu']} neue Entität{'' if v['neu'] == 1 else 'en'}" if v.get("neu") else "Keine neuen Entitäten"
-        if v.get("neu") and _zahl_ok(ohne):
-            teil += f", davon {ohne} ohne eigene Regel"
+        if v.get("neu"):
+            teil = T("{n} neue Entität", Z(v["neu"])) if v["neu"] == 1 else T("{n} neue Entitäten", Z(v["neu"]))
+        else:
+            teil = T("Keine neuen Entitäten")
+        if v.get("neu") and zahl_ok(ohne):
+            teil += T(", davon {n} ohne eigene Regel", Z(ohne))
         if v.get("weggefallen"):
-            teil += f"; {v['weggefallen']} Entität{'' if v['weggefallen'] == 1 else 'en'} weggefallen"
+            w = v["weggefallen"]
+            teil += T("; {n} Entität weggefallen", Z(w)) if w == 1 else T("; {n} Entitäten weggefallen", Z(w))
         s.append(teil + ".")
     rn, re_ = v.get("regeln_neu") or 0, v.get("regeln_entfernt") or 0
     if rn or re_:
-        teile = ([f"{rn} neue Regel{'' if rn == 1 else 'n'}"] if rn else []) + ([f"{re_} Regel{'' if re_ == 1 else 'n'} entfernt"] if re_ else [])
+        teile = (([T("{n} neue Regel", Z(rn)) if rn == 1 else T("{n} neue Regeln", Z(rn))] if rn else [])
+                 + ([T("{n} Regel entfernt", Z(re_)) if re_ == 1 else T("{n} Regeln entfernt", Z(re_))] if re_ else []))
         s.append(", ".join(teile) + ".")
     t = z.get("tote_muster") or {}
-    if _zahl_ok(t.get("delta")) and t["delta"]:
-        s.append(f"{vz(t['delta'])} tote Regelmuster ({de(t['alt'])} → {de(t['neu'])}).")
+    if zahl_ok(t.get("delta")) and t["delta"]:
+        s.append(T("{n} tote Regelmuster ({n} → {n}).", V(t['delta']), Z(t['alt']), Z(t['neu'])))
     e = z.get("eigene_regel") or {}
-    if _zahl_ok(e.get("delta_pp")) and abs(e["delta_pp"]) >= FAZIT_ABDECKUNG_PP:
-        s.append(f"Abdeckung mit eigener Regel {vz(e['delta_pp'], 1)} Prozentpunkte ({de(e['alt_pct'], 1)} % → {de(e['neu_pct'], 1)} %).")
+    if zahl_ok(e.get("delta_pp")) and abs(e["delta_pp"]) >= FAZIT_ABDECKUNG_PP:
+        s.append(T("Abdeckung mit eigener Regel {n} Prozentpunkte ({n} % → {n} %).", V(e['delta_pp'], 1), Z(e['alt_pct'], 1),
+                   Z(e['neu_pct'], 1)))
     teile = []
     d = z.get("db_gb") or {}
-    if _zahl_ok(d.get("delta")) and d["delta"]:
-        teile.append(f"Datenbank {vz(d['delta'], 2)} GB" + (f" ({vz(d['delta_pct'], 1)} %)" if _zahl_ok(d.get("delta_pct")) else ""))
+    if zahl_ok(d.get("delta")) and d["delta"]:
+        teile.append(T("Datenbank {n} GB ({n} %)", V(d['delta'], 2), V(d['delta_pct'], 1)) if zahl_ok(d.get("delta_pct"))
+                     else T("Datenbank {n} GB", V(d['delta'], 2)))
     p = z.get("prognose_gb") or {}
-    if _zahl_ok(p.get("delta_pct")) and abs(p["delta_pct"]) >= FAZIT_PROGNOSE_PCT:
-        teile.append(f"Prognose {vz(p['delta'], 2)} GB")
+    if zahl_ok(p.get("delta_pct")) and abs(p["delta_pct"]) >= FAZIT_PROGNOSE_PCT:
+        teile.append(T("Prognose {n} GB", V(p['delta'], 2)))
     w = z.get("zuwachs_mb_woche") or {}
-    if _zahl_ok(w.get("delta_pct")) and abs(w["delta_pct"]) >= FAZIT_ZUWACHS_PCT:
-        teile.append(f"Zuwachs je Woche {vz(w['delta_pct'], 0)} %")
+    if zahl_ok(w.get("delta_pct")) and abs(w["delta_pct"]) >= FAZIT_ZUWACHS_PCT:
+        teile.append(T("Zuwachs je Woche {n} %", V(w['delta_pct'], 0)))
     if teile:
-        s.append(", ".join(teile) + ".")
+        satz = ", ".join(teile) + "."
+        s.append(satz[:1].upper() + satz[1:])          # Englisch: „forecast …“ kann den Satz beginnen
     if not s and v.get("basis_zeit") is not None:
-        s.append("Keine nennenswerte Veränderung.")
+        s.append(T("Keine nennenswerte Veränderung."))
     return s

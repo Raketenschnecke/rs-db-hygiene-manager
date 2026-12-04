@@ -37,7 +37,7 @@ except ImportError:   # andere HA-Version: purge_states wird nicht angeboten, di
     PurgeEntitiesTask = None
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.service import async_register_admin_service
@@ -55,8 +55,15 @@ PLATTFORMEN = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
 DIENSTE_BRUECKE = ("loeschlauf_starten", "analyse_starten", "attribut_analyse_starten", "bericht_erstellen")
 SCHEMA_START = vol.Schema({vol.Optional("regel"): cv.string})
 # Punkt 376 (0.6.2b1): Statusbericht der App als Antwortdaten der Aktion bericht_erstellen
+# Punkt 444 (0.7.1b39): vergleich_monate (Vergleich über Kalendermonate) schließt zeitraum_tage aus; ohne beide gilt die
+# Vorgabe der App (7 Tage), daher hat zeitraum_tage hier keinen Standardwert mehr.
+# Punkt 445 (0.7.1b40): Ausschluss im Dienst statt vol.Exclusive, damit die Meldung übersetzt erscheint (exceptions in translations/);
+# neuer Parameter sprache (Sprachcode wie de, en, en-GB) für Bericht und Mail, ohne Angabe die Systemsprache von HA.
+SPRACHCODE = r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$"
 SCHEMA_BERICHT = vol.Schema({
-    vol.Optional("zeitraum_tage", default=7): vol.All(vol.Coerce(int), vol.Range(min=1, max=90)),
+    vol.Optional("zeitraum_tage"): vol.All(vol.Coerce(int), vol.Range(min=1, max=90)),
+    vol.Optional("vergleich_monate"): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
+    vol.Optional("sprache"): vol.All(cv.string, vol.Match(SPRACHCODE)),
     vol.Optional("top_n", default=5): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
     vol.Optional("details", default="zahlen"): vol.In(["zahlen", "ids"]),
     vol.Optional("stichtag_setzen", default=False): cv.boolean,
@@ -147,13 +154,14 @@ def _setze(future, ergebnis, fehler):
 def _pruefe_recorder(hass):
     instance = get_instance(hass)
     if instance.dialect_name != SupportedDialect.SQLITE:
-        raise HomeAssistantError(f"{DOMAIN}: nur SQLite wird unterstützt (gefunden: {instance.dialect_name})")
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="nur_sqlite",
+                                 translation_placeholders={"dialekt": str(instance.dialect_name)})
     # Punkt 302 (0.6.2b1): freigegebener Bereich aus kompatibilitaet.json statt einer festen Zahl; Code- und DB-Schema müssen drin sein
     k = hass.data.get(DOMAIN, {}).get("kompat") or {}
     if not (kompatibilitaet.freigegeben(k, SCHEMA_VERSION) and kompatibilitaet.freigegeben(k, instance.schema_version)):
-        frei = f"{k['von']}–{k['bis']}" if k.get("von") is not None else f"keins ({k.get('fehler')})"
-        raise HomeAssistantError(f"{DOMAIN}: Recorder-Schema {instance.schema_version}/{SCHEMA_VERSION} ist nicht freigegeben "
-                                 f"(freigegeben: {frei}) – Löschen pausiert, bis App und Integration aktualisiert sind.")
+        frei = f"{k['von']}–{k['bis']}" if k.get("von") is not None else f"– ({k.get('fehler')})"
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="schema_nicht_freigegeben",
+                                 translation_placeholders={"schema": f"{instance.schema_version}/{SCHEMA_VERSION}", "freigegeben": frei})
     return instance
 
 
@@ -168,38 +176,42 @@ async def _schema_pruefen(hass: HomeAssistant) -> None:
     if kompatibilitaet.freigegeben(k, SCHEMA_VERSION) and kompatibilitaet.freigegeben(k, schema):
         ir.async_delete_issue(hass, DOMAIN, ISSUE_SCHEMA)
         return
+    # Punkt 445 (0.7.1b40): Grund als eigener Übersetzungsschlüssel statt deutschem Text im Platzhalter; Kennung der Meldung bleibt
+    platz = {"schema": str(schema), "freigegeben": f"{k['von']}–{k['bis']}" if k.get("von") is not None else "–",
+             "fehler": str(k.get("fehler") or "–"), "mindest": "–"}
     if k.get("von") is None:
-        grund = f"Die Freigabe-Datei ist ungültig ({k.get('fehler')})."
+        schluessel = "schema_datei_ungueltig"
+        grund = f"Freigabe-Datei ungültig ({k.get('fehler')})"
     elif max(schema or 0, SCHEMA_VERSION) > k["bis"]:
-        grund = ("Home Assistant hat den Aufbau der Datenbank geändert. Diese Version der Integration ist dafür noch nicht freigegeben. "
-                 "Bitte die Integration in HACS aktualisieren, sobald ein Update erscheint, und HA neu starten.")
+        schluessel = ISSUE_SCHEMA
+        grund = "HA hat den Aufbau der Datenbank geändert, Integration dafür noch nicht freigegeben"
     else:
-        grund = ("Diese Version der Integration braucht ein neueres Home Assistant"
-                 + (f" (mindestens {k['ha_version'][k['von']]})" if k["ha_version"].get(k["von"]) else "") + ". Bitte HA aktualisieren.")
+        schluessel = "schema_ha_zu_alt"
+        platz["mindest"] = str(k["ha_version"].get(k["von"]) or "–")
+        grund = f"Integration braucht ein neueres Home Assistant (mindestens {platz['mindest']})"
     _LOGGER.warning("RS DB Hygiene: Recorder-Schema %s/%s nicht freigegeben – Löschen pausiert. %s", schema, SCHEMA_VERSION, grund)
     ir.async_create_issue(hass, DOMAIN, ISSUE_SCHEMA, is_fixable=False, severity=ir.IssueSeverity.ERROR,
-                          translation_key=ISSUE_SCHEMA,
-                          translation_placeholders={"grund": grund, "schema": str(schema), "freigegeben":
-                                                    f"{k['von']}–{k['bis']}" if k.get("von") is not None else "–"})
+                          translation_key=schluessel, translation_placeholders=platz)
 
 
 async def _purge(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     a = dict(call.data)
     if not a["alle"] and "keep_days" not in a and "vor_ts" not in a:
-        raise HomeAssistantError(f"{DOMAIN}: keep_days bzw. vor_ts fehlt (oder alle: true für Langzeit „keine“)")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="keep_days_fehlt")
     if a.get("vor_ts") is not None and a["vor_ts"] > time.time():
-        raise HomeAssistantError(f"{DOMAIN}: vor_ts liegt in der Zukunft")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="vor_ts_zukunft")
     if a["alle"] and a["tabelle"] == "events":
-        raise HomeAssistantError(f"{DOMAIN}: alle: true ist für Events nicht erlaubt")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="alle_events")
     if a["mit_meta"] and not (a["alle"] and a["tabelle"] == "statistics"):
-        raise HomeAssistantError(f"{DOMAIN}: mit_meta nur zusammen mit alle: true für statistics")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="mit_meta")
     instance = _pruefe_recorder(hass)
     future = hass.loop.create_future()
     instance.queue_task(PurgeTask(hass, a, future))
     try:
         return await asyncio.wait_for(future, WARTEN_S)
     except TimeoutError as e:
-        raise HomeAssistantError(f"{DOMAIN}: keine Antwort des Recorders nach {WARTEN_S} s (läuft ggf. weiter)") from e
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recorder_timeout",
+                                 translation_placeholders={"sekunden": str(WARTEN_S)}) from e
 
 
 async def _purge_states(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
@@ -208,9 +220,9 @@ async def _purge_states(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
     ids = list(dict.fromkeys(call.data["entity_id"]))
     vor_ts = call.data["vor_ts"]
     if not ids:          # niemals ohne Entitäten (das Schema verlangt mindestens eine; doppelte Sicherung)
-        raise HomeAssistantError(f"{DOMAIN}: purge_states ohne Entitäten verhindert")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="purge_states_leer")
     if vor_ts > time.time():
-        raise HomeAssistantError(f"{DOMAIN}: vor_ts liegt in der Zukunft")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="vor_ts_zukunft")
     instance = _pruefe_recorder(hass)
     ziel = frozenset(ids)
     vor = datetime.fromtimestamp(vor_ts, tz=timezone.utc)
@@ -265,6 +277,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.befehl("attribut_analyse")
 
     async def bericht(call: ServiceCall) -> ServiceResponse:
+        if call.data.get("zeitraum_tage") is not None and call.data.get("vergleich_monate") is not None:   # Punkt 445
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="zeitraum_und_monate")
         return await coordinator.bericht(dict(call.data))
 
     async_register_admin_service(hass, DOMAIN, "loeschlauf_starten", starten, schema=SCHEMA_START, supports_response=SupportsResponse.OPTIONAL)

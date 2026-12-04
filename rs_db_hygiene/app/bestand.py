@@ -82,7 +82,7 @@ def _rueckfuellen(con, stand, erster, zuwachs_pfad, heute):
     """Tage vor heute aus den Zuwachs-Tageswerten zurückrechnen (siehe Modulkopf). Liefert {quelle: erster rückgefüllter Tag}."""
     zc = sqlite3.connect(f"file:{zuwachs_pfad}?mode=ro", uri=True)
     try:
-        zinfo = zuwachs._info_lesen(zc)
+        zinfo = zuwachs.info_lesen(zc)
         abd = {}
         for i, q in enumerate(QUELLEN):
             try:
@@ -137,11 +137,11 @@ def _verdichte_und_beschneide(con, heute, monate):
     for t in tage:
         if not _raster(t, heute):
             weg += con.execute("DELETE FROM tage WHERE tag = ?", (t,)).rowcount
-    info = zuwachs._info_lesen(con)
+    info = zuwachs.info_lesen(con)
     if grenze is not None:
         for q in QUELLEN:
             if f"{q}_von" in info and int(info[f"{q}_von"]) < grenze:
-                zuwachs._info_setzen(con, **{f"{q}_von": grenze})
+                zuwachs.info_setzen(con, **{f"{q}_von": grenze})
     return weg
 
 
@@ -151,7 +151,7 @@ def erfasse(bestand_pfad, cache_pfad, attr_pfad, zuwachs_pfad, heute, monate=zuw
     con = sqlite3.connect(bestand_pfad, timeout=60)
     try:
         con.executescript(SCHEMA)
-        info = zuwachs._info_lesen(con)
+        info = zuwachs.info_lesen(con)
         stand, erster = _stand_lesen(cache_pfad, attr_pfad)
         mit_attr = any(s[3] for s in stand.values())
         neu = {}
@@ -176,7 +176,7 @@ def erfasse(bestand_pfad, cache_pfad, attr_pfad, zuwachs_pfad, heute, monate=zuw
             kandidaten = [heute] + ([int(alt)] if alt is not None else []) + ([neu[q]] if q in neu else [])
             werte[f"{q}_von"] = min(kandidaten)
             werte[f"{q}_bis"] = heute
-        zuwachs._info_setzen(con, **werte)
+        zuwachs.info_setzen(con, **werte)
         weg = _verdichte_und_beschneide(con, heute, monate)
         con.commit()
     finally:
@@ -197,8 +197,8 @@ def attribute_nachtragen(bestand_pfad, cache_pfad, attr_pfad, heute):
         con.executemany(
             "INSERT INTO tage (entity_id, tag, attr) VALUES (?,?,?) ON CONFLICT(entity_id, tag) DO UPDATE SET attr = excluded.attr",
             ((eid, heute, s[3]) for eid, s in stand.items() if s[3]))
-        info = zuwachs._info_lesen(con)
-        zuwachs._info_setzen(con, attr_bis=heute, attr_von=min(heute, int(info.get("attr_von", heute))), stand=time.time())
+        info = zuwachs.info_lesen(con)
+        zuwachs.info_setzen(con, attr_bis=heute, attr_von=min(heute, int(info.get("attr_von", heute))), stand=time.time())
         con.commit()
     finally:
         con.close()

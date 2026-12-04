@@ -24,6 +24,8 @@ _PLATZHALTER = re.compile(r"[*?\[]")
 _ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 _CACHE = {"zeit": 0, "live": None}
 ZWISCHENSPEICHER_S = 30
+# Punkt 409: Befundtext, wenn die Registry-Einträge der Tagesstände zeigen, dass die Entität heute unter anderer ID steht
+UMBENANNT_TEXT = "in HA umbenannt, neue ID:"
 GRUND_TEXT = {"geloescht": "in der Registry gelöscht (entfernt oder umbenannt)", "unbekannt": "nirgends mehr bekannt", "verwaist": "verwaist (laut Analyse)"}
 
 
@@ -118,6 +120,34 @@ def entferne(regel_daten, tot, auswahl=None):
             bericht["regeln_geaendert"].append(r["id"])
         else:
             bericht["regeln_entfernt"].append(r["id"])
+    return {**regel_daten, "regeln": neu}, bericht
+
+
+def ersetze(regel_daten, tot, umbenannt, auswahl):
+    """Punkt 410: tote Einträge, deren Entität umbenannt wurde, durch die heutige ID ersetzen. Regeldaten plus Bericht
+    {muster, regeln_geaendert, schon}.
+
+    tot: wie finde(); umbenannt: {alte ID: heutige ID}; auswahl: Liste [Regel-ID, alte ID]. Ersetzt wird nur, was tot ist und eine
+    heutige ID hat – beides gleich neu berechnet, nicht aus der Anzeige übernommen. Steht die neue ID schon in der Regel, entfällt nur
+    der alte Eintrag (schon). Die Stelle in der Musterliste bleibt erhalten; Typ und übrige Felder der Regel ändern sich nicht."""
+    gewaehlt = {(a[0], a[1]) for a in auswahl or [] if isinstance(a, (list, tuple)) and len(a) == 2}
+    neu, bericht = [], {"muster": 0, "regeln_geaendert": [], "schon": 0}
+    for r in regel_daten["regeln"]:
+        tausch = {t["muster"]: umbenannt[t["muster"]] for t in tot.get(r["id"], [])
+                  if (r["id"], t["muster"]) in gewaehlt and _ENTITY_ID.match(umbenannt.get(t["muster"]) or "")}
+        if not tausch:
+            neu.append(r)
+            continue
+        bericht["schon"] += sum(1 for n in tausch.values() if n in r["muster"])
+        muster, gesehen = [], set()
+        for m in r["muster"]:
+            m2 = tausch.get(m, m)
+            if m2 not in gesehen:          # neue ID schon in der Regel: nur einmal behalten
+                gesehen.add(m2)
+                muster.append(m2)
+        bericht["muster"] += len(tausch)
+        bericht["regeln_geaendert"].append(r["id"])
+        neu.append({**r, "muster": muster})
     return {**regel_daten, "regeln": neu}, bericht
 
 

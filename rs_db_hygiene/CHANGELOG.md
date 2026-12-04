@@ -4,6 +4,290 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.1 – App und Integration 0.7.1
+Release mit den Betas 0.7.1b1 bis 0.7.1b41; Einzelheiten in deren Abschnitten unten. App und Integration tragen ab jetzt dieselbe Versionsnummer. **Beide aktualisieren und Home Assistant danach neu starten.** Die Integration 0.7.1 läuft auch mit der App 0.7.0, die App 0.7.1 auch mit der Integration 0.6.2; die neuen Felder des Statusberichts (`vergleich_monate`, `sprache`) brauchen aber beide.
+- **Neu: Deutsch und Englisch.** Die App-Oberfläche folgt der Sprache im HA-Profil (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch), Datum und Zahlen dem Format im Profil. Statusbericht und Mail folgen der Systemsprache von HA oder dem neuen Feld `sprache`. Die Integration (Aktionen, Einrichtung, Fehler- und Reparaturmeldungen) und die App-Konfiguration sind übersetzt. Deutsch bleiben das Log der App, die Einträge der Löschprotokolle und die Namen von Regeln und Vorschlägen.
+- **Neu: Statusmail** im Karten-Layout mit Links in die App (Standard: interne URL von HA, externe nur über die Option `bericht_link_adresse`), Vergleich über Monate (`vergleich_monate` 1–24; die App hält 31 Tages- und 25 Monatsstände). Die Ampel ist nur noch rot, wenn das Regelwerk möglicherweise ungewollt Daten löschen lässt; alles andere ist gelb.
+- **Neu: Warnung vor Löschgrenzen.** Ein Banner (gelb ab 60, rot ab 14 Tagen) meldet, bevor eine Regel oder HA:standard erstmals vorhandene Daten erreicht, mit Knopf „Betroffene Entitäten“; quittierbar. Auch im Statusbericht.
+- **Neu:** Sparklines in der Kachelzeile Bestand; umbenannte Entitäten werden erkannt und lassen sich in Regeln ersetzen; tote Muster und Umbenennungen getrennt; Reiter „Statistik ohne Entität“ zeigt nur noch, was es in HA nicht mehr gibt, mit Löschknopf; leere Statistik-Einträge werden aufgeräumt; Filter „ohne Regel“ und „neu seit …“ in den Entitäten; Knopf NOTAD (n) holt quittierte Warnungen zum Vorlauf zurück.
+- **Geändert:** Die tägliche Analyse läuft fest um 23:55. Ein Löschlauf aus HA (Knopf, Aktion, Automation) analysiert immer unmittelbar vorher neu. Regeln lassen sich während eines Löschlaufs nicht speichern.
+- **Achtung – entfallene App-Optionen:** `analyse_uhrzeit` (jetzt fest 23:55, ein gespeicherter Wert wird beim Start entfernt), `sprache`, `purge_keep_days` (die App liest den Wert nur noch aus der `configuration.yaml`), `bericht_regelcheck_rot` und `bericht_abdeckung_gelb_pct`. Gespeicherte Werte stören nicht; der Supervisor überspringt sie mit einer Warnung im Log.
+- **Achtung – Entity-IDs:** Neu angelegte Entitäten der Integration heißen fest `<domain>.rs_db_hygiene_<schlüssel>` (z. B. `sensor.rs_db_hygiene_status`). Bestehende Installationen behalten ihre IDs (z. B. `…_rs_db_hygiene_manager_…`); die Beispiele müssen dort angepasst werden.
+- **Achtung – Beispiel-Automationen:** `docs/automation_statusmail.yaml` ist ersetzt durch drei Beispiel-YAMLs in `docs/` (Löschlauf 00:30, Repack sonntags 04:00, Statusbericht sonntags 05:30). Eigene Automationen auf Basis der alten Vorlage laufen weiter, sollten aber geprüft werden. `stichtag_setzen` bleibt ohne Wirkung.
+- **Sicherheit:** zwei CodeQL-Befunde behoben (ReDoS in `i18n.js`, Tag-Filter im Prüfskript); Recorder-Schema 53 auch für HA 2026.12 freigegeben.
+
+## 0.7.1b41 (Beta) – Integration ebenfalls 0.7.1b41 (unverändert)
+- **Englische Oberfläche nachgebessert (Punkt 448):** Begriffe der Maschinenübersetzung vereinheitlicht: „Zeilen“ (Datenbankzeilen) heißt jetzt „rows“ statt „lines“ (Linien in Diagrammen bleiben „line“), „Speicher“ „Size“/„Space freed“ statt „Memory“, „Platz“ „Space“ statt „Place“, „Art“ „Type“, „Treffer“ „Hits“, „Top“ statt „Great“, „nach Integration/DB-Tabelle“ „by integration/DB table“, „davon frei“ „of which free“. Zuwachs-Prognose: Monate der Zeitachse und „heute“ englisch, „Grau“ und „(ist sie)“ richtig übersetzt. Deutsch unverändert.
+
+## 0.7.1b40 (Beta) – Integration ebenfalls 0.7.1b40 (übersetzt, neuer Parameter `sprache`)
+- **Integration vollständig deutsch und englisch (Punkt 445):** Die Aktionen `purge` und `purge_states`, die Einrichtung und die Meldung „bereits eingerichtet“ waren in der englischen Fassung noch deutsch; „add-on“ heißt jetzt „app“. Fehlermeldungen der Aktionen erscheinen in der Sprache von Home Assistant (Übersetzungsschlüssel unter `exceptions`); Eingabefehler wie `vor_ts` in der Zukunft melden sich als Eingabefehler statt als allgemeiner Fehler. Die Reparaturmeldung „Löschen pausiert“ nennt den Grund jetzt in der Sprache von HA (drei Varianten: Datenbank geändert, HA zu alt, Freigabe-Datei ungültig) und verweist auf den Marketplace statt auf HACS.
+- **Aktion `bericht_erstellen`, neuer Parameter `sprache` (Punkt 445):** z. B. `de`, `en` oder `en-GB`; ohne Angabe wie bisher die Systemsprache von HA. Die Auswahl für `details` und `sprache` ist übersetzt. `zeitraum_tage` hat im Aktionseditor keinen vorbelegten Wert mehr (Vorgabe 7 Tage gilt weiter); `zeitraum_tage` zusammen mit `vergleich_monate` meldet einen übersetzten Eingabefehler. `stichtag_setzen` ist als „ohne Wirkung seit 0.7.0“ beschriftet.
+- **Hilfe aktualisiert (Punkt 446):** Integration über den Marketplace, Beispielzeit Löschlauf 00:30 wie in `docs/`, Repack-Beispiel ohne `keep_days` (wie die Vorlage), Verweis auf die Beispiel-Automationen; neue FAQ „Wie bekomme ich den Statusbericht per Mail?“ (Ampel, `zeitraum_tage`/`vergleich_monate`, 31 Tages- und 25 Monatsstände, Sprache, Links) und „Was bedeuten die Warnung zum Vorlauf und der Knopf NOTAD?“. Englisch: „Reiter“ hieß in der Hilfe-Tabelle „Rider“, jetzt „Tab“.
+- **Englisch: Zahlen in Millionen (Punkt 447):** „10,77 Mio“ erschien auf Englisch als „10.77mo“ (z. B. Mitte des Sonnendiagramms, Zeile „States“ über dem Cockpit): Die Übersetzung lief über den eigenen Text ein zweites Mal und las „M“ als Monate. Bereits übersetzte Texte werden jetzt nicht noch einmal übersetzt; richtig ist „10.77M“. „0 MB“ steht auf Englisch mit Leerzeichen wie die übrigen Größen.
+- **Schema-Freigabe:** HA 2026.12.0 geprüft, Recorder-Schema weiter 53 (`kompatibilitaet.json`, Notiz und Stand).
+
+## 0.7.1b39 (Beta) – Integration ebenfalls 0.7.1b39 (neuer Parameter `vergleich_monate`)
+- **Statusbericht, Abschnitt „Hinweis“ (Punkt 443):** Etwas Abstand zwischen der Erläuterung von Rot und Gelb und den Hinweisen zur Datenlage.
+- **Statusbericht über Monate (Punkt 444):** Die App hält jetzt 31 Tagesstände (vorher 14) und zusätzlich den letzten Stand jedes der 25 vorangegangenen Monate. Die Aktion `rs_db_hygiene.bericht_erstellen` kennt den neuen Parameter `vergleich_monate` (1–24): Verglichen wird dann mit dem letzten Stand vor dem Monatsbeginn so viele Monate zurück, z. B. am 04.12. mit 3 der Stand vom 31.08.; der Zeitraum für Zuwachs, Schreibratensprünge und Läufe reicht vom 01.09. bis heute. Die Kopfzeile der Mail zeigt dann „Zeitraum 3 Monate (seit 01.09.2026)“. `vergleich_monate` und `zeitraum_tage` gehen nicht zusammen. Die Integration schickt `zeitraum_tage` nur noch, wenn er gesetzt ist; ohne Angabe gelten wie bisher 7 Tage.
+  - Die Erkennung umbenannter Entitäten liest weiter nur die Tagesstände (jetzt bis 31 Tage zurück), nicht die Monatsstände.
+
+## 0.7.1b38 (Beta) – Integration ebenfalls 0.7.1b38 (unverändert)
+- **App-Konfiguration, Adresse für die Berichtslinks (Punkt 438):** Der Hinweistext sagt jetzt genauer, worauf es ankommt: Eine eingetragene externe Adresse steht im Klartext in jeder Mail und damit auch auf allen Mailservern, über die die Mail läuft.
+- **Ampel: Rot nur bei möglichem Datenverlust (Punkt 439):** Rot heißt jetzt immer, dass das Regelwerk möglicherweise ungewollt Daten durch den Manager löschen lässt; alles andere ist Gelb (Pflegeaufforderung, kein drohender Datenverlust). Der Statusbericht erklärt die beiden Farben (Punkt 440).
+  - Regelwerk-Check: Eine ganz oder teilweise unwirksame Regel ist nur noch rot, wenn die Regel, die stattdessen gilt, bei mindestens einer Entität einen Wert kürzer hält; sonst gelb. Die Beispieltabelle markiert diese Entitäten mit „▼ kürzer“. Die Stufen heißen jetzt „Datenverlust möglich“, „Pflege“ und „Hinweis“.
+  - Umbenannte Entität, die eine Regel noch unter der alten ID nennt: rot, wenn die neue ID dadurch kürzer gehalten (oder nicht mehr geschützt) wird, sonst wie bisher gelb.
+  - Löschlauf mit Fehler: gelb statt rot.
+  - Die Option `bericht_regelcheck_rot` entfällt. Ein gespeicherter Wert stört nicht; der Supervisor überspringt ihn und schreibt nur eine Warnung ins Supervisor-Log.
+- **Statusbericht, Abschnitt „Hinweis“ (Punkt 440):** Unter den Ampelgründen heißt der graue Abschnitt jetzt „Hinweis“ statt „Datenlage“. Er erklärt zuerst Rot (möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk) und Gelb (Pflegebedarf, kein Datenverlust zu erwarten), danach folgen wie bisher die Hinweise zur Datenlage. Ohne Marker, damit die Erklärung nicht wie ein Befund aussieht.
+- **Abdeckung färbt die Ampel nicht mehr (Punkt 441):** Viele Entitäten nur unter HA:standard sind eine bewusste Entscheidung und kein Pflegefehler; droht dadurch Datenverlust, meldet das der Vorlauf. Der Anteil mit eigener Regel bleibt Kennzahl und Vergleichszeile im Bericht. Die Option `bericht_abdeckung_gelb_pct` entfällt; ein gespeicherter Wert stört nicht (der Supervisor überspringt ihn mit einer Warnung im Supervisor-Log).
+- **Option `purge_keep_days` entfällt (Punkt 442):** Die App liest den Wert nur noch aus der configuration.yaml. Ein kleinerer eigener Wert hatte bisher nur bewirkt, dass die App Regeln zwischen beiden Werten nicht ausführte und Prognose und Vorlauf mit einer falschen Grenze rechneten; Home Assistant löschte deswegen nicht früher. Ein gespeicherter Wert wird ignoriert.
+- **Option Schreibratensprung (Punkt 442):** Der Hinweistext sagt jetzt, dass ein Sprung die Ampel gelb färbt und Entitäten unter 100 Zeilen pro Tag nicht zählen.
+
+## 0.7.1b37 (Beta) – Integration ebenfalls 0.7.1b37 (unverändert)
+- **Knopf „NOTAD“ (Punkt 435):** Der Knopf für ausgeblendete Vorlauf-Warnungen (Punkt 433) heißt jetzt in allen Sprachen „NOTAD (n)“; der Tooltip erklärt die Abkürzung (Notice to Admin).
+- **Statusmail, „Mit eigener Regel“ (Punkt 436):** Die Veränderung zeigt zuerst den Anteil, dann die Anzahl, z. B. „▼ −1,0 %-Pkt. (+18)“. Pfeil und Farbe richten sich beide nach dem Anteil; vorher zeigte der Pfeil nach oben, obwohl der Anteil fiel.
+- **Statusmail, Zahlen und Prognosezeile (Punkt 437):** Auf Deutsch alle Zahlen mit Tausenderpunkt (z. B. 6.293.814, 1.329,6 MB). Die Zeile der Prognose heißt kurz „Prognose nach ≈ 5 Jahren“ und bricht nicht mehr um; der genaue Zeitraum in Tagen steht im Hinweis unter der Tabelle.
+
+## 0.7.1b36 (Beta) – Integration ebenfalls 0.7.1b36 (unverändert)
+- **Dialog „Regel erweitern“: Häkchen mit Beschriftung (Punkt 430):** Das Häkchen „alle Regeln mit Entitätenliste zeigen“ stand mittig allein in einer Zeile, sein Text getrennt darunter. Jetzt steht es links mit dem Text direkt daneben; ein Klick auf den Text schaltet es ebenfalls. Ein Tooltip erklärt, was das Häkchen ändert. Der Hinweis bei leerer Liste nennt das Häkchen mit seinem Namen. Texte deutsch und englisch.
+- **Dialoge „Regel erweitern“ und „Aus Regel entfernen“: Spalten sortierbar (Punkte 431, 432):** Regel, Name, Typ und Treffer lassen sich per Klick auf die Überschrift sortieren, wie in den anderen Tabellen (Umschalt+Klick = weitere Sortierstufe). Ohne eigene Sortierung bleibt die bisherige Reihenfolge; die Sortierung merkt sich der Browser. Die gewählte Regel bleibt beim Umsortieren (und beim Umschalten des Häkchens) gewählt.
+- **Knopf „Hinweise (n)“ (Punkt 433):** Sind Warnungen zum Vorlauf der Löschgrenzen mit „Verstanden“ quittiert, erscheint links neben „Analyse starten“ ein Knopf mit ihrer Anzahl. Der Tooltip nennt die ausgeblendeten Warnungen; ein Klick blendet alle wieder ein, danach zählen sie wieder in der Ampel des Statusberichts. Ohne Quittung ist der Knopf nicht da. Texte deutsch und englisch.
+- **Statusmail einheitlicher (Punkt 434):** Hinter jedem verlinkten Unterpunkt steht jetzt ein kleiner Pfeil ↗ wie bisher nur im Regelcheck (Kennzahlen, Unterzeilen, Empfehlungen). Auch die Karten „Ampelstatus“ und „Was hat sich verändert?“ haben im Kopf „Im Browser öffnen ›“ (führt zum Start der App). In Outlook ist „Datenlage“ jetzt eingerückt und die Lücke neben den Markern weg.
+
+## 0.7.1b35 (Beta) – Integration ebenfalls 0.7.1b35 (unverändert)
+- **Löschlauf aus HA analysiert immer vorher neu (Punkt 427):** Jeder Lauf, den HA startet (Knopf, Dienst, Automation), startet zuerst eine Analyse und löscht danach nach diesem frischen Stand. Bisher geschah das nur, wenn die letzte Analyse älter als 6 Stunden war, `purge_keep_days` sich geändert hatte oder (mit Integration) die Analyse vom Vortag stammte. Der Nachtlauf hat schon bisher neu analysiert, betroffen waren Läufe aus HA tagsüber. Ein Lauf aus HA dauert dadurch um eine Analyse länger. Der Hilfetext ist angepasst (deutsch und englisch).
+- **Keine Statistik-Löschung für Entitäten, die wieder da sind (Punkt 428):** Galt eine Entität bei der Analyse als verwaist und gibt es sie beim Lauf wieder (Registry oder aktueller Zustand), überspringt der Lauf jetzt auch ihre Aufträge für Langzeit, 5-Minuten-Statistik und Attribute. Bisher wurde das nur bei den States (Punkt 84) und beim Löschen samt `statistics_meta` (Punkt 407) geprüft, sodass für eine zurückgekehrte Entität noch die Verwaist-Regel greifen konnte. Ist die Prüfung nicht möglich, werden diese Aufträge ebenfalls übersprungen.
+- **Regeln speichern während eines Löschlaufs gesperrt (Punkt 429):** Wie schon Zurücksetzen, Import und Wiederherstellen. Ein laufender Lauf arbeitet nach seinem Plan vom Start und hätte eine Änderung, etwa eine neue Schutz-Regel, nicht mehr berücksichtigt.
+
+## 0.7.1b34 (Beta) – Integration ebenfalls 0.7.1b34 (unverändert)
+- **Warnbanner HA:standard: Zahl im Warnzeitraum (Punkt 426):** Der Text nennt neben allen Entitäten ohne eigene Regel jetzt auch, wie viele davon in den nächsten 60 Tagen betroffen sind – das ist die Zahl, die der Knopf „Betroffene Entitäten“ in der Tabelle zeigt (bei Kurzzeit zählen Event-Typen mit, die die Tabelle nicht zeigt). Neues Feld `anzahl_fenster` in der Warnung. Texte deutsch und englisch.
+
+## 0.7.1b33 (Beta) – Integration ebenfalls 0.7.1b33 (unverändert)
+- **Statusmail: Karte „Läufe“ als Liste (Punkt 423):** Gesamt, ok, Fehler, Abgebrochen und Nächte ohne Lauf stehen untereinander, je eine Zeile wie in „Kennzahlen“, statt in einer Zeile. Eingefärbt ist nur der Wert und nur, wenn er größer als 0 ist: ok grün, Fehler rot, Abgebrochen und Nächte ohne Lauf gelb, Gesamt immer schwarz. Die Textfassung der Mail ändert sich nicht. Neue Texte deutsch und englisch.
+- **Knopf „Betroffene Entitäten“ nur für den Warnzeitraum (Punkt 424):** Bei der Regel HA:standard zeigt die Tabelle jetzt nur noch Entitäten, deren erster Datensatz in den nächsten 60 Tagen die Löschgrenze erreicht. Entitäten, die erst seit Kurzem Daten schreiben, erscheinen nicht mehr. Das gilt für Kurzzeit und Langzeit; bei purge_keep_days war es schon so.
+- **Sicherheit (CodeQL, Punkt 425):** Zwei reguläre Ausdrücke in `static/i18n.js` (Erkennung von ID-Listen) konnten bei ungünstiger Eingabe exponentiell lange laufen (js/redos); sie sind umgeschrieben und liefern dieselben Treffer. Das Prüfwerkzeug `tools/i18n_pruefen.py` erkennt Script-Blöcke jetzt auch in Großschreibung und mit Leerzeichen im End-Tag (py/bad-tag-filter).
+
+## 0.7.1b32 (Beta) – Integration ebenfalls 0.7.1b32 (unverändert)
+- **Statusbericht: tote Regelmuster nur noch gelb (Punkt 422):** Tote Regelmuster färben die Ampel jetzt gelb statt rot. Die Option `bericht_tote_muster_rot` behält ihren Namen (damit bestehende Einstellungen gültig bleiben), ist aber jetzt die Schwelle für Gelb.
+- Schreibratensprünge („… schreiben mehr als n-mal so oft wie im Zeitraum davor“) waren schon immer gelb. In der Mail sahen sie rot aus, weil alle Marker die Farbe der Gesamtampel hatten. Jetzt hat jeder Grund den Marker seiner eigenen Stufe; dafür neues Feld `ampel_stufen` im Bericht.
+
+## 0.7.1b31 (Beta) – Integration ebenfalls 0.7.1b31 (unverändert)
+- **Knopf „Betroffene Entitäten“ im Warnbanner (Punkt 420):** Öffnet die Tabelle Entitäten mit dem passenden Filter, älteste Daten zuerst:
+  - Regel HA:standard: alle Entitäten, deren Kurzzeit (bzw. Langzeit) aus HA:standard stammt, sortiert nach dem ersten Kurzzeit- bzw. Langzeit-Datensatz.
+  - purge_keep_days: die Entitäten, deren erster Kurzzeit-Datensatz in den nächsten 60 Tagen die Grenze erreicht.
+- Spalten, die der Filter braucht, werden eingeblendet; „Filter zurücksetzen“ hebt ihn wieder auf. Event-Typen erscheinen dort nicht (die Tabelle zeigt nur Entitäten). Neue Texte deutsch und englisch.
+- **Statusmail: Ampel als Karte (Punkt 421):** Der Ampelstatus steht jetzt in einer Karte wie die Blöcke darunter – Kopfbalken „Ampelstatus: rot“ (nur das Statuswort eingefärbt), darunter die Gründe mit gleichem Einzug, die Hinweise zur Datenlage grau. Titel und Kopfzeile des Berichts stehen ohne Rahmen darüber. Die Textfassung der Mail ändert sich nicht.
+
+## 0.7.1b30 (Beta) – Integration ebenfalls 0.7.1b30 (unverändert)
+- **Warnung, bevor eine Löschgrenze alte Daten erreicht (Punkt 419):** Die App rechnet aus, in wie vielen Tagen eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen, und zeigt ab 60 Tagen ein gelbes, ab 14 Tagen ein rotes Banner. Zwei Grenzen werden geprüft:
+  - `purge_keep_days` aus der `configuration.yaml`: HA löscht danach States, Events und 5-Minuten-Statistik – bei `auto_purge` jede Nacht um 04:12, ohne `auto_purge` bei jedem Aufruf von `recorder.purge` ohne `keep_days`, auch beim Repack. Maßgeblich ist der älteste Datensatz der ganzen Datenbank.
+  - die Regel HA:standard, wenn sie aktiv ist: die App löscht danach. Maßgeblich sind nur die Entitäten und Event-Typen ohne eigene Regel (ohne geschützte); Kurzzeit und, falls gesetzt, Langzeit getrennt.
+- Der Knopf „Verstanden“ blendet eine Warnung aus; ändert sich die Grenze, erscheint sie wieder. Ist eine Grenze erreicht, löscht HA bzw. die App laufend – das Banner bleibt dann bis zur Quittung stehen.
+- **Statusbericht:** Nicht quittierte Warnungen färben die Ampel gelb bzw. rot und stehen unter den Gründen; neuer Block `vorlauf` im Bericht. Neue Texte deutsch und englisch.
+- Grundlage ist der Stand der letzten Analyse. Die Integration ändert sich nicht, sie trägt nur die gemeinsame Versionsnummer.
+- **Drei Beispiel-Automationen statt einer (Punkt 418):** `docs/example_automation_deletion_run.yaml` (Löschlauf täglich 00:30, wartet auf die Analyse von 23:55, bei „nichts zu tun“ ohne Meldung), `docs/example_automation_repack.yaml` (Repack sonntags 04:00, optional monatlich, danach neue Analyse) und `docs/example_automation_status_report.yaml` (Statusbericht sonntags 05:30 per `smtp.send_message`). Kommentare englisch und deutsch, Sprache der eigenen Meldungen über die Variable `sprache`; die Mail selbst folgt wie bisher der Systemsprache. Sie verwenden die festen IDs aus Punkt 417 mit Hinweis für ältere Installationen.
+  - Ersetzt `docs/automation_statusmail.yaml` (Nachtlauf, Bericht und Alarm in einer Automation); der Alarm-Zweig entfällt in den Beispielen, die Sensoren `tote_muster` und `ampel` bleiben.
+  - README: Abschnitte „Deletion run“, „Repack“ und „Status report“ verweisen auf die neuen Dateien statt eigene YAML-Blöcke zu zeigen.
+
+## 0.7.1b29 (Beta) – Integration ebenfalls 0.7.1b29
+- **Feste Entity-IDs (Punkt 417, Integration 0.7.1b29):** Alle Entitäten der Integration bekommen beim ersten Anlegen die feste ID `<domain>.rs_db_hygiene_<schlüssel>`, unabhängig von Systemsprache und Gerätename – z. B. `sensor.rs_db_hygiene_status`, `sensor.rs_db_hygiene_geplante_zeilen`, `binary_sensor.rs_db_hygiene_laeuft`, `button.rs_db_hygiene_loeschlauf_starten`. Bisher galt das nur für die Sensoren aus Punkt 376; die übrigen hießen bei Neuinstallationen seit 0.5.6 `…_rs_db_hygiene_manager_…` und je nach Sprache deutsch oder englisch, sodass die Beispiel-Automationen nicht passten.
+  - Bestehende Entitäten behalten ihre IDs (HA nimmt eine vorgegebene ID nur für neue Einträge).
+  - README, `docs/automation_statusmail.yaml` und die Hilfe der App nennen diese IDs und weisen darauf hin, dass ältere Installationen andere IDs haben können.
+- App und Integration führen ab jetzt dieselbe Versionsnummer (Integration bisher 0.6.2); im Release beide 0.7.1.
+- Die App ändert sich nur in der Hilfe (deutsch und englisch): Hinweis zu den Entity-IDs; Schritt 2 nennt statt der entfallenen Option „Uhrzeit der nächtlichen Analyse“ die feste Analyse um 23:55; Schritt 3a heißt die Integration „RS DB Hygiene Manager“.
+
+## 0.7.1b28 (Beta)
+- **Löschplan nach der Analyse um 23:55 (Punkt 416):** Plan, Probelauf und Löschvorschläge rechnen ab dem späteren von zwei Tagen: Tag der letzten Analyse oder heutiges Datum. Seit 0.7.1b18 läuft die tägliche Analyse um 23:55; beim Nachtlauf am Morgen stammt sie schon vom Vortag. Bisher galt dieser Vortag als „heute“. Der Plan lag deshalb einen Tag zurück und zeigte am ersten Morgen nach der Umstellung 0 geplante Zeilen, der Status „nichts zu tun“, und die Automation startete keinen Löschlauf.
+  - Nach Mitternacht rechnen Plan und Status für HA ohne neue Analyse mit dem neuen Tag; Zeilen nach der Analyse fehlen in der Schätzung, der Lauf zählt vor jedem Paket genau nach.
+  - Kurzzeit „keine“, die Untergrenze von 1 Tag und die Grenze lokale Mitternacht bleiben unverändert. Ein Lauf aus HA mit einer Analyse vom Vortag analysiert wie bisher vorher neu.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b27 (Beta)
+- **Umbenannte Entitäten zählen nirgends mehr als tote Muster (Punkt 414):** Statusbericht und Statusmail zählen unter „Tote Regelmuster“ nur noch Einträge ohne neue ID; nur sie machen die Ampel rot. Umbenannte Entitäten stehen allein unter „Verdacht auf Umbenennung“ (gelb). Erkannt werden sie jetzt überall gleich, über alle gespeicherten Tagesstände (bisher im Bericht nur über den Vergleichsstand). Der Sensor „Tote Muster“ und die Ampel der Integration übernehmen diese Zahlen; die Integration selbst ändert sich nicht und bleibt 0.6.2.
+- **Regeltabelle, Spalte Empfehlung:** Der Chip „tote Muster“ je Regel zeigt nur noch wirklich tote Einträge. Neu ist der Chip „umbenannt (n)“ je Regel, auch bei passiven Regeln; ein Klick öffnet den Dialog „Umbenannte Entitäten“ nur für diese Regel. Der Spaltenfilter hat die Option „Umbenannte Entitäten“; mit ihr zählt die Summe der Spalte die umbenannten Einträge, passend zum Knopf „Umbenannte Entitäten (n)“ im Regelwerk-Check.
+- **Titel des Statusberichts (Punkt 415):** Betreff jetzt „RS DB Hygiene Manager – Statusbericht 03.12.2026 (Ampelstatus: rot)“ statt „RS DB Hygiene – Statusbericht 03.12.2026: Ampel rot“; Überschrift der Mail „RS DB Hygiene Manager – Statusbericht“, Fußzeile „Erstellt von der App RS DB Hygiene Manager {Version}“. Im Bericht steht „Ampelstatus: rot“, in der HTML-Mail ist nur das Statuswort eingefärbt. Die Beispiel-Automation in `docs/automation_statusmail.yaml` ist angeglichen.
+- Der Vergleich im Statusbericht kann bei „Tote Regelmuster“ einmalig einen Rückgang zeigen, weil ältere Tagesstände die umbenannten noch mitzählen. Fehlender englischer Text aus 0.7.1b26 nachgetragen.
+
+## 0.7.1b26 (Beta)
+- **Tote Muster und umbenannte Entitäten getrennt (Punkt 413):** Der Chip „Tote Muster“ im Regelwerk-Check und sein Dialog zeigen nur noch Einträge, deren Entität es in HA wirklich nicht mehr gibt (in der Registry gelöscht oder nirgends bekannt); dort lassen sie sich wie bisher entfernen, der Knopf „Ausgewählte ersetzen“ entfällt dort.
+- **Neuer Chip „Umbenannte Entitäten“:** Er erscheint, sobald Regeln Entitäten noch unter einer alten ID nennen, die laut den gespeicherten Tagesständen in HA umbenannt wurde, und zeigt deren Anzahl. Klick öffnet den Dialog „Umbenannte Entitäten“: je Regel alte ID → neue ID, Häkchen leer, Sammelhaken im Tabellenkopf, „Ausgewählte ersetzen“ (wie Punkt 410, Sicherung `umbenannt_ersetzt`) und „Ausgewählte entfernen“. Beide Dialoge verweisen aufeinander. Der Link „Verdacht auf Umbenennung“ der Statusmail öffnet diesen Dialog.
+- Statusbericht, Ampel und der Sensor „Tote Muster“ zählen unverändert alle toten Einträge einschließlich der umbenannten. Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b25 (Beta)
+- **Veraltete Option `analyse_uhrzeit` wird beim Start entfernt (Punkt 412):** Wer die Option früher gespeichert hatte, bekam seit 0.7.1b18 im Protokoll des Supervisors bei jedem Zugriff der App die Warnung „Option 'analyse_uhrzeit' does not exist in the schema“, während eines Laufs etwa alle 5 Sekunden. Die App entfernt die Option jetzt einmal beim Start aus ihrer gespeicherten Konfiguration; alle übrigen Werte bleiben unverändert. Das wirkt wie einmal „Speichern“ in der App-Konfiguration. Klappt das nicht, steht ein Hinweis im App-Protokoll, und einmal Speichern behebt es wie bisher.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b24 (Beta)
+- **Dialog „Tote Muster“: nichts mehr vorgewählt (Punkt 411):** Die Häkchen je Zeile sind beim Öffnen leer, damit ein Klick auf „Ausgewählte ersetzen“ oder „Ausgewählte entfernen“ nicht versehentlich alle Einträge trifft. Der Sammelhaken für alle ein/aus sitzt jetzt im Tabellenkopf über der Häkchenspalte und zeigt auch eine Teilauswahl an.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b23 (Beta)
+- **Umbenannte Entitäten in Regeln ersetzen (Punkt 410):** Im Dialog „Tote Muster“ (auch über den Link „Verdacht auf Umbenennung“) gibt es den Knopf „Ausgewählte ersetzen“. Er ersetzt bei den gewählten Einträgen die alte ID in der Regel durch die heutige; steht die neue ID schon in der Regel, entfällt nur der alte Eintrag. Einträge ohne neue ID werden übersprungen. Der Dialog bleibt offen, lädt neu und zeigt das Ergebnis.
+- Vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen, Grund `umbenannt_ersetzt`). An HA und der Datenbank ändert sich nichts. Neuer Endpunkt `POST api/regeln/tote/ersetzen`; Befund und Umbenennungen werden dort frisch berechnet.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b22 (Beta)
+- **„Verdacht auf Umbenennung“ im Statusbericht verlinkt (Punkt 409):** Die Zeile führt jetzt in den Reiter Regeln und öffnet den Dialog „Tote Muster“ nur mit den Einträgen, deren Entität in HA umbenannt wurde. Darunter stehen die Regeln mit toten Mustern.
+- **Tote Muster zeigen Umbenennungen:** Steht eine Entität, die eine Regel noch unter ihrer alten ID nennt, heute unter anderer ID in HA, heißt der Befund „in HA umbenannt“ samt neuer ID (bisher meist „nirgends mehr bekannt“). Erkannt wird das über die Registry-Einträge der gespeicherten Tagesstände (bis 14 Tage zurück); ältere Umbenennungen bleiben beim bisherigen Befund. Entfernen funktioniert wie bisher; die neue ID nimmt man selbst in die Regel auf.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b21 (Beta)
+- **Reiter „Statistik ohne Entität“ lädt nach Löschlauf und Analyse neu (Punkt 408):** Bisher lud der Reiter nur beim Klick auf den Reitertitel; nach „Ausgewählte löschen“ und einer Analyse standen die gelöschten Einträge deshalb weiter in der Liste, obwohl sie in der Datenbank schon weg waren. Jetzt lädt der Reiter wie die übrigen nach jedem Lauf und jeder Analyse neu, wenn er offen ist.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b20 (Beta)
+- **Statistik ohne Entität: nur noch, was es in HA nicht mehr gibt (Punkt 407):** Entitäten, die noch in HA stehen (Registry oder Zustand), aber nur noch Langzeitstatistik haben, stehen jetzt in der Entitätentabelle (z. B. deaktivierte Entitäten). Im Reiter „Statistik ohne Entität“ bleiben nur Statistiken, deren Entität in HA nicht mehr vorkommt. Registry-Einträge ganz ohne Daten in der DB erscheinen weiter nirgends.
+- **Neue Statusnamen:** „verwaist“ heißt in der Anzeige jetzt „nicht mehr in HA“, „verwaist (gelöscht)“ heißt „gelöscht“; der Filter „nicht in HA (alle)“ fasst beide zusammen. Statusbericht und Mail sprechen von „Entitäten nicht in HA“. Interne Schlüssel, Regeltyp „verwaist“ und die Kachel bleiben unverändert.
+- **Löschknopf im Reiter „Statistik ohne Entität“:** Ausgewählte Statistiken werden samt Eintrag in `statistics_meta` gelöscht (Langzeit und 5-Min). Vor dem Start prüft die App live, ob die Entität inzwischen wieder in HA ist. Quellen des Energie-Dashboards und von Helfern sind gesperrt (🔒); Zähler (Statistik mit Summe) brauchen eine zweite Bestätigung. Hauptschalter, Backup und Integration wie bei jedem Löschlauf; der Lauf steht im Löschprotokoll.
+- **Leere Statistik-Einträge werden aufgeräumt:** Am Ende jedes vollständigen Löschlaufs mit Stufe B entfernt die App Einträge in `statistics_meta` ohne Langzeit- und 5-Min-Zeilen, wenn die Entität nicht mehr in HA ist. Auch hier gelten die Sperre für Energie und Helfer und die Live-Prüfung. Ist der Energie-/Helfer-Abgleich nicht möglich, wird kein Meta-Eintrag gelöscht.
+- **Entitäten, die nicht mehr schreiben, aber noch in HA sind**, zählen in der Prognose wie bisher die Verwaisten (kein Zuwachs), sobald ihre letzte Langzeitzeile älter als zwei Tage ist.
+- **Einmalige Sprünge nach dem Update:** Die Zahl im Reiter „Statistik ohne Entität“ sinkt deutlich. Die Entitätentabelle wird größer; der Vergleich „neu seit …“ im Statusbericht zeigt diese Entitäten einmalig als neu. Deaktivierte Entitäten mit Langzeitstatistik fallen jetzt unter passende Muster-Regeln und werden danach gekürzt.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b19 (Beta)
+- **Filter „ohne Regel“ in den Entitäten war immer leer (Punkt 406):** Seit der HA-Standard eine echte Regel ist (Muster `*`), hatte jede Entität eine Regel; „ohne Regel“ zeigte deshalb 0 Treffer und „mit Regel“ alle. Jetzt gilt dieselbe Definition wie im Statusbericht: maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel. Die Auswahl heißt „mit eigener Regel“ bzw. „ohne eigene Regel“.
+- **Neuer Filter „neu seit …“ in den Entitäten (Punkt 406):** zeigt nur Entitäten, die im Tagesstand des gewählten Tages noch nicht aktiv waren. Zur Auswahl stehen die vorhandenen Tagesstände; neuer Parameter `neu_seit=JJJJ-MM-TT` an `api/entitaeten`, die Antwort nennt die Tage unter `staende`.
+- **Links der Statusmail treffen die Zahlen (Punkt 406):** „Nur Standard“ öffnet die aktiven Entitäten ohne eigene Regel; „davon ohne Regel“ unter „Neu seit …“ öffnet zusätzlich gefiltert auf „neu seit“ dem Tag des Vergleichsstands. Die Statusspalte wird dafür eingeblendet. Ältere Mails öffnen weiter die aktiven Entitäten ohne eigene Regel.
+- Neue Texte deutsch und englisch. Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b18 (Beta)
+- **Tägliche Analyse fest um 23:55 (zu Punkt 405):** Die automatische Analyse (mit Attribut-Analyse) läuft jetzt immer um 23:55 statt um 00:05. So zeigt jeder Punkt der Sparklines den Stand kurz vor Mitternacht, also das Ende des Tages. Der Tagesstand zählt für den Tag, an dem die Analyse gestartet ist, auch wenn sie erst nach Mitternacht fertig wird.
+  - Die App-Option `analyse_uhrzeit` entfällt. Ein früher gespeicherter Wert wird nicht mehr verwendet; der Supervisor meldet ihn bis zum nächsten Speichern der Konfiguration im Protokoll als unbekannte Option.
+  - Handanalysen am Tag überschreibt die Analyse um 23:55; eine Handanalyse nach 23:55 ersetzt sie für diesen Tag.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b17 (Beta)
+- **Sparklines nur aus abgeschlossenen Tagen (zu Punkt 405):** Die Linie zeigt die letzten 30 Tage bis gestern; der laufende Tag zählt nie mit, auch wenn heute schon eine Analyse gelaufen ist. Liegt der letzte Tagesstand länger zurück, bleiben die jüngsten Tage als Lücke stehen, statt dass sich das Fenster verschiebt.
+  - Der Wert je Tag ist jetzt der Platz der Tabelle samt Indizes aus dem Tagesstand dieses Tages (Events mit event_data, wie die Kachel). Bisher wurden alle Tage mit den heutigen Bytes je Zeile hochgerechnet und der letzte Punkt durch den Kachelwert ersetzt; beides entfällt. Die Linie endet deshalb nicht mehr genau beim Kachelwert.
+  - Ein Tagesstand ist der letzte Analyselauf des Tages, nicht der Stand um 24:00 Uhr.
+- **Sparklines dezenter:** graue Linie ohne Fläche darunter, statt in der Zeilenfarbe.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b16 (Beta)
+- **Sparklines in den Kacheln der Zeile Bestand (Punkt 405):** Daten gesamt, States, 5-Min, Attribute, Langzeit und Events zeigen unter Wert und Zeilenzahl den Verlauf der letzten 30 Tage als kleine Linie. Quelle ist der Tagesstand der Tabellen, den jede Analyse ohnehin anlegt (wie im Cockpit), nicht der Recorder; es entstehen keine neuen Sensoren oder Attribute.
+  - Der Wert je Tag ist wie in der Kachel der Speicherbedarf (Zeilen des Tages × heutige Bytes je Zeile); der letzte Punkt ist der Kachelwert. Tage ohne Analyse bleiben Lücken. (In b17 geändert.)
+  - Maus über der Linie: Wert des Tages, Minimum und Maximum mit Datum, Zahl der Tagesstände.
+  - Unter 5 Tagesständen steht ein Hinweis statt der Linie. Auf schmalen Fenstern (unter 600 px) entfallen die Sparklines.
+  - Verwaist, Löschmenge sofort und Prognose bleiben ohne Sparkline: Sie hängen von Regeln, „passive Regeln mitrechnen“ und dem Prognosezeitraum ab.
+  - Neuer Endpunkt `api/struktur/verlauf?tage=30` (1–400). Neue Texte deutsch und englisch.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b15 (Beta)
+- **Links der Statusmail auch bei interner URL „Automatisch“ (Punkt 404):** Ist in den Netzwerkeinstellungen von HA keine interne URL gespeichert (Voreinstellung „Automatisch“), baut die App die Adresse aus der IP des Hosts und dem Port von HA (Supervisor, beim Start gelesen), z. B. http://192.168.1.5:8123. Die Option `bericht_link_adresse` und eine gespeicherte interne URL haben weiter Vorrang. Beschreibung der Option angepasst.
+
+## 0.7.1b14 (Beta)
+- **Einzellinks der Mail springen genauer (Punkt 403):** Ein Link in einer Zeile bleibt nur, wenn er genauer ist als „Im Browser öffnen ›“ der Karte.
+  - Regelcheck: jede Stufe öffnet die Regeln, gefiltert auf genau diesen Befund (rot, gelb, grau, tote Muster); „tot“ öffnet zusätzlich die Liste der toten Muster. Stufen ohne Befund haben keinen Link mehr.
+  - Empfehlungen: jede Zeile öffnet die Empfehlungen, gefiltert auf ihre Art (z. B. Gruppe, Entität).
+  - Kennzahlen: „Tote Regelmuster“ → Regeln mit toten Mustern, „Regeln ohne Treffer“ → aktive Regeln mit 0 Treffern, „Aktive Regeln“ → aktive Regeln. „Aktive Entitäten“ hat keinen eigenen Link mehr (gleiches Ziel wie die Karte).
+  - Ältere Mails bleiben gültig: ein unbekannter Filter öffnet nur den Reiter.
+
+## 0.7.1b13 (Beta)
+- **Mail im Karten-Layout (Punkt 401):** Die ganze Mail hat eine feste Breite von 680 px (Outlook ignoriert `max-width`, deshalb lief der Kopfbalken bisher über die ganze Fensterbreite). Jeder Themenblock ist eine Karte mit Rahmen und Kopfbalken, zwischen den Karten steht Abstand. Klare Hierarchie: Titel, Karte, Gruppe (Abdeckung, Drift, Wirkung fett in Zeilengröße statt klein und grau), Zeile; Unterzeilen einheitlich eingerückt mit „└“.
+  - Abdeckung, Drift und Wirkung stehen nur noch einmal in der Mail: in einer Tabelle Vorher / Heute / Veränderung (ohne Vergleichsstand nur mit dem heutigen Wert). Werte ohne Vergleich (z. B. erwarteter Zuwachs) stehen in derselben Tabelle.
+  - Ampel-Gründe und Hinweise zur Datenlage getrennt: die Datenlage steht grau darunter (neues Feld `datenlage` im Bericht). Regelcheck-Stufen ohne Befund grau, Läufe in einer Zeile.
+  - Für Outlook: keine Listen mehr, feste Zeilenhöhe, Schrift in jeder Zelle. Betreff und Textfassung bleiben unverändert.
+- **Links aus der Mail in die App (Punkt 402):** Kennzahlen, Empfehlungen, Regelcheck-Stufen und „Im Browser öffnen“ in den Kartentiteln führen direkt in den passenden Reiter, z. B. „Tote Regelmuster“ → Regeln, „Verwaiste Entitäten“ → Entitäten mit Filter verwaist, „Nur Standard“ → Entitäten ohne Regel, Läufe → Löschprotokolle. Die Adresse ist die interne URL aus den Netzwerkeinstellungen von HA, bewusst nicht die externe (die Mail läuft über fremde Mailserver); die neue Option `bericht_link_adresse` überschreibt sie. Ohne Adresse enthält die Mail keine Links.
+  - Die App liest dazu `?reiter=…&filter=…` aus der Adresse des HA-Fensters (HA reicht sie nicht in die App weiter). Nur bekannte Reiter und Filter wirken.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b12 (Beta)
+- **Statusbericht und Mail auf Englisch (Punkt 400):** Bericht und Mail folgen der Systemsprache von Home Assistant (Einstellungen → System → Allgemein): Deutsch bei `de`, sonst Englisch. Der Endpunkt `/bericht` der App nimmt zusätzlich den Parameter `sprache` an (z. B. `en`, `de`); die Aktion `rs_db_hygiene.bericht_erstellen` reicht ihn erst mit dem nächsten Release der Integration durch. Übersetzt sind Betreff, Text- und HTML-Fassung sowie die Texte im Bericht selbst (Ampel-Gründe, Kurzfazit, Hinweise, Empfehlungen, Kennzahlen). Englisch: Datum „Dec 1, 2026“, Zahlen „1,234.5“. Die deutsche Fassung bleibt im Wortlaut unverändert.
+  - Eigenes Wörterbuch `app/bericht_en.json` (nicht in der Oberfläche geladen). Die Action „Check translations“ prüft jetzt auch die Statusmail: jeder Text hat einen Eintrag, kein Eintrag ist übrig, kein Text steht außerhalb der Übersetzung.
+- **Neues Layout der Mail:** Themenblöcke mit dezenter Kopfzeile voneinander getrennt, Tabellen nur so breit wie ihr Inhalt (die Vergleichstabelle zieht sich nicht mehr über die ganze Breite), Zeilen im Zebramuster, feine Linien; Läufe und Empfehlungen jetzt ebenfalls als Tabelle. Alles mit Inline-Stilen, auch für Outlook.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b11 (Beta)
+- **Englische Ansicht, Befunde vom Hauptsystem mit Profil English (US) (Punkte 393/394):**
+  - Vorhaltezeiten in Wochen und Monaten englisch („1 week“, „3 months“) in Filtern, Zellen und Tooltips; Spaltenkopf „Ø Größe“ jetzt „Avg. size“.
+  - Filter-Platzhalter „>0,1 (MB)“ im Zahlenformat des Profils (>0.1 bei Englisch).
+  - Tooltips der Chips in der Entitätsspalte (Schutz 🔒, Hinweise !) und „Zeilen/Tag“ bei Vielschreiber-Regeln übersetzt; die Entity-IDs selbst bleiben unverändert.
+  - Löschprotokoll und Monatssumme: Tooltips (Dauer, Überhang) und Leertexte englisch; Regelnamen und Meldungen werden dort nicht doppelt übersetzt.
+  - Regelcheck: Hinweis „… Entity-IDs gibt es in HA nicht mehr: …“ auch bei gekürzten langen Listen englisch.
+  - Notizen der Regeln (z. B. aus Empfehlungen) werden nicht mehr teilweise übersetzt; sie sind gespeicherter Text und bleiben, wie sie sind.
+  - Kleinkram: „weitere“/„ohne“ im Cockpit, Reiter „Events“ groß geschrieben.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b10 (Beta)
+- **Englische Ansicht, Löschprotokoll (Punkt 393):**
+  - Spalte „Meldung“ der Löschläufe englisch (z. B. „Backup takes longer than 2 h – run ended“); gespeichert bleibt der deutsche Text, fremde Fehlertexte (z. B. aus SQLite) bleiben unverändert.
+  - Monat in der Monatssumme im Datumsformat des HA-Profils (z. B. 11/2026), auch in der Filterauswahl; die deutsche Ansicht zeigt wie bisher 11.2026.
+  - „Rest im nächsten Lauf“ jetzt „Remainder in the next run“.
+  - Das Add-on-Log bleibt deutsch, ebenso die zitierte Logzeile im Hilfetext (Entscheidung 02.12.).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b9 (Beta)
+- **Beschreibung der App auf Englisch (Punkt 398):** Der Text unter Einstellungen → Apps erscheint jetzt englisch. HA kann diese Beschreibung nicht je Sprache übersetzen (translations/ gilt nur für Optionen und Ports), deshalb steht sie für alle Sprachen auf Englisch.
+- **Englische Ansicht, weitere Befunde (Punkt 394):**
+  - Lauf-Detail: Überschrift zeigt den Status englisch („Deletion run … – finished“), Vorhaltedauer „K all“ statt „K alle“, ebenso die Vorhaltezeit im Reiter Löschen.
+  - Löschprotokoll: Umfang, Auslöser und Ergebnis in Tabelle und Filtern englisch („all active rules“, „manual“/„automatic“, „finished“/„cancelled“/„interrupted“); gespeicherte Werte und Filter bleiben deutsch. Die Spalte Meldung bleibt deutsch (Punkt 393).
+  - Filter Kurzzeit: „gesetzt“ → „set“ (Regeln), Gruppen „aus Regel“/„Wert“ → „from rule“/„Value“ (Entitäten; der Übersetzer liest jetzt auch das Attribut label).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b8 (Beta)
+- **App-Konfiguration auf Englisch (Punkt 392):** Namen und Beschreibungen der Optionen unter Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration erscheinen bei englischem HA-Profil auf Englisch (translations/en.yaml war bisher eine deutsche Kopie). Die englische Oberfläche und die README nennen die Schalter jetzt mit ihren englischen Namen „Deletion enabled“ und „Automation enabled“. Das Prüfskript (Action „Check translations“) prüft zusätzlich, dass jede Option in de.yaml und en.yaml Name und Beschreibung hat und en.yaml nicht deutsch ist.
+- **Englische Ansicht (Punkt 394):** Im Kasten Regelwerk-Check stand „5 Verdichtung“ – die Stufen heißen jetzt „Consolidation“, „Error or conflict“ und „Note“. Dezimalzahlen, die bisher fest mit Komma geschrieben wurden (Rechendauer des Checks, Jahre, „2,5-Fache“), folgen jetzt dem Zahlenformat des Profils.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b7 (Beta)
+- **Englische Ansicht, Befunde der Gesamtprüfung (Punkt 394):**
+  - Platzhalter der GB-Filter zeigt das Dezimalzeichen des Profils („>0.5“ statt „>0,5“).
+  - „2 von 5“ (z. B. im Dialog „Regel aus Auswahl“) jetzt „2 of 5“.
+  - Bei HA-Sprachen außer Deutsch und Englisch (Oberfläche englisch) gelten für Datum und Zahlen britische Standards (Tag vor Monat, 24 h, englische Monatsnamen) statt der Formate der fremden Sprache; Datums-, Zeit- und Zahlenformat des Profils gelten weiter.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b6 (Beta)
+- **Englische Ansicht, Restbefunde vom Test mit echten Daten (Punkt 394):**
+  - „Nach den aktiven Regeln gibt es nichts zu löschen.“ im Reiter Löschen jetzt vollständig englisch (vorher halb übersetzt).
+  - Auswahlkästchen bei sehr langen Entity-IDs (über 80 Zeichen) werden jetzt auch übersetzt; Vorlesetext jetzt „Entität … auswählen“ statt nur „… auswählen“.
+  - Regeltyp-Auswahl einheitlich: Gedankenstrich statt Bindestrich, „rows per day“ statt „lines per day“.
+- **Datum, Uhrzeit und Zahlen wie im HA-Profil (Punkt 395):** Die App übernimmt Sprache, Datumsformat (Sprache, System, TMJ, MTJ, JMT), Zeitformat (12/24 h) und Zahlenformat aus dem eigenen HA-Profil. Mit Sprache „English“ erscheint ein Datum also wie in HA als 12/1/2026, 8:22 PM, mit „English (GB)“ als 01/12/2026, 20:22. Daten aus dem Python-Teil („am 30.11.26“) werden in der englischen Ansicht ebenso umgestellt. Die deutsche Ansicht bleibt bei Standardeinstellungen unverändert.
+- **Filter und restliche Profiloptionen (Punkt 396):**
+  - Datumsfilter nehmen das Datum im Format des HA-Profils an (z. B. <9/1/2026 bei „English“), außerdem immer ISO (2026-09-01) und wie bisher 1.9.2026. Der Kalender schreibt das Datum im Profilformat ins Filterfeld; Beispiele und Platzhalter zeigen es ebenso.
+  - Zahlenfilter nehmen Dezimalpunkt oder Dezimalkomma wie im Profil an (>0.5 bzw. >0,5, >1,000 bzw. >1.000). Auch in der deutschen Ansicht wird „0.5“ jetzt als 0,5 gelesen (bisher als 5).
+  - Zahlenformat „Keine“ (ohne Tausendertrennzeichen) und Zeitzone „Server“ (Zeitpunkte in der Zeitzone von HA) aus dem Profil werden berücksichtigt.
+  - Kleinere Übersetzungsfehler: „e.g. B.“ → „e.g.“, „(solid)“ → „(fixed)“.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b5 (Beta)
+- **Englische Ansicht nachgebessert (Punkt 394, Befunde aus dem Test mit echten Daten):**
+  - Neue Regel: vorbelegter Name und Notiz erscheinen in der Sprache der Oberfläche (gespeichert wird, was im Feld steht). Das Dauer-Suffix „– 14T/∞“ bleibt unverändert, weil die App es beim Speichern daran wiedererkennt.
+  - Regeltypen werden in der englischen Ansicht überall mit ihrem Anzeigenamen gezeigt (protection, class, unused, heavy writer, orphaned, integration) statt mit dem internen Schlüssel – in Tabellen, Rangangaben, Filtern und Hilfetexten. Gespeichert wird weiter der Schlüssel; Prüfmeldungen zur Regeldatei nennen ihn weiterhin.
+  - Einheitlich „heavy writer“ statt teils „prolific writer“.
+  - Lange Listen von Entity-IDs oder Mustern in einer Meldung verhindern die Übersetzung des Satzes nicht mehr („66 entity IDs can be written as 18 patterns: …“).
+  - Weitere fehlende Texte ergänzt („Events without their own rule“, Vorrang-Hinweis im Regel-Dialog).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b4 (Beta)
+- **Englisch auch für Meldungen aus dem Python-Teil (Punkt 394):** Vorschläge und Tooltips im Reiter Empfehlungen, Hinweise des Regelwerk-Checks, Herkunftsangaben, Prüf- und Fehlermeldungen beim Speichern von Regeln und Meldungen im Reiter Löschen erscheinen in der englischen Ansicht auf Englisch. Der Python-Code bleibt deutsch und unverändert; übersetzt wird wie bisher nur die Anzeige im Browser. Log, Löschprotokolle und Statusmail bleiben deutsch.
+- **Zahlen in der englischen Ansicht:** Zahlen, die der Python-Teil deutsch formatiert („1.016 Entitäten“, „2,5 MB“), erscheinen auf Englisch („1,016 entities“, „2.5 MB“). Datum und Versionsnummern bleiben unverändert.
+- Weitere Lücken der englischen Ansicht geschlossen: gekürzte Gruppennamen in den Diagrammen („weitere Gerä…“), „am 30/11/26“ beim Erstauftreten, verschachtelte Dauerangaben („7,300 days (20 years)“), Kurzangaben wie „global/1J“, Fehlübersetzung „Lumpensammler“ (jetzt „catch-all“).
+- Korrektur auch für Deutsch: Der Vielschreiber-Grund lautete „Ø 7 volle Tage. ≈ alle 18 s“ (Punkt statt Komma) – jetzt „Ø 7 volle Tage, ≈ alle 18 s“.
+- Technisch: Das Prüfskript `tools/i18n_pruefen.py` liest zusätzlich die Python-Module der App (ohne Log-Aufrufe, SQL und Statusmail) und meldet fehlende Übersetzungen auch dort. Drei Erkennungslücken behoben (Texte mit Semikolon, mit „:“ am Ende oder am Anfang wurden übersehen).
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b3 (Beta)
+- **Sprache folgt Home Assistant (Punkt 391):** Die App-Oberfläche nimmt die Sprache, die im HA-Profil eingestellt ist (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch). Wechselt die Sprache im Profil, lädt die App-Seite neu. Der Knopf DE/EN und die App-Option `sprache` aus 0.7.1b2 entfallen; steht `sprache` noch in der Konfiguration, ignoriert der Supervisor sie mit einer Warnung im Log. Ohne HA-Rahmen (direkter Aufruf) gilt die Sprache von HA, sonst die des Browsers.
+- **Englisch vollständiger:** In 0.7.1b2 blieben Texte deutsch oder halb übersetzt, in die die App Werte einsetzt (z. B. „5 Entitäten getroffen“, „Typ automatisch: … – von Hand wählbar“, Kachel-Tooltips), Zählwörter („4 Einträge“), Texte direkt nach Auswahlfeldern und Häkchen („aktiv (sonst passiv)“, „Dauer …“) und die Kürzel der Dauer-Knöpfe („7 T“). Rund 600 Texte sind neu übersetzt; einige grobe Fehlübersetzungen sind korrigiert (u. a. „Karenz“ = grace period).
+- Die Namen der mitgelieferten Startregeln (z. B. „Geräte-Diagnose“) erscheinen auf Englisch übersetzt; gespeichert bleibt der Name unverändert, eigene Regelnamen werden nicht übersetzt.
+- Bewusst deutsch bleiben vorerst die Namen der App-Optionen („Löschen freigegeben“, bis die Optionstexte der App-Konfiguration übersetzt sind), zitierte Logzeilen (bis die App-Protokolle übersetzt sind), die Einträge der Löschprotokolle, das Log der App und die Statusmail.
+- Technisch: Das Prüfskript `tools/i18n_pruefen.py` setzt Texte mit eingesetzten Werten jetzt als Ganzes zusammen (Platzhalter `{x}`) und erkennt damit diese Lücken in der GitHub-Prüfung.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b2 (Beta)
+- **Oberfläche auf Englisch (Punkt 390):** Oben neben „Analyse starten“ wählt der Knopf DE/EN die Sprache der App-Oberfläche (im Browser gemerkt). Ohne Wahl gilt die neue App-Option `sprache`: `auto` (Vorgabe) folgt der Sprache von Home Assistant (Deutsch bleibt Deutsch, jede andere Sprache wird Englisch), `de` oder `en` legen sie fest. Bei Englisch auch Zahlen und Datum im englischen Format.
+- Übersetzt werden Beschriftungen, Hilfetexte, Tooltips und Dialoge. Vorerst deutsch bleiben die Einträge der Löschprotokolle, das Log der App, die Statusmail, Namen von Regeln und Meldungen, die die App selbst zusammensetzt.
+- Bei Deutsch ändert sich an der Oberfläche nichts.
+- Die englischen Texte beruhen zum Teil auf der Übersetzung aus dem Fork „UGSo MariaDB Hygiene Manager“ (MIT, © 2026 UGSo / Uwe Grimm); danke dafür.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
+## 0.7.1b1 (Beta)
+- **Nur Aufräumen im Code, keine neue Funktion:** Rechnung, Zahlen, Oberfläche und Mail bleiben gleich (Vorher-nachher-Vergleich aller lesenden Schnittstellen auf einer Test-Datenbank).
+- Die Bytes je Zeile, mit denen Prognose, Löschmenge, Empfehlungen, Verursacher und Statusbericht rechnen, stehen jetzt in einem eigenen Modul `bytewerte.py` statt in `probelauf.py`.
+- Module rufen keine internen Hilfsfunktionen (`_…`) anderer Module mehr auf; die 14 betroffenen Funktionen haben öffentliche Namen bekommen.
+- **Beispiel-Automation (Punkt 389):** `docs/automation_statusmail.yaml` startet nicht mehr jede Nacht nach dem Purge eine Analyse und Attribut-Analyse; das macht die App selbst (Zeitplan `analyse_uhrzeit` und nach jedem Löschlauf). Die doppelte Anfrage konnte mit „Es läuft bereits ein Job“ abgelehnt werden und den Nachtlauf-Zweig abbrechen. Nur sonntags nach dem Repack startet die Automation noch eine Analyse (neue Dateigröße für den Statusbericht), mit Wartezeit und `continue_on_error`. Wer eine eigene Automation nach der alten Vorlage nutzt, kann die tägliche Analyse dort ebenso entfernen.
+- Die Integration ändert sich nicht und bleibt 0.6.2
+
 ## 0.7.0
 Release mit den Betas seit 0.6.2 (0.6.3b1 bis 0.6.3b6); Einzelheiten in deren Abschnitten unten. Die Integration ändert sich nicht und bleibt 0.6.2; ein Update der Integration und ein HA-Neustart sind nicht nötig.
 - **Neu:** Die App läuft auch auf 64-Bit-ARM (`aarch64`): Raspberry Pi 4/5 mit 64-Bit-HA-OS, Home Assistant Green/Yellow, Macs mit Apple Silicon (HA OS in einer VM). Hinweise zu kleinen Geräten im README (Abschnitt Hardware). 32-Bit-Systeme bleiben ausgeschlossen.

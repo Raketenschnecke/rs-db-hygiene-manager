@@ -1,0 +1,68 @@
+# RS DB Hygiene Manager – example automation "Repack" / Beispiel-Automation „Repack“
+#
+# EN: Compacts the recorder database (SQLite VACUUM via recorder.purge with repack: true) every Sunday at 04:00, with enough
+#     distance to the nightly deletion run (00:30). SQLite does not give space freed by deletion back to the file system; only
+#     a repack makes the file smaller. Afterwards the app analyses again, so the status report sees the new size.
+#     Replaces HA's own auto_repack: in configuration.yaml set recorder → auto_repack: false, but only once this automation runs.
+#     Needs free disk space of about the size of the database. Do not schedule it at the same time as a backup.
+# DE: Verdichtet die Recorder-Datenbank (SQLite VACUUM über recorder.purge mit repack: true) jeden Sonntag um 04:00, mit genug
+#     Abstand zum nächtlichen Löschlauf (00:30). SQLite gibt durch Löschen frei gewordenen Platz nicht an das Dateisystem
+#     zurück; erst ein Repack verkleinert die Datei. Danach analysiert die App neu, damit der Statusbericht die neue Größe sieht.
+#     Ersetzt HAs eigenes auto_repack: in der configuration.yaml recorder → auto_repack: false setzen, aber erst, wenn diese
+#     Automation läuft. Braucht freien Speicher etwa in Größe der Datenbank. Nicht zeitgleich mit einem Backup planen.
+#
+# EN: Weekly is useful while the database still shrinks (new rules). Once the size is stable, monthly is enough: activate the
+#     second condition below (2nd Sunday of the month, like HA's own auto_repack).
+# DE: Wöchentlich lohnt sich, solange die Datenbank noch schrumpft (neue Regeln). Ist die Größe stabil, reicht monatlich:
+#     unten die zweite Bedingung aktivieren (2. Sonntag im Monat, wie HAs eigenes auto_repack).
+#
+# Entity IDs / Entity-IDs
+#   EN: From integration 0.7.1 fixed: sensor.rs_db_hygiene_status. Older installations may use another ID
+#       (e.g. sensor.rs_db_hygiene_manager_status) – check the device RS DB Hygiene Manager and replace it below.
+#   DE: Ab Integration 0.7.1 fest: sensor.rs_db_hygiene_status. Ältere Installationen haben ggf. eine andere ID
+#       (z. B. sensor.rs_db_hygiene_manager_status) – am Gerät RS DB Hygiene Manager nachsehen und unten ersetzen.
+alias: RS DB Hygiene – Repack
+description: Weekly repack of the recorder database (Sunday 04:00) / Wöchentlicher Repack der Recorder-Datenbank (sonntags 04:00)
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time
+    at: "04:00:00"
+
+conditions:
+  - condition: time
+    weekday: sun
+  # EN: monthly instead of weekly: set enabled to true (only days 8–14 = 2nd Sunday)
+  # DE: monatlich statt wöchentlich: enabled auf true setzen (nur am 8.–14. = 2. Sonntag)
+  - condition: template
+    value_template: "{{ 8 <= now().day <= 14 }}"
+    enabled: false
+
+actions:
+  # EN: no repack during a deletion run or analysis: wait up to 3 h, otherwise skip this week
+  # DE: kein Repack während Löschlauf oder Analyse: bis zu 3 h warten, sonst diese Woche auslassen
+  - wait_template: "{{ states('sensor.rs_db_hygiene_status') not in ['analyse', 'attribut_analyse', 'loeschlauf'] }}"
+    timeout: "03:00:00"
+    continue_on_timeout: false
+
+  # EN: HA has no separate repack action. Without keep_days only data older than purge_keep_days is removed,
+  #     i.e. nothing your setting does not already allow.
+  # DE: HA hat keine eigene Repack-Aktion. Ohne keep_days wird nur gelöscht, was älter als purge_keep_days ist,
+  #     also nichts, was die Einstellung nicht ohnehin erlaubt.
+  - action: recorder.purge
+    data:
+      repack: true
+
+  # EN: recorder.purge only queues the work and returns at once; give the repack time before the new analysis
+  #     (large databases need longer).
+  # DE: recorder.purge stellt die Arbeit nur in die Warteschlange und kehrt sofort zurück; dem Repack vor der neuen
+  #     Analyse Zeit geben (große Datenbanken brauchen länger).
+  - delay: "00:30:00"
+  - wait_template: "{{ states('sensor.rs_db_hygiene_status') in ['bereit', 'nichts_zu_tun', 'gesperrt'] }}"
+    timeout: "01:00:00"
+    continue_on_timeout: true
+  # EN: new analysis for the new file size. If the app is busy it refuses ("a job is already running") – not an error here.
+  # DE: neue Analyse für die neue Dateigröße. Ist die App beschäftigt, lehnt sie ab („Es läuft bereits ein Job“) – hier kein Fehler.
+  - action: rs_db_hygiene.analyse_starten
+    continue_on_error: true
