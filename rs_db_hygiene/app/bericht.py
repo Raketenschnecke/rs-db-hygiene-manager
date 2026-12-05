@@ -878,7 +878,11 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                 text = (T("In {n} Tag(en) löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit {n} Tage, "
                           "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag) if n > 0 else
                         T("Die App löscht laufend Daten nach der Regel HA:standard (Kurzzeit {n} Tage).", Z(g)))
-            (rot if w.get("stufe") == "rot" else gelb).append(text)
+            ziel = rot if w.get("stufe") == "rot" else gelb
+            ziel.append(text)
+            # Punkt 478 (0.7.3b3): Link auf die betroffenen Entitäten (wie Knopf „Betroffene Entitäten“ im Banner der App)
+            ziel_von[ziel[-1]] = "vorlauf_pkd" if w.get("quelle") == "pkd" else (
+                "vorlauf_langzeit" if w.get("wert") == "langzeit" else "vorlauf_kurzzeit")
         out["vorlauf"] = liste
 
     def empfehlungen():

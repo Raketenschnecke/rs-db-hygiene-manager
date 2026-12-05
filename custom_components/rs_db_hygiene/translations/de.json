@@ -104,7 +104,7 @@
         },
         "details": {
           "name": "Details",
-          "description": "zahlen = nur Anzahlen, ids = mit Entitäts-IDs"
+          "description": "zahlen = nur Anzahlen; ids = zusätzlich Entitäts-IDs und Regel-IDs in den Antwortdaten der Aktion (für eigene Auswertungen). Die Mail zeigt in beiden Fällen keine Entitätslisten, nur Anzahlen und Links in die App; bei ids stehen bei den Empfehlungen deren eigene Titel."
         },
         "sprache": {
           "name": "Sprache",

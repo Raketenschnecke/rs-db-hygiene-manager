@@ -104,7 +104,7 @@
         },
         "details": {
           "name": "Details",
-          "description": "zahlen = counts only, ids = include entity IDs"
+          "description": "zahlen = counts only; ids = also entity IDs and rule IDs in the response data of the action (for your own evaluations). In both cases the mail shows no entity lists, only counts and links into the app; with ids the recommendations show their own titles."
         },
         "sprache": {
           "name": "Language",

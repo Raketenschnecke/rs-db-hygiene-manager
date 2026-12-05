@@ -1195,7 +1195,7 @@ actions:
         </ul>
         <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAD“?</h3>
         <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 60 Tage, erscheint oben ein gelbes Banner, ab 14 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. Ist das so gewollt, blendet „Verstanden“ die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Ändert sich die Grenze, erscheint sie wieder. Der Knopf <b>NOTAD</b> (Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.</p>
-        <p>Bei HA-Standard ist das eine Bestätigung der Grenze (ab 0.7.3): Wer im Dialog HA-Standard die Kurz- oder Langzeit kürzt, bestätigt sie dort mit „Kürzen bestätigen“ (mit Vorschau der Menge, die der nächste Löschlauf entfernt); „Verstanden“ an der Warnung wirkt gleich. Danach gibt es zu dieser Grenze keine gelbe oder rote Warnung mehr, bis zum ersten Löschlauf nur einen grauen Hinweis. Kommen danach neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie gelb, gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. Beides gilt, bis sich die Kurzzeit von HA-Standard ändert.</p>
+        <p>Bei HA-Standard ist das eine Bestätigung der Grenze (ab 0.7.3): Wer im Dialog HA-Standard die Kurz- oder Langzeit kürzt, bestätigt sie dort mit „Kürzen bestätigen“ (mit Vorschau der Menge, die der nächste Löschlauf entfernt); „Verstanden“ an der Warnung wirkt gleich. Danach gibt es zu dieser Grenze keine gelbe oder rote Warnung mehr, bis zum ersten Löschlauf nur einen grauen Hinweis. Je Kurz- bzw. Langzeit gilt nur die zuletzt bestätigte Grenze, ältere Bestätigungen verfallen; sie deckt auch jede längere Grenze ab, denn dann löscht die App weniger als bestätigt. Bei HA-Standard erscheint das Banner daher nur für eine unbestätigte Grenze und für neue Entitäten: Kommen nach der Bestätigung neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie gelb, gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
           Das Komprimieren der HA-SQLite-DB muss der Anwender selbst in HA einrichten (z. B. per Automation).</p>
@@ -4926,11 +4926,23 @@ function regelnAbgleichen(s) {
   S.regelnAbgleich = true;
   ladeRegeln().catch(() => {}).finally(() => { S.regelnAbgleich = false; });
 }
-async function speichereRegeln(daten) {
+async function speichereRegeln(daten, vorlauf = true) {
   const r = await api("regeln", { method: "PUT", headers: { "content-type": "application/json" },
     body: JSON.stringify({ daten, version: S.version, basis: regelBasis(S.regeln, daten) }) });
   S.regeln = r.daten; S.version = r.version; S.ueberschneidungen = r.ueberschneidungen || {};
   T.regeln.daten(tabRegeln()); zeigeAttrStandard(); ladeAlles(false).then(zeigeAttrStandard); ladeRegelCheck();   // Punkt 270: Kasten „Attribut-Standard“ nachziehen
+  if (vorlauf) vorlaufNachladen();   // Punkt 477: Banner zum neuen Regelwerk sofort, nicht erst mit der nächsten Statusabfrage
+}
+// Punkt 477 (0.7.3b3): Status mit der Vorlauf-Prüfung zum aktuellen Regelwerk (der Server wartet auf die neue Rechnung)
+let vorlaufNr = 0;
+async function vorlaufNachladen() {
+  const nr = ++vorlaufNr;
+  try {
+    const s = await api("status?vorlauf_warten=1");
+    if (nr !== vorlaufNr || !s) return;      // inzwischen neuer angefordert
+    if (S.status) S.status.vorlauf = s.vorlauf;
+    zeigeBanner(s.optionen || {}, s.pruefung, s.vorlauf);
+  } catch (e) { /* die nächste Statusabfrage zeigt den Stand */ }
 }
 
 // ================================================ Punkt 232: Regelwerk-Check – Befunde zum bestehenden Regelwerk
@@ -5384,13 +5396,18 @@ function zeigeHaStandard(r) {
             "Neue Entitäten, die später auf HA:standard fallen, meldet die App weiter (gelb, je Gerät).", "Kürzen bestätigen")) return;
         }
       }
-      try { await speichereRegeln({ ...S.regeln, regeln: S.regeln.regeln.map(x => x.id === r.id ? { ...x, aktiv, kurzzeit, langzeit } : x) }); $("#dlg").close(); }
+      // Punkt 477: ohne Bestätigung (Verlängerung, passiv) gleich die Vorlauf-Prüfung nachladen, sonst nach der Quittung
+      const bestaetigen = !!v?.schluessel?.length;
+      try { await speichereRegeln({ ...S.regeln, regeln: S.regeln.regeln.map(x => x.id === r.id ? { ...x, aktiv, kurzzeit, langzeit } : x) }, !bestaetigen); $("#dlg").close(); }
       catch (e) { $("#dlgFehler").textContent = e.message; return; }
       try {
         let x = null;
         for (const sl of v?.schluessel || []) x = await postJson("vorlauf/quittieren", { schluessel: sl, quittiert: true });
-        if (x) { if (S.status) S.status.vorlauf = x.vorlauf; zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, x.vorlauf); }
-      } catch (e) { meldung("Bestätigung nicht gespeichert", e.message + " – „Verstanden“ an der Warnung bestätigt die Grenze ebenfalls."); }
+        if (x) { vorlaufNr++; if (S.status) S.status.vorlauf = x.vorlauf; zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, x.vorlauf); }
+      } catch (e) {
+        if (bestaetigen) vorlaufNachladen();
+        meldung("Bestätigung nicht gespeichert", e.message + " – „Verstanden“ an der Warnung bestätigt die Grenze ebenfalls.");
+      }
     }, true]]);
 }
 // Punkt 175 (0.5.4): Typen mit Klartext; bei neuen Regeln wird der Typ aus den Mustern abgeleitet, solange er nicht von Hand gewählt wurde
@@ -7989,6 +8006,10 @@ const SPRUNG_ZIELE = {
   regelcheck_grau: { reiter: "regeln", filter: "grau" }, regelcheck_tot: { reiter: "regeln", filter: "tot" },
   lts_ohne_entitaet: { reiter: "lts" }, prognose_gb: { reiter: "probe" }, laeufe: { reiter: "protokoll" }, empfehlungen: { reiter: "opt" },
   vorlauf_neu: { reiter: "regeln", aktion: "neu_entitaeten" },   // Punkt 461 D
+  // Punkt 478 (0.7.3b3): Vorlauf-Warnung der Ampel → betroffene Entitäten nach der AKTUELLEN Warnung (wie Knopf im Banner)
+  vorlauf_pkd: { reiter: "ent", aktion: "vorlauf", quelle: "pkd", wert: "kurzzeit" },
+  vorlauf_kurzzeit: { reiter: "ent", aktion: "vorlauf", quelle: "ha_standard", wert: "kurzzeit" },
+  vorlauf_langzeit: { reiter: "ent", aktion: "vorlauf", quelle: "ha_standard", wert: "langzeit" },
   ...Object.fromEntries(["gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event", "langzeit", "attribute"]
     .map(a => ["empfehlung_" + a, { reiter: "opt", filter: a }])),
 };
@@ -8000,7 +8021,7 @@ const SPRUNG_CODES = {
   j13: "regelcheck", j14: "empfehlungen", j15: "schreibrate_sprung", j16: "vorlauf_neu", j17: "regelcheck_rot", j18: "regelcheck_gelb",
   j19: "regelcheck_grau", j20: "regelcheck_tot", j21: "empfehlung_gruppe", j22: "empfehlung_klasse", j23: "empfehlung_unbenutzt",
   j24: "empfehlung_herkunft", j25: "empfehlung_entitaet", j26: "empfehlung_verwaist", j27: "empfehlung_event", j28: "empfehlung_langzeit",
-  j29: "empfehlung_attribute",
+  j29: "empfehlung_attribute", j30: "vorlauf_pkd", j31: "vorlauf_kurzzeit", j32: "vorlauf_langzeit",
 };
 function sprungZiel() {
   const lies = loc => { try { const q = new URLSearchParams(loc.search);
@@ -8039,6 +8060,11 @@ async function springeZuLink() {
   if (z.sprung && z.stand && akt?.stand && z.stand < akt.stand)
     meldung("Link aus einem älteren Statusbericht", `Der Link stammt aus dem Bericht vom ${deAus(z.stand)}. Gezeigt wird der aktuelle Stand (Bericht vom ${deAus(akt.stand)}).`);
   if (z.aktion === "neu_entitaeten") return neuEntitaetenDialog();   // Punkt 461 D: Stand aus /api/status (aktuell)
+  if (z.aktion === "vorlauf") {   // Punkt 478: Stand aus /api/status (aktuell)
+    const w = (S.status?.vorlauf || []).find(x => x.quelle === z.quelle && x.wert === z.wert && x.tabelle);
+    if (!w) return meldung("Link aus dem Statusbericht", "Zurzeit gibt es zu dieser Löschgrenze keine Vorlauf-Warnung mehr – gezeigt wird die Tabelle Entitäten.");
+    return zeigeVorlaufEntitaeten(w.schluessel);
+  }
   if (z.reiter === "ent") {
     // Punkt 406: wie die Zahlen im Statusbericht nur aktive Entitäten ohne eigene Regel, bei „neu_ohne_regel“ dazu neu seit dem
     // Tagesstand vom Datum „seit“ (JJJJ-MM-TT). Die Statusspalte wird dafür eingeblendet, sonst wirkt ihr Filter nicht.

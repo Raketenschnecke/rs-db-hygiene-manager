@@ -24,10 +24,13 @@
 #       (z. B. sensor.rs_db_hygiene_manager_status) – am Gerät RS DB Hygiene Manager nachsehen und unten ersetzen.
 #
 # Privacy / Datenschutz
-#   EN: The mail content reaches your mail provider. details: zahlen (numbers) contains no entity IDs or rule patterns;
-#       details: ids adds them – only if you trust your mail provider.
-#   DE: Der Inhalt der Mail erreicht Ihren Mail-Anbieter. details: zahlen enthält keine Entity-IDs und keine Regelmuster;
-#       details: ids fügt sie hinzu – nur wählen, wenn Sie dem Mail-Anbieter vertrauen.
+#   EN: The mail content reaches your mail provider. The mail never lists entities (counts and links only).
+#       details: ids adds entity and rule IDs to the response data and shows recommendation titles in the mail,
+#       which may name entities – only if you trust your mail provider. details: zahlen contains no entity IDs.
+#   DE: Der Inhalt der Mail erreicht Ihren Mail-Anbieter. Die Mail listet nie Entitäten (nur Anzahlen und Links).
+#       details: ids ergänzt Entitäts- und Regel-IDs in den Antwortdaten und zeigt in der Mail die Titel der
+#       Empfehlungen, die Entitäten nennen können – nur wählen, wenn Sie dem Mail-Anbieter vertrauen.
+#       details: zahlen enthält keine Entity-IDs.
 #
 # EN: The report lives only in the variable b of this run – never in a sensor attribute (it would end up in the recorder database).
 # DE: Der Bericht liegt nur in der Variable b dieses Laufs – nie in einem Sensor-Attribut (das landete sonst in der Recorder-Datenbank).

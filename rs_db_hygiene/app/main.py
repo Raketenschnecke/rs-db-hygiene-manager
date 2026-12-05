@@ -420,7 +420,7 @@ async def sprache_lesen(_request):
     return web.json_response({"sprache": sprache(ha or ""), "ha": ha})
 
 
-async def status(_request):
+async def status(request):
     info, attr = {}, None
     if os.path.exists(CACHE):
         import sqlite3
@@ -439,7 +439,9 @@ async def status(_request):
                               "analyse": info, "attribute": attr, "optionen": optionen(), "integration": integration,
                               "regeln_geaendert": Z.mtime(REGELN), "app": APP,
                               "pruefung": await asyncio.to_thread(pkd_pruefung),
-                              "vorlauf": await vorlauf_status(),        # Punkt 419: Banner „Löschgrenze erreicht bald alte Daten“
+                              # Punkt 419: Banner „Löschgrenze erreicht bald alte Daten“; Punkt 477: ?vorlauf_warten=1 nach dem
+                              # Speichern von Regeln – wartet auf die neue Rechnung statt das alte Ergebnis zu liefern
+                              "vorlauf": await vorlauf_status(request.query.get("vorlauf_warten") == "1"),
                               "kompatibilitaet": await asyncio.to_thread(_schema_befund)})     # Punkt 302: Chip
 
 
@@ -486,9 +488,31 @@ def _vorlauf_rechnen(pl=False):
     return warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert())
 
 
-async def vorlauf_status():
+async def vorlauf_status(warten=False):
     """Für /api/status: wartet nie auf eine Rechnung. Ist der Stand veraltet, rechnet ein Hintergrund-Task neu; bis dahin gilt
-    das letzte Ergebnis (die Statusabfrage zeigt während eines Jobs den Fortschritt und darf nicht hängen)."""
+    das letzte Ergebnis (die Statusabfrage zeigt während eines Jobs den Fortschritt und darf nicht hängen).
+    Punkt 477 (0.7.3b3): warten=True (Oberfläche nach dem Speichern von Regeln) wartet bis zu VORLAUF_WARTEN_S Sekunden auf
+    das Ergebnis zum aktuellen Stand; läuft noch eine Rechnung zum alten Stand, danach auf eine weitere."""
+    if not warten:
+        return _vorlauf_anstossen()
+    ende = time.monotonic() + VORLAUF_WARTEN_S
+    while _VORLAUF["schl"] != _vorlauf_schluessel():
+        _vorlauf_anstossen()
+        rest = ende - time.monotonic()
+        if rest <= 0:
+            break
+        try:
+            await asyncio.wait_for(asyncio.shield(_VORLAUF["task"]), rest)
+        except Exception:  # noqa: BLE001 – Zeitüberschreitung oder Fehler (dort geloggt): letztes Ergebnis liefern
+            break
+    return _VORLAUF["erg"]
+
+
+VORLAUF_WARTEN_S = 20
+
+
+def _vorlauf_anstossen():
+    """Startet die Hintergrundrechnung, wenn der Stand veraltet ist und keine läuft; liefert das letzte Ergebnis."""
     schl = _vorlauf_schluessel()
     if _VORLAUF["schl"] != schl and (_VORLAUF["task"] is None or _VORLAUF["task"].done()):
         async def rechne():
@@ -570,13 +594,22 @@ async def vorlauf_quittieren(request):
         return web.json_response({"fehler": "Unbekannter Schlüssel"}, status=400)
     q = await asyncio.to_thread(_vorlauf_quittiert)
     if body.get("quittiert", True):
+        m = re.fullmatch(r"ha_standard:(kurzzeit|langzeit):\d{1,5}", schl)
+        if m:   # Punkt 477 (0.7.3b3): je Art gilt nur die zuletzt bestätigte Grenze von HA:standard – ältere verwerfen
+            q = {k: v for k, v in q.items() if not k.startswith(":".join(("ha_standard", m.group(1), "")))}
         q[schl] = time.time()
     else:
         q.pop(schl, None)
     await asyncio.to_thread(bericht.schreibe_json, VORLAUF_QUITT, q)
-    for w in _VORLAUF["erg"]:
-        w["quittiert"] = w["schluessel"] in q
-    _VORLAUF["schl"] = _vorlauf_schluessel()
+    # Punkt 477: neu rechnen statt nur das Feld quittiert umzusetzen – eine Bestätigung wirkt seit 477 auch auf längere Grenzen
+    # und auf die Neuzugänge; die Antwort zeigt damit sofort den neuen Stand (Banner ohne Verzögerung)
+    schl_neu = _vorlauf_schluessel()
+    try:
+        _VORLAUF.update(erg=await asyncio.to_thread(_vorlauf_rechnen), schl=schl_neu)
+    except Exception:  # noqa: BLE001 – dann wie bisher nur das Feld setzen; die nächste Statusabfrage rechnet neu
+        _LOG.exception("Prüfung Vorlauf der Löschgrenzen fehlgeschlagen")
+        for w in _VORLAUF["erg"]:
+            w["quittiert"] = w["schluessel"] in q
     _LOG.info("Vorlauf-Warnung %s %s", schl, "quittiert" if body.get("quittiert", True) else "wieder aktiv")
     return web.json_response({"quittiert": sorted(q), "vorlauf": _VORLAUF["erg"]})
 

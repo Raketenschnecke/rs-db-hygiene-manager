@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b3 (Beta) – Integration ebenfalls 0.7.3b3 (nur Texte)
+- **Statusmail:** Die Karten „Regelcheck“ und „Empfehlungen“ stehen jetzt direkt unter dem Ampelstatus (vorher am Ende), in der Textfassung ebenso direkt nach dem Abschnitt „Hinweis“.
+- **Aktion `bericht_erstellen`, Feld „Details“:** Die Beschreibung sagt jetzt, was `ids` bewirkt: Entitäts- und Regel-IDs in den Antwortdaten der Aktion (für eigene Auswertungen) und die eigenen Titel der Empfehlungen in der Mail. Entitätslisten zeigt die Mail in keinem Fall, dafür gibt es die Links in die App. README und Beispiel-YAML entsprechend.
+- **Warnbanner vor beginnender Löschung (HA-Standard):** Es gilt nur noch die zuletzt bestätigte Grenze je Kurz- bzw. Langzeit; ältere Bestätigungen verfallen. Sie deckt auch jede längere Grenze ab – eine Verlängerung löst keine Warnung mehr aus (bisher ein Fehlalarm). Das Banner erscheint nach dem Speichern von Regeln und nach „Verstanden“ sofort statt erst nach bis zu 30 Sekunden. Die Hilfe (FAQ „NOTAD“) beschreibt, wann das Banner bei HA-Standard erscheint: nur für eine unbestätigte Grenze und für neue Entitäten.
+- **Statusmail, Gründe der Ampel:** Auch die Vorlauf-Warnungen (erste Löschung nach HA:standard Kurz- bzw. Langzeit oder nach purge_keep_days) sind jetzt verlinkt. Der Link öffnet die betroffenen Entitäten nach dem aktuellen Stand, wie der Knopf „Betroffene Entitäten“ im Banner.
+
 ## 0.7.3b2 (Beta) – nur App, Integration bleibt 0.7.3b1
 Korrekturen nach dem ersten Test von 0.7.3b1.
 - **Links in der Statusmail:** In der Adresse steht statt des internen Zielnamens ein neutraler Kurzcode (`?sprung=j15&stand=…`). Links aus Mails von 0.7.3b1 wirken weiter. Der Hinweis „Link aus einem älteren Statusbericht“ kommt jetzt bei jedem Link, nicht nur bei Zielen mit Daten aus dem Bericht.

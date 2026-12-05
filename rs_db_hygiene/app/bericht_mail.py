@@ -229,6 +229,18 @@ def text(b, s=None):
     a(t("Hinweis"))
     a(t("Rot:") + " " + t("möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk"))
     a(t("Gelb:") + " " + t("Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten"))
+    # 0.7.3b3 (Andreas 05.12.2026): Regelcheck und Empfehlungen direkt unter dem Ampelstatus
+    a("")
+    a(t("Regelcheck (offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“)"))
+    for stufe, _f, name, erkl in REGELCHECK:
+        a(f"- {t(name)} {s.z(_g(b, 'regelcheck', stufe))}: {t(erkl)}")
+    a("")
+    a(t("Empfehlungen (aktuell offene Regel-Empfehlungen der App, siehe Reiter „Empfehlungen“)"))
+    emp = b.get("empfehlungen") or []
+    for e in emp:
+        a("- " + t("{x}: {x}, Ersparnis ca. {n} MB", e.get("text"), _entitaeten(e.get("entitaeten"), s), s.z(e.get("ersparnis_mb"), 1)))
+    if not emp:
+        a("- " + t("keine"))
     if v.get("basis_zeit") is not None:
         if v.get("fazit"):
             a("")
@@ -269,15 +281,6 @@ def text(b, s=None):
     a(t("Läufe"))
     a("- " + t("Gesamt {n}, ok {n}, Fehler {n}, abgebrochen {n}, Nächte ohne Lauf {n}",
                *(s.z(_g(b, "laeufe", k)) for k in ("gesamt", "ok", "fehler", "abgebrochen", "naechte_ohne_lauf"))))
-    a(t("Regelcheck (offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“)"))
-    for stufe, _f, name, erkl in REGELCHECK:
-        a(f"- {t(name)} {s.z(_g(b, 'regelcheck', stufe))}: {t(erkl)}")
-    a(t("Empfehlungen (aktuell offene Regel-Empfehlungen der App, siehe Reiter „Empfehlungen“)"))
-    emp = b.get("empfehlungen") or []
-    for e in emp:
-        a("- " + t("{x}: {x}, Ersparnis ca. {n} MB", e.get("text"), _entitaeten(e.get("entitaeten"), s), s.z(e.get("ersparnis_mb"), 1)))
-    if not emp:
-        a("- " + t("keine"))
     return "\n".join(z)
 
 
@@ -302,6 +305,8 @@ SPRUNG_IDS = frozenset({"entitaeten", "nur_standard", "ohne_regel", "regeln_akti
                         "regeln_ohne_treffer", "umbenennung", "verwaist", "lts_ohne_entitaet", "prognose_gb", "laeufe", "regelcheck",
                         "empfehlungen", "schreibrate_sprung",       # Punkt 462: Entitäten mit Schreibratensprung laut Bericht
                         "vorlauf_neu",                              # Punkt 461 D: Dialog „Neue Entitäten“ (HA:standard)
+                        # Punkt 478 (0.7.3b3): Vorlauf-Warnungen der Ampel → betroffene Entitäten wie Knopf im Banner
+                        "vorlauf_pkd", "vorlauf_kurzzeit", "vorlauf_langzeit",
                         *("regelcheck_" + st for st in ("rot", "gelb", "grau", "tot")),
                         *("empfehlung_" + a for a in ("gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event",
                                                       "langzeit", "attribute"))})
@@ -317,7 +322,7 @@ SPRUNG_CODES = {
     "vorlauf_neu": "j16", "regelcheck_rot": "j17", "regelcheck_gelb": "j18", "regelcheck_grau": "j19", "regelcheck_tot": "j20",
     "empfehlung_gruppe": "j21", "empfehlung_klasse": "j22", "empfehlung_unbenutzt": "j23", "empfehlung_herkunft": "j24",
     "empfehlung_entitaet": "j25", "empfehlung_verwaist": "j26", "empfehlung_event": "j27", "empfehlung_langzeit": "j28",
-    "empfehlung_attribute": "j29",
+    "empfehlung_attribute": "j29", "vorlauf_pkd": "j30", "vorlauf_kurzzeit": "j31", "vorlauf_langzeit": "j32",
 }
 SPRUNG_NAME = {c: n for n, c in SPRUNG_CODES.items()}
 assert set(SPRUNG_CODES) == SPRUNG_IDS and len(SPRUNG_NAME) == len(SPRUNG_CODES)
@@ -640,8 +645,9 @@ def html_mail(b, s=None, link=None):
             f'<tr><td style="padding:0 2px;font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
             f'{_e(t("RS DB Hygiene Manager – Statusbericht"))}</td></tr>'
             f'<tr><td style="padding:2px 2px 0;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</td></tr></table>')
-    karten = [kopf, _ampel_karte(b, s, link), _fazit_karte(b, s, link), _kennzahlen(b, s, link), _laeufe_karte(b, s, link),
-              _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link)]
+    # 0.7.3b3 (Andreas 05.12.2026): Regelcheck und Empfehlungen direkt unter dem Ampelstatus
+    karten = [kopf, _ampel_karte(b, s, link), _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link), _fazit_karte(b, s, link),
+              _kennzahlen(b, s, link), _laeufe_karte(b, s, link)]
     innen = "".join((_abstand() if i else "") + f'<tr><td style="padding:0">{k}</td></tr>' for i, k in enumerate(k for k in karten if k))
     fuss = (f'<tr><td style="padding:14px {EINZUG}px 0;color:{GRAU};font-size:12px">'
             f'{_e(t("Erstellt von der App RS DB Hygiene Manager {x}", _g(b, "stand", "app_version") or ""))}'
