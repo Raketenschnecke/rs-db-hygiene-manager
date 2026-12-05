@@ -6,6 +6,7 @@ Ab 0.2.0 Löschlauf Stufe A: Kurzzeit-States per recorder.purge_entities, nur ma
 import asyncio
 import copy
 import csv
+import datetime
 import hashlib
 import io
 import json
@@ -504,12 +505,68 @@ async def vorlauf_status():
     return _VORLAUF["erg"]
 
 
+def _vorschau_ha_standard(neu):
+    """Punkt 461 A: Was eine geänderte Regel HA:standard (neu = {aktiv, kurzzeit, langzeit}) gegenüber heute kürzt – je Art
+    (Kurzzeit, Langzeit) die alte und neue wirksame Grenze, ob gekürzt wird, und die Löschmenge sofort der Entitäten, deren Wert
+    danach von HA:standard kommt (Probelauf mit dem geänderten Regelwerk). schluessel = die Quittungen, die das Speichern als
+    Bestätigung setzt (Quelle:Art:Grenze wie die Vorlauf-Warnung)."""
+    daten = rg.lade(REGELN, VORLAGE)
+    pkd = analyse.lies_recorder(f"{HA_CONFIG}/configuration.yaml").get("purge_keep_days") or 10
+    pkd = int(pkd)
+    alt = next((r for r in daten["regeln"] if r["id"] == rg.HA_STANDARD_ID), None) or {}
+
+    def grenzen(r):
+        if not r.get("aktiv"):
+            return {"kurzzeit": pkd, "langzeit": None}
+        k = rg.in_tagen(r.get("kurzzeit"))
+        lz = r.get("langzeit") or "unbegrenzt"
+        return {"kurzzeit": min(k, pkd) if k is not None else pkd, "langzeit": None if lz == "unbegrenzt" else rg.in_tagen(lz)}
+    vorher = grenzen(alt)
+    nachher = grenzen({**alt, **{k: neu[k] for k in ("aktiv", "kurzzeit", "langzeit") if k in neu}})
+    gekuerzt = {a: nachher[a] is not None and (vorher[a] is None or nachher[a] < vorher[a]) and (a == "langzeit" or nachher[a] < pkd)
+                for a in ("kurzzeit", "langzeit")}
+    out = {"vorher": vorher, "nachher": nachher, "gekuerzt": gekuerzt, "purge_keep_days": pkd,
+           "schluessel": [":".join(("ha_standard", a, str(nachher[a]))) for a in ("kurzzeit", "langzeit") if gekuerzt[a]]}
+    if not any(gekuerzt.values()) or not os.path.exists(CACHE):
+        return out
+    daten_neu = {**daten, "regeln": [{**r, **{k: neu[k] for k in ("aktiv", "kurzzeit", "langzeit") if k in neu}}
+                                     if r["id"] == rg.HA_STANDARD_ID else r for r in daten["regeln"]]}
+    daten_neu = rg.normalisiere(daten_neu)
+    verwendet, verwendet_info, _st = Z.verwendung_stempel()
+    with Z._rechnen:
+        pl = probelauf.rechne(CACHE, ATTR, daten_neu, None, False, halten_pfad=HALTEN, unbenutzt_pfad=UNBENUTZT_HALTEN,
+                              verwendet=verwendet, verwendet_info=verwendet_info)
+    n = zeilen = mb = 0
+    for e in pl.get("entitaeten") or []:
+        w = e.get("werte") or {}
+        if not any((w.get(a) or {}).get("regel") == rg.HA_STANDARD_ID for a in ("kurzzeit", "langzeit") if gekuerzt[a]):
+            continue
+        if e.get("loesch_summe"):
+            n += 1
+            zeilen += e["loesch_summe"]
+            mb += e.get("loesch_mb") or 0
+    out.update(entitaeten=n, zeilen=zeilen, bytes=round(mb))
+    return out
+
+
+async def vorlauf_vorschau(request):
+    """Punkt 461 A: Vorschau für den Dialog HA-Standard vor dem Speichern (POST {aktiv, kurzzeit, langzeit})."""
+    body = await request.json()
+    if not isinstance(body, dict):
+        return web.json_response({"fehler": "Ungültige Anfrage"}, status=400)
+    try:
+        return web.json_response(await asyncio.to_thread(_vorschau_ha_standard, body))
+    except (ValueError, KeyError, TypeError) as e:
+        return web.json_response({"fehler": str(e)}, status=400)
+
+
 async def vorlauf_quittieren(request):
     """Punkt 419: Vorlauf-Warnung quittieren ({schluessel, quittiert: true}) oder die Quittung zurücknehmen (quittiert: false).
     Der Schlüssel enthält den Grenzwert – ändert sich purge_keep_days bzw. HA:standard, erscheint die Warnung neu."""
     body = await request.json()
     schl = str(body.get("schluessel") or "")
-    if not re.fullmatch(r"(pkd|ha_standard):(kurzzeit|langzeit):\d{1,5}", schl):
+    # Punkt 461 D: dazu „Standard passt“ je Bündel neuer Entitäten (Gerät bzw. Integration, gekoppelt an die Kurzzeit-Grenze)
+    if not re.fullmatch(r"(pkd|ha_standard):(kurzzeit|langzeit):\d{1,5}|ha_standard:neu:(geraet|integration):[A-Za-z0-9_.-]{1,64}:\d{1,5}", schl):
         return web.json_response({"fehler": "Unbekannter Schlüssel"}, status=400)
     q = await asyncio.to_thread(_vorlauf_quittiert)
     if body.get("quittiert", True):
@@ -667,6 +724,28 @@ async def plattformen(_request):
         k[1] += (e.get("state_class") or "").startswith("total")
     return web.json_response({"klassen": [{"muster": m, "anzahl": a, "zaehler": z} for m, (a, z) in sorted(zahl.items())],
                               **({} if zahl else {"fehler": "Keine Integrationen bekannt – bitte einmal neu analysieren"})})
+
+
+async def geraete(_request):
+    """Punkt 460: alle Geräte (device_id der Registry) mit nicht verwaisten Entitäten aus der letzten Analyse – Auswahl für
+    geraet-Regeln. Gleiche Form wie api/klassen, dazu name (Gerätename) und info (Hersteller · Modell · Bereich)."""
+    r = await asyncio.to_thread(Z.probelauf, None, False)
+    if not r:
+        return web.json_response({"klassen": [], "fehler": "Noch keine Analyse vorhanden"})
+    zahl, name = {}, {}
+    for e in r["entitaeten"]:
+        d = e.get("device_id")
+        if not d or rg.ist_verwaist(e["status"]):
+            continue
+        k = zahl.setdefault(d, [0, 0])
+        k[0] += 1
+        k[1] += (e.get("state_class") or "").startswith("total")
+        if e.get("herkunft_art") == "geraet" and e.get("herkunft"):
+            name.setdefault(d, (e["herkunft"], e.get("herkunft_info") or ""))
+    liste = [{"muster": d, "anzahl": a, "zaehler": z, "name": name.get(d, ("", ""))[0], "info": name.get(d, ("", ""))[1]}
+             for d, (a, z) in zahl.items()]
+    liste.sort(key=lambda k: ((k["name"] or "~").lower(), k["muster"]))
+    return web.json_response({"klassen": liste, **({} if liste else {"fehler": "Keine Geräte bekannt – bitte einmal neu analysieren"})})
 
 
 async def pareto(request):
@@ -996,18 +1075,72 @@ async def regeln_schreiben(request):
     body = await request.json()
     # Punkt 429: wie Ersetzen gesperrt, solange ein Löschlauf läuft – der Lauf arbeitet nach dem Plan vom Start und sähe
     # eine Änderung (z. B. eine neue Schutz-Regel) nicht mehr
+    alt_daten = rg.lade(REGELN, VORLAGE)
+    neu = body["daten"]
+    zusammen = None
+    if float(body.get("version") or 0) != Z.mtime(REGELN) and isinstance(body.get("basis"), dict):
+        # Punkt 454 (0.7.3b1): Regeln wurden inzwischen anderswo gespeichert – auf Regelebene zusammenführen, wenn keine der
+        # hier geänderten Regeln (und keine geänderte Einstellung) dort ebenfalls geändert wurde
+        zusammen = _regeln_zusammenfuehren(alt_daten, neu, body["basis"])
+        if isinstance(zusammen, list):
+            return web.json_response({"fehler": "Die Regeln wurden inzwischen in einem anderen Fenster geändert, auch "
+                                      f"{', '.join(zusammen)}. Bitte neu laden und die Änderung erneut eintragen.",
+                                      "konflikt": zusammen}, status=409)
+        neu = zusammen
+        body = {**body, "version": Z.mtime(REGELN)}
     gesperrt = _ersetzen_gesperrt(body)
     if gesperrt is not None:
         return gesperrt
-    neu = body["daten"]
     # Punkt 127: HA-Standard ist nicht löschbar – fehlt sie in der Eingabe, bleibt sie mit ihrem bisherigen Schalter erhalten
     if all(r.get("id") != rg.HA_STANDARD_ID for r in neu.get("regeln") or []):
-        alt = next((r for r in rg.lade(REGELN, VORLAGE)["regeln"] if r["id"] == rg.HA_STANDARD_ID), None)
+        alt = next((r for r in alt_daten["regeln"] if r["id"] == rg.HA_STANDARD_ID), None)
         if alt:
             neu = {**neu, "regeln": [*(neu.get("regeln") or []), alt]}
     daten = rg.speichere(REGELN, neu)
-    return web.json_response({"daten": daten, "version": Z.mtime(REGELN),
+    _LOG.info("Regeln gespeichert%s: %s", " (mit Änderung aus anderem Fenster zusammengeführt)" if zusammen else "",
+              _regeln_aenderung_text(alt_daten, daten))       # Punkt 454: nachvollziehbar, wer wann was geändert hat
+    return web.json_response({"daten": daten, "version": Z.mtime(REGELN), "zusammengefuehrt": bool(zusammen),
                               "ueberschneidungen": rg.entity_ueberschneidungen(daten)})
+
+
+def _regeln_je_id(daten):
+    return {r.get("id"): r for r in (daten or {}).get("regeln") or [] if isinstance(r, dict)}
+
+
+def _regeln_aenderung_text(alt, neu):
+    """Punkt 454: kurze Zusammenfassung für das Log, z. B. „R27 geändert, R90 neu, R12 entfernt, attribut_standard“."""
+    a, n = _regeln_je_id(alt), _regeln_je_id(neu)
+    teile = [f"{i} geändert" for i in n if i in a and n[i] != a[i]] + [f"{i} neu" for i in n if i not in a] \
+        + [f"{i} entfernt" for i in a if i not in n]
+    teile += [k for k in sorted(set(alt or {}) | set(neu or {})) if k != "regeln" and (alt or {}).get(k) != (neu or {}).get(k)]
+    return ", ".join(teile) or "keine Änderung"
+
+
+def _regeln_zusammenfuehren(aktuell, neu, basis):
+    """Punkt 454: neu wurde auf dem Stand basis bearbeitet, inzwischen gilt aktuell. basis = {"regeln": {id: Regel|None},
+    "felder": {schluessel: wert}} enthält nur, was der Aufrufer geändert hat, im Zustand vor seiner Änderung.
+    Rückgabe: zusammengeführte Daten, oder die Liste der Regel-IDs/Felder, die auch anderswo geändert wurden (Konflikt)."""
+    akt, nn = _regeln_je_id(aktuell), _regeln_je_id(neu)
+    b_regeln = basis.get("regeln") if isinstance(basis.get("regeln"), dict) else {}
+    b_felder = basis.get("felder") if isinstance(basis.get("felder"), dict) else {}
+    konflikt = [i for i, alt in b_regeln.items() if akt.get(i) != alt]
+    konflikt += [k for k, alt in b_felder.items() if k != "regeln" and aktuell.get(k) != alt]
+    if konflikt:
+        return konflikt
+    regeln = []
+    for r in aktuell.get("regeln") or []:
+        i = r.get("id")
+        if i in b_regeln:
+            if i in nn:
+                regeln.append(nn[i])          # geändert
+            continue                          # sonst entfernt
+        regeln.append(r)
+    regeln += [nn[i] for i in b_regeln if i in nn and i not in akt]      # neu angelegt
+    daten = {**aktuell, "regeln": regeln}
+    for k in b_felder:
+        if k != "regeln" and k in neu:
+            daten[k] = neu[k]
+    return daten
 
 
 # Punkte 123/124 (0.5.2): Regeln verwalten – Zurücksetzen, Sicherungen, Export und Import.
@@ -1016,7 +1149,9 @@ def _ersetzen_gesperrt(body):
     if Z.job and Z.job.get("art") == "loeschen":
         return web.json_response({"fehler": "gesperrt, solange der Löschlauf läuft"}, status=409)
     if float(body.get("version") or 0) != Z.mtime(REGELN):
-        return web.json_response({"fehler": "Regeln wurden zwischenzeitlich geändert – bitte neu laden"}, status=409)
+        # Punkt 454: verständlicher Text (Ursache ist fast immer ein anderes Fenster oder Gerät)
+        return web.json_response({"fehler": "Die Regeln wurden inzwischen in einem anderen Fenster geändert – bitte neu laden."},
+                                 status=409)
     return None
 
 
@@ -1150,9 +1285,18 @@ async def _regelcheck_daten():
     ign = optimierung.lies_ignoriert(DATA)
     live = await asyncio.to_thread(tote.live_oder_none, ENTITY_REGISTRY)     # Punkt 281: tote Muster live prüfen (30 s Zwischenspeicher)
     umb = await asyncio.to_thread(_umbenennungen)                              # Punkt 414: umbenannte getrennt von toten Mustern
+    kaum = _kaum_volumen_mb()                                                  # Punkt 458
     schl = (id(r), (r.get("stand") or {}).get("analyse_zeit"), Z.mtime(REGELN), tuple(sorted(ign)), id(live[0]) if live else None,
-            tuple(sorted(umb.items())))
-    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb)
+            tuple(sorted(umb.items())), kaum)
+    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb, kaum)
+
+
+def _kaum_volumen_mb():
+    """Punkt 458: Option regelcheck_kaum_volumen_mb (Vorgabe 20, 0 = Befund „kaum Volumen“ aus)."""
+    try:
+        return max(0, int(optionen().get("regelcheck_kaum_volumen_mb", regelcheck.KAUM_VOLUMEN_MB)))
+    except (TypeError, ValueError):
+        return regelcheck.KAUM_VOLUMEN_MB
 
 
 async def _tote_befund():
@@ -1942,9 +2086,14 @@ def _bericht_vorberechnen():
 
 
 def _bericht_parameter(q):
-    """(zeitraum_tage, top_n, details, stichtag_setzen, vergleich_monate) aus der Query; ValueError mit Text bei ungültigen Werten.
-    stichtag_setzen wird seit Punkt 379 nur noch geprüft und nicht mehr ausgewertet (still ignoriert, Kompatibilität).
-    Punkt 444: vergleich_monate (1–24) vergleicht über Kalendermonate; zusammen mit zeitraum_tage ist das ein Fehler."""
+    """(zeitraum_tage, top_n, details, stichtag_setzen, vergleich_monate, anpassung) aus der Query; ValueError mit Text bei
+    ungültigen Werten. stichtag_setzen wird seit Punkt 379 nur noch geprüft und nicht mehr ausgewertet (still ignoriert,
+    Kompatibilität; die Integration schickt ihn ab 0.7.3b1 nicht mehr, Punkt 455).
+    Punkt 444: vergleich_monate (1–24) vergleicht über Kalendermonate.
+    Punkt 453 (0.7.3b1): zeitraum_tage zusammen mit vergleich_monate ist kein Fehler mehr – die Monate haben Vorrang,
+    anpassung["zeitraum_ignoriert"] = angefragter Wert (Hinweis im Bericht, Warnung im Log).
+    Punkt 464 (0.7.3b1): zeitraum_tage über bericht.TAGE_MAX (Tagesstände − 1) wird gekappt statt abgelehnt,
+    anpassung["zeitraum_gekappt"] = angefragter Wert."""
     def zahl(name, vorgabe, lo, hi):
         roh = q.get(name)
         if roh is None or roh == "":
@@ -1963,9 +2112,18 @@ def _bericht_parameter(q):
     if setzen not in ("0", "1"):
         raise ValueError("stichtag_setzen muss 0 oder 1 sein")
     monate = zahl("vergleich_monate", None, 1, bericht.MONATE_MAX)
-    if monate is not None and q.get("zeitraum_tage") not in (None, ""):
-        raise ValueError("zeitraum_tage und vergleich_monate nicht zusammen angeben")
-    return zahl("zeitraum_tage", 7, 1, 90), zahl("top_n", 5, 1, 50), details, setzen == "1", monate
+    anpassung = {}
+    tage = zahl("zeitraum_tage", None, 1, 10 ** 6)
+    if monate is not None and tage is not None:
+        anpassung["zeitraum_ignoriert"] = tage
+        _LOG.warning("Statusbericht: zeitraum_tage=%s ignoriert, weil vergleich_monate=%s gesetzt ist (Monate haben Vorrang)",
+                     tage, monate)
+        tage = None
+    elif tage is not None and tage > bericht.TAGE_MAX:
+        anpassung["zeitraum_gekappt"] = tage
+        _LOG.warning("Statusbericht: zeitraum_tage=%s auf %s begrenzt (so weit reichen die Tagesstände)", tage, bericht.TAGE_MAX)
+        tage = bericht.TAGE_MAX
+    return (tage if tage is not None else STANDARD_BERICHT[0]), zahl("top_n", 5, 1, 50), details, setzen == "1", monate, anpassung
 
 
 _SPRACHCODE = re.compile(r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$")
@@ -2014,7 +2172,7 @@ def gui_link(opt=None, pfad=HA_CORE_CONFIG):
 async def auto_bericht(request):
     """Punkt 376: Statusbericht für die wöchentliche Mail der Integration (Schlüsselschutz über nur_ingress)."""
     try:
-        zeitraum, top_n, details, _setzen, monate = _bericht_parameter(request.query)    # Punkt 379: _setzen ohne Wirkung
+        zeitraum, top_n, details, _setzen, monate, anpassung = _bericht_parameter(request.query)   # Punkt 379: _setzen ohne Wirkung
         sp = await _bericht_sprache(request.query)
     except ValueError as f:
         return web.json_response({"fehler": str(f)}, status=400)
@@ -2033,7 +2191,7 @@ async def auto_bericht(request):
                 zeitraum = bericht.zeitraum_monate(monate)
             e = await _bericht_eingabe(pl, zeitraum=zeitraum, monate=monate)
             b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()), None, sp,
-                                        monate)
+                                        monate, anpassung)
             # Punkt 380: fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch; Punkt 400: in der Sprache sp
             link = await asyncio.to_thread(gui_link)        # Punkt 402: Links aus der Mail in die App
             b["mail"] = await asyncio.to_thread(bericht_mail.mail, b, sp, link)
@@ -2041,7 +2199,37 @@ async def auto_bericht(request):
     except Exception as f:  # noqa: BLE001 – klare Antwort statt 500 ohne Text
         _LOG.exception("Statusbericht fehlgeschlagen")
         return web.json_response({"fehler": f"Statusbericht fehlgeschlagen: {f}"}, status=500)
-    return web.json_response(b)
+    # Punkt 462/463: die Listen der Sprung-Links (Entity-IDs) bleiben in der App, auch bei details=zahlen nicht in der Antwort
+    return web.json_response({k: v for k, v in b.items() if k != "sprung"})
+
+
+async def sprung(request):
+    """Punkt 463 (0.7.3b1): Daten zu einer Sprung-ID aus einem Link der Statusmail, immer aus dem zuletzt gespeicherten Bericht
+    (keine Archivierung älterer Berichte, Andreas 05.12.2026). stand = Erstellungsdatum dieses Berichts (JJJJ-MM-TT); die
+    Oberfläche vergleicht es mit dem Datum im Link. seit = Datum des Vergleichsstands (für neu_ohne_regel). Für Listen
+    (schreibrate_sprung) legt der Server die IDs wie POST /api/idliste ab und gibt den Schlüssel für den Filter f_liste zurück."""
+    sid = request.query.get("id") or ""
+    b = await asyncio.to_thread(bericht.lies_json, BERICHT)
+    if not isinstance(b, dict):
+        return web.json_response({"id": sid, "stand": None, "fehler": "Noch kein Statusbericht vorhanden"})
+    st = b.get("stand") or {}
+
+    def datum(z):
+        try:
+            return datetime.date.fromtimestamp(z).isoformat() if isinstance(z, (int, float)) and not isinstance(z, bool) else None
+        except (OverflowError, OSError, ValueError):
+            return None
+    out = {"id": sid, "stand": datum(st.get("erstellt")), "seit": datum(st.get("vergleich_zeit"))}
+    liste = (b.get("sprung") or {}).get(sid)
+    if isinstance(liste, list):
+        ids = frozenset(str(i) for i in liste)
+        schl = hashlib.md5("\n".join(sorted(ids)).encode()).hexdigest()[:12]
+        _IDLISTEN.pop(schl, None)
+        _IDLISTEN[schl] = ids
+        while len(_IDLISTEN) > 20:
+            del _IDLISTEN[next(iter(_IDLISTEN))]
+        out.update(schluessel=schl, anzahl=len(ids))
+    return web.json_response(out)
 
 
 async def auto_loeschlauf(request):
@@ -2308,6 +2496,8 @@ def erstelle_app():
         web.get("/api/entitaeten", entitaeten),
         web.get("/api/klassen", klassen),
         web.get("/api/plattformen", plattformen),
+        web.get("/api/geraete", geraete),        # Punkt 460
+        web.get("/api/sprung", sprung),          # Punkt 463
         web.get("/api/pareto", pareto),
         web.get("/api/verursacher", verursacher_lesen),
         web.get("/api/verursacher/baum", verursacher_baum),
@@ -2322,6 +2512,7 @@ def erstelle_app():
         web.get("/api/optimierungen", optimierungen),
         web.post("/api/optimierungen/ignorieren", optimierung_ignorieren),
         web.post("/api/vorlauf/quittieren", vorlauf_quittieren),       # Punkt 419
+        web.post("/api/vorlauf/vorschau", vorlauf_vorschau),           # Punkt 461 A
         web.post("/api/idliste", idliste_ablegen),
         web.get("/api/regelcheck", regelcheck_lesen),
         web.post("/api/regelcheck/vorschau", regelcheck_vorschau),

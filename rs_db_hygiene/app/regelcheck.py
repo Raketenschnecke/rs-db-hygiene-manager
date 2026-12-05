@@ -8,22 +8,36 @@ Alles rechnet auf dem Probelauf (Analyse-Cache, nur aktive Regeln), ohne neue Ab
 Vorschlags wird bewertet, indem die betroffenen Entitäten (und Event-Typen) mit dem heutigen und dem geänderten Regelwerk
 aufgelöst werden: ändert sich nirgends ein wirksamer Wert, ist sie wirkungsneutral; sonst nennt sie die Unterschiede.
 
-Stufen: rot = Fehler oder Konflikt, gelb = Verdichtung, grau = Hinweis.
+Stufen (Punkt 439/452): rot = Datenverlust möglich (geltende Regel hält kürzer als die überstimmte),
+gelb = Pflege (unwirksam ohne Datenverlust, Liste unvollständig), grau = Hinweis.
+Punkt 456: Hält nur eine bewusste Einzelentscheidung (entity-, Geräte-, Schutz- oder E:-Regel) kürzer oder ist die überstimmte
+Regel dynamisch, ist das kein Rot. Punkt 457: Regeln mit genau den Werten von HA:standard (grau). Punkt 459: Zusammenlegen nur
+noch innerhalb eines Geräts und als Hinweis (grau), Platzhalter-Vorschläge für Entity-Listen entfallen; stattdessen „in Geräteregel
+umwandeln“ (grau) und „Liste unvollständig“ (gelb), wenn eine Entität desselben Geräts bzw. derselben Domain fehlt.
+Punkt 458: Regel hält kürzer als das, was ohne sie gälte, spart aber kaum Platz (Option regelcheck_kaum_volumen_mb) – grau.
 """
 import fnmatch
 from collections import Counter
 
+import bytewerte
 import optimierung
 import regeln as rg
 import tote
 
 PRAEFIX = "check:"           # Kennung im gemeinsamen Ignorier-Speicher der Empfehlungen
-MIN_PLATZHALTER = 3          # Listen ab so vielen genauen IDs auf Platzhalter prüfen
 MIN_EVENT_LISTE = 10         # Event-Regeln ab so vielen genauen Namen → Vorschlag „*“
 UEBERSTIMMT_FAKTOR = 3       # „meist überstimmt“: mindestens dreimal so oft überstimmt wie gewonnen …
 UEBERSTIMMT_MIN = 20         # … und mindestens so viele Entitäten
 ZUSAMMEN_TYPEN = ("schutz", "entity", "glob", "klasse", "herkunft", "event")
-DOPPELT_TYPEN = ("schutz", "glob", "klasse", "herkunft", "event")
+DOPPELT_TYPEN = ("schutz", "geraet", "glob", "klasse", "herkunft", "event")
+# Punkt 456 (0.7.3b1): Sieger, die eine bewusste Einzelentscheidung sind – hält einer davon kürzer, ist das kein ungewollter
+# Datenverlust (rot), sondern Pflege (gelb). Ebenso, wenn die überstimmte Regel dynamisch ist (Treffer wechseln je Analyse).
+BEWUSST_TYPEN = ("entity", "geraet", "schutz")
+MIN_LISTE_GERAET = 2         # Punkt 459: „Liste unvollständig“ ab so vielen gelisteten Entitäten eines Geräts …
+ANTEIL_LISTE_GERAET = 0.5    # … die mindestens diesen Anteil seiner Entitäten abdecken
+MIN_LISTE_DOMAIN = 10        # Punkt 459: Listen ohne Gerät (z. B. alle Automationen) ab so vielen Einträgen …
+ANTEIL_LISTE_DOMAIN = 0.8    # … und mindestens diesem Anteil der Domain (Entitäten ohne Gerät)
+KAUM_VOLUMEN_MB = 20         # Punkt 458: Vorgabe der Option regelcheck_kaum_volumen_mb (0 = Befund aus)
 DYNAMISCH = ("vielschreiber", "unbenutzt")   # Punkt 372: Typen, deren Treffermenge sich mit jeder Analyse ändert
 STUFE_RANG = {"rot": 0, "gelb": 1, "grau": 2}
 WERT_NAME = {"kurzzeit": "Kurzzeit", "attribute": "Attribute", "langzeit": "Langzeit"}   # Punkt 254
@@ -245,7 +259,7 @@ def _vorrang_varianten(ru, rs, eids, arten, ctx):
         einzeln = {**rs, "muster": [m]}
         if any(rg.Aufloeser._trifft(einzeln, eid, eid.split(".", 1)[0], nach_eid[eid].get("device_class") or "",
                                     nach_eid[eid].get("status") or "aktiv", nach_eid[eid].get("rows_24h"),
-                                    nach_eid[eid].get("plattform") or "") for eid in eids if eid in nach_eid):
+                                    nach_eid[eid].get("plattform") or "", nach_eid[eid].get("device_id")) for eid in eids if eid in nach_eid):
             weg.append(m)
     if weg:
         breit = any(_platzhalter(m) for m in weg)
@@ -324,8 +338,9 @@ def kuerzer(sieger, unterlegen):
 
 # ---------------------------------------------------------------- Befunde
 
-def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
-    """umbenannt (Punkt 414): {alte ID: heutige ID} aus den Tagesständen (main._umbenennungen); None/leer = keine erkannt."""
+def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB):
+    """umbenannt (Punkt 414): {alte ID: heutige ID} aus den Tagesständen (main._umbenennungen); None/leer = keine erkannt.
+    kaum_mb (Punkt 458): Schwelle „kaum Volumen“ in MB, 0/None = Befund aus."""
     ents = pl.get("entitaeten", [])
     ctx = {"bestand": bestand, "ents": ents, "events": pl.get("events", []), "ignoriert": set(ignoriert),
            "pkd": int((pl.get("stand") or {}).get("purge_keep_days") or 3650),
@@ -340,6 +355,7 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
     # Gewinne und Überstimmungen je Regel aus dem Probelauf (je Entität und Wert)
     gewinnt, ueberstimmt, von = Counter(), Counter(), {}
     verlust = set()   # Punkt 439: Regeln, die irgendwo von einer kürzer haltenden Regel überstimmt werden
+    bewusst = {}      # Punkt 456: dto., aber nur durch bewusste Einzelentscheidungen bzw. als dynamische Regel → {Regel: {Sieger}}
     konflikt = {}   # (X, Y) → [Beispiele]: X wird von Y (anderer Typ) mit anderem Wert überstimmt
     for e in ents:
         w = e.get("werte") or {}
@@ -355,7 +371,11 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
                 kz = (w.get("kurzzeit") or {}).get("tage")
                 kurz = kuerzer(x["tage"] if "tage" in x else False, wirksam(a, u.get("wert"), ctx["pkd"], kz))
                 if kurz:
-                    verlust.add(u["regel"])
+                    sr, rs_, ru_ = x.get("regel") or "", nach_id.get(x.get("regel")), nach_id.get(u["regel"])
+                    if sr.startswith("E:") or (rs_ and rs_["typ"] in BEWUSST_TYPEN) or (ru_ and ru_["typ"] in DYNAMISCH):
+                        bewusst.setdefault(u["regel"], set()).add(sr)     # Punkt 456: bewusst, kein ungewollter Verlust
+                    else:
+                        verlust.add(u["regel"])
                 unterlegen.setdefault(u["regel"], []).append((a, x.get("regel"), x.get("anzeige"), u.get("anzeige"), kurz))
         for u, l in unterlegen.items():
             ueberstimmt[u] += 1
@@ -369,7 +389,7 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
             for a, s, wa, wu, kurz in l:
                 rs = nach_id.get(s)
                 # entity-Regeln (auch Ausnahmen aus diesem Check) sind bewusste Einzelentscheidungen – kein Konflikt
-                if not rs or rs["typ"] in ("schutz", "ha_standard", "entity") or s.startswith("E:") or rs["typ"] == ru["typ"] or wa == wu:
+                if not rs or rs["typ"] in ("schutz", "ha_standard", "entity", "geraet") or s.startswith("E:") or rs["typ"] == ru["typ"] or wa == wu:
                     continue
                 alt = konflikt.setdefault((u, s), {}).get(e["entity_id"])
                 konflikt[(u, s)][e["entity_id"]] = (a, wa, wu, e["rows_24h"] or 0, kurz or bool(alt and alt[4]))
@@ -415,10 +435,14 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
         einheit = "Event-Typen" if r["typ"] == "event" else "Entitäten"
         # Punkt 439: rot nur, wenn eine geltende Regel irgendwo kürzer hält (möglicher ungewollter Datenverlust)
         rot_ = r["id"] in verlust
+        # Punkt 456: kürzer hält nur eine bewusste Einzelentscheidung bzw. die Regel ist dynamisch → gelb mit eigenem Text
+        bew = sorted(bewusst.get(r["id"]) or ())
+        verlust_text = VERLUST_TEXT if rot_ else (f"kein ungewollter Datenverlust – kürzer hält bewusst {', '.join(bew[:6])}"
+                                                  " (Einzel-, Geräte- oder Schutzregel bzw. dynamische Regel)" if bew else KEIN_VERLUST_TEXT)
         out.append(_befund(ctx, "wirkungslos", "rot" if rot_ else "gelb", [r["id"]], "unwirksam", f"Regel {r['id']}: unwirksam",
                            [f"trifft {ueberstimmt[r['id']]} {einheit}, ist aber bei allen unwirksam – sie setzt nirgends einen Wert",
                             f"Vorrang haben: {text_von(r['id'])}",
-                            VERLUST_TEXT if rot_ else KEIN_VERLUST_TEXT], var))
+                            verlust_text], var))
 
     # 2. gleiche Muster in zwei Regeln desselben Typs (soweit nicht schon als wirkungslos gemeldet)
     for a, b, gem in doppelt:
@@ -475,7 +499,17 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
                                [variante(f"{len(tot)} Muster aus {r['id']} entfernen" if len(tot) < len(r["muster"]) else f"{r['id']} entfernen",
                                          _ohne_muster(r, namen), ctx)], tote=len(tot)))
 
-    # 5. zusammenlegen: gleicher Typ, gleiche Werte
+    # Punkt 459/460: Gerät je Entität (laut Analyse, nur nicht verwaiste) und die Entitäten je Gerät
+    geraet_von = {e["entity_id"]: e.get("device_id") for e in ents if not rg.ist_verwaist(e.get("status"))}
+    zaehler_ids = {e["entity_id"] for e in ents if (e.get("state_class") or "").startswith("total")}
+    je_geraet = {}
+    for eid, d in geraet_von.items():
+        if d:
+            je_geraet.setdefault(d, set()).add(eid)
+    nach_eid = {e["entity_id"]: e for e in ents}
+
+    # 5. zusammenlegen: gleicher Typ, gleiche Werte. Punkt 459 (Andreas 05.12.2026: Regeln bewusst je Gerät, damit sie sich
+    # später zuordnen lassen): nur noch, wenn alle Regeln der Gruppe dasselbe eine Gerät treffen, bzw. bei klasse/event; nur Hinweis
     gruppen = {}
     for r in aktiv:
         if r["typ"] in ZUSAMMEN_TYPEN and not r["id"].startswith(("E:",)) and r["id"] not in wirkungslos and not _ausnahme(r):
@@ -483,45 +517,134 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
     for (typ, *_w), l in gruppen.items():
         if len(l) < 2:
             continue
+        if typ not in ("klasse", "event"):
+            geraete_l = {geraet_von.get(e["entity_id"]) for r in l for e in _vorfilter(r, ents)}
+            if len(geraete_l) != 1 or None in geraete_l:
+                continue
         l.sort(key=lambda r: pos[r["id"]])
         v = zusammenlegen_variante(l, ctx)
-        out.append(_befund(ctx, "zusammen", "gelb", [r["id"] for r in l], f"zusammenlegen ({len(l)})",
+        out.append(_befund(ctx, "zusammen", "grau", [r["id"] for r in l], f"zusammenlegen ({len(l)})",
                            f"Regeln {', '.join(r['id'] for r in l)}: zusammenlegen (Typ {'integration' if typ == 'herkunft' else typ}, gleiche Werte {_wertetext(l[0])})",
                            [f"{', '.join(r['id'] for r in l)}: gleicher Typ, gleiche Werte – eine Regel mit allen Mustern genügt",
                             "Im Dialog lässt sich die Auswahl einschränken und der Name ändern."],
                            [v], name_vorschlag=zusammengelegt(l)["name"]))
 
-    # 6. lange Listen genauer IDs → Platzhalter
+    # 6. Punkt 459/460: Entity-Listen statt Platzhalter-Vorschlag (der brach bei Umbenennungen und verlor die Zuordnung zum Gerät)
+    #    a) „Liste unvollständig“ (gelb): eine heute vorhandene Entität desselben Geräts (bzw. bei Listen ohne Gerät derselben
+    #       Domain) fehlt in der Liste und fällt auf HA:standard – typisch für neu hinzugekommene Entitäten
+    #    b) „in Geräteregel umwandeln“ (grau): die Liste nennt genau alle Entitäten eines oder mehrerer Geräte
     for r in aktiv:
-        if r["typ"] not in ("entity", "schutz") or r["id"].startswith("E:") or _ausnahme(r) or len(r["muster"]) < MIN_PLATZHALTER:
+        if r["typ"] != "entity" or r["id"].startswith("E:") or _ausnahme(r) or any(_platzhalter(m) for m in r["muster"]):
             continue
-        if any(_platzhalter(m) for m in r["muster"]):
+        liste = set(r["muster"])
+        fehlt = []
+        geraete_r = {}
+        for m in r["muster"]:
+            d = geraet_von.get(m)
+            if d:
+                geraete_r.setdefault(d, set()).add(m)
+        for d, drin in geraete_r.items():
+            alle = je_geraet.get(d, set())
+            if len(drin) >= MIN_LISTE_GERAET and len(drin) >= ANTEIL_LISTE_GERAET * len(alle):
+                fehlt += sorted(alle - liste)
+        ohne = [m for m in r["muster"] if m in geraet_von and not geraet_von[m]]
+        doms = {m.split(".", 1)[0] for m in ohne}
+        if len(ohne) >= MIN_LISTE_DOMAIN and len(doms) == 1 and len(ohne) == len(r["muster"]):
+            dom = next(iter(doms))
+            alle_dom = {eid for eid, d in geraet_von.items() if not d and eid.split(".", 1)[0] == dom}
+            if len(ohne) >= ANTEIL_LISTE_DOMAIN * len(alle_dom):
+                fehlt += sorted(alle_dom - liste)
+        # nur, was heute auf den Standard fällt (keine eigene Regel bestimmt die Kurzzeit)
+        fehlt = [eid for eid in dict.fromkeys(fehlt)
+                 if ((nach_eid.get(eid, {}).get("werte") or {}).get("kurzzeit") or {}).get("regel") in (None, rg.HA_STANDARD_ID)]
+        if fehlt:
+            out.append(_befund(ctx, "unvollstaendig", "gelb", [r["id"]], f"Liste unvollständig ({len(fehlt)})",
+                               f"Regel {r['id']}: Liste unvollständig – {len(fehlt)} {'Entität fehlt' if len(fehlt) == 1 else 'Entitäten fehlen'}",
+                               [f"Zum selben Gerät bzw. zur selben Domain gehören heute auch: {', '.join(fehlt[:6])}{' …' if len(fehlt) > 6 else ''}",
+                                "Sie fallen auf HA:standard, weil die Liste sie nicht nennt – typisch für neu hinzugekommene Entitäten. "
+                                "Soll der Standard gelten, den Befund ausblenden."],
+                               [variante(f"{len(fehlt)} {'Entität' if len(fehlt) == 1 else 'Entitäten'} in {r['id']} aufnehmen",
+                                         {"setzen": [{**r, "muster": r["muster"] + fehlt}]}, ctx)], fehlend=fehlt))
+        # b) genau alle Entitäten der Geräte (ohne Zähler: geraet trifft wie glob keine Zähler – die bleiben als entity-Regel)
+        ohne_z = liste - zaehler_ids
+        if not geraete_r or any(not geraet_von.get(m) for m in ohne_z):
             continue
-        vd = optimierung.verdichte(r["muster"], pl)
-        neu = list(vd["muster"]) + ([m for m in vd["ausserhalb"] if m in ctx["ids"]] if r["typ"] == "schutz" else [])
-        if not any(_platzhalter(m) for m in neu) or len(neu) >= len(r["muster"]):
+        if any((je_geraet.get(d, set()) - zaehler_ids) != (ohne_z & je_geraet.get(d, set())) for d in geraete_r):
             continue
-        typ = "glob" if r["typ"] == "entity" else "schutz"
-        gr = [f"{len(r['muster'])} Entity-IDs lassen sich als {len(neu)} Muster schreiben: {', '.join(m for m in neu if _platzhalter(m))}",
-              "Ein Platzhalter trifft künftig auch neue Entitäten, die dazu passen" + (" – sie werden dann mitgeschützt." if typ == "schutz" else ".")]
-        if typ == "glob":
-            gr.append("Aus entity wird glob: Rang 3 statt 2, Zähler und verwaiste Entitäten trifft glob nicht.")
-        out.append(_befund(ctx, "platzhalter", "gelb", [r["id"]], "✱ Platzhalter", f"Regel {r['id']}: Liste als Platzhalter",
-                           gr, [variante(f"{r['id']}: {len(r['muster'])} IDs → {len(neu)} Muster", {"setzen": [{**r, "typ": typ, "muster": neu}]}, ctx)]))
+        geraete_l = sorted({geraet_von[m] for m in ohne_z})
+        if not geraete_l or len(ohne_z) < MIN_LISTE_GERAET:     # eine einzelne Entität bleibt eine bewusste Einzelregel
+            continue
+        setzen = [{**r, "typ": "geraet", "muster": geraete_l}]
+        zl = sorted(liste & zaehler_ids)
+        if zl:
+            setzen.append({**r, "id": _naechste_id(bestand["regeln"]), "name": f"{r['name']} (Zähler)", "muster": zl,
+                           "notiz": f"Regelwerk-Check: Zähler aus {r['id']} (Geräteregeln treffen keine Zähler)"})
+        namen = sorted({(nach_eid.get(m) or {}).get("herkunft") or geraet_von[m] for m in ohne_z})
+        out.append(_befund(ctx, "geraeteregel", "grau", [r["id"]], "→ Geräteregel",
+                           f"Regel {r['id']}: in Geräteregel umwandeln ({len(geraete_l)} {'Gerät' if len(geraete_l) == 1 else 'Geräte'})",
+                           [f"Die Liste nennt alle Entitäten von {', '.join(namen[:4])}{' …' if len(namen) > 4 else ''}.",
+                            "Als Regel vom Typ geraet gilt sie auch für Entitäten, die das Gerät später bekommt, und bleibt bei "
+                            "Umbenennungen gültig." + (f" Die {len(zl)} Zähler bleiben in einer eigenen entity-Regel (Geräteregeln treffen keine Zähler)." if zl else "")],
+                           [variante(f"{r['id']}: {len(r['muster'])} Entity-IDs → {len(geraete_l)} {'Gerät' if len(geraete_l) == 1 else 'Geräte'}",
+                                     {"setzen": setzen}, ctx)]))
 
     # 7. Event-Regel mit langer Liste genauer Namen → „*“
     for r in aktiv:
         if r["typ"] != "event" or len(r["muster"]) < MIN_EVENT_LISTE or any(_platzhalter(m) for m in r["muster"]):
             continue
-        out.append(_befund(ctx, "ev_platzhalter", "gelb", [r["id"]], "✱ Platzhalter", f"Regel {r['id']}: alle Event-Typen per *",
+        out.append(_befund(ctx, "ev_platzhalter", "grau", [r["id"]], "✱ Platzhalter", f"Regel {r['id']}: alle Event-Typen per *",
                            [f"{len(r['muster'])} Event-Typen einzeln aufgezählt; * erfasst auch alle übrigen und künftige",
                             "Genaue Namen in anderen Event-Regeln behalten ihren Vorrang (genauer Name vor Platzhalter)."],
                            [variante(f"{r['id']}: Muster *", {"setzen": [{**r, "muster": ["*"]}]}, ctx)]))
 
+    # 7b. Punkt 457: Regel setzt genau die Werte von HA:standard (Attribut-Standard eingerechnet) – nach dem Wechsel auf einen
+    #     kurzen Standard bewirkt sie meist nichts mehr, erhöht aber Regelzahl und Pflege. Schutz und Event-Regeln ausgenommen.
+    gleich_std = set()
+    ha = nach_id.get(rg.HA_STANDARD_ID)
+    if ha:
+        pkd = ctx["pkd"]
+        std = {"kurzzeit": ha.get("kurzzeit"), "attribute": ha.get("attribute") or bestand.get("attribut_standard") or rg.ATTR_STANDARD,
+               "langzeit": ha.get("langzeit") or "unbegrenzt"}
+        for r in aktiv:
+            if r["typ"] in ("ha_standard", "schutz", "event", "verwaist") or r["id"] in wirkungslos or not any(r[a] for a in rg.WERTE):
+                continue
+            k_r = wirksam("kurzzeit", r["kurzzeit"] or std["kurzzeit"], pkd)
+            k_s = wirksam("kurzzeit", std["kurzzeit"], pkd)
+            if not all(wirksam(a, r[a], pkd, k_r) == wirksam(a, std[a], pkd, k_s) for a in rg.WERTE if r[a]):
+                continue
+            gleich_std.add(r["id"])
+            v = variante(f"{r['id']} entfernen", {"entfernen": [r["id"]]}, ctx)
+            out.append(_befund(ctx, "gleich_standard", "grau", [r["id"]], "= Standard", f"Regel {r['id']}: gleich dem Standard",
+                               [f"setzt dieselben Werte wie HA:standard ({_wertetext(r)})",
+                                "Entfernen ist wirkungsneutral – ihre Entitäten bekommen über den Standard dieselben Werte." if v["neutral"]
+                                else "Achtung: Ohne sie gälte bei einigen Entitäten eine andere Regel (siehe Vorschau) – dann hebt sie diese "
+                                     "bewusst auf den Standard und ist nicht überflüssig."], [v]))
+
+    # 7c. Punkt 458: Regel hält kürzer, als ohne sie gälte, spart aber kaum Platz – fällt sie weg, verlängert sich nur die
+    #     Vorhaltung (nie rot). Maß: Mehrmenge im Dauerzustand (Bytes je Tag × zusätzliche Tage), unabhängig vom Prognosezeitraum.
+    kaum = set()
+    if kaum_mb:
+        pkd, ziel = ctx["pkd"], int((pl.get("stand") or {}).get("ziel_tage") or ctx["pkd"])
+        a_heute = rg.Aufloeser(bestand)
+        for r in aktiv:
+            if (r["typ"] in DYNAMISCH + ("ha_standard", "schutz", "event", "verwaist") or r["id"] in wirkungslos
+                    or r["id"] in gleich_std or not gewinnt[r["id"]]):
+                continue
+            mehr = _mehrmenge(r, ctx, a_heute, rg.Aufloeser(_anwenden(bestand, {"entfernen": [r["id"]]})), pkd, ziel)
+            if mehr is None or mehr <= 0 or mehr >= kaum_mb * 1e6:
+                continue
+            kaum.add(r["id"])
+            v = variante(f"{r['id']} entfernen", {"entfernen": [r["id"]]}, ctx)
+            out.append(_befund(ctx, "kaum_volumen", "grau", [r["id"]], "kaum Volumen", f"Regel {r['id']}: kürzer, aber kaum Volumen",
+                               [f"bei Wegfall ≈ {_mb(mehr)} mehr in der Datenbank (Dauerzustand, Schwelle {kaum_mb} MB)",
+                                "Ohne sie gälten für ihre Entitäten die längeren Werte der nächsten Regel bzw. des Standards – "
+                                "es geht nichts verloren, die Daten bleiben nur länger."], [v], mehr_bytes=round(mehr)))
+
     # 8. überflüssig: ohne die Regel gälte überall dasselbe – auch ohne dynamische Regeln (vielschreiber, unbenutzt: ihre Treffer schwanken)
     ohne_viel = {**bestand, "regeln": [r for r in bestand["regeln"] if r["typ"] not in DYNAMISCH]}
     for r in aktiv:
-        if r["typ"] in DYNAMISCH + ("ha_standard", "schutz") or r["id"] in wirkungslos or not gewinnt[r["id"]]:
+        if (r["typ"] in DYNAMISCH + ("ha_standard", "schutz") or r["id"] in wirkungslos or r["id"] in gleich_std or r["id"] in kaum
+                or not gewinnt[r["id"]]):
             continue
         v = variante(f"{r['id']} entfernen", {"entfernen": [r["id"]]}, ctx)
         if not v["neutral"]:
@@ -549,6 +672,40 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None):
                                                 "umbenannt_gesamt": umbenannt_gesamt}}
 
 
+def _mb(b):
+    return f"{b / 1e6:.1f} MB".replace(".", ",") if b < 10e6 else f"{round(b / 1e6)} MB"
+
+
+def _mehrmenge(r, ctx, a_heute, a_ohne, pkd, ziel):
+    """Punkt 458: Bytes, um die die DB im Dauerzustand größer wäre, wenn r wegfällt (Summe über die Entitäten, die r trifft).
+    None, wenn ohne r irgendwo kürzer (r verlängert dann bewusst) oder unbegrenzt gälte (keine kleine Mehrmenge)."""
+    summe = 0.0
+    for e in _vorfilter(r, ctx["ents"]):
+        if e.get("status") != "aktiv" or not e.get("rows_24h"):
+            continue          # schreibt nicht (mehr) – im Dauerzustand ohne Zufluss
+        x, y = a_heute.loese_e(e), a_ohne.loese_e(e)
+        if r["id"] not in {x[a]["regel"] for a in rg.WERTE}:
+            continue
+        tx, _h = rg.wirksame_tage(x, pkd)
+        ty, _h = rg.wirksame_tage(y, pkd)
+        stat = bool(e.get("lts_rows") or e.get("kurz_rows"))
+        teile = e.get("prognose_teile") or {}
+        ap = min(tx["attribute"], ziel)
+        attr_tag = (teile.get("attribute", 0) / ap if ap and teile.get("attribute")
+                    else e["rows_24h"] * bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR)
+        dk, da = ty["kurzzeit"] - tx["kurzzeit"], ty["attribute"] - tx["attribute"]
+        if (ty["langzeit"] is None) != (tx["langzeit"] is None):
+            if ty["langzeit"] is None:
+                return None                       # ohne r unbegrenzt – keine kleine Mehrmenge
+            return None                           # ohne r endlich statt unbegrenzt – r verlängert
+        dl = 0 if ty["langzeit"] is None else ty["langzeit"] - tx["langzeit"]
+        if min(dk, da, dl) < 0:
+            return None
+        summe += (dk * (e["rows_24h"] * bytewerte.B_STATE + (bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ if stat else 0))
+                  + da * attr_tag + (dl * bytewerte.LTS_PRO_TAG * bytewerte.B_LTS if stat else 0))
+    return summe
+
+
 def zusammenfassung(liste, bestand):
     """Zähler je Stufe und Regeln/Muster, wenn alle nicht ausgeblendeten Vorschläge (erste Variante) übernommen würden –
     nacheinander, Vorschläge zu schon geänderten Regeln entfallen."""
@@ -571,10 +728,10 @@ def zusammenfassung(liste, bestand):
             "vorher": _kennzahl(bestand["regeln"]), "nachher": _kennzahl(daten["regeln"])}
 
 
-def berechne(pl, bestand, ignoriert, schluessel, live=None, umbenannt=None):
+def berechne(pl, bestand, ignoriert, schluessel, live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB):
     """befunde() mit Zwischenspeicher je Stand (Analyse, Regeln, Ignorier-Liste, Live-Stand der Entitäten, Umbenennungen)."""
     if _CACHE["schl"] != schluessel:
-        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live, umbenannt))
+        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live, umbenannt, kaum_mb))
     return _CACHE["daten"]
 
 

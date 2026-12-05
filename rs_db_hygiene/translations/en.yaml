@@ -38,6 +38,9 @@ configuration:
   bericht_link_adresse:
     name: "Home Assistant address for the links in the status report"
     description: "The status mail links key figures and sections directly to the matching tabs of the app. Leave empty: the app uses the internal address from the HA network settings; if that is set to “Automatic”, the host's IP with the HA port (links then only work in the home network). Only enter an external address deliberately, e.g. https://ha.example.org. It then appears in plain text in every mail, including on every mail server the mail passes through."
+  regelcheck_kaum_volumen_mb:
+    name: "Rule check: threshold little volume (MB)"
+    description: "A rule that keeps data for a shorter time than would apply without it, but whose removal would leave less than this many MB more in the database (steady state), is shown in grey by the rule check as “shorter, but little volume”. Without it, data is only kept longer; nothing is lost. Allowed are 0 to 100000, default 20; 0 turns the hint off."
   automatik_freigegeben:
     name: Automation enabled
     description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on.

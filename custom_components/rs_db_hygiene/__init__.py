@@ -59,14 +59,20 @@ SCHEMA_START = vol.Schema({vol.Optional("regel"): cv.string})
 # Vorgabe der App (7 Tage), daher hat zeitraum_tage hier keinen Standardwert mehr.
 # Punkt 445 (0.7.1b40): Ausschluss im Dienst statt vol.Exclusive, damit die Meldung übersetzt erscheint (exceptions in translations/);
 # neuer Parameter sprache (Sprachcode wie de, en, en-GB) für Bericht und Mail, ohne Angabe die Systemsprache von HA.
+# Punkt 453 (0.7.3b1): zeitraum_tage und vergleich_monate zusammen sind kein Fehler mehr – die App nimmt vergleich_monate und
+# schreibt einen Hinweis in den Bericht (ein abgelehnter Aufruf kam in der Mail nur als Ersatztext ohne Ursache an).
+# Punkt 464 (0.7.3b1): zeitraum_tage ohne Obergrenze im Schema; die App kappt auf die Zahl ihrer Tagesstände (30) und schreibt
+# einen Hinweis in den Bericht. Das Formular bietet 1–30 an (services.yaml).
+# Punkt 455 (0.7.3b1): stichtag_setzen nicht mehr im Formular; im Schema still angenommen, damit bestehende Automationen
+# weiterlaufen (Warnung einmal je HA-Start). Wird in einer späteren Version gestrichen.
 SPRACHCODE = r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$"
 SCHEMA_BERICHT = vol.Schema({
-    vol.Optional("zeitraum_tage"): vol.All(vol.Coerce(int), vol.Range(min=1, max=90)),
+    vol.Optional("zeitraum_tage"): vol.All(vol.Coerce(int), vol.Range(min=1)),
     vol.Optional("vergleich_monate"): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
     vol.Optional("sprache"): vol.All(cv.string, vol.Match(SPRACHCODE)),
     vol.Optional("top_n", default=5): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
     vol.Optional("details", default="zahlen"): vol.In(["zahlen", "ids"]),
-    vol.Optional("stichtag_setzen", default=False): cv.boolean,
+    vol.Optional("stichtag_setzen"): cv.boolean,
 })
 ISSUE_SCHEMA = "schema_nicht_freigegeben"   # Punkt 302: Reparaturmeldung in HA
 TAG = 86400
@@ -276,9 +282,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def attribut_analyse(call: ServiceCall) -> None:
         await coordinator.befehl("attribut_analyse")
 
+    stichtag_gewarnt = [False]
+
     async def bericht(call: ServiceCall) -> ServiceResponse:
-        if call.data.get("zeitraum_tage") is not None and call.data.get("vergleich_monate") is not None:   # Punkt 445
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="zeitraum_und_monate")
+        if "stichtag_setzen" in call.data and not stichtag_gewarnt[0]:      # Punkt 455: einmal je HA-Start
+            stichtag_gewarnt[0] = True
+            _LOGGER.warning("RS DB Hygiene: stichtag_setzen hat seit 0.7.0 keine Wirkung und wird in einer späteren Version "
+                            "entfernt – bitte aus der Automation löschen (Aktion bericht_erstellen)")
         return await coordinator.bericht(dict(call.data))
 
     async_register_admin_service(hass, DOMAIN, "loeschlauf_starten", starten, schema=SCHEMA_START, supports_response=SupportsResponse.OPTIONAL)

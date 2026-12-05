@@ -56,20 +56,31 @@ actions:
     timeout: "01:00:00"
     continue_on_timeout: true
 
-  # EN: zeitraum_tage = compare with the app's daily snapshot from this many days ago (7 = previous week, max. 14 kept);
+  # EN: comparison basis – use ONE of the two lines (if both are set, vergleich_monate takes precedence; the report says so):
+  #     zeitraum_tage = compare with the app's daily snapshot from this many days ago (1–30; 7 = previous week;
+  #                     the app keeps 31 daily snapshots, larger values are capped at 30 with a note in the report)
+  #     vergleich_monate = compare with the last snapshot before the start of the month n months back (1–24)
   #     top_n = entries per list; details = zahlen (numbers) or ids
-  # DE: zeitraum_tage = Vergleich mit dem Tagesstand der App von vor so vielen Tagen (7 = Vorwoche, höchstens 14 vorgehalten);
+  # DE: Vergleichsbasis – EINE der beiden Zeilen verwenden (sind beide gesetzt, hat vergleich_monate Vorrang; der Bericht nennt das):
+  #     zeitraum_tage = Vergleich mit dem Tagesstand der App von vor so vielen Tagen (1–30; 7 = Vorwoche;
+  #                     die App hält 31 Tagesstände, größere Werte werden mit Hinweis im Bericht auf 30 begrenzt)
+  #     vergleich_monate = Vergleich mit dem letzten Stand vor dem Monatsbeginn n Monate zurück (1–24)
   #     top_n = Einträge je Liste; details = zahlen oder ids
   - action: rs_db_hygiene.bericht_erstellen
     continue_on_error: true
     data:
       zeitraum_tage: 7
+      # vergleich_monate: 1
       top_n: 5
       details: zahlen
     response_variable: b
 
-  # EN: action failed (app not reachable, timeout) or app too old (no field "mail"): short notice instead of the report
-  # DE: Aktion fehlgeschlagen (App nicht erreichbar, Zeitüberschreitung) oder App zu alt (kein Feld „mail“): kurzer Hinweis statt Bericht
+  # EN: action failed (app not reachable, timeout, invalid parameter) or app too old (no field "mail"): short notice instead
+  #     of the report. With continue_on_error the error text is NOT available here – it is in the trace of this automation
+  #     and in the Home Assistant log.
+  # DE: Aktion fehlgeschlagen (App nicht erreichbar, Zeitüberschreitung, ungültiger Parameter) oder App zu alt (kein Feld „mail“):
+  #     kurzer Hinweis statt Bericht. Mit continue_on_error steht der Fehlertext hier NICHT zur Verfügung – er steht im Trace
+  #     dieser Automation und im Protokoll von Home Assistant.
   - if:
       - condition: template
         value_template: "{{ b is not defined or b is none or b.mail is not defined }}"
@@ -82,9 +93,9 @@ actions:
             {{ 'RS DB Hygiene Manager – Statusbericht nicht erstellt' if sprache == 'de'
                else 'RS DB Hygiene Manager – status report not created' }}
           message: >-
-            {{ 'Der Statusbericht konnte nicht erstellt werden. Bitte die Protokolle der App und der Integration prüfen (App und Integration ab 0.7.1).'
+            {{ 'Der Statusbericht konnte nicht erstellt werden. Die Ursache steht im Trace dieser Automation und im Protokoll von Home Assistant. Häufige Ursachen: App nicht gestartet oder nicht erreichbar, Zeitüberschreitung, ungültiger Parameter, App oder Integration älter als 0.7.1.'
                if sprache == 'de' else
-               'The status report could not be created. Please check the logs of the app and the integration (app and integration 0.7.1 or newer).' }}
+               'The status report could not be created. The cause is shown in the trace of this automation and in the Home Assistant log. Common causes: app not started or not reachable, timeout, invalid parameter, app or integration older than 0.7.1.' }}
       - stop: "No status report / Kein Statusbericht"
 
   # EN: the app delivers the complete mail; nothing to adapt here

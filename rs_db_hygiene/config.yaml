@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.2"
+version: "0.7.3b1"
 slug: rs_db_hygiene
 stage: experimental
 # Punkt 398: die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
@@ -63,5 +63,7 @@ schema:
   prognose_jahre: float(0.5,20)?
   # Punkt 402: Adresse von HA für die Links der Statusmail in die App (z. B. https://ha.example.org); leer = interne URL aus HA (bewusst nicht die externe), bei „Automatisch“ IP des Hosts und Port von HA (Punkt 404)
   bericht_link_adresse: url?
+  # Punkt 458: Regelcheck „kürzer, aber kaum Volumen“ unter dieser Mehrmenge in MB (Vorgabe 20, 0 = aus)
+  regelcheck_kaum_volumen_mb: int(0,100000)?
   # Läufe aus HA heraus (Knopf, Dienst, Automation) zulassen – zusätzlich zum Hauptschalter
   automatik_freigegeben: bool

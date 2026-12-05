@@ -105,10 +105,11 @@ GB = 10 ** 9
 _ID_MUSTER = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 STATUS_OK, STATUS_FEHLER, STATUS_ABBRUCH = ("fertig",), ("Fehler",), ("abgebrochen", "unterbrochen")
 OHNE_ZUORDNUNG = "ohne_zuordnung"
-GRUENDE = ("geloescht", "unbekannt", "verwaist")
+GRUENDE = ("geloescht", "unbekannt", "verwaist", "geraet")   # Punkt 460: geraet = Gerät ohne aktive Entität
 STAENDE_BEHALTEN = 31         # Punkt 444: so viele Tagesstände bleiben (Andreas 04.12.2026; vorher 14, Punkt 379)
 MONATE_BEHALTEN = 25          # Punkt 444: zusätzlich der letzte Stand jedes der so vielen jüngsten abgeschlossenen Monate
 MONATE_MAX = 24               # Punkt 444: größter Wert für vergleich_monate (braucht das Ende des Monats davor)
+TAGE_MAX = STAENDE_BEHALTEN - 1   # Punkt 464: größter Wert für zeitraum_tage (der Stand von heute ist nie Basis)
 _STAND_MUSTER = re.compile(r"^stand_(\d{8})\.json\.gz$")
 MIGRIERT = ".stichtag_migriert"   # Marker im Ordner der Tagesstände: alte bericht_stichtag.json einmalig übernommen
 # Punkt 380: Kennzahlen, die im Tagesstand landen (Abschnitt → Feld des Berichts)
@@ -556,7 +557,7 @@ def _leer():
             "ampel": None, "ampel_gruende": [], "datenlage": [],
             "abdeckung": {"entitaeten": None, "eigene_regel": None, "eigene_regel_pct": None, "nur_standard": None,
                           "neu_seit_stichtag": None, "neu_ohne_regel": None, "neu_ohne_regel_top": []},
-            "drift": {"tote_muster": None, "tote_je_grund": {"geloescht": None, "unbekannt": None, "verwaist": None},
+            "drift": {"tote_muster": None, "tote_je_grund": {"geloescht": None, "unbekannt": None, "verwaist": None, "geraet": None},
                       "regeln_ohne_treffer": None, "umbenennung_verdacht_anzahl": None, "umbenennung_verdacht": [],
                       "verwaist": None, "lts_ohne_entitaet": None, "schreibrate_sprung_anzahl": None, "schreibrate_sprung": []},
             "wirkung": {"db_gb": None, "prognose_gb": None, "prognose_tage": None, "purge_keep_days": None, "zuwachs_mb_woche": None, "zuwachs_prognose_mb_woche": None,
@@ -575,10 +576,12 @@ def _zahl(x, n=1):
     return None if x is None else round(x, n)
 
 
-def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=None, sprache="de", monate=None):
+def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=None, sprache="de", monate=None, anpassung=None):
     """Statusbericht als Dict (Struktur siehe Modulkopf und Schnittstelle). Wirft nie wegen fehlender oder kaputter Eingaben.
     sprache (Punkt 400): Sprache der Texte (ampel_gruende, fazit, hinweis, Empfehlungen, Zeilentexte), „de“ oder „en“.
-    monate (Punkt 444): Vergleich über Kalendermonate; der Zeitraum ergibt sich dann aus zeitraum_monate (zeitraum_tage entfällt)."""
+    monate (Punkt 444): Vergleich über Kalendermonate; der Zeitraum ergibt sich dann aus zeitraum_monate (zeitraum_tage entfällt).
+    anpassung (Punkte 453/464): vom Aufrufer angepasste Parameter, je als Hinweis zur Datenlage im Bericht:
+    zeitraum_ignoriert = angefragte Tage (vergleich_monate hatte Vorrang), zeitraum_gekappt = angefragte Tage (> TAGE_MAX)."""
     e = e if isinstance(e, dict) else {}
     sp = bt.sprache_norm(sprache)
 
@@ -596,7 +599,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     except (TypeError, ValueError):
         monate = None
     try:
-        zeitraum = zeitraum_monate(monate, jetzt) if monate else max(1, int(zeitraum_tage or 7))
+        zeitraum = zeitraum_monate(monate, jetzt) if monate else min(TAGE_MAX, max(1, int(zeitraum_tage or 7)))
         top_n = max(0, int(top_n))
     except (TypeError, ValueError):
         zeitraum, top_n = 7, 5
@@ -604,6 +607,14 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     heute = _tag(jetzt)
     out = _leer()
     gr, gelb, rot = [], [], []        # Gründe für fehlende Angaben; Ampel-Gründe gelb und rot
+    ziel_von = {}                     # Punkt 462/463: Ampel-Grund → Sprung-ID des Links in die App
+    anpassung = anpassung if isinstance(anpassung, dict) else {}
+    if zahl_ok(anpassung.get("zeitraum_ignoriert")):          # Punkt 453
+        gr.append(T("Zeitraum (Tage) = {n} wurde ignoriert, weil Vergleich über Monate gesetzt ist (Monate haben Vorrang).",
+                    Z(anpassung["zeitraum_ignoriert"])))
+    if zahl_ok(anpassung.get("zeitraum_gekappt")):            # Punkt 464
+        gr.append(T("Zeitraum auf {n} statt {n} Tage begrenzt (so weit reichen die Tagesstände) – für längere Zeiträume "
+                    "„Vergleich über Monate“ verwenden.", Z(TAGE_MAX), Z(anpassung["zeitraum_gekappt"])))
     pl = e.get("probelauf") if isinstance(e.get("probelauf"), dict) else None
     regeldaten = e.get("regeln") if isinstance(e.get("regeln"), dict) else None
     st = e.get("stichtag") if isinstance(e.get("stichtag"), dict) else None
@@ -736,6 +747,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         out["drift"]["schreibrate_sprung_anzahl"], out["drift"]["schreibrate_sprung"] = len(sprung), sprung
         if sprung:
             gelb.append(T("{n} Entität(en) schreiben mehr als {n}-mal so oft wie im Zeitraum davor.", Z(len(sprung)), Z(s['schreibrate_faktor'])))
+            ziel_von[gelb[-1]] = "schreibrate_sprung"      # Punkt 462: Link aus der Mail auf genau diese Entitäten
 
     def prognose():
         w = out["wirkung"]
@@ -825,12 +837,27 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         for w in vl:
             if not isinstance(w, dict) or not zahl_ok(w.get("tage")) or not zahl_ok(w.get("grenze")):
                 continue
-            liste.append({k: w.get(k) for k in ("quelle", "wert", "stufe", "tage", "grenze", "aeltester_tag", "anzahl", "quittiert")})
-            if w.get("quittiert"):
-                continue
+            liste.append({k: w.get(k) for k in ("quelle", "wert", "stufe", "tage", "grenze", "aeltester_tag", "anzahl", "quittiert",
+                                                "bestaetigt", "anzahl_geraete", "anzahl_integrationen")})
             n, g = int(w["tage"]), int(w["grenze"])
             tag = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])))
                    if zahl_ok(w.get("aeltester_tag")) else "–")
+            if w.get("bestaetigt"):
+                # Punkt 461: bestätigte Grenze von HA:standard im Übergang (erster Löschlauf steht aus) – nur Hinweis, keine Ampel
+                gr.append(T("Regel HA:standard (bestätigt): Der nächste Löschlauf entfernt Daten älter als {n} Tage "
+                            "(ältester betroffener Datensatz vom {x}).", Z(g), tag))
+                continue
+            if w.get("quittiert"):
+                continue
+            if w.get("wert") == "neu":
+                # Punkt 461 D: Neuzugänge nach der Bestätigung, gebündelt nach Gerät bzw. Integration – gelb, nie rot
+                frist = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"]) + g))
+                         if zahl_ok(w.get("aeltester_tag")) else "–")
+                gelb.append(T("{n} neue Entität(en) aus {n} Gerät(en) bzw. Integration(en) fallen auf HA:standard (Kurzzeit {n} Tage) – "
+                              "erste Löschung ab {x}. In der App je Gerät eine Geräteregel anlegen oder „Standard passt“ wählen.",
+                              Z(w.get("anzahl") or 0), Z((w.get("anzahl_geraete") or 0) + (w.get("anzahl_integrationen") or 0)), Z(g), frist))
+                ziel_von[gelb[-1]] = "vorlauf_neu"             # Punkt 461 D: Link öffnet den Dialog „Neue Entitäten“
+                continue
             if w.get("quelle") == "pkd":
                 text = (T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
                           "danach löscht HA diese Daten.", Z(n), Z(g), tag) if n > 0 else
@@ -941,6 +968,10 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     out["ampel_gruende"] = rot + gelb + gr
     out["ampel_stufen"] = ["rot"] * len(rot) + ["gelb"] * len(gelb) + ["grau"] * len(gr)   # Punkt 422: Marker je Grund in der Mail
     out["datenlage"] = list(gr)     # Punkt 401: die Hinweise zur Datenlage am Ende von ampel_gruende (Mail zeigt sie getrennt)
+    out["ampel_ziele"] = [ziel_von.get(g) for g in out["ampel_gruende"]]   # Punkt 463: Sprung-ID je Grund (None = ohne Link)
+    # Punkt 462/463: Listen, die die App für die Sprung-Links braucht – nur in der gespeicherten bericht.json, nie in der Antwort
+    # an die Integration bzw. in der Mail (main.auto_bericht entfernt den Schlüssel); bleibt auch bei details=zahlen erhalten
+    out["sprung"] = {"schreibrate_sprung": [x["entity_id"] for x in out["drift"]["schreibrate_sprung"] if x.get("entity_id")]}
     if not ids:
         # Regel-ID und Name: Regeln vom Typ E: heißen nach ihrer Entität (E:sensor.x) – dann laufende Nummer statt ID
         for i, r in enumerate(out["wirkung"]["je_regel"], 1):

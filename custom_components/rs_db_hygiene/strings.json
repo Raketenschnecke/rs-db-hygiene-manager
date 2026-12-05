@@ -92,11 +92,11 @@
       "fields": {
         "zeitraum_tage": {
           "name": "Period (days)",
-          "description": "Period the report covers (1–90). Without this and without compare over months: 7 days. Not together with compare over months."
+          "description": "Period the report covers (1–30, matching the 31 daily snapshots of the app). Without this and without compare over months: 7 days. Larger values are capped at 30 with a note in the report. If compare over months is also set, it takes precedence."
         },
         "vergleich_monate": {
           "name": "Compare over months",
-          "description": "Instead of period (days): compares with the last snapshot before the start of the month n months back (1–24). Example on Dec 4 with 3: snapshot of Aug 31, period from Sep 1. Not together with period (days)."
+          "description": "Instead of period (days): compares with the last snapshot before the start of the month n months back (1–24). Example on Dec 4 with 3: snapshot of Aug 31, period from Sep 1. Takes precedence over period (days)."
         },
         "top_n": {
           "name": "Top N",
@@ -109,10 +109,6 @@
         "sprache": {
           "name": "Language",
           "description": "Language of report and mail, e.g. de or en (en-GB also possible). Empty = system language of Home Assistant; German for de, English for every other language."
-        },
-        "stichtag_setzen": {
-          "name": "Set reference date",
-          "description": "No effect since 0.7.0 (kept for existing automations)"
         }
       }
     }
@@ -249,9 +245,6 @@
     },
     "purge_states_leer": {
       "message": "RS DB Hygiene Manager: purge_states without entities prevented."
-    },
-    "zeitraum_und_monate": {
-      "message": "RS DB Hygiene Manager: zeitraum_tage and vergleich_monate cannot be used together."
     },
     "app_nicht_erreichbar": {
       "message": "RS DB Hygiene Manager: app not reachable ({fehler})."

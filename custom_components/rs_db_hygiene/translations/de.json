@@ -92,11 +92,11 @@
       "fields": {
         "zeitraum_tage": {
           "name": "Zeitraum (Tage)",
-          "description": "Zeitraum, den der Bericht abdeckt (1–90). Ohne Angabe und ohne Vergleich über Monate: 7 Tage. Nicht zusammen mit Vergleich über Monate."
+          "description": "Zeitraum, den der Bericht abdeckt (1–30, passend zu den 31 Tagesständen der App). Ohne Angabe und ohne Vergleich über Monate: 7 Tage. Größere Werte werden auf 30 begrenzt, mit Hinweis im Bericht. Ist auch Vergleich über Monate gesetzt, hat dieser Vorrang."
         },
         "vergleich_monate": {
           "name": "Vergleich über Monate",
-          "description": "Statt Zeitraum (Tage): verglichen wird mit dem letzten Stand vor dem Monatsbeginn n Monate zurück (1–24). Beispiel am 04.12. mit 3: Stand vom 31.08., Zeitraum ab 01.09. Nicht zusammen mit Zeitraum (Tage)."
+          "description": "Statt Zeitraum (Tage): verglichen wird mit dem letzten Stand vor dem Monatsbeginn n Monate zurück (1–24). Beispiel am 04.12. mit 3: Stand vom 31.08., Zeitraum ab 01.09. Hat Vorrang vor Zeitraum (Tage)."
         },
         "top_n": {
           "name": "Top N",
@@ -109,10 +109,6 @@
         "sprache": {
           "name": "Sprache",
           "description": "Sprache von Bericht und Mail, z. B. de oder en (auch en-GB). Leer = Systemsprache von Home Assistant; Deutsch bei de, Englisch bei jeder anderen Sprache."
-        },
-        "stichtag_setzen": {
-          "name": "Stichtag setzen",
-          "description": "Ohne Wirkung seit 0.7.0 (bleibt für bestehende Automationen)"
         }
       }
     }
@@ -249,9 +245,6 @@
     },
     "purge_states_leer": {
       "message": "RS DB Hygiene Manager: purge_states ohne Entitäten verhindert."
-    },
-    "zeitraum_und_monate": {
-      "message": "RS DB Hygiene Manager: zeitraum_tage und vergleich_monate nicht zusammen angeben."
     },
     "app_nicht_erreichbar": {
       "message": "RS DB Hygiene Manager: App nicht erreichbar ({fehler})."

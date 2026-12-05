@@ -153,6 +153,8 @@ h2 { font-size: 12px; margin: 0 0 6px; font-weight: 600; color: var(--muted); te
 /* Punkt 419: Vorlauf der Löschgrenzen – rot mit rotem Rand, Knopf „Verstanden“ am Ende des Textes */
 .banner.rot { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--text); border: 1px solid var(--bad); }
 .banner button.quittieren { margin-left: 8px; padding: 1px 8px; font-size: 12px; }
+/* Punkt 461: bestätigte Grenze von HA:standard im Übergang – nur Hinweis */
+.banner.grau { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
 /* Punkt 164 (0.5.4): Verbindungswächter – rotes Banner, ändernde Knöpfe gesperrt; Kennung Beta/Version neben der Überschrift */
 .banner.offline { background: color-mix(in srgb, var(--bad) 22%, var(--panel)); color: var(--text); border: 1px solid var(--bad); }
 body.offline #btnAnalyse, body.offline #lStart, body.offline #dlg button.primaer, body.offline .schalter,
@@ -1024,6 +1026,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
             <tr><td><b>🔒 schutz</b></td><td>Regel zum Schutz vor Datenlöschung (Muster möglich, Platzhalter <code>*</code> und <code>?</code>)</td><td>alle (auch verwaiste und Zähler)</td><td><code>sensor.rs_meteo_*</code> – wird nie gekürzt</td></tr>
             <tr><td><b>E:</b> (eigene Regel)</td><td>wirkt auf genau eine Entität</td><td>aktive und verwaiste</td><td>Tab Entitäten → Entität anklicken → „Eigene Regel“</td></tr>
             <tr><td><b>entity</b></td><td>Regel, die ausschließlich auf exakte Entity-IDs wirkt (mehrere Entity-IDs möglich, <b>keine Platzhalter möglich</b>)</td><td>aktive und verwaiste</td><td><code>sensor.wohnzimmer_temperatur</code></td></tr>
+            <tr id="h-geraet"><td><b>gerät</b></td><td>Regel für alle Entitäten eines oder mehrerer Geräte (Auswahlliste aus der letzten Analyse, gespeichert wird die <code>device_id</code>). Gilt auch für Entitäten, die das Gerät später bekommt, und bleibt bei Umbenennungen von Gerät und Entitäten gültig; ein neu angelegtes Gerät bekommt eine neue ID. Rang zwischen entity und glob. Zähler sind wie bei glob ausgenommen (eigene entity-Regel)</td><td>nur aktive</td><td>Gerät „Wohnzimmer Klima“</td></tr>
             <tr><td><b>glob</b></td><td>Regel, die auf konfigurierbare Muster wirkt (Platzhalter <code>*</code> und <code>?</code>)</td><td>nur aktive</td><td><code>sensor.*_uptime*</code></td></tr>
             <tr><td><b>klasse</b></td><td>Regel, die auf Klassen wirkt (Muster: <code>domain|device_class</code>)</td><td>nur aktive</td><td><code>sensor|power</code></td></tr>
             <tr id="h-integration"><td><b>integration</b></td><td>Regel mit Wirkung auf ganze Integrationen. Auswahlliste, die die Auswahl aller Geräte und Entitäten einer oder mehrerer HA-Integrationen erlaubt</td><td>nur aktive</td><td><code>unifi</code>, <code>mobile_app</code></td></tr>
@@ -1057,9 +1060,9 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <h3 id="h-regelcheck">Regelwerk-Check</h3>
         <p>Der Kasten <b>Regelwerk-Check</b> über der Tabelle im Reiter Regeln prüft das bestehende Regelwerk – das Gegenstück zu den Empfehlungen, die neue Regeln vorschlagen. Die Befunde stehen als Chips in der Spalte „Empfehlung“:</p>
         <ul>
-          <li><b>rot:</b> möglicher ungewollter Datenverlust: Eine Regel ist ganz oder teilweise unwirksam, und die Regel, die stattdessen gilt, hält bei mindestens einer Entität einen Wert kürzer;</li>
-          <li><b>gelb:</b> Pflegeaufforderung ohne drohenden Datenverlust, z. B. eine unwirksame Regel, deren Ersatz mindestens so lange hält, ein Muster doppelt, Regeln mit gleichen Werten zusammenlegen, Platzhalter statt langer Listen;</li>
-          <li><b>grau:</b> Hinweis, z. B. ein totes Muster oder eine meist überstimmte Regel.</li>
+          <li><b>rot:</b> möglicher ungewollter Datenverlust: Eine Regel ist ganz oder teilweise unwirksam, und die Regel, die stattdessen gilt, hält bei mindestens einer Entität einen Wert kürzer. Ausgenommen sind bewusste Einzelentscheidungen (entity-, Geräte-, Schutz- und E:-Regeln) und dynamische überstimmte Regeln (vielschreiber, unbenutzt) – das ist gelb;</li>
+          <li><b>gelb:</b> Pflegeaufforderung ohne drohenden Datenverlust, z. B. eine unwirksame Regel, deren Ersatz mindestens so lange hält, ein Muster doppelt, oder eine Entity-Liste, der eine neue Entität desselben Geräts (bzw. derselben Domain) fehlt („Liste unvollständig“);</li>
+          <li><b>grau:</b> Hinweis, z. B. ein totes Muster, eine meist überstimmte Regel, eine Regel mit genau den Werten von HA:standard, eine Liste, die genau alle Entitäten von Geräten nennt („in Geräteregel umwandeln“), Regeln desselben Geräts mit gleichen Werten, oder eine Regel, die kürzer hält, aber kaum Platz spart (Mehrmenge bei Wegfall unter der App-Option „Regelcheck: Schwelle kaum Volumen“, Vorgabe 20 MB).</li>
         </ul>
         <p><b>Grundsatz der Farben</b> (Regelwerk-Check und Ampel des Statusberichts): Rot heißt immer, dass das Regelwerk möglicherweise ungewollt Daten durch den Manager löschen lässt. Alles andere ist gelb: eine Aufforderung zur Pflege, ohne drohenden Datenverlust.</p>
         <p><b>Tote Muster:</b> Wird eine Entität gelöscht oder umbenannt, bleibt ihre ID in den Regeln stehen. Der Check prüft alle Muster, die eine einzelne Entität nennen (Typ entity, E:-Regeln, glob und schutz ohne Platzhalter), live gegen die Registry und die Zustände in HA; nur deaktivierte Entitäten gelten als lebendig. Der Knopf <b>Tote Muster …</b> im Kasten listet die toten Einträge über alle Regeln – mit Befund (in der Registry gelöscht oder nirgends bekannt) und den Daten, die noch in der DB liegen; dort lassen sie sich auswählen und entfernen. Entitäten, die in HA nur umbenannt wurden, zeigt der eigene Knopf <b>Umbenannte Entitäten …</b> mit alter und neuer ID. Umbenennungen erkennt die App über die Registry-Einträge der gespeicherten Tagesstände (bis 31 Tage zurück); der Link „Verdacht auf Umbenennung“ im Statusbericht öffnet diesen Dialog. Mit „Ausgewählte ersetzen“ stellt die App gewählte Einträge in der Regel auf die neue ID um; entfernen lassen sie sich dort ebenfalls. Bleibt einer Regel kein Muster, entfällt sie. Die Regeln werden vorher gesichert, an HA und den Daten ändert sich nichts.</p>
@@ -1186,12 +1189,13 @@ actions:
         <p>Die App rechnet nach jeder Analyse einen Statusbericht: Ampel (grün, gelb, rot) mit Gründen, Kennzahlen mit Veränderung zum Vergleichsstand, Regelwerk-Check, Läufe und Empfehlungen. <b>Rot</b> heißt immer möglicher ungewollter Datenverlust durch das Regelwerk, alles andere ist <b>gelb</b> (Pflege). Die App selbst verschickt nichts; die Mail schickt Home Assistant mit der Integration und einer Automation:</p>
         <ul>
           <li>Die Aktion <code>rs_db_hygiene.bericht_erstellen</code> gibt den Bericht als Antwortdaten zurück, samt fertiger Mail in <code>mail.betreff</code>, <code>mail.text</code> und <code>mail.html</code>. Die Automation versendet sie nur, z. B. mit <code>smtp.send_message</code>. Vorlage: <code>docs/example_automation_status_report.yaml</code> auf GitHub (sonntags 05:30).</li>
-          <li><b>Vergleichsbasis:</b> <code>zeitraum_tage</code> (1 bis 90, Vorgabe 7) vergleicht mit dem Stand vor so vielen Tagen, <code>vergleich_monate</code> (1 bis 24) mit dem letzten Stand vor dem Monatsbeginn so viele Monate zurück. Nur eines von beiden angeben. Die App hält dafür die letzten 31 Tagesstände und den letzten Stand jedes der 25 vorangegangenen Monate; reicht die Geschichte noch nicht so weit zurück, nimmt sie den ältesten vorhandenen Stand.</li>
+          <li><b>Vergleichsbasis:</b> <code>zeitraum_tage</code> (1 bis 30, Vorgabe 7; größere Werte begrenzt die App mit Hinweis im Bericht auf 30) vergleicht mit dem Stand vor so vielen Tagen, <code>vergleich_monate</code> (1 bis 24) mit dem letzten Stand vor dem Monatsbeginn so viele Monate zurück. Nur eines von beiden angeben; sind beide gesetzt, hat <code>vergleich_monate</code> Vorrang, und der Bericht nennt das. Die App hält dafür die letzten 31 Tagesstände und den letzten Stand jedes der 25 vorangegangenen Monate; reicht die Geschichte noch nicht so weit zurück, nimmt sie den ältesten vorhandenen Stand.</li>
           <li><b>Sprache:</b> Bericht und Mail folgen der Systemsprache von Home Assistant (Deutsch bei de, sonst Englisch); der Parameter <code>sprache</code> (z. B. <code>de</code>, <code>en</code>) legt sie fest.</li>
           <li><b>Inhalt:</b> <code>details: zahlen</code> enthält keine Entity-IDs, <code>ids</code> nennt sie. Die Links in der Mail führen über die interne Adresse von HA in die App; eine andere Adresse lässt sich in der App-Option <code>bericht_link_adresse</code> eintragen – sie steht dann im Klartext in jeder Mail.</li>
         </ul>
         <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAD“?</h3>
         <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 60 Tage, erscheint oben ein gelbes Banner, ab 14 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. Ist das so gewollt, blendet „Verstanden“ die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Ändert sich die Grenze, erscheint sie wieder. Der Knopf <b>NOTAD</b> (Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.</p>
+        <p>Bei HA-Standard ist das eine Bestätigung der Grenze (ab 0.7.3): Wer im Dialog HA-Standard die Kurz- oder Langzeit kürzt, bestätigt sie dort mit „Kürzen bestätigen“ (mit Vorschau der Menge, die der nächste Löschlauf entfernt); „Verstanden“ an der Warnung wirkt gleich. Danach gibt es zu dieser Grenze keine gelbe oder rote Warnung mehr, bis zum ersten Löschlauf nur einen grauen Hinweis. Kommen danach neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie gelb, gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. Beides gilt, bis sich die Kurzzeit von HA-Standard ändert.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
           Das Komprimieren der HA-SQLite-DB muss der Anwender selbst in HA einrichten (z. B. per Automation).</p>
@@ -1527,8 +1531,8 @@ const STATUS_TITEL = "Entitäts-Status";   // 0.5.3: eindeutig neben der Spalte 
 const STATUS_HILFE = "Zustand der Entität in HA (aktiv / deaktiviert / gelöscht / nicht mehr in HA), nicht der Regel. gelöscht und nicht mehr in HA zusammen: „nicht in HA“";
 const SONDER = { kurzzeit: ["global", "keine"], attribute: ["wie_kurzzeit", "keine"], langzeit: ["unbegrenzt", "keine"] };
 // Punkt 246 (0.5.6b6): Anzeigename des Regeltyps „herkunft“ ist „integration“ (interner Schlüssel unverändert)
-const typName = t => t === "herkunft" ? "integration" : t;
-const REGELTYPEN = ["entity", "glob", "klasse", "herkunft", "unbenutzt", "vielschreiber", "verwaist", "event", "schutz"];   // schutz ab 0.4.9 (Punkt 111); herkunft/vielschreiber ab 0.5.5b9 (Punkte 196/193); unbenutzt ab 0.6.1b2 (Punkt 372)
+const typName = t => t === "herkunft" ? "integration" : t === "geraet" ? "gerät" : t;   // Punkt 460: Typ geraet heißt „gerät“
+const REGELTYPEN = ["entity", "geraet", "glob", "klasse", "herkunft", "unbenutzt", "vielschreiber", "verwaist", "event", "schutz"];   // schutz ab 0.4.9 (Punkt 111); herkunft/vielschreiber ab 0.5.5b9 (Punkte 196/193); unbenutzt ab 0.6.1b2 (Punkt 372)
 // Punkt 127 (0.5.3): Regel HA-Standard – feste ID, nur aktiv/passiv, nicht löschbar, im Regel-Dialog nicht wählbar
 const HA_STD = "HA:standard";
 const tabRegeln = () => S.regeln.regeln.filter(r => r.typ !== "ha_standard");   // Punkt 330: HA-Standard ist Grundeinstellung (Chip), keine Zeile der Regelliste
@@ -2045,6 +2049,7 @@ const alterText = ts => {
 async function ladeStatus() {
   try {
     const s = await api("status"); S.status = s; zeigeChips();   // Punkt 272
+    regelnAbgleichen(s);   // Punkt 454
     setzeVerbindung(true);
     zeigeKennung(s.app);
     // Punkt 85: kein Infotext zu purge_keep_days mehr im Kopf – nur noch eine Warnung im Banner, wenn etwas nicht passt
@@ -2072,7 +2077,10 @@ function zeigeKennung(a) {
   document.title = beta ? "RS DB Hygiene Manager (Beta)" : "RS DB Hygiene Manager";
 }
 // Punkt 419 (0.7.1b30): Vorlauf der Löschgrenzen (purge_keep_days, Regel HA:standard) – gelb ab 60, rot ab 14 Tagen; quittierbar
-const VORLAUF_TIP = "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder.";
+const VORLAUF_TIP = "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder. Bei HA:standard gilt „Verstanden“ als Bestätigung der Grenze (wie beim Kürzen im Dialog HA-Standard).";
+// Punkt 461: Hinweis zur bestätigten Grenze (grau, verschwindet nach dem ersten Löschlauf) und Neuzugänge (Knopf „Neue Entitäten“)
+const VORLAUF_TIP_GRAU = "Die Grenze von HA:standard ist bestätigt. Der Hinweis bleibt nur, bis der erste Löschlauf die älteren Daten entfernt hat.";
+const VORLAUF_TIP_NEU = "Neue Entitäten seit der Bestätigung der Kurzzeit von HA:standard, gebündelt nach Gerät bzw. Integration. Je Bündel eine Regel anlegen oder „Standard passt“ wählen – das gilt, bis sich die Kurzzeit von HA:standard ändert.";
 function zeigeBanner(o, pruefung, vorlauf) {
   const t = [];
   if (!o.loeschen_freigegeben) t.push(["Löschen gesperrt:", `„Löschen freigegeben“ ist aus (${SCHALTER_ORT}).`, ""]);
@@ -2082,11 +2090,16 @@ function zeigeBanner(o, pruefung, vorlauf) {
     const m = w.titel ? null : /^([^:]{1,60}:)\s*(.*)$/s.exec(w.text || "");
     t.push([w.titel || (m ? m[1] : ""), w.titel ? w.text : (m ? m[2] : w.text), PKD_TIP, w.hilfe, w.hilfe_text]);
   }
-  for (const w of vorlauf || []) if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
+  for (const w of vorlauf || []) {
+    if (w.bestaetigt) t.push([w.titel, w.text, VORLAUF_TIP_GRAU, "", "", "", false, w.tabelle ? w.schluessel : "", "grau"]);   // Punkt 461
+    else if (w.wert === "neu") t.push([w.titel, w.text, VORLAUF_TIP_NEU, "", "", "", false, w.tabelle ? w.schluessel : "", "", true]);
+    else if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
+  }
   // Punkt 133 (0.5.3): Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
-  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen]) =>
-    `<div class="banner${rot ? " rot" : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
+  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
+    `<div class="banner${rot ? " rot" : ""}${klasse ? " " + klasse : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
     `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}` +
+    `${neu ? `<button class="quittieren" data-neu="1" title="Neue Entitäten je Gerät bzw. Integration: Regel anlegen oder „Standard passt“">Neue Entitäten …</button>` : ""}` +
     `${zeigen ? `<button class="quittieren" data-zeigen="${esc(zeigen)}" title="Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst">Betroffene Entitäten</button>` : ""}` +
     `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert">Verstanden</button>` : ""}</div>`).join("");
   $("#banner").hidden = !t.length;
@@ -2096,7 +2109,7 @@ function zeigeBanner(o, pruefung, vorlauf) {
 // = Notice to Admin in allen Sprachen gleich, Andreas 04.12.2026; vorher „Hinweise“). Gezählt werden nur Quittungen,
 // die noch gelten (Warnung in der aktuellen Liste mit quittiert = true); ändert sich die Grenze, ist die alte Quittung ohnehin wirkungslos.
 function zeigeQuittiert(vorlauf) {
-  const q = (vorlauf || []).filter(w => w.quittiert), k = $("#btnQuittiert");
+  const q = (vorlauf || []).filter(w => w.quittiert && !w.bestaetigt), k = $("#btnQuittiert");   // Punkt 461: Bestätigtes bleibt bestätigt
   k.hidden = !q.length;
   if (!q.length) return;
   k.dataset.schluessel = q.map(w => w.schluessel).join(" ");
@@ -2130,7 +2143,37 @@ function zeigeVorlaufEntitaeten(schl) {
   ladeEntitaeten();
   $("#tabs").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+// Punkt 461 D (0.7.3b1): Neuzugänge seit der Bestätigung der Kurzzeit von HA:standard, je Gerät bzw. Integration
+function neuEntitaetenDialog() {
+  const w = (S.status?.vorlauf || []).find(x => x.wert === "neu");
+  if (!w?.buendel?.length) return meldung("Neue Entitäten", "Zurzeit gibt es keine neuen Entitäten, die auf HA:standard fallen und noch nicht geprüft sind.");
+  const zeile = b => `<tr><td>${esc(b.name || b.id)}${b.name && b.name !== b.id ? `<div class="sub mono">${esc(b.id)}</div>` : ""}</td>
+    <td>${b.art === "geraet" ? "Gerät" : "Integration"}</td><td class="r">${zahl(b.anzahl)}</td><td>${esc(datumTag(b.frist_tag))}</td>
+    <td><button data-regel="${esc(b.schluessel)}" title="${b.art === "geraet" ? "Regel vom Typ gerät für dieses Gerät anlegen (gilt auch für spätere Entitäten)" : "Regel vom Typ integration anlegen"}">${b.art === "geraet" ? "Geräteregel anlegen" : "Regel anlegen"}</button>
+    <button data-passt="${esc(b.schluessel)}" title="Für dieses Gerät bzw. diese Integration gilt HA:standard bewusst – gilt, bis sich die Kurzzeit von HA:standard ändert">Standard passt</button></td></tr>`;
+  dialog("Neue Entitäten auf HA:standard", `
+    <p>Seit der Bestätigung der Kurzzeit von HA:standard (${esc(tageJahre(w.grenze))}) sind ${zahl(w.anzahl)} Entitäten neu hinzugekommen, für die kein eigener Wert gilt.
+      Ohne Regel löscht die App ihre Daten nach ${esc(tageJahre(w.grenze))}.</p>
+    <table class="tab"><thead><tr><th>Gerät bzw. Integration</th><th>Art</th><th class="r">Entitäten</th><th>erste Löschung</th><th></th></tr></thead>
+      <tbody>${w.buendel.map(zeile).join("")}</tbody></table>
+    <p class="sub">„Standard passt“ blendet das Bündel aus, auch für später neue Entitäten desselben Geräts, bis sich die Kurzzeit von HA:standard ändert.</p>`,
+    [["Schließen", () => $("#dlg").close()]]);
+  $("#dlgInhalt").onclick = async ev => {
+    const r = ev.target.closest("button[data-regel]"), p = ev.target.closest("button[data-passt]");
+    const b = w.buendel.find(x => x.schluessel === (r || p)?.dataset[r ? "regel" : "passt"]); if (!b) return;
+    if (r) { $("#dlg").close(); return bearbeiteRegel(-1, { typ: b.art === "geraet" ? "geraet" : "herkunft", muster: [b.id], name: b.name || b.id }); }
+    p.disabled = true;
+    try { const x = await postJson("vorlauf/quittieren", { schluessel: b.schluessel, quittiert: true });
+          if (S.status) S.status.vorlauf = x.vorlauf;
+          zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, x.vorlauf);
+          p.closest("tr").remove();
+          if (!$("#dlgInhalt tbody tr")) $("#dlg").close(); }
+    catch (e) { p.disabled = false; meldung("Speichern fehlgeschlagen", e.message); }
+  };
+}
+const datumTag = t => t == null ? "–" : deAus(new Date(t * 86400000).toISOString().slice(0, 10));
 $("#banner").addEventListener("click", async ev => {
+  if (ev.target.closest("button[data-neu]")) return neuEntitaetenDialog();
   const z = ev.target.closest("button[data-zeigen]");
   if (z) return zeigeVorlaufEntitaeten(z.dataset.zeigen);
   const q = ev.target.closest("button[data-quitt]");
@@ -3348,7 +3391,7 @@ function zeigeTreffer(r) {
   $("#trefferzeile").innerHTML = "" +
     (S.f.device_id ? `<span class="filterchip">Gerät: ${esc(S.geraetName || S.f.device_id)}<button id="geraetWeg" aria-label="Gerätefilter entfernen">✕</button></span>` : "") +
     (S.f.plattform ? `<span class="filterchip">Integration: ${esc(S.f.plattform)}<button id="plattformWeg" aria-label="Filter Integration entfernen">✕</button></span>` : "") +   // Punkt 205
-    (S.f.liste ? `<span class="filterchip">Empfehlung: ${esc(S.listeName || "Liste")}<button id="listeWeg" aria-label="Filter Empfehlung entfernen">✕</button></span>` : "") +
+    (S.f.liste ? `<span class="filterchip">${esc(S.listeName || "Liste")}<button id="listeWeg" aria-label="Filter Liste entfernen">✕</button></span>` : "") +
     (aus.length ? `<span class="chip warn" title="${esc(aus.map(k => SPALTE[k === "herkunft_art" ? "herkunft" : k][1]).join(", "))}">${aus.length} Filter in ausgeblendeten Spalten wirken nicht</span>` : "");
   $("#trefferzeile").hidden = !$("#trefferzeile").innerHTML.trim();
   $("#seite").textContent = `${zahl(r.gesamt ? S.offset + 1 : 0)}–${zahl(bis)} von ${zahl(r.gesamt)}`;
@@ -3548,11 +3591,13 @@ je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - 
           (ueber.length ? `<span class="chip warn" title="${esc(ueber.map(([eid, ids]) => `${eid}: ${ids.join(" › ")}`).join("\n"))}">Überschneidung</span>` : "") +
           unbenutztChips(r);
       } },
-    { k: "muster", titel: "Muster", typ: "text", breite: 260, wert: r => r.muster.join(" "), tip: r => r.muster.join("\n"),
+    { k: "muster", titel: "Muster", typ: "text", breite: 260, wert: r => r.typ === "geraet" ? r.muster.map(geraetName).join(" ") : r.muster.join(" "),
+      tip: r => r.typ === "geraet" ? r.muster.map(m => `${geraetName(m)} (${m})`).join("\n") : r.muster.join("\n"),
       zelle: r => r.typ === "unbenutzt" && !r.muster.length   // Punkt 372: leeres Muster = alle unbenutzten Entitäten
         ? `<span class="sub" title="Kein Muster: die Regel trifft alle unbenutzten Entitäten (nach 7 Tagen Karenz)">alle unbenutzten</span>`
         : r.typ === "vielschreiber"   // Punkt 193: Schwelle lesbar, Einschränkung dahinter
         ? `<span class="mono">≥ ${esc(zahl(+r.muster[0]))}</span> Zeilen/Tag${r.muster.length > 1 ? ` <span class="sub mono">${esc(r.muster.slice(1, 2).join(", "))}</span>${r.muster.length > 2 ? ` <span class="chip">+${r.muster.length - 2}</span>` : ""}` : ""}`
+        : r.typ === "geraet" ? `<span>${esc(r.muster.slice(0, 2).map(geraetName).join(", "))}</span>${r.muster.length > 2 ? ` <span class="chip">+${r.muster.length - 2}</span>` : ""}`   // Punkt 460
         : `<span class="mono">${esc(r.muster.slice(0, 2).join(", "))}</span>${r.muster.length > 2 ? ` <span class="chip">+${r.muster.length - 2}</span>` : ""}${r.typ === "entity" && platzhalter(r.muster) ? ` <span class="chip warn" title="Bei Typ entity sind * ? [ keine Platzhalter – die Regel trifft nichts. Typ auf glob ändern.">Platzhalter – 0 Treffer</span>` : ""}`,
       csv: r => r.muster.join(", "), summe: anzahlSumme(r => r.muster.length) },
     wertSpalte("kurzzeit"), wertSpalte("attribute"), wertSpalte("langzeit"),
@@ -4006,7 +4051,7 @@ $("#tOpt").addEventListener("click", async ev => {
     setzeFilter("entity_id", "", false);
     try {
       const { schluessel } = await postJson("idliste", { ids: v.regel.muster });
-      S.listeName = v.titel || "Empfehlung";
+      S.listeName = v.titel ? `Empfehlung: ${v.titel}` : "Empfehlung";   // Punkt 462: Präfix steht nicht mehr im Chip
       return setzeFilter("liste", schluessel, true);
     } catch (e) { return meldung("Empfehlungen", e.message); }
   }
@@ -4764,8 +4809,16 @@ function frageWahl(titel, text, ja, extra) {
 }
 const platzhalter = muster => (muster || []).some(m => /[*?[]/.test(m));   // Punkt 106
 
+// Punkt 460: Gerätenamen für Regeln vom Typ geraet (device_id → Name aus der letzten Analyse)
+S.geraeteNamen = {};
+const geraetName = id => S.geraeteNamen[id] || id;
+async function ladeGeraeteNamen() {
+  if (!S.regeln?.regeln?.some(r => r.typ === "geraet")) return;
+  try { (await api("geraete")).klassen.forEach(k => { S.geraeteNamen[k.muster] = k.name || ""; }); T.regeln.zeige(); } catch (e) { /* Namen fehlen: IDs bleiben */ }
+}
 async function ladeRegeln() {
   const r = await api("regeln"); S.regeln = r.daten; S.version = r.version; S.ueberschneidungen = r.ueberschneidungen || {};
+  ladeGeraeteNamen();
   const ids = new Set(S.regeln.regeln.map(x => x.id));
   [...S.auswahl].forEach(id => ids.has(id) || S.auswahl.delete(id));   // entfernte Regeln aus der Auswahl
   const st = S.regeln.standard;
@@ -4853,9 +4906,29 @@ document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target
 function zeigeGlobal() {
   zeigeChips();   // Punkt 272: Chips mit den frischen Zahlen
 }
+// Punkt 454 (0.7.3b1): Was dieser Aufruf ändert, im Zustand vor der Änderung – damit kann der Server eine inzwischen in einem
+// anderen Fenster gespeicherte Änderung an ANDEREN Regeln übernehmen, statt das Speichern mit 409 abzulehnen.
+function regelBasis(alt, neu) {
+  const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const ja = new Map((alt?.regeln || []).map(r => [r.id, r])), jn = new Map((neu?.regeln || []).map(r => [r.id, r]));
+  const regeln = {}, felder = {};
+  for (const [id, r] of ja) if (!jn.has(id) || !gleich(r, jn.get(id))) regeln[id] = r;
+  for (const id of jn.keys()) if (!ja.has(id)) regeln[id] = null;
+  for (const k of new Set([...Object.keys(alt || {}), ...Object.keys(neu || {})]))
+    if (k !== "regeln" && !gleich(alt?.[k], neu?.[k])) felder[k] = alt?.[k] ?? null;
+  return { regeln, felder };
+}
+// Punkt 454: Regeln wurden in einem anderen Fenster (oder auf einem anderen Gerät) gespeichert – still neu laden, solange hier kein
+// Dialog offen ist; bei offenem Dialog führt der Server beim Speichern auf Regelebene zusammen
+function regelnAbgleichen(s) {
+  if (!S.regeln || S.version == null || s?.regeln_geaendert == null || s.regeln_geaendert === S.version || S.regelnAbgleich) return;
+  if ([...document.querySelectorAll("dialog")].some(d => d.open)) return;
+  S.regelnAbgleich = true;
+  ladeRegeln().catch(() => {}).finally(() => { S.regelnAbgleich = false; });
+}
 async function speichereRegeln(daten) {
   const r = await api("regeln", { method: "PUT", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ daten, version: S.version }) });
+    body: JSON.stringify({ daten, version: S.version, basis: regelBasis(S.regeln, daten) }) });
   S.regeln = r.daten; S.version = r.version; S.ueberschneidungen = r.ueberschneidungen || {};
   T.regeln.daten(tabRegeln()); zeigeAttrStandard(); ladeAlles(false).then(zeigeAttrStandard); ladeRegelCheck();   // Punkt 270: Kasten „Attribut-Standard“ nachziehen
 }
@@ -5193,6 +5266,7 @@ function naechsteId(liste = S.regeln.regeln) {   // Punkt 195: auch für eine no
 const MUSTERHILFE = {
   entity: "genaue Entity-ID, z. B. sensor.time",
   glob: "Muster mit * und ?, z. B. sensor.*_airq_*",
+  geraet: "ein oder mehrere Geräte aus der letzten Analyse wählen – trifft alle Entitäten des Geräts, auch später hinzukommende (ohne Zähler und verwaiste), und bleibt bei Umbenennungen gültig",
   klasse: "eine oder mehrere Klassen (domain|device_class) aus der letzten Analyse wählen",
   herkunft: "eine oder mehrere Integrationen (platform der Registry, z. B. unifi, mobile_app) aus der letzten Analyse wählen – trifft alles dieser Integration ohne genauere Regel (ohne Zähler und verwaiste)",
   unbenutzt: "leer lassen = alle unbenutzten Entitäten; optional Entity-Muster mit * und ?, z. B. sensor.*, als Einschränkung. Trifft aktive Entitäten, die nirgends verwendet werden (ohne Zähler, automation, script), dynamisch nach jeder Analyse, erst nach 7 Tagen Karenz; wird eine Entität wieder verwendet, verlässt sie die Regel mit der nächsten Berechnung (spätestens der nächsten Analyse). Trifft die Regel nicht, gilt die nächste passende Regel bzw. der HA-Standard.",
@@ -5212,6 +5286,9 @@ const WAHLLISTE = {
     passt: x => /^[^|\s]+\|[^|\s]+$/.test(x), aus: e => e?.device_class ? `${e.domain}|${e.device_class}` : null },
   herkunft: { api: "plattformen", plural: "Integrationen", leer: "keine Integration gewählt", suche: "Integrationen durchsuchen, z. B. unifi",
     passt: x => /^[a-z0-9_*?\[\]-]+$/.test(x) && !/^\d+$/.test(x), aus: e => e?.plattform || null },   // reine Zahl = Schwelle eines Vielschreibers
+  // Punkt 460 (0.7.3b1): Typ geraet – Geräte (device_id) mit Namen, Hersteller · Modell · Bereich; Entity-IDs werden zu ihrem Gerät
+  geraet: { api: "geraete", plural: "Geräte", leer: "kein Gerät gewählt", suche: "Geräte durchsuchen, z. B. Wohnzimmer",
+    passt: x => /^[A-Za-z0-9_-]{1,64}$/.test(x) && !/^\d+$/.test(x), aus: e => e?.device_id || null },
 };
 function klassenModus(t, wechsel) {
   const box = $("#rKlassen"), ta = $("#rMuster");
@@ -5241,16 +5318,19 @@ async function baueKlassenWahl(box, ta, w = WAHLLISTE.klasse) {
   const fremd = gewaehlt().filter(m => !bekannt.has(m)).map(m => ({ muster: m, fremd: true }));
   const start = new Set(gewaehlt());   // beim Öffnen gewählte Klassen stehen oben
   const alle = [...fremd, ...liste.filter(k => start.has(k.muster)), ...liste.filter(k => !start.has(k.muster))];
+  alle.forEach(k => { k.suche = [k.muster, k.name, k.info].filter(Boolean).join(" ").toLowerCase(); });
   const info = k => k.fremd ? "nicht in der Analyse"
     : `${zahl(k.anzahl)} ${k.anzahl === 1 ? "Entität" : "Entitäten"}${k.zaehler ? `, davon ${zahl(k.zaehler)} Zähler – geschützt` : ""}`;
-  const tip = k => k.fremd ? `${w === WAHLLISTE.klasse ? "Diese Klasse" : "Diese Integration"} kommt in der letzten Analyse bei keiner aktiven Entität vor – die Regel trifft damit derzeit nichts.`
+  const tip = k => k.fremd ? `${w === WAHLLISTE.klasse ? "Diese Klasse" : w === WAHLLISTE.geraet ? "Dieses Gerät" : "Diese Integration"} kommt in der letzten Analyse bei keiner aktiven Entität vor – die Regel trifft damit derzeit nichts.`
     : k.zaehler ? `Zähler (state_class total/total_increasing) sind vom Zähler-Schutz ausgenommen: die Regel wirkt auf ${zahl(k.anzahl - k.zaehler)} von ${zahl(k.anzahl)} Entitäten.` : "";
-  const text = () => { const g = gewaehlt(); return g.length ? `${g.length} gewählt: ${g.join(", ")}` : w.leer; };
+  const nameVon = m => liste.find(k => k.muster === m)?.name || m;   // Punkt 460: Geräte mit Namen statt device_id
+  if (w === WAHLLISTE.geraet) liste.forEach(k => { S.geraeteNamen[k.muster] = k.name || ""; });
+  const text = () => { const g = gewaehlt(); return g.length ? `${g.length} gewählt: ${g.map(nameVon).join(", ")}` : w.leer; };
   box.innerHTML = `<details class="kwahl">
       <summary><span class="kwahl-text">${esc(text())}</span></summary>
       <input type="search" class="kwahl-suche" placeholder="${esc(w.suche)}" aria-label="${esc(w.plural)} durchsuchen">
-      <div class="kwahl-liste">${alle.length ? alle.map(k => `<label class="${k.fremd ? "fremd" : ""}" title="${esc(tip(k))}" data-m="${esc(k.muster)}">
-        <input type="checkbox" value="${esc(k.muster)}" ${gewaehlt().includes(k.muster) ? "checked" : ""}><span class="mono">${esc(k.muster)}</span><span class="sub">${esc(info(k))}</span></label>`).join("")
+      <div class="kwahl-liste">${alle.length ? alle.map(k => `<label class="${k.fremd ? "fremd" : ""}" title="${esc(tip(k))}" data-m="${esc(k.suche)}">
+        <input type="checkbox" value="${esc(k.muster)}" ${gewaehlt().includes(k.muster) ? "checked" : ""}>${k.name ? `<span>${esc(k.name)}</span><span class="sub">${esc([k.info, info(k)].filter(Boolean).join(" · "))}</span>` : `<span class="mono">${esc(k.muster)}</span><span class="sub">${esc(info(k))}</span>`}</label>`).join("")
         : `<div class="sub" style="padding:4px 10px">${esc(fehler || `keine ${w.plural} gefunden`)}</div>`}</div>
     </details>${fehler && alle.length ? `<div class="sub">${esc(fehler)}</div>` : ""}`;
   const d = box.querySelector("details");
@@ -5291,12 +5371,30 @@ function zeigeHaStandard(r) {
       if (!/^[1-9]\d*[dwmj]$/.test(langzeit || "") && langzeit !== "unbegrenzt") return $("#dlgFehler").textContent = "Langzeit braucht eine Dauer von mindestens 1 oder „unbegrenzt“.";
       if (aktiv === r.aktiv && kurzzeit === r.kurzzeit && langzeit === (r.langzeit || "unbegrenzt")) return $("#dlg").close();
       if (aktiv && !await warnPruefung({ ...r, aktiv: true, kurzzeit, langzeit })) return;
+      // Punkt 461 A (0.7.3b1): Kürzen bestätigen – die Bestätigung gehört zur neuen Grenze (wie „Verstanden“ der Vorlauf-Warnung)
+      let v = null;
+      if (aktiv) {
+        try { v = await postJson("vorlauf/vorschau", { aktiv, kurzzeit, langzeit }); } catch (e) { v = null; }
+        if (v?.schluessel?.length) {
+          const art = ["kurzzeit", "langzeit"].filter(a => v.gekuerzt[a])
+            .map(a => `${a === "kurzzeit" ? "Kurzzeit" : "Langzeit"}: ${v.vorher[a] == null ? "unbegrenzt" : tageJahre(v.vorher[a])} → ${tageJahre(v.nachher[a])}`).join("\n");
+          const menge = v.entitaeten == null ? "" : `\n\nBetroffen nach heutigem Stand: ${zahl(v.entitaeten)} Entitäten, ${zahl(v.zeilen)} Zeilen, ≈ ${mb(v.bytes)} – das entfernt der nächste Löschlauf.`;
+          if (!await frage("HA-Standard kürzen – bitte bestätigen", `Du kürzt die Vorhaltung für alles ohne eigene Regel:\n${art}${menge}\n\n` +
+            "Mit „Kürzen bestätigen“ gilt die neue Grenze als gewollt: Es gibt dazu keine rote Warnung, bis der erste Löschlauf gelaufen ist nur einen grauen Hinweis. " +
+            "Neue Entitäten, die später auf HA:standard fallen, meldet die App weiter (gelb, je Gerät).", "Kürzen bestätigen")) return;
+        }
+      }
       try { await speichereRegeln({ ...S.regeln, regeln: S.regeln.regeln.map(x => x.id === r.id ? { ...x, aktiv, kurzzeit, langzeit } : x) }); $("#dlg").close(); }
-      catch (e) { $("#dlgFehler").textContent = e.message; }
+      catch (e) { $("#dlgFehler").textContent = e.message; return; }
+      try {
+        let x = null;
+        for (const sl of v?.schluessel || []) x = await postJson("vorlauf/quittieren", { schluessel: sl, quittiert: true });
+        if (x) { if (S.status) S.status.vorlauf = x.vorlauf; zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, x.vorlauf); }
+      } catch (e) { meldung("Bestätigung nicht gespeichert", e.message + " – „Verstanden“ an der Warnung bestätigt die Grenze ebenfalls."); }
     }, true]]);
 }
 // Punkt 175 (0.5.4): Typen mit Klartext; bei neuen Regeln wird der Typ aus den Mustern abgeleitet, solange er nicht von Hand gewählt wurde
-const TYP_TEXT = { entity: "entity – einzelne Entitäten (genaue ID)", glob: "glob – Namensmuster mit * und ?", klasse: "klasse – Geräteklasse (domain|device_class)",
+const TYP_TEXT = { entity: "entity – einzelne Entitäten (genaue ID)", geraet: "gerät – alle Entitäten eines Geräts, auch künftige", glob: "glob – Namensmuster mit * und ?", klasse: "klasse – Geräteklasse (domain|device_class)",
   herkunft: "integration – Integration (Plattform) der Entität, z. B. unifi", unbenutzt: "unbenutzt – nirgends verwendete Entitäten (nach 7 Tagen)", vielschreiber: "vielschreiber – ab n Zeilen je Tag",
   verwaist: "verwaist – nur verwaiste und deaktivierte Entitäten", event: "event – Vorhaltezeit je Event-Typ", schutz: "schutz – nie kürzen" };
 // Punkte 172/173: kompakte Liste aller Entitäten (je Analyse-Stand einmal geladen)
@@ -5326,7 +5424,7 @@ function bearbeiteRegel(i, vorlage) {
     if (r.notiz) r.notiz = I18N.t(r.notiz);
   }
   // Punkt 175: Typ-Automatik nur bei neuen Regeln, deren Typ nicht vorgegeben oder von Hand gewählt ist
-  let typManuell = !neu || !!r.typManuell || ["verwaist", "event", "schutz", "herkunft", "unbenutzt", "vielschreiber"].includes(r.typ);
+  let typManuell = !neu || !!r.typManuell || ["verwaist", "event", "schutz", "herkunft", "geraet", "unbenutzt", "vielschreiber"].includes(r.typ);
   dialog(neu ? "Neue Regel" : "Regel " + r.id, `<div id="rMaske" style="display:contents">
     <!-- Punkt 292: wie in der Entitäten-Karte direkt unter der Überschrift -->
     <details id="rEvZuwachs" ${r.typ === "event" ? "" : "hidden"}><summary>Zeilen pro Tag (Zuwachs)</summary>
@@ -7876,11 +7974,34 @@ setTimeout(wartenAus, 120000);   // Notausgang
 // Ingress-iframe weiter, behält sie aber in der Adresse des HA-Fensters – die App liest sie dort (gleiche Herkunft), sonst aus der
 // eigenen Adresse (App direkt geöffnet). Nur bekannte Reiter und Filter wirken; einmal je Laden der Seite.
 const SPRUNG_REITER = ["dash", "ana", "ent", "events", "lts", "opt", "regeln", "loeschen", "protokoll", "probe", "hilfe"];
+// Punkt 463 (0.7.3b1): Sprung-Engine – Links der Statusmail tragen nur noch ?sprung=<ID>&stand=<Berichtsdatum>. Hier, an EINER
+// Stelle, steht je ID, was sie öffnet: Reiter, Filter und ob Daten aus dem zuletzt gespeicherten Bericht nötig sind (daten: true,
+// GET api/sprung). Die IDs sind ein Vertrag mit verschickten Mails: nicht umbenennen, nur ergänzen. Gezeigt wird immer der aktuelle
+// Stand (keine Archivierung von Berichten); ist der Link älter als der letzte Bericht, sagt ein Hinweis das. Alte Links mit
+// ?reiter=…&filter=… (bis 0.7.2) wirken weiter.
+const SPRUNG_ZIELE = {
+  entitaeten: { reiter: "ent" }, nur_standard: { reiter: "ent", filter: "ohne_regel" }, ohne_regel: { reiter: "ent", filter: "ohne_regel" },
+  neu_ohne_regel: { reiter: "ent", filter: "neu_ohne_regel", daten: true }, verwaist: { reiter: "ent", filter: "verwaist" },
+  schreibrate_sprung: { reiter: "ent", filter: "schreibrate_sprung", daten: true },   // Punkt 462
+  regeln_aktiv: { reiter: "regeln", filter: "aktiv" }, tote_muster: { reiter: "regeln", filter: "tot" },
+  regeln_ohne_treffer: { reiter: "regeln", filter: "ohne_treffer" }, umbenennung: { reiter: "regeln", filter: "umbenannt" },
+  regelcheck: { reiter: "regeln" }, regelcheck_rot: { reiter: "regeln", filter: "rot" }, regelcheck_gelb: { reiter: "regeln", filter: "gelb" },
+  regelcheck_grau: { reiter: "regeln", filter: "grau" }, regelcheck_tot: { reiter: "regeln", filter: "tot" },
+  lts_ohne_entitaet: { reiter: "lts" }, prognose_gb: { reiter: "probe" }, laeufe: { reiter: "protokoll" }, empfehlungen: { reiter: "opt" },
+  vorlauf_neu: { reiter: "regeln", aktion: "neu_entitaeten" },   // Punkt 461 D
+  ...Object.fromEntries(["gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event", "langzeit", "attribute"]
+    .map(a => ["empfehlung_" + a, { reiter: "opt", filter: a }])),
+};
 function sprungZiel() {
-  const lies = loc => { try { const q = new URLSearchParams(loc.search); return { reiter: q.get("reiter"), filter: q.get("filter"), seit: q.get("seit") }; } catch (e) { return {}; } };
+  const lies = loc => { try { const q = new URLSearchParams(loc.search);
+    return { reiter: q.get("reiter"), filter: q.get("filter"), seit: q.get("seit"), sprung: q.get("sprung"), stand: q.get("stand") }; } catch (e) { return {}; } };
   let z = {};
   try { if (window.parent !== window) z = lies(window.parent.location); } catch (e) { z = {}; }   // fremde Herkunft: nicht lesbar
-  if (!z.reiter) z = lies(window.location);
+  if (!z.reiter && !z.sprung) z = lies(window.location);
+  if (z.sprung) {
+    const ziel = SPRUNG_ZIELE[z.sprung];
+    return ziel ? { ...ziel, sprung: z.sprung, stand: /^\d{4}-\d{2}-\d{2}$/.test(z.stand || "") ? z.stand : null } : { reiter: "dash", unbekannt: z.sprung };
+  }
   return SPRUNG_REITER.includes(z.reiter) ? z : null;
 }
 // Punkt 403 (0.7.1b14): Filter für Regeln (Befund des Regelwerk-Checks, aktiv, ohne Treffer) und Empfehlungen (Art). Die Filter
@@ -7890,9 +8011,20 @@ const SPRUNG_REGELN = { rot: { empfehlung: "rot" }, gelb: { empfehlung: "gelb" }
   aktiv: { aktiv: "aktiv" }, ohne_treffer: { aktiv: "aktiv", treffer: "0" } };
 // Filter ausgeblendeter Spalten wirken nicht: die Spalten des Filters für diese Ansicht einblenden (nicht gespeichert)
 function sprungTabelle(tab, f) { Object.keys(f).forEach(k => tab.sichtbar.add(k)); tab.f = { ...f }; tab.pg = 0; tab.baueKopf(); tab.zeige(); }
-function springeZuLink() {
+async function springeZuLink() {
   const z = sprungZiel(); if (!z) return;
   document.querySelector(`#tabs button[data-tab="${z.reiter}"]`).click();
+  if (z.unbekannt) return meldung("Link aus dem Statusbericht", `Das Ziel „${z.unbekannt}“ gibt es in dieser Version der App nicht mehr – gezeigt wird die Übersicht.`);
+  // Punkt 463: Daten aus dem zuletzt gespeicherten Bericht (Liste der Entitäten, Datum des Vergleichsstands)
+  let d = null;
+  if (z.daten) {
+    try { d = await api("sprung?id=" + encodeURIComponent(z.sprung)); } catch (e) { d = null; }
+    if (!d?.stand) return meldung("Link aus dem Statusbericht", d?.fehler || "Der zugehörige Statusbericht liegt in der App nicht (mehr) vor.");
+    if (z.filter === "neu_ohne_regel" && !z.seit) z.seit = d.seit;
+  }
+  if (z.sprung && z.stand && d?.stand && z.stand < d.stand)
+    meldung("Link aus einem älteren Statusbericht", `Der Link stammt aus dem Bericht vom ${deAus(z.stand)}. Gezeigt wird der aktuelle Stand (Bericht vom ${deAus(d.stand)}).`);
+  if (z.aktion === "neu_entitaeten") return neuEntitaetenDialog();   // Punkt 461 D: Stand aus /api/status (aktuell)
   if (z.reiter === "ent") {
     // Punkt 406: wie die Zahlen im Statusbericht nur aktive Entitäten ohne eigene Regel, bei „neu_ohne_regel“ dazu neu seit dem
     // Tagesstand vom Datum „seit“ (JJJJ-MM-TT). Die Statusspalte wird dafür eingeblendet, sonst wirkt ihr Filter nicht.
@@ -7907,6 +8039,12 @@ function springeZuLink() {
       setzeFilter("status", "aktiv", true);
     }
     else if (z.filter === "verwaist") { anaFilterLeeren(); setzeFilter("status", "verwaist", true); }
+    // Punkt 462: genau die Entitäten mit Schreibratensprung laut letztem Bericht („Filter leeren“ bzw. ✕ hebt ihn auf)
+    else if (z.filter === "schreibrate_sprung" && d?.schluessel) {
+      anaFilterLeeren();
+      S.listeName = `Schreibratensprung laut Bericht vom ${deAus(d.stand)}`;
+      setzeFilter("liste", d.schluessel, true);
+    }
   } else if (z.reiter === "regeln" && Object.hasOwn(SPRUNG_REGELN, z.filter || "")) {
     sprungTabelle(T.regeln, SPRUNG_REGELN[z.filter]);
     if (z.filter === "tot") toteDialog();   // die Liste der toten Muster selbst; darunter die gefilterte Tabelle

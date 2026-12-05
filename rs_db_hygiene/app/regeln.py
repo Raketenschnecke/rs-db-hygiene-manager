@@ -17,7 +17,7 @@ Werte:  "<n>d" Tage, "<n>w" Wochen (7 d), "<n>m" Monate (30 d), "<n>j" Jahre (36
         "keine" (attribute, langzeit) bzw. null = Regel setzt diesen Wert nicht.
 
 Auflösung je Wert getrennt: Es gilt die höchstrangige aktive Regel, die den Wert setzt.
-Rang: entity > glob > klasse > herkunft > unbenutzt > vielschreiber, innerhalb eines Typs die Reihenfolge in der Datei.
+Rang: entity > geraet > glob > klasse > herkunft > unbenutzt > vielschreiber, innerhalb eines Typs die Reihenfolge in der Datei.
 Zähler-Schutz: glob/klasse greifen nie bei state_class total/total_increasing.
 
 Rang ab 0.1.7: E:-Regeln (eigene Vorhaltezeiten aus dem Entitäts-Dialog) stehen immer ganz vorn, unabhängig
@@ -50,6 +50,9 @@ Typ „ha_standard“ (ab 0.5.3, Punkt 127): genau eine Regel mit der festen ID 
   den Wert. Der Prognose-Verlauf rechnet die Linie „nur HA-Standard“ immer mit 10 Tagen. Die Regel kann nicht entfernt werden: Fehlt sie, wird sie beim Laden passiv ergänzt
   (bestehende Installationen, ältere Exporte); die Startregeln enthalten sie aktiv.
 
+Typ „geraet“ (ab 0.7.3b1, Punkt 460): Muster sind Geräte-IDs (device_id der Registry, aus der Analyse). Trifft alle nicht
+verwaisten Entitäten des Geräts außer Zählern (wie glob), auch später hinzukommende; bleibt bei Umbenennungen gültig. Rang
+zwischen entity und glob. Gerät ohne nicht verwaiste Entität = tote Regel (tote.tote_muster).
 Typ „herkunft“ (ab 0.5.5b9, Punkt 196): Muster sind Integrationen (platform der Registry, z. B. unifi, snmp, mobile_app),
   auch mit Platzhaltern. Wirkt wie glob nur auf nicht verwaiste Entitäten, Zähler-Schutz inklusive; Rang nach klasse.
 
@@ -94,10 +97,11 @@ EINHEIT_NAME = {"d": "Tage", "w": "Wochen", "m": "Monate", "j": "Jahre"}
 SONDERWERTE = {"kurzzeit": {"global", "keine"}, "attribute": {"wie_kurzzeit", "keine"}, "langzeit": {"unbegrenzt", "keine"}}
 ATTR_STANDARD = "wie_kurzzeit"      # Punkt 254: Voreinstellung des Attribut-Standards (Attribute folgen der Kurzzeit; 30 d o. ä. einstellbar)
 STANDARD = {"kurzzeit": "global", "attribute": ATTR_STANDARD, "langzeit": "unbegrenzt"}
-TYP_RANG = {"schutz": 0, "entity": 1, "glob": 2, "klasse": 3, "herkunft": 4, "unbenutzt": 5, "vielschreiber": 6, "verwaist": 7,
+# Punkt 460 (0.7.3b1): Typ geraet (alle Entitäten eines Geräts, Muster = device_id) zwischen entity und glob
+TYP_RANG = {"schutz": 0, "entity": 1, "geraet": 1.5, "glob": 2, "klasse": 3, "herkunft": 4, "unbenutzt": 5, "vielschreiber": 6, "verwaist": 7,
             "event": 8, "ha_standard": 9}      # Punkt 372: unbenutzt nach herkunft, vor vielschreiber
 # Punkte 193/196/372: wirken wie glob/klasse nur auf nicht verwaiste Entitäten und nie auf Zähler
-MUSTER_TYPEN = ("glob", "klasse", "herkunft", "unbenutzt", "vielschreiber")
+MUSTER_TYPEN = ("geraet", "glob", "klasse", "herkunft", "unbenutzt", "vielschreiber")   # Punkt 460: geraet wie glob
 # Punkt 372: Karenz des Typs unbenutzt (Kalendertage durchgehend unbenutzt, bevor die Regel trifft). UNBENUTZT: Modulzustand für
 # _trifft – Entitäten, die die Karenz erfüllt haben (gesetzt von halte_unbenutzt); bekannt=False: Verwendung nicht bestimmbar
 KARENZ_TAGE = 7
@@ -109,6 +113,7 @@ EINBRUCH_ANTEIL = 0.3
 ZAEHLWEISE = 2
 UNBENUTZT = {"treffer": frozenset(), "bekannt": False}
 NIE_UNBENUTZT_DOMAINS = ("automation", "script")    # Punkt 372: wie optimierung.NIE_UNBENUTZT (kein Import dorthin)
+_GERAET_MUSTER = re.compile(r"^[A-Za-z0-9_-]{1,64}$")   # Punkt 460: device_id der Registry
 _SCHWELLE = re.compile(r"^(?:>=|≥)?\s*(\d{1,9})$")
 # Punkt 201: Hysterese der Vielschreiber – Austritt erst unter diesem Anteil der Schwelle. HALTEN: je Regel-ID die
 # Schwelle und die Entitäten, die bei der vorigen Analyse dazugehörten (gesetzt von halte_vielschreiber)
@@ -254,7 +259,7 @@ def normalisiere(daten):
             regeln.append(ha_standard(kz, r.get("aktiv", True) is not False, lz))
             continue
         if typ not in TYP_RANG:
-            raise RegelFehler(f"{rid}: typ muss schutz, entity, glob, klasse, herkunft (Anzeige: integration), unbenutzt, vielschreiber, verwaist oder event sein")
+            raise RegelFehler(f"{rid}: typ muss schutz, entity, geraet, glob, klasse, herkunft (Anzeige: integration), unbenutzt, vielschreiber, verwaist oder event sein")
         roh = r.get("muster") or []
         if isinstance(roh, str):
             roh = re.split(r"[\n,]", roh)
@@ -268,6 +273,8 @@ def normalisiere(daten):
             if len(zahlen) != 1 or int(_SCHWELLE.match(zahlen[0]).group(1)) < 1:
                 raise RegelFehler(f"{rid}: vielschreiber braucht genau eine Schwelle in Zeilen je Tag (Zahl ≥ 1), z. B. 500")
             muster = [_SCHWELLE.match(zahlen[0]).group(1)] + [m for m in muster if m not in zahlen]
+        if typ == "geraet" and any(not _GERAET_MUSTER.match(m) for m in muster):   # Punkt 460
+            raise RegelFehler(f"{rid}: Muster vom Typ geraet sind Geräte-IDs (device_id der Registry, Buchstaben, Ziffern, _ und -)")
         if typ == "herkunft" and any(not _EVENT_MUSTER.match(m) for m in muster):   # gleiche Zeichen wie Event-Typen
             raise RegelFehler(f"{rid}: Muster vom Typ herkunft (Anzeige: integration) sind Integrationen wie unifi oder mobile_app (Kleinbuchstaben, Ziffern, _ . * ?)")
         neu = {"id": rid, "name": str(r.get("name") or rid), "typ": typ, "muster": muster,
@@ -634,7 +641,7 @@ class Aufloeser:
             key=lambda r: (rang(r), daten["regeln"].index(r)))
 
     @staticmethod
-    def _trifft(r, eid, domain, dc, status="aktiv", zuwachs=None, plattform=""):
+    def _trifft(r, eid, domain, dc, status="aktiv", zuwachs=None, plattform="", geraet=None):
         if r["typ"] == "vielschreiber":       # Punkt 193: Schwelle (erstes Muster) und optional Entity-Muster
             schwelle, globs = int(r["muster"][0]), r["muster"][1:]
             gehalten = False
@@ -652,6 +659,8 @@ class Aufloeser:
             if r["muster"] and not any(fnmatch.fnmatchcase(eid, m) for m in r["muster"]):
                 return None
             return "nirgends verwendet"
+        if r["typ"] == "geraet":              # Punkt 460: Gerät der Registry (device_id), auch künftige Entitäten des Geräts
+            return next((m for m in r["muster"] if geraet and m == geraet), None)
         if r["typ"] == "herkunft":            # Punkt 196: Integration der Registry
             return next((m for m in r["muster"] if plattform and fnmatch.fnmatchcase(plattform, m)), None)
         if r["typ"] == "verwaist":
@@ -673,9 +682,9 @@ class Aufloeser:
     def loese_e(self, e):
         """loese() für eine Entität aus Analyse/Probelauf (Punkte 193/196: mit Zuwachs und Integration)."""
         return self.loese(e["entity_id"], e.get("state_class"), e.get("device_class"), e.get("status") or "aktiv",
-                          zuwachs=e.get("rows_24h"), plattform=e.get("plattform") or "")
+                          zuwachs=e.get("rows_24h"), plattform=e.get("plattform") or "", geraet=e.get("device_id"))
 
-    def loese(self, eid, state_class="", device_class="", status="aktiv", zuwachs=None, plattform=""):
+    def loese(self, eid, state_class="", device_class="", status="aktiv", zuwachs=None, plattform="", geraet=None):
         """Je Wert: Gewinner {wert, regel, muster, ueberstimmt: [{wert, regel, muster}, …]} plus geschuetzt.
         zuwachs (Zeilen je Tag) und plattform (Integration) brauchen nur die Typen vielschreiber und herkunft."""
         domain = eid.split(".", 1)[0]
@@ -693,7 +702,7 @@ class Aufloeser:
             setzt = [a for a in WERTE if r[a]]
             if not setzt:
                 continue
-            m = self._trifft(r, eid, domain, device_class or "", status, zuwachs, plattform)
+            m = self._trifft(r, eid, domain, device_class or "", status, zuwachs, plattform, geraet)
             if not m:
                 continue
             # Punkt 127: HA-Standard gilt auch für Zähler (HA löscht deren States ebenso; Langzeit bleibt unbegrenzt)

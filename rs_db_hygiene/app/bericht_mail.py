@@ -30,9 +30,9 @@ WERTUNG_FARBE = {"besser": "#2e7d32", "schlechter": "#c62828"}
 GRUPPEN = (("abdeckung", t_("Abdeckung")), ("drift", t_("Drift")), ("wirkung", t_("Wirkung")))
 # (Stufe im Bericht, Farbe, Anzeigename, Erklärung)
 REGELCHECK = (("rot", "#c62828", t_("rot"),
-               t_("Fehler oder Konflikt: Eine Regel wirkt ganz oder teilweise nicht, weil andere Regeln Vorrang haben.")),
+               t_("Datenverlust möglich: Eine Regel wirkt ganz oder teilweise nicht, und die geltende Regel hält Daten kürzer als die überstimmte.")),
               ("gelb", "#f9a825", t_("gelb"),
-               t_("Verdichtung möglich: doppelte Muster, zusammenlegbare Regeln, lange Listen statt Platzhalter.")),
+               t_("Pflege: Eine Regel wirkt ganz oder teilweise nicht, ohne dass Daten kürzer gehalten werden, oder das Regelwerk lässt sich verdichten (doppelte Muster, zusammenlegbare Regeln, lange Listen statt Platzhalter).")),
               ("grau", "#757575", t_("grau"), t_("Hinweis: Eine Regel ist überflüssig oder wird meist von anderen Regeln überstimmt.")),
               ("tot", "#ad1457", t_("tot"), t_("Regeln mit Mustern, zu denen es keine Entität mehr gibt (gelöscht oder nirgends mehr bekannt); umbenannte Entitäten stehen unter „Verdacht auf Umbenennung“.")))
 PROGNOSE_TEXT = t_("Die Prognose hängt stark vom Zeitraum ab: Sie zeigt, wie groß die Datenbank wird, wenn die aktiven Regeln so "
@@ -295,20 +295,24 @@ LINK_FARBE = "#1565c0"
 # Punkt 434: Pfeil hinter verlinkten Unterpunkten, einheitlich für alle Karten (zuerst im Regelcheck, Andreas 02.12.2026)
 LINK_PFEIL = f'<span style="color:{LINK_FARBE};font-weight:normal"> ↗</span>'
 # Punkt 402: Ziele der Links in die App (Reiter und Filter wie in index.html, sprungZiel); Schlüssel = Vergleichszeile oder Karte
-LINK_ZIEL = {"entitaeten": {"reiter": "ent"}, "nur_standard": {"reiter": "ent", "filter": "ohne_regel"},
-             "ohne_regel": {"reiter": "ent", "filter": "ohne_regel"}, "regeln_aktiv": {"reiter": "regeln", "filter": "aktiv"},
-             # Punkt 406: „davon ohne Regel“ – neu seit dem Tagesstand des Vergleichs (Parameter seit=JJJJ-MM-TT, siehe _a)
-             "neu_ohne_regel": {"reiter": "ent", "filter": "neu_ohne_regel"},
-             "tote_muster": {"reiter": "regeln", "filter": "tot"}, "regeln_ohne_treffer": {"reiter": "regeln", "filter": "ohne_treffer"},
-             # Punkt 409: „Verdacht auf Umbenennung“ – Dialog „Tote Muster“ nur mit den umbenannten Einträgen (alte → neue ID)
-             "umbenennung": {"reiter": "regeln", "filter": "umbenannt"},
-             "verwaist": {"reiter": "ent", "filter": "verwaist"}, "lts_ohne_entitaet": {"reiter": "lts"},
-             "prognose_gb": {"reiter": "probe"}, "laeufe": {"reiter": "protokoll"}, "regelcheck": {"reiter": "regeln"},
-             "empfehlungen": {"reiter": "opt"},
-             # Punkt 403: Regelcheck-Stufen und Empfehlungsarten mit eigenem Filter in der App
-             **{"regelcheck_" + st: {"reiter": "regeln", "filter": st} for st in ("rot", "gelb", "grau", "tot")},
-             **{"empfehlung_" + a: {"reiter": "opt", "filter": a}
-                for a in ("gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event", "langzeit", "attribute")}}
+# Punkt 463 (0.7.3b1): Sprung-Engine – ein Link trägt nur noch die Sprung-ID und das Datum des Berichts (?sprung=<id>&stand=JJJJ-MM-TT).
+# Was eine ID in der App öffnet (Reiter, Filter, Datenquelle), steht an EINER Stelle in der App (index.html, SPRUNG_ZIELE); die Mail
+# kennt die Oberfläche nicht mehr. Die IDs sind ein Vertrag mit verschickten Mails: nicht umbenennen, nur ergänzen.
+SPRUNG_IDS = frozenset({"entitaeten", "nur_standard", "ohne_regel", "regeln_aktiv", "neu_ohne_regel", "tote_muster",
+                        "regeln_ohne_treffer", "umbenennung", "verwaist", "lts_ohne_entitaet", "prognose_gb", "laeufe", "regelcheck",
+                        "empfehlungen", "schreibrate_sprung",       # Punkt 462: Entitäten mit Schreibratensprung laut Bericht
+                        "vorlauf_neu",                              # Punkt 461 D: Dialog „Neue Entitäten“ (HA:standard)
+                        *("regelcheck_" + st for st in ("rot", "gelb", "grau", "tot")),
+                        *("empfehlung_" + a for a in ("gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event",
+                                                      "langzeit", "attribute"))})
+LINK_ZIEL = SPRUNG_IDS      # alter Name (Punkt 402), Prüfungen „ziel in LINK_ZIEL“ bleiben gültig
+
+
+class _Link(str):
+    """Punkt 463: Adresse des App-Panels samt Datum des Berichts (stand), das jeder Sprung-Link mitträgt."""
+    stand = None
+
+
 # Punkt 403 (Andreas, 02.12.2026): Einzellinks nur, wo sie genauer springen als der Link der Karte – „Aktive Entitäten“ führt
 # wie die Karte in den Reiter Entitäten und bekommt keinen eigenen Link
 OHNE_EINZELLINK = {"entitaeten"}
@@ -356,12 +360,14 @@ def _link_ok(link):
 
 
 def _a(link, ziel, inhalt_html, stil="", extra=None, pfeil=False):
-    """Punkt 402: inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Schlüssel in LINK_ZIEL); ohne link unverändert.
-    Punkt 406: extra = zusätzliche Parameter des Links (z. B. seit=JJJJ-MM-TT).
+    """Punkt 402: inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Sprung-ID aus SPRUNG_IDS); ohne link unverändert.
+    Punkt 463: der Link trägt nur sprung=<ID> und stand=<Berichtsdatum>; extra wird nicht mehr gebraucht (die App holt z. B. das
+    Datum des Vergleichsstands selbst aus dem zuletzt gespeicherten Bericht) und bleibt nur für Aufrufer außerhalb.
     Punkt 434: pfeil = kleiner blauer Pfeil ↗ hinter dem Text wie im Regelcheck (nur wenn tatsächlich verlinkt)."""
-    if not _link_ok(link) or ziel not in LINK_ZIEL:
+    if not _link_ok(link) or ziel not in SPRUNG_IDS:
         return inhalt_html
-    href = link + "?" + urllib.parse.urlencode({**LINK_ZIEL[ziel], **(extra or {})})
+    par = {"sprung": ziel, **({"stand": link.stand} if getattr(link, "stand", None) else {})}
+    href = str(link) + "?" + urllib.parse.urlencode(par)
     return (f'<a href="{_e(href)}" style="color:{LINK_FARBE};text-decoration:none{stil}">{inhalt_html}'
             f'{LINK_PFEIL if pfeil else ""}</a>')
 
@@ -407,9 +413,12 @@ def _ampel_karte(b, s, link=None):
                   f'<td bgcolor="{farbe}" style="background:{farbe};color:#ffffff;padding:1px 14px;font-size:16px;font-weight:bold;{LH}">'
                   f'{_e(_ampel(b, s))}</td></tr></table>')
     p = []
+    # Punkt 463: Sprung-ID je Grund (b["ampel_ziele"], parallel zu ampel_gruende) – z. B. Schreibratensprung → genau diese Entitäten
+    zl = b.get("ampel_ziele") if isinstance(b.get("ampel_ziele"), list) and len(b.get("ampel_ziele")) == len(ag) else [None] * len(ag)
     if gruende:
         p.append(_tab([f'<tr><td valign="top" width="1" style="width:1px;white-space:nowrap;padding:6px 8px 0 {EINZUG}px;color:{m};{LH}">■</td>'
-                       f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_e(g)}</td></tr>' for g, m in zip(gruende, marker)]))
+                       f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_a(link, z, _e(g), pfeil=True)}</td></tr>'
+                       for g, m, z in zip(gruende, marker, zl)]))
     # Punkt 440: Abschnitt „Hinweis“ (vorher „Datenlage“): Erläuterung Rot/Gelb (Grundsatz Punkt 439) ohne Marker, nur das Farbwort
     # eingefärbt – soll nicht wie ein Befund aussehen; danach die Hinweise zur Datenlage
     zeilen = [f'<b style="color:{AMPEL_FARBE["rot"]}">{_e(s.t("Rot:"))}</b> {_e(s.t("möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk"))}',
@@ -480,7 +489,8 @@ def _kennzahlen(b, s, link=None):
             "drift": [("v", "tote_muster", ""), ("v", "regeln_ohne_treffer", ""),
                       ("h", t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl")), False, "umbenennung"),
                       ("v", "verwaist", ""), ("v", "lts_ohne_entitaet", ""),
-                      ("h", _schreibraten_text(b, s), s.z(_g(b, "drift", "schreibrate_sprung_anzahl")), False)],
+                      ("h", _schreibraten_text(b, s), s.z(_g(b, "drift", "schreibrate_sprung_anzahl")), False,
+                       "schreibrate_sprung" if _g(b, "drift", "schreibrate_sprung_anzahl") else None)],     # Punkt 462
             "wirkung": [("v", "db_gb", "GB"), ("v", "prognose_gb", "GB"), ("v", "zuwachs_mb_woche", "MB"),
                         ("h", zuwachs_text[1], f"{s.z(_g(b, 'wirkung', 'zuwachs_prognose_mb_woche'), 1)} MB", False),
                         ("h", t("Gelöschte Zeilen"), s.z(_g(b, "wirkung", "geloescht_zeilen")), False)]}
@@ -528,9 +538,8 @@ def _kennzahlen(b, s, link=None):
                 text_, wert, unter = eintrag[1:4]
                 ziel = eintrag[4] if len(eintrag) > 4 else None
                 extra = None
-                if ziel == "neu_ohne_regel":         # Punkt 406: ohne Datum des Vergleichsstands kein Link
-                    seit = _seit(b)
-                    ziel, extra = (ziel, {"seit": seit}) if seit else (None, None)
+                if ziel == "neu_ohne_regel" and not _seit(b):     # Punkt 406: ohne Vergleichsstand kein Link
+                    ziel = None
                 zellen = [_td(("└ " if unter else "") + _a(link, ziel, _e(text_), extra=extra, pfeil=True), unter=unter)]
                 zellen += ([_td("", True, unter=unter)] if mit else []) + [_td(_e(wert), True, unter=unter)]
                 zellen += [_td("", True, unter=unter)] if mit else []
@@ -631,6 +640,12 @@ def mail(b, sprache=None, link=None):
     Reiter der App. Ohne link (oder kein http/https) enthält die Mail keine Links."""
     b = b if isinstance(b, dict) else {}
     s = _S(sprache or _sprache_von(b))
+    if _link_ok(link):                     # Punkt 463: Datum des Berichts in jedem Link
+        link = _Link(link)
+        try:
+            link.stand = datetime.date.fromtimestamp(_g(b, "stand", "erstellt")).isoformat()
+        except (TypeError, OverflowError, OSError, ValueError):
+            link.stand = None
     try:
         txt = text(b, s) + (("\n\n" + s.t("Im Browser öffnen: {x}", link)) if _link_ok(link) else "")
         return {"betreff": betreff(b, s=s), "text": txt, "html": html_mail(b, s, link)}

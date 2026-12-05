@@ -163,6 +163,9 @@ def vorfilter(regel, ents):
     if t == "vielschreiber":      # Punkt 193: nur wer die Schwelle erreicht
         s = int(m[0])
         return [e for e in ents if (e["rows_24h"] or 0) >= s]
+    if t == "geraet":             # Punkt 460
+        s = set(m)
+        return [e for e in ents if e.get("device_id") in s]
     if t == "herkunft":           # Punkt 196
         return [e for e in ents if e.get("plattform") and any(fnmatch.fnmatchcase(e["plattform"], x) for x in m)]
     if t == "unbenutzt":          # Punkt 372: dynamisch – Treffer des Kerns (Karenz erfüllt), leeres Muster = alle, sonst glob als Einschränkung

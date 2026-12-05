@@ -94,10 +94,11 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def bericht(self, params: dict) -> dict:
         """Punkt 376 (0.6.2b1): Statusbericht der App (GET /bericht) holen und unverändert zurückgeben. Eigener, längerer
-        Timeout; kein Refresh nötig, der Aufruf ändert nichts am Status (außer stichtag_setzen in der App)."""
-        query = {"top_n": str(int(params["top_n"])),
-                 "details": str(params["details"]), "stichtag_setzen": "1" if params.get("stichtag_setzen") else "0"}
-        for k in ("zeitraum_tage", "vergleich_monate"):       # Punkt 444: nur mitschicken, was gesetzt ist (schließen sich aus)
+        Timeout; kein Refresh nötig, der Aufruf ändert nichts am Status. Punkt 455: stichtag_setzen geht nicht mehr an die App
+        (dort seit 0.7.0 ohne Wirkung). Punkt 453: zeitraum_tage und vergleich_monate gehen beide mit; die App entscheidet
+        (Monate haben Vorrang) und nennt das im Bericht."""
+        query = {"top_n": str(int(params["top_n"])), "details": str(params["details"])}
+        for k in ("zeitraum_tage", "vergleich_monate"):       # Punkt 444: nur mitschicken, was gesetzt ist
             if params.get(k) is not None:
                 query[k] = str(int(params[k]))
         if params.get("sprache"):                              # Punkt 445: sonst wählt die App die Systemsprache von HA

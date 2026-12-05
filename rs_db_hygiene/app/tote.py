@@ -26,7 +26,8 @@ _CACHE = {"zeit": 0, "live": None}
 ZWISCHENSPEICHER_S = 30
 # Punkt 409: Befundtext, wenn die Registry-Einträge der Tagesstände zeigen, dass die Entität heute unter anderer ID steht
 UMBENANNT_TEXT = "in HA umbenannt, neue ID:"
-GRUND_TEXT = {"geloescht": "in der Registry gelöscht (entfernt oder umbenannt)", "unbekannt": "nirgends mehr bekannt", "verwaist": "verwaist (laut Analyse)"}
+GRUND_TEXT = {"geloescht": "in der Registry gelöscht (entfernt oder umbenannt)", "unbekannt": "nirgends mehr bekannt", "verwaist": "verwaist (laut Analyse)",
+              "geraet": "Gerät ohne aktive Entität (laut Analyse)"}     # Punkt 460
 
 
 def feste_ids(regel):
@@ -73,7 +74,10 @@ def live_oder_none(registry_pfad, frisch=False):
 def bezug(ents, live=None):
     """Grundlage der Prüfung: live (lebend, gelöscht) oder None, dazu die IDs der Analyse und ihre verwaisten."""
     return {"live": live, "ids": {e["entity_id"] for e in ents},
-            "verwaist": {e["entity_id"] for e in ents if rg.ist_verwaist(e["status"])}}
+            "verwaist": {e["entity_id"] for e in ents if rg.ist_verwaist(e["status"])},
+            # Punkt 460: Geräte mit mindestens einer nicht verwaisten Entität; None, solange die Analyse keine device_id kennt
+            "geraete": ({e["device_id"] for e in ents if e.get("device_id") and not rg.ist_verwaist(e["status"])}
+                        if any(e.get("device_id") for e in ents) else None)}
 
 
 def grund(m, bz):
@@ -87,7 +91,12 @@ def grund(m, bz):
 
 
 def tote_muster(regel, bz):
-    """[{muster, grund}] der toten festen IDs einer Regel."""
+    """[{muster, grund}] der toten festen IDs einer Regel. Punkt 460: bei Typ geraet die Geräte, die in der letzten Analyse
+    keine nicht verwaiste Entität mehr haben (Gerät gelöscht oder alle Entitäten verwaist)."""
+    if regel["typ"] == "geraet":
+        if bz.get("geraete") is None:
+            return []
+        return [{"muster": m, "grund": "geraet"} for m in regel["muster"] if m not in bz["geraete"]]
     return [{"muster": m, "grund": g} for m in feste_ids(regel) if (g := grund(m, bz))]
 
 
