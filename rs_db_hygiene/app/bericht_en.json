@@ -1,5 +1,4 @@
 {
- "Regel HA:standard (bestätigt): Der nächste Löschlauf entfernt Daten älter als {n} Tage (ältester betroffener Datensatz vom {x}).": "Rule HA:standard (confirmed): the next deletion run removes data older than {n} days (oldest affected record from {x}).",
  "Zeitraum (Tage) = {n} wurde ignoriert, weil Vergleich über Monate gesetzt ist (Monate haben Vorrang).": "Period (days) = {n} was ignored because compare over months is set (months take precedence).",
  "Zeitraum auf {n} statt {n} Tage begrenzt (so weit reichen die Tagesstände) – für längere Zeiträume „Vergleich über Monate“ verwenden.": "Period limited to {n} instead of {n} days (that is as far back as the daily snapshots go) – use “compare over months” for longer periods.",
  "{n} %-Pkt. ({n})": "{n} pp ({n})",
@@ -182,6 +181,5 @@
  "Rot:": "Red:",
  "Gelb:": "Yellow:",
  "möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk": "possible unintended data loss, e.g. due to inconsistent rules",
- "Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten": "maintenance needed, e.g. inconsistent rules; no data loss expected",
- "Regel HA:standard (bestätigt): In {n} Tag(en) löscht die App erstmals Daten älter als {n} Tage (ältester betroffener Datensatz vom {x}).": "Rule HA:standard (confirmed): in {n} day(s) the app deletes data older than {n} days for the first time (oldest affected record from {x})."
+ "Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten": "maintenance needed, e.g. inconsistent rules; no data loss expected"
 }

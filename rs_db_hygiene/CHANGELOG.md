@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b5 (Beta) – nur App, Integration bleibt 0.7.3b3
+- **Warnbanner vor beginnender Löschung, vereinfacht:** Gelb, wenn die erste Löschung höchstens 14 Tage entfernt ist, rot ab 7 Tagen (bisher 60 und 14), für purge_keep_days und HA-Standard gleich. „Verstanden“ blendet die Warnung aus, bis sich die Grenze ändert (auch bei einer Verlängerung, auch per Import oder Wiederherstellen) oder sie von gelb auf rot springt. „Kürzen bestätigen“ im Dialog HA-Standard wirkt wie „Verstanden“. Der graue Hinweis zu bestätigten Grenzen aus 0.7.3b4 entfällt.
+- **Neue Entitäten auf HA-Standard:** Gemeldet werden sie erst, wenn ihre erste Löschung höchstens 14 Tage entfernt ist, rot ab 7 Tagen.
+- **Banner nach Import:** Nach Regelimport, Wiederherstellen und Zurücksetzen erscheint das Banner sofort zum neuen Regelwerk.
+
 ## 0.7.3b4 (Beta) – nur App, Integration bleibt 0.7.3b3
 - **Warnbanner vor beginnender Löschung (HA-Standard):** Auch eine bestätigte Grenze zeigt jetzt bis zur ersten Löschung einen grauen Hinweis mit dem Datum, auch nach jeder späteren Änderung (bisher verschwand das Banner nach der Bestätigung ganz). Der Hinweis zählt nicht für die Ampel, lässt sich mit „Ausblenden“ für diese Grenze ausblenden und erscheint bei jeder Änderung wieder. Gelb oder rot bleibt einer unbestätigten Grenze vorbehalten.
 - **Regelcheck, umbenannte Entitäten:** Der Befund „umbenannt“ hat jetzt dieselbe Stufe wie im Statusbericht: rot, wenn das Regelwerk die Entität unter der neuen ID kürzer hält (oder nicht mehr schützt) als unter dem alten Namen, sonst gelb; bei passiven Regeln grau. Bisher war er immer grau.

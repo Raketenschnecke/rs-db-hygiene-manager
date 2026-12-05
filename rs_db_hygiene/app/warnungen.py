@@ -282,12 +282,13 @@ def pkd_pruefung(recorder, option_pkd, regel_daten, beispiele=5):
 
 
 # Punkt 419 (0.7.1b30): Vorlauf bis zur ersten Löschung durch eine Löschgrenze
-VORLAUF_GELB_TAGE = 60       # Entscheidung Andreas 03.12.2026: gelb ab 60 Tagen Vorlauf, rot ab 14 Tagen (fest, keine Option)
-VORLAUF_ROT_TAGE = 14
-# Punkt 461 (0.7.3b1): Eine Quittung „ha_standard:<art>:<grenze>“ ist die Bestätigung dieser Grenze (Dialog HA-Standard beim Kürzen
-# oder „Verstanden“ im Banner) – gekoppelt an die Grenze, ändert sie sich, gilt sie nicht mehr. Bestätigt: kein Dauer-Rot mehr,
-# solange noch ältere Daten liegen nur ein grauer Hinweis (Übergang bis zum ersten Löschlauf), danach nichts.
-UEBERGANG_TOLERANZ_TAGE = 2  # Analyse vom Vortag und Löschlauf um Mitternacht: so viele Tage jenseits der Grenze gelten noch als eingeschwungen
+# Punkt 480 (0.7.3b5, Andreas 05.12.2026): gelb ab 14, rot ab 7 Tagen Vorlauf (ein bzw. zwei Berichtsintervalle; vorher 60/14),
+# für purge_keep_days und HA:standard gleich (fest, keine Option)
+VORLAUF_GELB_TAGE = 14
+VORLAUF_ROT_TAGE = 7
+# Punkt 480: Eine Quittung „Quelle:Art:Grenze“ („Verstanden“ im Banner, bei HA:standard auch „Kürzen bestätigen“ im Dialog) blendet
+# die Warnung aus, bis sich die Grenze ändert (main verwirft die Quittungen von HA:standard bei jeder Änderung der Regel) oder die
+# Warnung von gelb auf rot springt: Eine Quittung von vor dem ersten roten Tag gilt für Rot nicht (quittiert_fuer()).
 NEU_BEISPIELE = 8            # Punkt 461 D: so viele Bündel im Text der Warnung „neue Entitäten“
 _NEU_ID = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
@@ -307,11 +308,22 @@ def _aelteste(werte):
     return min(werte) if werte else None
 
 
+def quittiert_fuer(quittiert, schl, rot_ab_tag):
+    """Punkt 480 (0.7.3b5): Gilt die Quittung schl für die Warnung? Ja, wenn vorhanden – außer die Warnung ist inzwischen rot und
+    wurde vor ihrem ersten roten Tag (rot_ab_tag, lokaler Kalendertag) quittiert: Gelb weggeklickt, Rot erscheint neu."""
+    zeit = (quittiert or {}).get(schl)
+    if zeit is None or isinstance(zeit, bool):
+        return False
+    if rot_ab_tag is None or not isinstance(zeit, (int, float)):
+        return True
+    return _lokaler_tag(float(zeit)) >= rot_ab_tag
+
+
 def bestaetigung(quittiert, art, grenze):
-    """Punkt 477 (0.7.3b3): Zeitpunkt der Bestätigung, die für die Grenze von HA:standard gilt (art kurzzeit oder langzeit),
-    sonst None. Maßgeblich ist nur die zuletzt bestätigte Grenze dieser Art (main.vorlauf_quittieren verwirft ältere; liegen aus
-    früheren Versionen noch mehrere vor, zählt die jüngste). Sie deckt auch jede längere Grenze ab: länger halten löscht weniger,
-    als schon bestätigt ist – eine Warnung wäre ein Fehlalarm."""
+    """Punkt 477 (0.7.3b3): Zeitpunkt der Quittung zur Grenze von HA:standard (art kurzzeit oder langzeit), sonst None.
+    Maßgeblich ist nur die zuletzt quittierte Grenze dieser Art (main.vorlauf_quittieren verwirft ältere; liegen aus früheren
+    Versionen noch mehrere vor, zählt die jüngste). Punkt 480 (0.7.3b5): nur für genau diese Grenze – eine Verlängerung ist eine
+    Änderung und bringt die Warnung zurück (bis 0.7.3b4 deckte die Quittung auch jede längere Grenze ab)."""
     praefix = ":".join(("ha_standard", art, ""))
     letzte = None
     for schl, zeit in (quittiert or {}).items():
@@ -323,7 +335,7 @@ def bestaetigung(quittiert, art, grenze):
             continue
         if letzte is None or zeit > letzte[1]:
             letzte = (g, zeit)
-    return letzte[1] if letzte is not None and int(grenze) >= letzte[0] else None
+    return letzte[1] if letzte is not None and int(grenze) == letzte[0] else None
 
 
 def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
@@ -341,15 +353,15 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
     Vorlauf = Grenze − Alter des ältesten betroffenen Tages. ≤ 0: Die Grenze ist erreicht (HA bzw. die App löscht laufend,
     bei auto_purge aus erst beim nächsten Purge). Gelb ab VORLAUF_GELB_TAGE, rot ab VORLAUF_ROT_TAGE.
     quittiert: {schlüssel: Zeitpunkt} – „Quelle:Art:Grenze“; quittierte Warnungen bleiben in der Liste (Feld quittiert), die
-    GUI blendet sie aus, der Bericht wertet sie nicht für die Ampel. Ändert sich die Grenze, gilt die Quittung nicht mehr –
-    außer bei HA:standard (Punkt 477): Dort gilt die zuletzt bestätigte Grenze je Art auch für jede längere (bestaetigung()).
+    GUI blendet sie aus, der Bericht wertet sie nicht für die Ampel. Ändert sich die Grenze, gilt die Quittung nicht mehr, ebenso
+    wenn die Warnung nach der Quittung von gelb auf rot springt (Punkt 480, quittiert_fuer()).
     Liefert eine Liste {art: "vorlauf", quelle, wert, stufe, tage, grenze, aeltester_tag, anzahl, schluessel, quittiert, titel,
     text, tabelle}; leer = keine Grenze in Sicht oder kein Probelauf.
     tabelle (Punkt 420): Spaltenfilter und Sortierspalte für den Knopf „Betroffene Entitäten“ (Tabelle Entitäten), älteste zuerst:
     nur Entitäten, deren erster Datensatz in den nächsten VORLAUF_GELB_TAGE die Grenze erreicht (Punkt 424 auch für HA:standard –
     Kurzzeit- bzw. Langzeit-Regel HA:standard plus Datum kz_first_ts bzw. lts_first_ts; purge_keep_days nur Datum kz_first_ts).
     anzahl bleibt die Zahl aller Entitäten/Event-Typen unter der Regel (Umfang der Regel); anzahl_fenster (Punkt 426, nur HA:standard)
-    = davon im Warnzeitraum (Kurzzeit: Entitäten und Event-Typen, Langzeit: Entitäten), im Text als „davon n in den nächsten 60 Tagen“.
+    = davon im Warnzeitraum (Kurzzeit: Entitäten und Event-Typen, Langzeit: Entitäten), im Text als „davon n in den nächsten 14 Tagen“.
     """
     if not isinstance(pl, dict) or not pl.get("entitaeten") and not pl.get("events"):
         return []
@@ -374,45 +386,12 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
             return
         schl = f"{quelle}:{wert}:{int(grenze)}"
         da = tage <= 0
-        # Punkt 477 (0.7.3b3): bei HA:standard gilt nur die zuletzt bestätigte Grenze, sie deckt auch jede längere ab
-        best = bestaetigung(quittiert, wert, grenze) if quelle == "ha_standard" else None
+        rot_ab = aeltester + int(grenze) - VORLAUF_ROT_TAGE      # erster Tag mit Vorlauf ≤ VORLAUF_ROT_TAGE
         w = {"art": "vorlauf", "quelle": quelle, "wert": wert, "stufe": "rot" if tage <= VORLAUF_ROT_TAGE else "gelb",
              "tage": tage, "grenze": int(grenze), "aeltester_tag": aeltester, "anzahl": anzahl, "anzahl_fenster": fenster, "schluessel": schl,
-             "quittiert": best is not None if quelle == "ha_standard" else schl in quittiert,
+             # Punkt 480: eine Quittung aus der gelben Zeit gilt nicht für Rot
+             "quittiert": quittiert_fuer(quittiert, schl, rot_ab if tage <= VORLAUF_ROT_TAGE else None),
              "titel": titel_da if da else titel_bald, "text": text_da if da else text_bald, "tabelle": tabelle}
-        if best is not None:
-            # Punkt 461: bestätigte Grenze – nie gelb/rot. Punkt 479 (0.7.3b4, Andreas 05.12.2026 „sonst Blindflug“): vor der ersten
-            # Löschung (Vorlauf 1–60 Tage) ein grauer Hinweis mit dem Datum, auch nach jeder Änderung; eingeschwungen keiner, im
-            # Übergang (Daten über die Grenze hinaus noch da) der graue Übergangshinweis. Ausblenden über die Quittung
-            # info_schluessel – sie hängt an der Grenze, nach jeder Änderung erscheint der Hinweis wieder.
-            if -UEBERGANG_TOLERANZ_TAGE < tage <= 0:
-                return
-            zeit = best
-            am = _datum_tag(_lokaler_tag(float(zeit))) if isinstance(zeit, (int, float)) else "–"
-            info = ":".join(("ha_standard_info", wert, str(int(grenze))))
-            if tage > 0:
-                if wert == "langzeit":
-                    text = (f"In {_tage_text(tage, True)} (am {_datum_tag(heute + tage)}) löscht die App erstmals Langzeitstatistik nach der "
-                            f"Regel HA:standard (Langzeit {_tage_text(int(grenze))}, ältester betroffener Datensatz vom {_datum_tag(aeltester)}). "
-                            f"Grenze bestätigt am {am}.")
-                else:
-                    text = (f"In {_tage_text(tage, True)} (am {_datum_tag(heute + tage)}) löscht die App erstmals Daten nach der "
-                            f"Regel HA:standard (Kurzzeit {_tage_text(int(grenze))}, ältester betroffener Datensatz vom {_datum_tag(aeltester)}). "
-                            f"Grenze bestätigt am {am}.")
-                w.update(stufe="grau", bestaetigt=True, bestaetigt_zeit=zeit, titel="Regel HA:standard (bestätigt), erste Löschung:",
-                         text=text, info_schluessel=info, ausgeblendet=info in quittiert)
-                out.append(w)
-                return
-            if wert == "langzeit":
-                text = (f"Der nächste Löschlauf entfernt Langzeitstatistik älter als {_tage_text(int(grenze))} nach der Regel HA:standard "
-                        f"(ältester betroffener Datensatz vom {_datum_tag(aeltester)}). Grenze bestätigt am {am}; "
-                        "danach verschwindet der Hinweis von selbst.")
-            else:
-                text = (f"Der nächste Löschlauf entfernt Daten älter als {_tage_text(int(grenze))} nach der Regel HA:standard "
-                        f"(ältester betroffener Datensatz vom {_datum_tag(aeltester)}). Grenze bestätigt am {am}; "
-                        "danach verschwindet der Hinweis von selbst.")
-            w.update(stufe="grau", bestaetigt=True, bestaetigt_zeit=zeit, titel="Regel HA:standard (bestätigt):", text=text,
-                     info_schluessel=info, ausgeblendet=info in quittiert)
         out.append(w)
 
     # Quelle pkd: HA selbst
@@ -535,8 +514,10 @@ def neuzugaenge(kz, k, quittiert, heute, tag_von):
     """Punkt 461 D: Entitäten, deren erster Datensatz nach der Bestätigung der Kurzzeit-Grenze k liegt und deren Kurzzeit von
     HA:standard kommt (kz: schon ohne Schutz), gebündelt nach Gerät bzw. Integration. Ohne Bestätigung None (dann meldet die
     Warnung zur Grenze selbst alle). Quittierte Bündel („Standard passt“) und verwaiste/deaktivierte Entitäten zählen nicht.
-    Liefert eine Warnung (gelb, nie rot) mit Feld buendel [{schluessel, art, id, name, anzahl, erster_tag, frist_tag}] oder None."""
-    zeit = bestaetigung(quittiert, "kurzzeit", k)       # Punkt 477: auch eine Verlängerung nach der Bestätigung
+    Punkt 480 (0.7.3b5): nur Entitäten in Löschreichweite (erste Löschung in höchstens VORLAUF_GELB_TAGE), rot ab VORLAUF_ROT_TAGE;
+    ein „Standard passt“ aus der gelben Zeit gilt nicht für Rot.
+    Liefert eine Warnung mit Feld buendel [{schluessel, art, id, name, anzahl, erster_tag, frist_tag}] oder None."""
+    zeit = bestaetigung(quittiert, "kurzzeit", k)       # Punkt 480: Quittung genau dieser Grenze
     if not isinstance(zeit, (int, float)):
         return None
     stichtag = _lokaler_tag(float(zeit))
@@ -549,7 +530,7 @@ def neuzugaenge(kz, k, quittiert, heute, tag_von):
         except (TypeError, ValueError):
             continue
         t = tag_von(ts)
-        if t is None or ts <= float(zeit):
+        if t is None or ts <= float(zeit) or t + int(k) - heute > VORLAUF_GELB_TAGE:     # Punkt 480: nur in Löschreichweite
             continue
         if e.get("device_id") and _NEU_ID.match(str(e["device_id"])):
             art, ident = "geraet", str(e["device_id"])
@@ -560,7 +541,7 @@ def neuzugaenge(kz, k, quittiert, heute, tag_von):
                 continue
             art, name = "integration", ident
         schl = neu_schluessel(art, ident, k)
-        if schl in quittiert:
+        if quittiert_fuer(quittiert, schl, t + int(k) - VORLAUF_ROT_TAGE if t + int(k) - heute <= VORLAUF_ROT_TAGE else None):
             continue
         b = buendel.setdefault(schl, {"schluessel": schl, "art": art, "id": ident, "name": name, "anzahl": 0, "erster_tag": t})
         b["anzahl"] += 1
@@ -574,7 +555,8 @@ def neuzugaenge(kz, k, quittiert, heute, tag_von):
     frist = liste[0]["frist_tag"]
     n_g = sum(1 for b in liste if b["art"] == "geraet")
     wer = ", ".join(f"{b['name']} ({b['anzahl']})" for b in liste[:NEU_BEISPIELE]) + (" …" if len(liste) > NEU_BEISPIELE else "")
-    return {"art": "vorlauf", "quelle": "ha_standard", "wert": "neu", "stufe": "gelb", "tage": frist - heute, "grenze": int(k),
+    return {"art": "vorlauf", "quelle": "ha_standard", "wert": "neu", "stufe": "rot" if frist - heute <= VORLAUF_ROT_TAGE else "gelb",
+            "tage": frist - heute, "grenze": int(k),
             "aeltester_tag": liste[0]["erster_tag"], "anzahl": n_ent, "anzahl_fenster": None,
             "schluessel": ":".join(("ha_standard", "neu", str(int(k)))), "quittiert": False, "buendel": liste,
             "anzahl_geraete": n_g, "anzahl_integrationen": len(liste) - n_g, "stichtag": stichtag,

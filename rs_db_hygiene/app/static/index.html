@@ -1194,8 +1194,8 @@ actions:
           <li><b>Inhalt:</b> <code>details: zahlen</code> enthält keine Entity-IDs, <code>ids</code> nennt sie. Die Links in der Mail führen über die interne Adresse von HA in die App; eine andere Adresse lässt sich in der App-Option <code>bericht_link_adresse</code> eintragen – sie steht dann im Klartext in jeder Mail.</li>
         </ul>
         <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAD“?</h3>
-        <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 60 Tage, erscheint oben ein gelbes Banner, ab 14 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. Ist das so gewollt, blendet „Verstanden“ die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Ändert sich die Grenze, erscheint sie wieder. Der Knopf <b>NOTAD</b> (Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.</p>
-        <p>Bei HA-Standard ist das eine Bestätigung der Grenze (ab 0.7.3): Wer im Dialog HA-Standard die Kurz- oder Langzeit kürzt, bestätigt sie dort mit „Kürzen bestätigen“ (mit Vorschau der Menge, die der nächste Löschlauf entfernt); „Verstanden“ an der Warnung wirkt gleich. Danach gibt es zu dieser Grenze keine gelbe oder rote Warnung mehr, sondern bis zum ersten Löschlauf einen grauen Hinweis mit dem Datum der ersten Löschung (ab 0.7.3b4, damit nach einer Änderung nichts im Blindflug passiert); „Ausblenden“ blendet ihn nur für diese Grenze aus, nach jeder Änderung erscheint er wieder. Je Kurz- bzw. Langzeit gilt nur die zuletzt bestätigte Grenze, ältere Bestätigungen verfallen; sie deckt auch jede längere Grenze ab, denn dann löscht die App weniger als bestätigt (grau statt gelb). Gelb oder rot wird es bei HA-Standard daher nur für eine unbestätigte Grenze und für neue Entitäten: Kommen nach der Bestätigung neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie gelb, gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert.</p>
+        <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 14 Tage, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung) oder wenn sie von gelb auf rot springt. Der Knopf <b>NOTAD</b> (Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.</p>
+        <p>Bei HA-Standard wirkt „Kürzen bestätigen“ im Dialog HA-Standard (mit Vorschau der Menge, die der nächste Löschlauf entfernt) wie „Verstanden“. Kommen danach neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie, sobald ihre erste Löschung höchstens 14 Tage entfernt ist (rot ab 7 Tagen), gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert oder das Bündel rot wird.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
           Das Komprimieren der HA-SQLite-DB muss der Anwender selbst in HA einrichten (z. B. per Automation).</p>
@@ -2076,10 +2076,9 @@ function zeigeKennung(a) {
   el.classList.toggle("beta", beta); el.hidden = false;
   document.title = beta ? "RS DB Hygiene Manager (Beta)" : "RS DB Hygiene Manager";
 }
-// Punkt 419 (0.7.1b30): Vorlauf der Löschgrenzen (purge_keep_days, Regel HA:standard) – gelb ab 60, rot ab 14 Tagen; quittierbar
-const VORLAUF_TIP = "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, erscheint sie wieder. Bei HA:standard gilt „Verstanden“ als Bestätigung der Grenze (wie beim Kürzen im Dialog HA-Standard).";
-// Punkt 461: Hinweis zur bestätigten Grenze (grau, verschwindet nach dem ersten Löschlauf) und Neuzugänge (Knopf „Neue Entitäten“)
-const VORLAUF_TIP_GRAU = "Die Grenze von HA:standard ist bestätigt – kein Grund für die Ampel. Der Hinweis nennt, wann die App erstmals löscht, und bleibt, bis der erste Löschlauf die älteren Daten entfernt hat; „Ausblenden“ gilt nur für diese Grenze.";
+// Punkt 419 (0.7.1b30): Vorlauf der Löschgrenzen (purge_keep_days, Regel HA:standard) – Punkt 480: gelb ab 14, rot ab 7 Tagen; quittierbar
+const VORLAUF_TIP = "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze oder wird sie rot, erscheint sie wieder. Bei HA:standard gilt „Verstanden“ als Bestätigung der Grenze (wie beim Kürzen im Dialog HA-Standard).";
+// Punkt 461: Neuzugänge (Knopf „Neue Entitäten“)
 const VORLAUF_TIP_NEU = "Neue Entitäten seit der Bestätigung der Kurzzeit von HA:standard, gebündelt nach Gerät bzw. Integration. Je Bündel eine Regel anlegen oder „Standard passt“ wählen – das gilt, bis sich die Kurzzeit von HA:standard ändert.";
 function zeigeBanner(o, pruefung, vorlauf) {
   const t = [];
@@ -2091,19 +2090,16 @@ function zeigeBanner(o, pruefung, vorlauf) {
     t.push([w.titel || (m ? m[1] : ""), w.titel ? w.text : (m ? m[2] : w.text), PKD_TIP, w.hilfe, w.hilfe_text]);
   }
   for (const w of vorlauf || []) {
-    // Punkt 461/479: bestätigte Grenze grau mit Datum der ersten Löschung; „Ausblenden“ gilt nur für diese Grenze
-    if (w.bestaetigt) { if (!w.ausgeblendet) t.push([w.titel, w.text, VORLAUF_TIP_GRAU, "", "", w.info_schluessel || "", false, w.tabelle ? w.schluessel : "", "grau", false, true]); }
-    else if (w.wert === "neu") t.push([w.titel, w.text, VORLAUF_TIP_NEU, "", "", "", false, w.tabelle ? w.schluessel : "", "", true]);
+    if (w.wert === "neu") t.push([w.titel, w.text, VORLAUF_TIP_NEU, "", "", "", w.stufe === "rot", w.tabelle ? w.schluessel : "", "", true]);
     else if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
   }
   // Punkt 133 (0.5.3): Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
-  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu, info]) =>
+  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
     `<div class="banner${rot ? " rot" : ""}${klasse ? " " + klasse : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
     `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}` +
     `${neu ? `<button class="quittieren" data-neu="1" title="Neue Entitäten je Gerät bzw. Integration: Regel anlegen oder „Standard passt“">Neue Entitäten …</button>` : ""}` +
     `${zeigen ? `<button class="quittieren" data-zeigen="${esc(zeigen)}" title="Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst">Betroffene Entitäten</button>` : ""}` +
-    `${quitt ? (info ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Hinweis ausblenden – er erscheint wieder, wenn sich die Grenze ändert">Ausblenden</button>`
-      : `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert">Verstanden</button>`) : ""}</div>`).join("");
+    `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert oder sie rot wird">Verstanden</button>` : ""}</div>`).join("");
   $("#banner").hidden = !t.length;
   zeigeQuittiert(vorlauf);
 }
@@ -2111,10 +2107,10 @@ function zeigeBanner(o, pruefung, vorlauf) {
 // = Notice to Admin in allen Sprachen gleich, Andreas 04.12.2026; vorher „Hinweise“). Gezählt werden nur Quittungen,
 // die noch gelten (Warnung in der aktuellen Liste mit quittiert = true); ändert sich die Grenze, ist die alte Quittung ohnehin wirkungslos.
 function zeigeQuittiert(vorlauf) {
-  const q = (vorlauf || []).filter(w => (w.quittiert && !w.bestaetigt) || w.ausgeblendet), k = $("#btnQuittiert");   // Punkt 461: Bestätigtes bleibt bestätigt; 479: ausgeblendete Hinweise
+  const q = (vorlauf || []).filter(w => w.quittiert), k = $("#btnQuittiert");
   k.hidden = !q.length;
   if (!q.length) return;
-  k.dataset.schluessel = q.map(w => w.ausgeblendet ? w.info_schluessel : w.schluessel).join(" ");
+  k.dataset.schluessel = q.map(w => w.schluessel).join(" ");
   k.innerHTML = `${esc("NOTAD")}<br>(${zahl(q.length)})`;
   k.title = ["NOTAD: Notice to Admin", `Ausgeblendete Warnungen: ${zahl(q.length)} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.`,
              ...q.map(w => w.titel || ""), "Klick blendet sie wieder ein – danach zählen sie wieder in der Ampel."].filter(Boolean).join("\n");
@@ -4624,6 +4620,7 @@ const postJson = (p, body) => api(p, { method: "POST", headers: { "content-type"
 function regelnErsetzt(r, was) {
   S.regeln = r.daten; S.version = r.version; S.ueberschneidungen = r.ueberschneidungen || {};
   S.auswahl.clear(); T.regeln.daten(tabRegeln()); ladeAlles(false);
+  vorlaufNachladen();   // Banner zum ersetzten Regelwerk sofort, wie nach dem Speichern (Punkt 477)
   return meldung(was, `Jetzt: ${regelZahl(rgKennzahl(r.daten))}.` + (r.sicherung ? `\n\nDie bisherigen Regeln sind gesichert (${r.sicherung}) und lassen sich unter „Regeln verwalten“ wiederherstellen.` : ""));
 }
 const rgKennzahl = d => ({ anzahl: d.regeln.length, aktiv: d.regeln.filter(x => x.aktiv).length });
@@ -5397,8 +5394,8 @@ function zeigeHaStandard(r) {
             .map(a => `${a === "kurzzeit" ? "Kurzzeit" : "Langzeit"}: ${v.vorher[a] == null ? "unbegrenzt" : tageJahre(v.vorher[a])} → ${tageJahre(v.nachher[a])}`).join("\n");
           const menge = v.entitaeten == null ? "" : `\n\nBetroffen nach heutigem Stand: ${zahl(v.entitaeten)} Entitäten, ${zahl(v.zeilen)} Zeilen, ≈ ${mb(v.bytes)} – das entfernt der nächste Löschlauf.`;
           if (!await frage("HA-Standard kürzen – bitte bestätigen", `Du kürzt die Vorhaltung für alles ohne eigene Regel:\n${art}${menge}\n\n` +
-            "Mit „Kürzen bestätigen“ gilt die neue Grenze als gewollt: Es gibt dazu keine rote Warnung, bis der erste Löschlauf gelaufen ist nur einen grauen Hinweis. " +
-            "Neue Entitäten, die später auf HA:standard fallen, meldet die App weiter (gelb, je Gerät).", "Kürzen bestätigen")) return;
+            "„Kürzen bestätigen“ wirkt wie „Verstanden“ an der Warnung: Sie erscheint erst wieder, wenn sich HA:standard ändert oder die erste Löschung höchstens 7 Tage entfernt ist (rot). " +
+            "Neue Entitäten, die später auf HA:standard fallen, meldet die App, sobald sie in Löschreichweite kommen (je Gerät).", "Kürzen bestätigen")) return;
         }
       }
       // Punkt 477: ohne Bestätigung (Verlängerung, passiv) gleich die Vorlauf-Prüfung nachladen, sonst nach der Quittung

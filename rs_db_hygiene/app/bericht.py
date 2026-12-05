@@ -831,7 +831,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
 
     def vorlauf():
         """Punkt 419: Vorlauf bis zur ersten Löschung durch purge_keep_days (HA) bzw. die Regel HA:standard (App).
-        Nicht quittierte Warnungen färben die Ampel (Stufe gelb ab 60, rot ab 14 Tagen Vorlauf, warnungen.VORLAUF_*)."""
+        Nicht quittierte Warnungen färben die Ampel (Stufe gelb ab 14, rot ab 7 Tagen Vorlauf, warnungen.VORLAUF_*, Punkt 480)."""
         vl = e.get("vorlauf")
         if not isinstance(vl, list):
             gr.append(T("Vorlauf der Löschgrenzen nicht geprüft (keine Daten)."))
@@ -841,30 +841,21 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if not isinstance(w, dict) or not zahl_ok(w.get("tage")) or not zahl_ok(w.get("grenze")):
                 continue
             liste.append({k: w.get(k) for k in ("quelle", "wert", "stufe", "tage", "grenze", "aeltester_tag", "anzahl", "quittiert",
-                                                "bestaetigt", "anzahl_geraete", "anzahl_integrationen")})
+                                                "anzahl_geraete", "anzahl_integrationen")})
             n, g = int(w["tage"]), int(w["grenze"])
             tag = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])))
                    if zahl_ok(w.get("aeltester_tag")) else "–")
-            if w.get("bestaetigt"):
-                # Punkt 461: bestätigte Grenze von HA:standard im Übergang (erster Löschlauf steht aus) – nur Hinweis, keine Ampel.
-                # Punkt 479 (0.7.3b4): vor der ersten Löschung ebenfalls nur ein Hinweis, mit Vorlauf in Tagen
-                if n > 0:
-                    gr.append(T("Regel HA:standard (bestätigt): In {n} Tag(en) löscht die App erstmals Daten älter als {n} Tage "
-                                "(ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag))
-                else:
-                    gr.append(T("Regel HA:standard (bestätigt): Der nächste Löschlauf entfernt Daten älter als {n} Tage "
-                                "(ältester betroffener Datensatz vom {x}).", Z(g), tag))
-                continue
             if w.get("quittiert"):
                 continue
             if w.get("wert") == "neu":
-                # Punkt 461 D: Neuzugänge nach der Bestätigung, gebündelt nach Gerät bzw. Integration – gelb, nie rot
+                # Punkt 461 D: Neuzugänge nach der Bestätigung, gebündelt nach Gerät bzw. Integration; Punkt 480: rot ab 7 Tagen
                 frist = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"]) + g))
                          if zahl_ok(w.get("aeltester_tag")) else "–")
-                gelb.append(T("{n} neue Entität(en) aus {n} Gerät(en) bzw. Integration(en) fallen auf HA:standard (Kurzzeit {n} Tage) – "
+                ziel = rot if w.get("stufe") == "rot" else gelb
+                ziel.append(T("{n} neue Entität(en) aus {n} Gerät(en) bzw. Integration(en) fallen auf HA:standard (Kurzzeit {n} Tage) – "
                               "erste Löschung ab {x}. In der App je Gerät eine Geräteregel anlegen oder „Standard passt“ wählen.",
                               Z(w.get("anzahl") or 0), Z((w.get("anzahl_geraete") or 0) + (w.get("anzahl_integrationen") or 0)), Z(g), frist))
-                ziel_von[gelb[-1]] = "vorlauf_neu"             # Punkt 461 D: Link öffnet den Dialog „Neue Entitäten“
+                ziel_von[ziel[-1]] = "vorlauf_neu"             # Punkt 461 D: Link öffnet den Dialog „Neue Entitäten“
                 continue
             if w.get("quelle") == "pkd":
                 text = (T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
