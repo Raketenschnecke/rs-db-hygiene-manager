@@ -1195,7 +1195,7 @@ actions:
         </ul>
         <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAD“?</h3>
         <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 14 Tage, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung) oder wenn sie von gelb auf rot springt. Der Knopf <b>NOTAD</b> (Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.</p>
-        <p>Bei HA-Standard wirkt „Kürzen bestätigen“ im Dialog HA-Standard (mit Vorschau der Menge, die der nächste Löschlauf entfernt) wie „Verstanden“. Kommen danach neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie, sobald ihre erste Löschung höchstens 14 Tage entfernt ist (rot ab 7 Tagen), gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert oder das Bündel rot wird.</p>
+        <p>Bei HA-Standard zeigt der Dialog HA-Standard beim Kürzen eine Vorschau der Menge, die der nächste Löschlauf entfernt; die Warnung blendet erst „Verstanden“ aus. Kommen nach „Verstanden“ neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie, sobald ihre erste Löschung höchstens 14 Tage entfernt ist (rot ab 7 Tagen), gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert oder das Bündel rot wird.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
           Das Komprimieren der HA-SQLite-DB muss der Anwender selbst in HA einrichten (z. B. per Automation).</p>
@@ -2077,7 +2077,7 @@ function zeigeKennung(a) {
   document.title = beta ? "RS DB Hygiene Manager (Beta)" : "RS DB Hygiene Manager";
 }
 // Punkt 419 (0.7.1b30): Vorlauf der Löschgrenzen (purge_keep_days, Regel HA:standard) – Punkt 480: gelb ab 14, rot ab 7 Tagen; quittierbar
-const VORLAUF_TIP = "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze oder wird sie rot, erscheint sie wieder. Bei HA:standard gilt „Verstanden“ als Bestätigung der Grenze (wie beim Kürzen im Dialog HA-Standard).";
+const VORLAUF_TIP = "Vorlauf = Grenze minus Alter des ältesten betroffenen Datensatzes (Stand der letzten Analyse). „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze oder wird sie rot, erscheint sie wieder.";
 // Punkt 461: Neuzugänge (Knopf „Neue Entitäten“)
 const VORLAUF_TIP_NEU = "Neue Entitäten seit der Bestätigung der Kurzzeit von HA:standard, gebündelt nach Gerät bzw. Integration. Je Bündel eine Regel anlegen oder „Standard passt“ wählen – das gilt, bis sich die Kurzzeit von HA:standard ändert.";
 function zeigeBanner(o, pruefung, vorlauf) {
@@ -5394,22 +5394,12 @@ function zeigeHaStandard(r) {
             .map(a => `${a === "kurzzeit" ? "Kurzzeit" : "Langzeit"}: ${v.vorher[a] == null ? "unbegrenzt" : tageJahre(v.vorher[a])} → ${tageJahre(v.nachher[a])}`).join("\n");
           const menge = v.entitaeten == null ? "" : `\n\nBetroffen nach heutigem Stand: ${zahl(v.entitaeten)} Entitäten, ${zahl(v.zeilen)} Zeilen, ≈ ${mb(v.bytes)} – das entfernt der nächste Löschlauf.`;
           if (!await frage("HA-Standard kürzen – bitte bestätigen", `Du kürzt die Vorhaltung für alles ohne eigene Regel:\n${art}${menge}\n\n` +
-            "„Kürzen bestätigen“ wirkt wie „Verstanden“ an der Warnung: Sie erscheint erst wieder, wenn sich HA:standard ändert oder die erste Löschung höchstens 7 Tage entfernt ist (rot). " +
-            "Neue Entitäten, die später auf HA:standard fallen, meldet die App, sobald sie in Löschreichweite kommen (je Gerät).", "Kürzen bestätigen")) return;
+            "Liegt die erste Löschung höchstens 14 Tage entfernt, erscheint danach oben die Warnung; „Verstanden“ blendet sie aus.", "Kürzen bestätigen")) return;
         }
       }
-      // Punkt 477: ohne Bestätigung (Verlängerung, passiv) gleich die Vorlauf-Prüfung nachladen, sonst nach der Quittung
-      const bestaetigen = !!v?.schluessel?.length;
-      try { await speichereRegeln({ ...S.regeln, regeln: S.regeln.regeln.map(x => x.id === r.id ? { ...x, aktiv, kurzzeit, langzeit } : x) }, !bestaetigen); $("#dlg").close(); }
+      // Punkt 481 (0.7.3b6): Der Dialog quittiert nicht mehr – nach jeder Änderung erscheint das Banner, „Verstanden“ blendet es aus
+      try { await speichereRegeln({ ...S.regeln, regeln: S.regeln.regeln.map(x => x.id === r.id ? { ...x, aktiv, kurzzeit, langzeit } : x) }); $("#dlg").close(); }
       catch (e) { $("#dlgFehler").textContent = e.message; return; }
-      try {
-        let x = null;
-        for (const sl of v?.schluessel || []) x = await postJson("vorlauf/quittieren", { schluessel: sl, quittiert: true });
-        if (x) { vorlaufNr++; if (S.status) S.status.vorlauf = x.vorlauf; zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, x.vorlauf); }
-      } catch (e) {
-        if (bestaetigen) vorlaufNachladen();
-        meldung("Bestätigung nicht gespeichert", e.message + " – „Verstanden“ an der Warnung bestätigt die Grenze ebenfalls.");
-      }
     }, true]]);
 }
 // Punkt 175 (0.5.4): Typen mit Klartext; bei neuen Regeln wird der Typ aus den Mustern abgeleitet, solange er nicht von Hand gewählt wurde

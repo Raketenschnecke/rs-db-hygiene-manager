@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b6 (Beta) – nur App, Integration bleibt 0.7.3b3
+- **Warnbanner nach Änderung von HA-Standard:** Der Dialog HA-Standard zeigt beim Kürzen weiter die Vorschau, blendet die Warnung aber nicht mehr aus. Nach jeder Änderung erscheint das Banner (wenn die erste Löschung höchstens 14 Tage entfernt ist), „Verstanden“ blendet es aus.
+
 ## 0.7.3b5 (Beta) – nur App, Integration bleibt 0.7.3b3
 - **Warnbanner vor beginnender Löschung, vereinfacht:** Gelb, wenn die erste Löschung höchstens 14 Tage entfernt ist, rot ab 7 Tagen (bisher 60 und 14), für purge_keep_days und HA-Standard gleich. „Verstanden“ blendet die Warnung aus, bis sich die Grenze ändert (auch bei einer Verlängerung, auch per Import oder Wiederherstellen) oder sie von gelb auf rot springt. „Kürzen bestätigen“ im Dialog HA-Standard wirkt wie „Verstanden“. Der graue Hinweis zu bestätigten Grenzen aus 0.7.3b4 entfällt.
 - **Neue Entitäten auf HA-Standard:** Gemeldet werden sie erst, wenn ihre erste Löschung höchstens 14 Tage entfernt ist, rot ab 7 Tagen.
