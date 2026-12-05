@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b4 (Beta) – nur App, Integration bleibt 0.7.3b3
+- **Warnbanner vor beginnender Löschung (HA-Standard):** Auch eine bestätigte Grenze zeigt jetzt bis zur ersten Löschung einen grauen Hinweis mit dem Datum, auch nach jeder späteren Änderung (bisher verschwand das Banner nach der Bestätigung ganz). Der Hinweis zählt nicht für die Ampel, lässt sich mit „Ausblenden“ für diese Grenze ausblenden und erscheint bei jeder Änderung wieder. Gelb oder rot bleibt einer unbestätigten Grenze vorbehalten.
+- **Regelcheck, umbenannte Entitäten:** Der Befund „umbenannt“ hat jetzt dieselbe Stufe wie im Statusbericht: rot, wenn das Regelwerk die Entität unter der neuen ID kürzer hält (oder nicht mehr schützt) als unter dem alten Namen, sonst gelb; bei passiven Regeln grau. Bisher war er immer grau.
+- **Regelcheck, Langzeit kürzer als Kurzzeit:** Neuer gelber Befund für Regeln, deren Langzeit kürzer ist als die Kurzzeit (z. B. 3 Monate / 1 Monat), mit Vorschlag, die Langzeit auf die Kurzzeit zu setzen. „Langzeit keine“ bleibt ohne Befund.
+- **Regelcheck, Überschneidung:** Treffen zwei Regeln desselben Typs mit verschiedenen Mustern (z. B. zwei Globs) teilweise dieselben Entitäten und setzen dort verschiedene Werte, meldet der Check das jetzt als „Überschneidung“ – rot, wenn die vordere (geltende) Regel kürzer hält, sonst gelb. Gleich lange Werte bleiben ohne Befund.
+
 ## 0.7.3b3 (Beta) – Integration ebenfalls 0.7.3b3 (nur Texte)
 - **Statusmail:** Die Karten „Regelcheck“ und „Empfehlungen“ stehen jetzt direkt unter dem Ampelstatus (vorher am Ende), in der Textfassung ebenso direkt nach dem Abschnitt „Hinweis“.
 - **Aktion `bericht_erstellen`, Feld „Details“:** Die Beschreibung sagt jetzt, was `ids` bewirkt: Entitäts- und Regel-IDs in den Antwortdaten der Aktion (für eigene Auswertungen) und die eigenen Titel der Empfehlungen in der Mail. Entitätslisten zeigt die Mail in keinem Fall, dafür gibt es die Links in die App. README und Beispiel-YAML entsprechend.

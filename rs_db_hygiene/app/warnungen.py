@@ -381,11 +381,28 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
              "quittiert": best is not None if quelle == "ha_standard" else schl in quittiert,
              "titel": titel_da if da else titel_bald, "text": text_da if da else text_bald, "tabelle": tabelle}
         if best is not None:
-            # Punkt 461: bestätigte Grenze – eingeschwungen keine Warnung, im Übergang nur ein grauer Hinweis
-            if tage > -UEBERGANG_TOLERANZ_TAGE:
+            # Punkt 461: bestätigte Grenze – nie gelb/rot. Punkt 479 (0.7.3b4, Andreas 05.12.2026 „sonst Blindflug“): vor der ersten
+            # Löschung (Vorlauf 1–60 Tage) ein grauer Hinweis mit dem Datum, auch nach jeder Änderung; eingeschwungen keiner, im
+            # Übergang (Daten über die Grenze hinaus noch da) der graue Übergangshinweis. Ausblenden über die Quittung
+            # info_schluessel – sie hängt an der Grenze, nach jeder Änderung erscheint der Hinweis wieder.
+            if -UEBERGANG_TOLERANZ_TAGE < tage <= 0:
                 return
             zeit = best
             am = _datum_tag(_lokaler_tag(float(zeit))) if isinstance(zeit, (int, float)) else "–"
+            info = ":".join(("ha_standard_info", wert, str(int(grenze))))
+            if tage > 0:
+                if wert == "langzeit":
+                    text = (f"In {_tage_text(tage, True)} (am {_datum_tag(heute + tage)}) löscht die App erstmals Langzeitstatistik nach der "
+                            f"Regel HA:standard (Langzeit {_tage_text(int(grenze))}, ältester betroffener Datensatz vom {_datum_tag(aeltester)}). "
+                            f"Grenze bestätigt am {am}.")
+                else:
+                    text = (f"In {_tage_text(tage, True)} (am {_datum_tag(heute + tage)}) löscht die App erstmals Daten nach der "
+                            f"Regel HA:standard (Kurzzeit {_tage_text(int(grenze))}, ältester betroffener Datensatz vom {_datum_tag(aeltester)}). "
+                            f"Grenze bestätigt am {am}.")
+                w.update(stufe="grau", bestaetigt=True, bestaetigt_zeit=zeit, titel="Regel HA:standard (bestätigt), erste Löschung:",
+                         text=text, info_schluessel=info, ausgeblendet=info in quittiert)
+                out.append(w)
+                return
             if wert == "langzeit":
                 text = (f"Der nächste Löschlauf entfernt Langzeitstatistik älter als {_tage_text(int(grenze))} nach der Regel HA:standard "
                         f"(ältester betroffener Datensatz vom {_datum_tag(aeltester)}). Grenze bestätigt am {am}; "
@@ -394,7 +411,8 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
                 text = (f"Der nächste Löschlauf entfernt Daten älter als {_tage_text(int(grenze))} nach der Regel HA:standard "
                         f"(ältester betroffener Datensatz vom {_datum_tag(aeltester)}). Grenze bestätigt am {am}; "
                         "danach verschwindet der Hinweis von selbst.")
-            w.update(stufe="grau", bestaetigt=True, bestaetigt_zeit=zeit, titel="Regel HA:standard (bestätigt):", text=text)
+            w.update(stufe="grau", bestaetigt=True, bestaetigt_zeit=zeit, titel="Regel HA:standard (bestätigt):", text=text,
+                     info_schluessel=info, ausgeblendet=info in quittiert)
         out.append(w)
 
     # Quelle pkd: HA selbst

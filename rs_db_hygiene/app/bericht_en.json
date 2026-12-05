@@ -182,5 +182,6 @@
  "Rot:": "Red:",
  "Gelb:": "Yellow:",
  "möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk": "possible unintended data loss, e.g. due to inconsistent rules",
- "Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten": "maintenance needed, e.g. inconsistent rules; no data loss expected"
+ "Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten": "maintenance needed, e.g. inconsistent rules; no data loss expected",
+ "Regel HA:standard (bestätigt): In {n} Tag(en) löscht die App erstmals Daten älter als {n} Tage (ältester betroffener Datensatz vom {x}).": "Rule HA:standard (confirmed): in {n} day(s) the app deletes data older than {n} days for the first time (oldest affected record from {x})."
 }

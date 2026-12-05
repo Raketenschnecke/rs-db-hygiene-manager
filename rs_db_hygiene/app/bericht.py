@@ -164,12 +164,7 @@ def _umbenennung_kuerzer(paare, regeldaten, pl):
             e_neu = ents.get(p["neu"])
             if not e_neu:
                 continue
-            erg_neu, erg_alt = aufl.loese_e(e_neu), aufl.loese_e({**e_neu, "entity_id": p["alt"]})
-            neu, _h = rg.wirksame_tage(erg_neu, int(pk))
-            alt, _h = rg.wirksame_tage(erg_alt, int(pk))
-            # None = unbegrenzt
-            kurz = any(n is not None and (a is None or n < a) for n, a in ((neu[w], alt[w]) for w in ("kurzzeit", "attribute", "langzeit")))
-            if kurz or (erg_alt.get("schutz") and not erg_neu.get("schutz")):
+            if rg.umbenennung_kuerzer(aufl, e_neu, p["alt"], pk):     # Punkt 471: dieselbe Prüfung wie der Regelcheck
                 p["kuerzer"] = True
     except (KeyError, TypeError, ValueError, AttributeError):
         return
@@ -851,9 +846,14 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             tag = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])))
                    if zahl_ok(w.get("aeltester_tag")) else "–")
             if w.get("bestaetigt"):
-                # Punkt 461: bestätigte Grenze von HA:standard im Übergang (erster Löschlauf steht aus) – nur Hinweis, keine Ampel
-                gr.append(T("Regel HA:standard (bestätigt): Der nächste Löschlauf entfernt Daten älter als {n} Tage "
-                            "(ältester betroffener Datensatz vom {x}).", Z(g), tag))
+                # Punkt 461: bestätigte Grenze von HA:standard im Übergang (erster Löschlauf steht aus) – nur Hinweis, keine Ampel.
+                # Punkt 479 (0.7.3b4): vor der ersten Löschung ebenfalls nur ein Hinweis, mit Vorlauf in Tagen
+                if n > 0:
+                    gr.append(T("Regel HA:standard (bestätigt): In {n} Tag(en) löscht die App erstmals Daten älter als {n} Tage "
+                                "(ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag))
+                else:
+                    gr.append(T("Regel HA:standard (bestätigt): Der nächste Löschlauf entfernt Daten älter als {n} Tage "
+                                "(ältester betroffener Datensatz vom {x}).", Z(g), tag))
                 continue
             if w.get("quittiert"):
                 continue

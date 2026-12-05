@@ -745,6 +745,18 @@ def entity_ueberschneidungen(daten):
     return {e: ids for e, ids in genannt.items() if len(ids) > 1}
 
 
+def umbenennung_kuerzer(aufl, e_neu, alt_id, purge_keep_days):
+    """Punkt 439/471: True, wenn das Regelwerk (aufl = Aufloeser) die Entität e_neu (Merkmale aus dem Probelauf) unter ihrer
+    heutigen ID für mindestens einen Wert kürzer hält – oder nicht mehr schützt –, als es sie unter der alten ID alt_id hielte.
+    Gemeinsam für Statusbericht (Ampel) und Regelcheck (Befund „umbenannt“), damit beide gleich urteilen."""
+    erg_neu, erg_alt = aufl.loese_e(e_neu), aufl.loese_e({**e_neu, "entity_id": alt_id})
+    neu, _h = wirksame_tage(erg_neu, int(purge_keep_days))
+    alt, _h = wirksame_tage(erg_alt, int(purge_keep_days))
+    # None = unbegrenzt
+    kurz = any(n is not None and (a is None or n < a) for n, a in ((neu[w], alt[w]) for w in ("kurzzeit", "attribute", "langzeit")))
+    return bool(kurz or (erg_alt.get("schutz") and not erg_neu.get("schutz")))
+
+
 def wirksame_tage(ergebnis, purge_keep_days):
     """Wirksame Vorhaltezeiten in Tagen (None = unbegrenzt) plus Hinweise.
 

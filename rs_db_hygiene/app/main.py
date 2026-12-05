@@ -590,13 +590,18 @@ async def vorlauf_quittieren(request):
     body = await request.json()
     schl = str(body.get("schluessel") or "")
     # Punkt 461 D: dazu „Standard passt“ je Bündel neuer Entitäten (Gerät bzw. Integration, gekoppelt an die Kurzzeit-Grenze)
-    if not re.fullmatch(r"(pkd|ha_standard):(kurzzeit|langzeit):\d{1,5}|ha_standard:neu:(geraet|integration):[A-Za-z0-9_.-]{1,64}:\d{1,5}", schl):
+    # Punkt 479: ha_standard_info:<art>:<grenze> blendet den grauen Hinweis einer bestätigten Grenze aus (keine Bestätigung)
+    if not re.fullmatch(r"(pkd|ha_standard|ha_standard_info):(kurzzeit|langzeit):\d{1,5}|ha_standard:neu:(geraet|integration):[A-Za-z0-9_.-]{1,64}:\d{1,5}", schl):
         return web.json_response({"fehler": "Unbekannter Schlüssel"}, status=400)
     q = await asyncio.to_thread(_vorlauf_quittiert)
     if body.get("quittiert", True):
-        m = re.fullmatch(r"ha_standard:(kurzzeit|langzeit):\d{1,5}", schl)
-        if m:   # Punkt 477 (0.7.3b3): je Art gilt nur die zuletzt bestätigte Grenze von HA:standard – ältere verwerfen
-            q = {k: v for k, v in q.items() if not k.startswith(":".join(("ha_standard", m.group(1), "")))}
+        m = re.fullmatch(r"(ha_standard|ha_standard_info):(kurzzeit|langzeit):\d{1,5}", schl)
+        if m:   # Punkt 477 (0.7.3b3): je Art gilt nur die zuletzt bestätigte Grenze von HA:standard – ältere verwerfen (479: ebenso Ausblendungen)
+            # Punkt 479: eine neue Bestätigung verwirft auch die Ausblendungen dieser Art – der Hinweis erscheint nach jeder Änderung neu
+            praefixe = [":".join((m.group(1), m.group(2), ""))]
+            if m.group(1) == "ha_standard":
+                praefixe.append(":".join(("ha_standard_info", m.group(2), "")))
+            q = {k: v for k, v in q.items() if not any(k.startswith(p) for p in praefixe)}
         q[schl] = time.time()
     else:
         q.pop(schl, None)
@@ -1130,6 +1135,7 @@ async def regeln_schreiben(request):
         if alt:
             neu = {**neu, "regeln": [*(neu.get("regeln") or []), alt]}
     daten = rg.speichere(REGELN, neu)
+    _std_info_verwerfen(alt_daten, daten)
     _LOG.info("Regeln gespeichert%s: %s", " (mit Änderung aus anderem Fenster zusammengeführt)" if zusammen else "",
               _regeln_aenderung_text(alt_daten, daten))       # Punkt 454: nachvollziehbar, wer wann was geändert hat
     return web.json_response({"daten": daten, "version": Z.mtime(REGELN), "zusammengefuehrt": bool(zusammen),
@@ -1188,9 +1194,27 @@ def _ersetzen_gesperrt(body):
     return None
 
 
+def _std_info_verwerfen(alt, neu):
+    """Punkt 479: Ändert sich eine Grenze von HA:standard (Speichern, Import, Wiederherstellen, Zurücksetzen …), gelten die
+    Ausblendungen ihres grauen Hinweises nicht mehr – auch nicht für eine früher schon einmal ausgeblendete Grenze."""
+    a = _regeln_je_id(alt).get(rg.HA_STANDARD_ID) or {}
+    n = _regeln_je_id(neu).get(rg.HA_STANDARD_ID) or {}
+    arten = [art for art in ("kurzzeit", "langzeit")
+             if rg.in_tagen(a.get(art)) != rg.in_tagen(n.get(art)) or bool(a.get("aktiv")) != bool(n.get("aktiv"))]
+    if not arten:
+        return
+    q = _vorlauf_quittiert()
+    praefixe = tuple(":".join(("ha_standard_info", art, "")) for art in arten)
+    rest = {k: v for k, v in q.items() if not k.startswith(praefixe)}
+    if len(rest) != len(q):
+        bericht.schreibe_json(VORLAUF_QUITT, rest)
+
+
 def _ersetze_regeln(daten, grund):
     sicherung = rg.sichere(REGELN, SICHERUNGEN, grund)
+    alt = rg.lade(REGELN, VORLAGE)
     daten = rg.speichere(REGELN, daten)
+    _std_info_verwerfen(alt, daten)
     _LOG.info("Regeln ersetzt (%s): %d Regeln, davon %d aktiv; Sicherung %s", grund, *rg.kennzahlen(daten).values(), sicherung)
     return web.json_response({"daten": daten, "version": Z.mtime(REGELN), "sicherung": sicherung,
                               "ueberschneidungen": rg.entity_ueberschneidungen(daten)})

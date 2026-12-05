@@ -359,6 +359,7 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     verlust = set()   # Punkt 439: Regeln, die irgendwo von einer kürzer haltenden Regel überstimmt werden
     bewusst = {}      # Punkt 456: dto., aber nur durch bewusste Einzelentscheidungen bzw. als dynamische Regel → {Regel: {Sieger}}
     konflikt = {}   # (X, Y) → [Beispiele]: X wird von Y (anderer Typ) mit anderem Wert überstimmt
+    ueber = {}      # Punkt 474: (X, Y) → {Entität: Beispiel}: X wird von Y (GLEICHER Typ, anderes Muster) mit anderem Wert überstimmt
     for e in ents:
         w = e.get("werte") or {}
         sieger = {(w.get(a) or {}).get("regel") for a in ("kurzzeit", "attribute", "langzeit")} - {None}   # Punkt 254: auch Attribute
@@ -392,6 +393,10 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                 continue
             for a, s, wa, wu, kurz in l:
                 rs = nach_id.get(s)
+                # Punkt 474 (0.7.3b4): gleicher Typ, teilweise überschneidende Muster, anderer Wert – die vordere setzt sich still durch
+                if rs and rs["typ"] == ru["typ"] and wa != wu and not s.startswith("E:") and rs["typ"] not in DYNAMISCH + ("ha_standard", "schutz"):
+                    alt = ueber.setdefault((u, s), {}).get(e["entity_id"])
+                    ueber[(u, s)][e["entity_id"]] = (a, wa, wu, e.get("rows_24h") or 0, kurz or bool(alt and alt[4]))
                 # entity-Regeln (auch Ausnahmen aus diesem Check) sind bewusste Einzelentscheidungen – kein Konflikt
                 if not rs or rs["typ"] in ("schutz", "ha_standard", "entity", "geraet") or s.startswith("E:") or rs["typ"] == ru["typ"] or wa == wu:
                     continue
@@ -462,6 +467,41 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                             variante(f"{', '.join(gem)} aus {a['id']} entfernen", _ohne_muster(a, gem), ctx,
                                      f"Dann gelten für diese Treffer die Werte von {b['id']}.")]))
 
+    # 2b. Punkt 474 (0.7.3b4): Überschneidung – zwei Regeln desselben Typs mit verschiedenen Mustern treffen teilweise dieselben
+    #     Entitäten und setzen dort verschiedene Werte; es gilt still die vordere. Gleich lange Vorhaltung = folgenlos, kein Befund
+    #     (Andreas 05.12.2026). Nicht, wenn das Paar schon als „Muster doppelt“ gemeldet ist oder eine der Regeln unwirksam ist.
+    doppelt_paare = {(a["id"], b["id"]) for a, b, _g in doppelt}
+    for (u, s_), betr in sorted(ueber.items(), key=lambda kv: -len(kv[1])):
+        if (s_, u) in doppelt_paare or (u, s_) in doppelt_paare or u in wirkungslos or s_ in wirkungslos:
+            continue
+        ru, rs = nach_id[u], nach_id[s_]
+        bsp = sorted(betr.items(), key=lambda kv: (not kv[1][4], -kv[1][3]))
+        n_ = f"{len(betr)} {'Entität' if len(betr) == 1 else 'Entitäten'}"
+        n_kurz = sum(1 for x in betr.values() if x[4])
+        out.append(_befund(ctx, "ueberschneidung", "rot" if n_kurz else "gelb", [u, s_], "Überschneidung",   # wie vorrang: [unwirksam, wirksam]
+                           f"Regeln {s_} und {u}: Überschneidung bei {n_}",
+                           [f"{s_} und {u} (beide Typ {'integration' if rs['typ'] == 'herkunft' else rs['typ']}) treffen {n_} gemeinsam, mit "
+                            f"verschiedenen Werten. Dort gilt {s_} – sie steht weiter vorn; {u} wirkt nur bei ihren übrigen Treffern.",
+                            f"Bei {n_kurz} davon hält {s_} kürzer als {u} – möglicher ungewollter Datenverlust." if n_kurz else KEIN_VERLUST_TEXT,
+                            "Lösen: Muster so fassen, dass sie sich nicht überschneiden, die Reihenfolge ändern oder die Werte angleichen."],
+                           beispiele=[{"entity_id": eid, "wert": WERT_NAME[a],
+                                       "gilt": wa, "statt": wu, "rows_24h": n, "kuerzer": k} for eid, (a, wa, wu, n, k) in bsp[:BEISPIELE]]))
+
+    # 2c. Punkt 472 (0.7.3b4): Langzeit kürzer als Kurzzeit – die Statistik verschwindet vor den Rohdaten, aus denen sie entsteht
+    for r in aktiv:
+        if r["typ"] in ("schutz", "event") or r["id"].startswith("E:") or r["id"] in wirkungslos:   # unwirksam: erst das klären
+            continue
+        kw, lw = r.get("kurzzeit"), r.get("langzeit")
+        k = ctx["pkd"] if kw == "global" else rg.in_tagen(kw) if kw not in (None, "keine") else None
+        lz = rg.in_tagen(lw) if lw not in (None, "keine", "unbegrenzt") else None
+        if k is None or lz is None or lz >= min(k, ctx["pkd"]):
+            continue
+        var = [variante(f"Langzeit von {r['id']} auf {rg.anzeige(kw)} setzen", {"setzen": [{**r, "langzeit": kw}]}, ctx,
+                        "Dann bleibt die Langzeitstatistik mindestens so lange wie die Kurzzeitdaten.")] if kw not in ("global",) else []
+        out.append(_befund(ctx, "lz_kurz", "gelb", [r["id"]], "Langzeit < Kurzzeit", f"Regel {r['id']}: Langzeit kürzer als Kurzzeit",
+                           [f"Kurzzeit {rg.anzeige(kw)}, Langzeit {rg.anzeige(lw)}: Die Langzeitstatistik wird vor den Kurzzeitdaten gelöscht.",
+                            "Meist ist das ein Versehen – üblich ist eine Langzeit, die mindestens so lang ist wie die Kurzzeit."], var))
+
     # 3. Vorrang zwischen Typen mit anderem Wert – auflösen, wie der Nutzer es will (keine Vorauswahl):
     #    Ausnahme (entity-Regel mit den Werten der unterlegenen Regel, bestehende gleichwertige wird erweitert) oder Werte angleichen
     for (u, s), betr in sorted(konflikt.items(), key=lambda kv: -len(kv[1])):
@@ -486,14 +526,33 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     # App den Dialog „Umbenannte Entitäten“ für diese Regel (Ersetzen dort über tote.ersetze mit Sicherung).
     # Der Befund „umbenannt“ entsteht für alle Regeln (auch passive), damit die Summe der Chips je Regel zum Knopf passt.
     umb = umbenannt or {}
+    # Punkt 471 (0.7.3b4): Stufe wie im Statusbericht – rot, wenn die neue ID dadurch kürzer gehalten (oder nicht mehr geschützt)
+    # wird als unter dem alten Namen, sonst gelb; passive Regeln wirken nicht → grau
+    aufl, kuerzer_alt = None, {}
+    def umb_kuerzer(m):
+        nonlocal aufl
+        if m not in kuerzer_alt:
+            e_neu = nach_eid_alle.get(umb[m])
+            try:
+                aufl = aufl or rg.Aufloeser(bestand)
+                kuerzer_alt[m] = bool(e_neu) and rg.umbenennung_kuerzer(aufl, e_neu, m, ctx["pkd"])
+            except (KeyError, TypeError, ValueError, AttributeError):
+                kuerzer_alt[m] = False
+        return kuerzer_alt[m]
+    nach_eid_alle = {e["entity_id"]: e for e in ents}
     for r in bestand["regeln"]:
         um = [t["muster"] for t in tote.tote_muster(r, bz) if umb.get(t["muster"])]
         if um:
             paare = [f"{m} → {umb[m]}" for m in um]
-            out.append(_befund(ctx, "umbenannt", "grau", [r["id"]], f"umbenannt ({len(um)})", f"Regel {r['id']}: {len(um)} umbenannte Entitäten",
+            n_kurz = sum(1 for m in um if umb_kuerzer(m)) if r.get("aktiv") else 0
+            st = "grau" if not r.get("aktiv") else "rot" if n_kurz else "gelb"
+            out.append(_befund(ctx, "umbenannt", st, [r["id"]], f"umbenannt ({len(um)})", f"Regel {r['id']}: {len(um)} umbenannte Entitäten",
                                [f"{len(um)} von {len(r['muster'])} Entity-IDs stehen in HA heute unter neuer ID: {', '.join(paare[:6])}{' …' if len(paare) > 6 else ''}",
+                                (f"Bei {n_kurz} davon hält das Regelwerk die neue ID kürzer als die alte – möglicher ungewollter Datenverlust."
+                                 if n_kurz else "Die Regel ist passiv – sie wirkt heute nicht." if not r.get("aktiv")
+                                 else "Die neue ID wird nicht kürzer gehalten – kein drohender Datenverlust, aber die Regel sollte nachgezogen werden."),
                                 "Sammelweise ersetzen: Knopf „Umbenannte Entitäten …“ im Regelwerk-Check."],
-                               umbenannt=len(um)))
+                               umbenannt=len(um), umbenannt_kuerzer=n_kurz))
     for r in aktiv:
         tot = [t for t in tote.tote_muster(r, bz) if not umb.get(t["muster"])]
         if tot:
@@ -734,8 +793,12 @@ def zusammenfassung(liste, bestand):
         beruehrt |= ids
         daten = _anwenden(daten, a)
     # Punkt 439: unwirksame/teilweise unwirksame Regeln ohne drohenden Datenverlust – färben die Berichtsampel gelb
-    unwirksam_gelb = sum(1 for b in liste if not b["ignoriert"] and b["art"] in ("wirkungslos", "vorrang") and b["stufe"] == "gelb")
-    return {"rot": n["rot"], "unwirksam_gelb": unwirksam_gelb, "tot": n["tot"], "umbenannt": n["umbenannt"], "gelb": n["gelb"], "grau": n["grau"], "ausgeblendet": sum(1 for b in liste if b["ignoriert"]),
+    # Punkt 474: auch eine Überschneidung ohne Datenverlust (die hintere Regel ist dort unwirksam)
+    unwirksam_gelb = sum(1 for b in liste if not b["ignoriert"] and b["art"] in ("wirkungslos", "vorrang", "ueberschneidung") and b["stufe"] == "gelb")
+    # Punkt 471: umbenannte zählen weiter getrennt (der Statusbericht hat dafür einen eigenen Ampelgrund); umbenannt_rot für die Farbe
+    umbenannt_rot = sum(1 for b in liste if not b["ignoriert"] and b["art"] == "umbenannt" and b["stufe"] == "rot")
+    return {"rot": n["rot"], "unwirksam_gelb": unwirksam_gelb, "tot": n["tot"], "umbenannt": n["umbenannt"], "umbenannt_rot": umbenannt_rot,
+            "gelb": n["gelb"], "grau": n["grau"], "ausgeblendet": sum(1 for b in liste if b["ignoriert"]),
             "vorher": _kennzahl(bestand["regeln"]), "nachher": _kennzahl(daten["regeln"])}
 
 
