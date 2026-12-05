@@ -7992,6 +7992,16 @@ const SPRUNG_ZIELE = {
   ...Object.fromEntries(["gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event", "langzeit", "attribute"]
     .map(a => ["empfehlung_" + a, { reiter: "opt", filter: a }])),
 };
+// 0.7.3b2 (Andreas 05.12.2026): In den Links stehen neutrale Kurzcodes statt der internen Namen. Gleiche Tabelle wie SPRUNG_CODES in
+// bericht_mail.py – Codes nie ändern oder neu vergeben, nur anfügen. Links mit dem internen Namen (0.7.3b1) wirken als Alias weiter.
+const SPRUNG_CODES = {
+  j01: "entitaeten", j02: "nur_standard", j03: "ohne_regel", j04: "regeln_aktiv", j05: "neu_ohne_regel", j06: "tote_muster",
+  j07: "regeln_ohne_treffer", j08: "umbenennung", j09: "verwaist", j10: "lts_ohne_entitaet", j11: "prognose_gb", j12: "laeufe",
+  j13: "regelcheck", j14: "empfehlungen", j15: "schreibrate_sprung", j16: "vorlauf_neu", j17: "regelcheck_rot", j18: "regelcheck_gelb",
+  j19: "regelcheck_grau", j20: "regelcheck_tot", j21: "empfehlung_gruppe", j22: "empfehlung_klasse", j23: "empfehlung_unbenutzt",
+  j24: "empfehlung_herkunft", j25: "empfehlung_entitaet", j26: "empfehlung_verwaist", j27: "empfehlung_event", j28: "empfehlung_langzeit",
+  j29: "empfehlung_attribute",
+};
 function sprungZiel() {
   const lies = loc => { try { const q = new URLSearchParams(loc.search);
     return { reiter: q.get("reiter"), filter: q.get("filter"), seit: q.get("seit"), sprung: q.get("sprung"), stand: q.get("stand") }; } catch (e) { return {}; } };
@@ -7999,8 +8009,9 @@ function sprungZiel() {
   try { if (window.parent !== window) z = lies(window.parent.location); } catch (e) { z = {}; }   // fremde Herkunft: nicht lesbar
   if (!z.reiter && !z.sprung) z = lies(window.location);
   if (z.sprung) {
-    const ziel = SPRUNG_ZIELE[z.sprung];
-    return ziel ? { ...ziel, sprung: z.sprung, stand: /^\d{4}-\d{2}-\d{2}$/.test(z.stand || "") ? z.stand : null } : { reiter: "dash", unbekannt: z.sprung };
+    const name = Object.hasOwn(SPRUNG_CODES, z.sprung) ? SPRUNG_CODES[z.sprung] : z.sprung;
+    const ziel = Object.hasOwn(SPRUNG_ZIELE, name) ? SPRUNG_ZIELE[name] : null;
+    return ziel ? { ...ziel, sprung: name, stand: /^\d{4}-\d{2}-\d{2}$/.test(z.stand || "") ? z.stand : null } : { reiter: "dash", unbekannt: z.sprung };
   }
   return SPRUNG_REITER.includes(z.reiter) ? z : null;
 }
@@ -8022,8 +8033,11 @@ async function springeZuLink() {
     if (!d?.stand) return meldung("Link aus dem Statusbericht", d?.fehler || "Der zugehörige Statusbericht liegt in der App nicht (mehr) vor.");
     if (z.filter === "neu_ohne_regel" && !z.seit) z.seit = d.seit;
   }
-  if (z.sprung && z.stand && d?.stand && z.stand < d.stand)
-    meldung("Link aus einem älteren Statusbericht", `Der Link stammt aus dem Bericht vom ${deAus(z.stand)}. Gezeigt wird der aktuelle Stand (Bericht vom ${deAus(d.stand)}).`);
+  // 0.7.3b2: Hinweis bei JEDEM Link mit Berichtsdatum, nicht nur bei Zielen mit Daten (Stand des letzten Berichts über api/sprung)
+  let akt = d;
+  if (z.sprung && z.stand && !akt) { try { akt = await api("sprung?id=" + encodeURIComponent(z.sprung)); } catch (e) { akt = null; } }
+  if (z.sprung && z.stand && akt?.stand && z.stand < akt.stand)
+    meldung("Link aus einem älteren Statusbericht", `Der Link stammt aus dem Bericht vom ${deAus(z.stand)}. Gezeigt wird der aktuelle Stand (Bericht vom ${deAus(akt.stand)}).`);
   if (z.aktion === "neu_entitaeten") return neuEntitaetenDialog();   // Punkt 461 D: Stand aus /api/status (aktuell)
   if (z.reiter === "ent") {
     // Punkt 406: wie die Zahlen im Statusbericht nur aktive Entitäten ohne eigene Regel, bei „neu_ohne_regel“ dazu neu seit dem

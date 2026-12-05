@@ -29,7 +29,7 @@ MIN_EVENT_LISTE = 10         # Event-Regeln ab so vielen genauen Namen → Vorsc
 UEBERSTIMMT_FAKTOR = 3       # „meist überstimmt“: mindestens dreimal so oft überstimmt wie gewonnen …
 UEBERSTIMMT_MIN = 20         # … und mindestens so viele Entitäten
 ZUSAMMEN_TYPEN = ("schutz", "entity", "glob", "klasse", "herkunft", "event")
-DOPPELT_TYPEN = ("schutz", "geraet", "glob", "klasse", "herkunft", "event")
+DOPPELT_TYPEN = ("schutz", "entity", "geraet", "glob", "klasse", "herkunft", "event")   # entity seit 0.7.3b2 (Überschneidung = Pflege, gelb)
 # Punkt 456 (0.7.3b1): Sieger, die eine bewusste Einzelentscheidung sind – hält einer davon kürzer, ist das kein ungewollter
 # Datenverlust (rot), sondern Pflege (gelb). Ebenso, wenn die überstimmte Regel dynamisch ist (Treffer wechseln je Analyse).
 BEWUSST_TYPEN = ("entity", "geraet", "schutz")
@@ -143,6 +143,8 @@ def knopftext(aenderung, bestand):
     a = alt.get(r["id"])
     if not a:
         return f"Regel {r['id']} anlegen"
+    if r["typ"] == "geraet" and a["typ"] != "geraet":
+        return f"{r['id']} in Geräteregel umwandeln"
     if r["typ"] != a["typ"] or any(_platzhalter(m) for m in r["muster"]) and not any(_platzhalter(m) for m in a["muster"]):
         return f"Platzhalter in {r['id']} setzen"
     if set(r["muster"]) < set(a["muster"]):
@@ -372,7 +374,9 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                 kurz = kuerzer(x["tage"] if "tage" in x else False, wirksam(a, u.get("wert"), ctx["pkd"], kz))
                 if kurz:
                     sr, rs_, ru_ = x.get("regel") or "", nach_id.get(x.get("regel")), nach_id.get(u["regel"])
-                    if sr.startswith("E:") or (rs_ and rs_["typ"] in BEWUSST_TYPEN) or (ru_ and ru_["typ"] in DYNAMISCH):
+                    # 0.7.3b2: gleicher Typ (z. B. zwei entity-Regeln mit derselben Entität) ist ein Widerspruch, keine bewusste Ausnahme
+                    gleich = bool(rs_ and ru_ and rs_["typ"] == ru_["typ"])
+                    if sr.startswith("E:") or (rs_ and rs_["typ"] in BEWUSST_TYPEN and not gleich) or (ru_ and ru_["typ"] in DYNAMISCH):
                         bewusst.setdefault(u["regel"], set()).add(sr)     # Punkt 456: bewusst, kein ungewollter Verlust
                     else:
                         verlust.add(u["regel"])
@@ -446,11 +450,13 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
 
     # 2. gleiche Muster in zwei Regeln desselben Typs (soweit nicht schon als wirkungslos gemeldet)
     for a, b, gem in doppelt:
-        if b["id"] in wirkungslos:
+        if b["id"] in wirkungslos or a["id"] in wirkungslos:     # 0.7.3b2: unwirksame vordere Regel gilt dort nicht
             continue
-        out.append(_befund(ctx, "doppelt", "gelb", [a["id"], b["id"]], "Muster doppelt",
+        rot_ = b["id"] in verlust      # 0.7.3b2: die vordere Regel hält kürzer als die hintere → möglicher ungewollter Datenverlust
+        out.append(_befund(ctx, "doppelt", "rot" if rot_ else "gelb", [a["id"], b["id"]], "Muster doppelt",
                            f"Regeln {a['id']} und {b['id']}: Muster doppelt",
-                           [f"{', '.join(gem)} steht in beiden Regeln (Typ {a['typ']}); für diese Treffer gilt {a['id']} – sie steht weiter vorn"],
+                           [f"{', '.join(gem)} steht in beiden Regeln (Typ {a['typ']}); für diese Treffer gilt {a['id']} – sie steht weiter vorn",
+                            VERLUST_TEXT if rot_ else KEIN_VERLUST_TEXT],
                            [variante(f"{', '.join(gem)} aus {b['id']} entfernen", _ohne_muster(b, gem), ctx,
                                      f"Bei {b['id']} wirkt das Muster nur, wo {a['id']} einen Wert nicht setzt."),
                             variante(f"{', '.join(gem)} aus {a['id']} entfernen", _ohne_muster(a, gem), ctx,
@@ -536,6 +542,8 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     for r in aktiv:
         if r["typ"] != "entity" or r["id"].startswith("E:") or _ausnahme(r) or any(_platzhalter(m) for m in r["muster"]):
             continue
+        if r["id"] in wirkungslos:      # 0.7.3b2: eine unwirksame Regel erst klären, nicht umbauen
+            continue
         liste = set(r["muster"])
         fehlt = []
         geraete_r = {}
@@ -579,14 +587,17 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
         if zl:
             setzen.append({**r, "id": _naechste_id(bestand["regeln"]), "name": f"{r['name']} (Zähler)", "muster": zl,
                            "notiz": f"Regelwerk-Check: Zähler aus {r['id']} (Geräteregeln treffen keine Zähler)"})
+        v = variante(f"{r['id']}: {len(r['muster'])} Entity-IDs → {len(geraete_l)} {'Gerät' if len(geraete_l) == 1 else 'Geräte'}",
+                     {"setzen": setzen}, ctx)
+        if not v["neutral"]:      # 0.7.3b2: nur vorschlagen, wenn die Umwandlung heute nichts an den Werten ändert
+            continue
         namen = sorted({(nach_eid.get(m) or {}).get("herkunft") or geraet_von[m] for m in ohne_z})
         out.append(_befund(ctx, "geraeteregel", "grau", [r["id"]], "→ Geräteregel",
                            f"Regel {r['id']}: in Geräteregel umwandeln ({len(geraete_l)} {'Gerät' if len(geraete_l) == 1 else 'Geräte'})",
                            [f"Die Liste nennt alle Entitäten von {', '.join(namen[:4])}{' …' if len(namen) > 4 else ''}.",
                             "Als Regel vom Typ geraet gilt sie auch für Entitäten, die das Gerät später bekommt, und bleibt bei "
                             "Umbenennungen gültig." + (f" Die {len(zl)} Zähler bleiben in einer eigenen entity-Regel (Geräteregeln treffen keine Zähler)." if zl else "")],
-                           [variante(f"{r['id']}: {len(r['muster'])} Entity-IDs → {len(geraete_l)} {'Gerät' if len(geraete_l) == 1 else 'Geräte'}",
-                                     {"setzen": setzen}, ctx)]))
+                           [v]))
 
     # 7. Event-Regel mit langer Liste genauer Namen → „*“
     for r in aktiv:

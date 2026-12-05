@@ -307,6 +307,26 @@ SPRUNG_IDS = frozenset({"entitaeten", "nur_standard", "ohne_regel", "regeln_akti
                                                       "langzeit", "attribute"))})
 LINK_ZIEL = SPRUNG_IDS      # alter Name (Punkt 402), Prüfungen „ziel in LINK_ZIEL“ bleiben gültig
 
+# 0.7.3b2 (Andreas 05.12.2026, „Neutrale Kurzcodes“): In der Adresse steht nicht der interne Name, sondern ein neutraler Kurzcode.
+# VERTRAG mit verschickten Mails: Codes nie ändern, nie neu vergeben, nur hinten anfügen. Dieselbe Tabelle steht als SPRUNG_CODES in
+# static/index.html (Test prüft Gleichheit). Links mit den internen Namen (0.7.3b1) bleiben dort als Alias gültig.
+SPRUNG_CODES = {
+    "entitaeten": "j01", "nur_standard": "j02", "ohne_regel": "j03", "regeln_aktiv": "j04", "neu_ohne_regel": "j05",
+    "tote_muster": "j06", "regeln_ohne_treffer": "j07", "umbenennung": "j08", "verwaist": "j09", "lts_ohne_entitaet": "j10",
+    "prognose_gb": "j11", "laeufe": "j12", "regelcheck": "j13", "empfehlungen": "j14", "schreibrate_sprung": "j15",
+    "vorlauf_neu": "j16", "regelcheck_rot": "j17", "regelcheck_gelb": "j18", "regelcheck_grau": "j19", "regelcheck_tot": "j20",
+    "empfehlung_gruppe": "j21", "empfehlung_klasse": "j22", "empfehlung_unbenutzt": "j23", "empfehlung_herkunft": "j24",
+    "empfehlung_entitaet": "j25", "empfehlung_verwaist": "j26", "empfehlung_event": "j27", "empfehlung_langzeit": "j28",
+    "empfehlung_attribute": "j29",
+}
+SPRUNG_NAME = {c: n for n, c in SPRUNG_CODES.items()}
+assert set(SPRUNG_CODES) == SPRUNG_IDS and len(SPRUNG_NAME) == len(SPRUNG_CODES)
+
+
+def sprung_name(code_oder_name):
+    """Kurzcode (ab 0.7.3b2) oder interner Name (0.7.3b1) → interner Name; unbekannt → unverändert."""
+    return SPRUNG_NAME.get(code_oder_name, code_oder_name)
+
 
 class _Link(str):
     """Punkt 463: Adresse des App-Panels samt Datum des Berichts (stand), das jeder Sprung-Link mitträgt."""
@@ -366,7 +386,7 @@ def _a(link, ziel, inhalt_html, stil="", extra=None, pfeil=False):
     Punkt 434: pfeil = kleiner blauer Pfeil ↗ hinter dem Text wie im Regelcheck (nur wenn tatsächlich verlinkt)."""
     if not _link_ok(link) or ziel not in SPRUNG_IDS:
         return inhalt_html
-    par = {"sprung": ziel, **({"stand": link.stand} if getattr(link, "stand", None) else {})}
+    par = {"sprung": SPRUNG_CODES[ziel], **({"stand": link.stand} if getattr(link, "stand", None) else {})}
     href = str(link) + "?" + urllib.parse.urlencode(par)
     return (f'<a href="{_e(href)}" style="color:{LINK_FARBE};text-decoration:none{stil}">{inhalt_html}'
             f'{LINK_PFEIL if pfeil else ""}</a>')

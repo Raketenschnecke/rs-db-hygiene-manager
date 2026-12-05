@@ -2208,7 +2208,7 @@ async def sprung(request):
     (keine Archivierung älterer Berichte, Andreas 05.12.2026). stand = Erstellungsdatum dieses Berichts (JJJJ-MM-TT); die
     Oberfläche vergleicht es mit dem Datum im Link. seit = Datum des Vergleichsstands (für neu_ohne_regel). Für Listen
     (schreibrate_sprung) legt der Server die IDs wie POST /api/idliste ab und gibt den Schlüssel für den Filter f_liste zurück."""
-    sid = request.query.get("id") or ""
+    sid = bericht_mail.sprung_name(request.query.get("id") or "")   # 0.7.3b2: Kurzcode oder alter Name
     b = await asyncio.to_thread(bericht.lies_json, BERICHT)
     if not isinstance(b, dict):
         return web.json_response({"id": sid, "stand": None, "fehler": "Noch kein Statusbericht vorhanden"})

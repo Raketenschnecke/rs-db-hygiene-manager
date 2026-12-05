@@ -504,8 +504,12 @@ def neuzugaenge(kz, k, quittiert, heute, tag_von):
     for e in kz:
         if e.get("status") != "aktiv":
             continue
-        t = tag_von(e.get("kz_first_ts"))
-        if t is None or t <= stichtag:
+        try:            # 0.7.3b2: nach Zeitpunkt der Bestätigung, nicht nach Tag – sonst fehlen Neuzugänge vom selben Tag
+            ts = float(e.get("kz_first_ts"))
+        except (TypeError, ValueError):
+            continue
+        t = tag_von(ts)
+        if t is None or ts <= float(zeit):
             continue
         if e.get("device_id") and _NEU_ID.match(str(e["device_id"])):
             art, ident = "geraet", str(e["device_id"])

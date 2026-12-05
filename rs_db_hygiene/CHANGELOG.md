@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b2 (Beta) – nur App, Integration bleibt 0.7.3b1
+Korrekturen nach dem ersten Test von 0.7.3b1.
+- **Links in der Statusmail:** In der Adresse steht statt des internen Zielnamens ein neutraler Kurzcode (`?sprung=j15&stand=…`). Links aus Mails von 0.7.3b1 wirken weiter. Der Hinweis „Link aus einem älteren Statusbericht“ kommt jetzt bei jedem Link, nicht nur bei Zielen mit Daten aus dem Bericht.
+- **Statusmail, Gründe der Ampel:** Auch Umbenennungen, tote Muster, neue Entitäten ohne Regel unter den stärksten Schreibern, Löschläufe mit Fehler, Zuwachs über der Prognose und die Regelcheck-Gründe sind jetzt verlinkt.
+- **Regelcheck, „in Geräteregel umwandeln“:** Der Vorschlag kommt nur noch, wenn die Umwandlung heute an keinem Wert etwas ändert. Bisher konnte danach eine andere Entity-Regel Vorrang bekommen (Entity vor Gerät) und z. B. die Langzeit verkürzen. Der Knopf heißt jetzt „… in Geräteregel umwandeln“ statt „Platzhalter … setzen“.
+- **Regelcheck, Entity-Regeln mit derselben Entität:** Nennen zwei Entity-Regeln dieselbe Entität, meldet der Regelcheck das jetzt als „Muster doppelt“, mit Vorschlag, die Entität aus einer der beiden Regeln zu entfernen. Bisher gab es dafür nur den Hinweis in der Regelzeile. Hält die vordere (geltende) Regel kürzer als die hintere, ist das **rot** (möglicher ungewollter Datenverlust), sonst gelb. Ebenso ist eine Regel, die nur wegen einer gleichartigen Regel (z. B. zwei Entity-Regeln) unwirksam ist, rot, wenn die geltende kürzer hält; die Ausnahme „bewusste Einzelregel“ (Punkt 456) gilt nur noch gegenüber allgemeineren Regeltypen. Eine unwirksame Liste bekommt keinen Vorschlag „in Geräteregel umwandeln“ mehr.
+- **Neue Entitäten auf HA:standard:** Maßgeblich ist jetzt der Zeitpunkt der Bestätigung, nicht der Tag. Entitäten, die am selben Tag nach der Bestätigung hinzukommen, fehlten bisher.
+
 ## 0.7.3b1 (Beta) – Integration ebenfalls 0.7.3b1
 **App und Integration aktualisieren, HA danach neu starten** (die Integration ändert Felder der Aktion `bericht_erstellen`).
 - **Neu: Regeltyp „Gerät“ (Punkt 460):** Eine Regel kann jetzt alle Entitäten eines Geräts erfassen, auch solche, die später hinzukommen (Muster = Geräte-ID aus der Registry, Auswahl im Regeldialog nach Gerätename). Rang zwischen Entity und Glob; Zähler (`state_class: total/total_increasing`) bleiben wie bei Mustern geschützt. Ein Gerät ohne aktive Entität erscheint bei den toten Mustern.

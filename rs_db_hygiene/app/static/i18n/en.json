@@ -2517,6 +2517,7 @@
  "{n}–{n} von {n}": "{n}–{n} of {n}",
  "{x} entfernt": "{x} removed",
  "{x} geändert": "{x} changed",
+ "{x} in Geräteregel umwandeln": "Convert {x} to device rule",
  "{x} in {x} aufnehmen": "add {x} to {x}",
  "{x} neu": "{x} new",
  "{x} – „Verstanden“ an der Warnung bestätigt die Grenze ebenfalls.": "{x} – “Got it” on the warning confirms the limit as well.",

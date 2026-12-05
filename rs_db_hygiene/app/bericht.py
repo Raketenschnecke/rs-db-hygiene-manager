@@ -659,6 +659,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             treffer = {x["entity_id"] for x in neu_ohne} & rangliste
             if treffer:
                 gelb.append(T("{n} neue Entität(en) ohne Regel gehören zu den {n} stärksten Schreibern.", Z(len(treffer)), Z(s['top_n_ohne_regel'])))
+                ziel_von[gelb[-1]] = "neu_ohne_regel"           # 0.7.3b2: Gründe der Ampel verlinkt
         else:
             gr.append(T("Noch kein älterer Vergleichsstand – die App legt nach jeder Analyse einen Tagesstand an, "
                         "verglichen wird ab dem Folgetag."))
@@ -689,6 +690,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         # Kompatibilität weiter bericht_tote_muster_rot, ist aber die Schwelle für Gelb
         if n and n >= s["tote_muster_rot"] > 0:
             gelb.append(T("{n} tote Regelmuster (Entität gelöscht, unbekannt oder verwaist).", Z(n)))
+            ziel_von[gelb[-1]] = "tote_muster"
 
     def ohne_treffer():
         if not regeldaten or pl is None:
@@ -719,8 +721,10 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if n_kurz:
             rot.append(T("{n} umbenannte Entität(en) werden unter der neuen ID kürzer gehalten als unter dem alten Namen in den Regeln "
                          "(möglicher ungewollter Datenverlust).", Z(n_kurz)))
+            ziel_von[rot[-1]] = "umbenennung"
         if len(paare) > n_kurz:
             gelb.append(T("{n} umbenannte Entität(en) werden noch von Regeln unter dem alten Namen geführt.", Z(len(paare) - n_kurz)))
+            ziel_von[gelb[-1]] = "umbenennung"
 
     def zuwachs():
         zp = e.get("zuwachs_pfad")
@@ -756,6 +760,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             ist, soll = w["zuwachs_mb_woche"], w["zuwachs_prognose_mb_woche"]
             if ist is not None and soll and ist > soll * s["zuwachs_prognose_pct"] / 100:
                 gelb.append(T("Der Zuwachs liegt bei {n} % der Prognose (Schwelle {n} %).", Z(round(100 * ist / soll)), Z(s['zuwachs_prognose_pct'])))
+                ziel_von[gelb[-1]] = "prognose_gb"
         db_b, pb = e.get("db_bytes"), e.get("prognose_bytes")
         w["db_gb"] = _zahl(db_b / GB, 2) if zahl_ok(db_b) else None
         w["prognose_gb"] = _zahl(pb / GB, 2) if zahl_ok(pb) else None
@@ -789,6 +794,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                              "geloescht": letzter.get("geloescht")}
         if lf["fehler"]:      # Punkt 439: gelb – ein Fehler im Lauf löscht nichts ungewollt
             gelb.append(T("{n} Löschlauf/-läufe mit Fehler im Zeitraum.", Z(lf['fehler'])))
+            ziel_von[gelb[-1]] = "laeufe"
         je = _entfernt_je_entitaet(im)
         gesamt = sum(je.values())
         out["wirkung"]["geloescht_zeilen"] = gesamt
@@ -823,8 +829,10 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if zahl_ok(rc.get("rot")) and rc["rot"] > 0:
             rot.append(T("Regelcheck: {n} Befund(e) mit möglichem ungewolltem Datenverlust (geltende Regel hält kürzer als die überstimmte).",
                          Z(rc['rot'])))
+            ziel_von[rot[-1]] = "regelcheck_rot"
         if zahl_ok(rc.get("unwirksam_gelb")) and rc["unwirksam_gelb"] > 0:
             gelb.append(T("Regelcheck: {n} Regel(n) ganz oder teilweise unwirksam, ohne drohenden Datenverlust.", Z(rc['unwirksam_gelb'])))
+            ziel_von[gelb[-1]] = "regelcheck_gelb"
 
     def vorlauf():
         """Punkt 419: Vorlauf bis zur ersten Löschung durch purge_keep_days (HA) bzw. die Regel HA:standard (App).
