@@ -1,4 +1,4 @@
-"""Punkt 302 (0.6.2b1): freigegebene Recorder-Schemas der Integration aus kompatibilitaet.json.
+"""Freigegebene Recorder-Schemas der Integration aus kompatibilitaet.json.
 
 Gleiche Datei wie rs_db_hygiene/app/kompatibilitaet.json. Eine Datei `rs_db_hygiene_kompatibilitaet.json` im HA-Konfigordner
 (eigene Freigabe ohne Release) hat Vorrang. Ist die gültige Datei nicht lesbar, ist kein Schema freigegeben (Löschen gesperrt).

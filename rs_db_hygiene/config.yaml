@@ -1,13 +1,13 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.3b11"
+version: "0.7.3b12"
 slug: rs_db_hygiene
 stage: experimental
-# Punkt 398: die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
+# Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
 description: >-
   BETA VERSION for testing, not for regular use. Retention times per entity (short-term including attributes, long-term) and per event type for the recorder database.
   Deletion runs manually or from HA (automation), each only with the main switch: short-term states via recorder.purge_entities, with the RS DB Hygiene integration also 5-minute statistics, long-term statistics and events.
 url: https://github.com/Raketenschnecke/rs-db-hygiene-manager
-# Punkt 381: 64-Bit-ARM (Raspberry Pi 4/5, Apple Silicon, Green/Yellow) und x86-64; 32 Bit unterstützt HA nicht mehr
+# 64-Bit-ARM (Raspberry Pi 4/5, Apple Silicon, Green/Yellow) und x86-64; 32 Bit unterstützt HA nicht mehr
 arch:
   - aarch64
   - amd64
@@ -19,7 +19,7 @@ ingress_port: 8099
 panel_icon: mdi:database-cog
 panel_title: DB Hygiene (Beta)
 homeassistant_api: true
-# Punkt 62: Anmeldung bei HA per Discovery (Dienst rs_db_hygiene) und Abfrage der eigenen Infos beim Supervisor
+# Anmeldung bei HA per Discovery (Dienst rs_db_hygiene) und Abfrage der eigenen Infos beim Supervisor
 hassio_api: true
 discovery:
   - rs_db_hygiene
@@ -41,29 +41,29 @@ schema:
   loeschen_freigegeben: bool
   # Obergrenze gelöschter States-Zeilen pro Lauf
   loeschen_max_zeilen: int(10000,50000000)
-  # Punkt 82: eigene Obergrenze für 5-Min-Statistik, Langzeit und Events (Stufe B), unabhängig von den States.
-  # Punkt 87: optional (?), sonst lehnt der Supervisor das Speichern alter Konfigurationen ohne diese Option ab;
+  # Eigene Obergrenze für 5-Min-Statistik, Langzeit und Events (Stufe B), unabhängig von den States.
+  # Optional (?), sonst lehnt der Supervisor das Speichern alter Konfigurationen ohne diese Option ab;
   # ohne Wert nimmt die App 2.000.000. Grundsatz: neue Optionen immer mit ? einführen.
   loeschen_max_zeilen_b: int(10000,50000000)?
-  # Punkt 295: eigene Obergrenze für abgetrennte States (Attribute kürzer als die States) – zählte bis 0.5.6b28 auf loeschen_max_zeilen_b
+  # Eigene Obergrenze für abgetrennte States (Attribute kürzer als die States)
   loeschen_max_zeilen_attr: int(10000,50000000)?
   # Aufbewahrung des Löschprotokolls in Tagen, 0 = unbegrenzt (die Monatssumme je Entität bleibt immer)
   protokoll_tage: int(0,3650)
-  # Punkt 287: Speicherung der Zuwachsdaten (Charts „Zeilen pro Tag“) in Monaten, 1 bis 240; optional (?) wie jede neue Option
+  # Speicherung der Zuwachsdaten (Charts „Zeilen pro Tag“) in Monaten, 1 bis 240; optional (?) wie jede neue Option
   zuwachs_monate: int(1,240)?
-  # Punkt 376: Statusbericht: Schreibratensprung ab diesem Faktor gegenüber dem Zeitraum davor (Vorgabe 3)
+  # Statusbericht: Schreibratensprung ab diesem Faktor gegenüber dem Zeitraum davor (Vorgabe 3)
   bericht_schreibrate_faktor: float(1,100)?
-  # Punkt 376: Statusbericht: Ampel gelb, wenn der Zuwachs diesen Prozentsatz der Prognose übersteigt (Vorgabe 120)
+  # Statusbericht: Ampel gelb, wenn der Zuwachs diesen Prozentsatz der Prognose übersteigt (Vorgabe 120)
   bericht_zuwachs_prognose_pct: int(100,1000)?
-  # Punkt 376: Statusbericht: neue Entitäten ohne Regel unter den so vielen stärksten Schreibern färben gelb (Vorgabe 10)
+  # Statusbericht: neue Entitäten ohne Regel unter den so vielen stärksten Schreibern färben gelb (Vorgabe 10)
   bericht_top_n_ohne_regel: int(1,100)?
-  # Punkt 376: Statusbericht: Ampel gelb ab so vielen toten Regelmustern (Vorgabe 1; Name aus Kompatibilität, Punkt 422)
+  # Statusbericht: Ampel gelb ab so vielen toten Regelmustern (Vorgabe 1; Name „…_rot“ bleibt aus Kompatibilität)
   bericht_tote_muster_rot: int(1,10000)?
-  # Punkte 376/303: Prognosezeitraum in Jahren für Statusbericht und Prognose-Sensor der Integration (Vorgabe 1)
+  # Prognosezeitraum in Jahren für Statusbericht und Prognose-Sensor der Integration (Vorgabe 1)
   prognose_jahre: float(0.5,20)?
-  # Punkt 402: Adresse von HA für die Links der Statusmail in die App (z. B. https://ha.example.org); leer = interne URL aus HA (bewusst nicht die externe), bei „Automatisch“ IP des Hosts und Port von HA (Punkt 404)
+  # Adresse von HA für die Links der Statusmail in die App (z. B. https://ha.example.org); leer = interne URL aus HA (bewusst nicht die externe), bei „Automatisch“ IP des Hosts und Port von HA
   bericht_link_adresse: url?
-  # Punkt 458: Regelcheck „kürzer, aber kaum Volumen“ unter dieser Mehrmenge in MB (Vorgabe 20, 0 = aus)
+  # Regelcheck „kürzer, aber kaum Volumen“ unter dieser Mehrmenge in MB (Vorgabe 20, 0 = aus)
   regelcheck_kaum_volumen_mb: int(0,100000)?
   # Läufe aus HA heraus (Knopf, Dienst, Automation) zulassen – zusätzlich zum Hauptschalter
   automatik_freigegeben: bool

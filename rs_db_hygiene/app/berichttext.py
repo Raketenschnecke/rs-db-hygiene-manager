@@ -1,4 +1,4 @@
-"""Sprache des Statusberichts (Punkt 400, 0.7.1b12): Texte, Zahlen und Datum auf Deutsch oder Englisch.
+"""Sprache des Statusberichts: Texte, Zahlen und Datum auf Deutsch oder Englisch.
 
 Wie die Oberfläche ist der deutsche Text der Schlüssel. Das englische Wörterbuch liegt in bericht_en.json neben diesem Modul
 (nicht in static/i18n/en.json: der Bericht erscheint nie in der Oberfläche und würde dort nur die Ladezeit erhöhen).
@@ -66,7 +66,7 @@ def zahl_ok(x):
 
 
 def zahl(sprache, x, n=None):
-    """Zahl formatiert; n = Nachkommastellen. Deutsch: 1.234,5 (Tausenderpunkt seit Punkt 437, Andreas 04.12.2026). Englisch: 1,234.5."""
+    """Zahl formatiert; n = Nachkommastellen. Deutsch: 1.234,5 (Tausenderpunkt). Englisch: 1,234.5."""
     if not zahl_ok(x):
         return "–"
     if n is not None:

@@ -8,12 +8,12 @@ Parameter f_<spalte> aus der Abfrage:
   Datum  f_first_ts f_last_ts              <1.9.2026  >=8.10.2026  8.10.2026  1.9.2026-30.9.2026
   Wert   f_kurzzeit f_attribute f_langzeit regel:R14 | std | wert:30 Tage
   Herkunft f_herkunft (Text in Name/Datei und Tooltip), f_herkunft_art (geraet, yaml, …), f_device_id (genau),
-           f_plattform (Integration genau, ab 0.5.5b11 für „Ansehen“ der Empfehlungen, Punkt 205)
-  Labels f_labels                          enthält bzw. * und ? in der Liste „A, B“ (Labels an Entität und Gerät, ab 0.4.10)
-  Klasse f_device_class                    genau (z. B. power) | __ohne (keine device_class), ab 0.5.4 (Punkt 167)
-  Integration f_plattform                  genau (z. B. mqtt) | __ohne (ohne Registry-Eintrag), ab 0.5.7b9 (Punkt 339)
-  Label  f_label                           genau ein Label (Entität oder Gerät) | __ohne (Punkt 345); f_labels bleibt der Textfilter
-  Hinweis f_hinweis                       __alle | __ohne | schutz | lz_kurz | attr_lang | kz_pkd | ueberstimmt | zaehler | sonst (Punkt 344)
+           f_plattform (Integration genau, für „Ansehen“ der Empfehlungen)
+  Labels f_labels enthält bzw. * und ? in der Liste „A, B“ (Labels an Entität und Gerät)
+  Klasse f_device_class genau (z. B. power) | __ohne (keine device_class)
+  Integration f_plattform genau (z. B. mqtt) | __ohne (ohne Registry-Eintrag)
+  Label f_label genau ein Label (Entität oder Gerät) | __ohne; f_labels bleibt der Textfilter
+  Hinweis f_hinweis __alle | __ohne | schutz | lz_kurz | attr_lang | kz_pkd | ueberstimmt | zaehler | sonst
 Ungültige Eingaben werden ignoriert und als Fehler je Spalte zurückgegeben.
 """
 import datetime
@@ -25,7 +25,7 @@ ZAHL_SPALTEN = ("rows", "rows_24h", "lts_rows", "kurz_rows", "loeschbar", "attr_
                 "loesch_summe", "loesch_states", "loesch_kurz", "loesch_lts", "loesch_attr_zeilen",
                 "attr_zeilen", "attr_bytes", "attr_zuwachs_tag", "attr_loesch", "loesch_mb", "faktor_bestand")
 # Attribut-Größen werden in MB gefiltert (Eingabe z. B. >50 oder 0,5-2), gespeichert sind Bytes
-MB_SPALTEN = ("attr_bytes", "attr_zuwachs_tag", "attr_loesch", "loesch_mb")   # loesch_mb: Punkt 197
+MB_SPALTEN = ("attr_bytes", "attr_zuwachs_tag", "attr_loesch", "loesch_mb")   # loesch_mb
 DATUM_SPALTEN = ("first_ts", "last_ts", "kz_first_ts", "lts_first_ts")
 WERT_SPALTEN = ("kurzzeit", "attribute", "langzeit")
 
@@ -110,7 +110,7 @@ def status_filter(ausdruck):
     if a == "aktiv":
         return lambda s: s == "aktiv"
     if a == "verwaist":
-        return lambda s: s in ("verwaist", "verwaist_geloescht")     # Punkt 186: ohne die Deaktivierten
+        return lambda s: s in ("verwaist", "verwaist_geloescht")     # Ohne die Deaktivierten
     if a == "deaktiviert":
         return lambda s: s == "deaktiviert"
     if a == "verwaist_geloescht":
@@ -141,7 +141,7 @@ def klasse_filter(ausdruck):
     return gleich_filter("" if a == "__ohne" else a)
 
 
-# Punkt 344: Hinweise und Schutz einer Entität als feste Kategorien – die Texte enthalten Zahlen und Regelnamen, daher nach ihrem Anfang
+# Hinweise und Schutz einer Entität als feste Kategorien – die Texte enthalten Zahlen und Regelnamen, daher nach ihrem Anfang
 HINWEIS_ARTEN = {"schutz": "geschützt (🔒)", "lz_kurz": "Langzeit kürzer als Kurzzeit", "attr_lang": "Attribute länger als Kurzzeit",
                  "kz_pkd": "Kurzzeit wirkt erst bei höherem purge_keep_days", "ueberstimmt": "Entitätsregel überstimmt",
                  "zaehler": "Zähler-Schutz greift nicht", "sonst": "sonstiger Hinweis"}
@@ -180,7 +180,7 @@ def hinweis_filter(ausdruck):
 
 
 def label_filter(ausdruck):
-    """Punkt 345: genau ein Label (Name wie in HA) oder __ohne = ohne Label; Entität und Gerät zählen."""
+    """Genau ein Label (Name wie in HA) oder __ohne = ohne Label; Entität und Gerät zählen."""
     a = ausdruck.strip()
     if a == "__ohne":
         return lambda namen: not namen
@@ -214,9 +214,9 @@ def baue(parameter):
         try:
             if spalte in ("entity_id", "herkunft", "labels"):
                 f = text_filter(roh)
-            elif spalte in ("herkunft_art", "device_id", "trend"):   # trend: Punkt 487
+            elif spalte in ("herkunft_art", "device_id", "trend"):   # trend
                 f = gleich_filter(roh)
-            elif spalte in ("device_class", "plattform"):   # Punkt 339: Integration wie Klasse, __ohne = ohne Integration
+            elif spalte in ("device_class", "plattform"):   # Integration wie Klasse, __ohne = ohne Integration
                 f = klasse_filter(roh)
             elif spalte == "status":
                 f = status_filter(roh)
@@ -257,10 +257,10 @@ def optionen(entitaeten):
                 regeln.add(w["regel"])
             werte.add(w.get("anzeige"))
         out[art] = {"regeln": sorted(regeln, key=lambda r: (r.startswith("E:"), r)), "werte": sorted(werte, key=_sortwert)}
-    # Punkt 167: vorkommende Klassen (device_class) für die Auswahl im Spaltenfilter
+    # Vorkommende Klassen (device_class) für die Auswahl im Spaltenfilter
     out["device_class"] = sorted({e.get("device_class") for e in entitaeten if e.get("device_class")})
-    out["plattform"] = sorted({e.get("plattform") for e in entitaeten if e.get("plattform")})   # Punkt 339
-    out["label"] = sorted({x["name"] for e in entitaeten for x in e.get("labels_info") or []}, key=str.casefold)   # Punkt 345
+    out["plattform"] = sorted({e.get("plattform") for e in entitaeten if e.get("plattform")})
+    out["label"] = sorted({x["name"] for e in entitaeten for x in e.get("labels_info") or []}, key=str.casefold)
     return out
 
 

@@ -120,7 +120,7 @@
  "Zuwachs nur aus {n} von {n} Tagen mit Messung berechnet.": "Growth calculated from only {n} of {n} days with measurements.",
  "Zuwachs-Statistik hat für den Zeitraum keine gemessenen Tage – Zuwachs und Schreibratensprung nicht berechnet.": "Growth statistics have no measured days for the period – growth and write rate jumps not calculated.",
  "Zuwachs-Statistik nicht lesbar – Zuwachs und Schreibratensprung nicht berechnet.": "Growth statistics not readable – growth and write rate jumps not calculated.",
- "_hinweis": "Punkt 400: Englisches Wörterbuch des Statusberichts (bericht.py, bericht_mail.py). Schlüssel = deutscher Text, {n}/{x} = eingesetzte Werte in Reihenfolge. Geprüft von tools/i18n_pruefen.py.",
+ "_hinweis": "Englisches Wörterbuch des Statusberichts (bericht.py, bericht_mail.py). Schlüssel = deutscher Text, {n}/{x} = eingesetzte Werte in Reihenfolge. Geprüft von tools/i18n_pruefen.py.",
  "ca. {n} MB": "approx. {n} MB",
  "davon ohne Regel": "of which without a rule",
  "gelb": "yellow",

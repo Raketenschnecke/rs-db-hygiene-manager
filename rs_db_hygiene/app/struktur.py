@@ -1,4 +1,4 @@
-"""Datenbank-Struktur (Punkt 288): Tagesstand der Recorder-Tabellen für den Reiter Dashboard (struktur.db unter /data).
+"""Datenbank-Struktur: Tagesstand der Recorder-Tabellen für den Reiter Dashboard (struktur.db unter /data).
 
 Je lokalem Kalendertag ein Stand als JSON (der letzte Lauf des Tages gewinnt):
   zeilen       Zeilen je Tabelle – states, statistics, statistics_short_term und events aus den Tageszahlen der Analyse
@@ -28,7 +28,7 @@ TABELLEN = ("states_meta", "states", "state_attributes", "event_types", "events"
 # Zeitspalte mit Index je großer Tabelle
 ZEITSPALTE = {"states": "last_updated_ts", "events": "time_fired_ts", "statistics": "start_ts", "statistics_short_term": "start_ts"}
 
-# Punkt 302: Spalten, die die Kästen im Dashboard zeigen: Tabelle -> (Primärschlüssel, [(Anzeigename, [Spalten])]); Größe je Spalte
+# Spalten, die die Kästen im Dashboard zeigen: Tabelle -> (Primärschlüssel, [(Anzeigename, [Spalten])]); Größe je Spalte
 # wird aus einer Stichprobe der jüngsten Zeilen hochgerechnet (dbstat kennt nur Tabellen und Indizes, keine Spalten)
 SPALTEN = {
     "states_meta": ("metadata_id", [("metadata_id", ["metadata_id"]), ("entity_id", ["entity_id"])]),
@@ -116,7 +116,7 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
 
     zeilen: bereits bekannte Zeilenzahlen (z. B. aus der Analyse); fehlende Tabellen werden gezählt.
     extra: zusätzliche Werte für details (z. B. Zahl der Statistik-IDs mit 5-Min-Werten).
-    tag: lokaler Kalendertag, unter dem der Stand gespeichert wird (0.7.1b18: der Tag, an dem die Analyse gestartet ist –
+    tag: lokaler Kalendertag, unter dem der Stand gespeichert wird (der Tag, an dem die Analyse gestartet ist –
     die Analyse um 23:55 bleibt so beim alten Tag, auch wenn sie erst nach Mitternacht fertig wird); None = Tag beim Speichern.
     Liefert den Stand als dict."""
     start = time.time()
@@ -152,7 +152,7 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
     try:
         groessen = _bytes(ha)
     except sqlite3.Error as e:                     # dbstat fehlt in manchen SQLite-Builds – dann ohne Platz je Tabelle
-        _LOG.warning("dbstat nicht verfügbar: %s", e)
+        _LOG.warning("Dbstat nicht verfügbar: %s", e)
         groessen = {}
     t_dbstat = time.time() - t_dbstat
 
@@ -204,10 +204,10 @@ def lies(pfad):
     return erg
 
 
-# Punkt 405: Verlauf für die Sparklines der Kacheln (Zeile Bestand) – Speicherbedarf je Kachelspalte und Tag
+# Verlauf für die Sparklines der Kacheln (Zeile Bestand) – Speicherbedarf je Kachelspalte und Tag
 # Spalte → (Tabellen, deren Platz samt Indizes zählt; Zähltabelle; Festwert Bytes je Zeile, wenn dbstat an dem Tag fehlte)
 # Gleiche Abgrenzung wie bytewerte.zeilengroessen (Events samt event_data), aber mit dem Platz des jeweiligen Tages –
-# kein Wert von heute fließt in die Vortage ein (0.7.1b17).
+# kein Wert von heute fließt in die Vortage ein.
 VERLAUF_SPALTEN = {"states": (("states",), "states", 181), "kurz": (("statistics_short_term",), "statistics_short_term", 82),
                    "attr": (("state_attributes",), "state_attributes", None), "lts": (("statistics",), "statistics", 79),
                    "events": (("events", "event_data"), "events", 145)}
@@ -228,9 +228,9 @@ def _verlauf_bytes(stand):
 
 
 def verlauf(pfad, tage=30, jetzt=None):
-    """Punkt 405: Speicherbedarf je Kachelspalte der `tage` abgeschlossenen Tage bis gestern als [{tag, bytes: {spalte: n}}],
+    """Speicherbedarf je Kachelspalte der `tage` abgeschlossenen Tage bis gestern als [{tag, bytes: {spalte: n}}],
     älteste zuerst.
-    Der laufende Tag zählt nie mit (Vorgabe Andreas 02.12.2026, 0.7.1b17): ein Tag ist erst nach seinem Ende vollständig.
+    Der laufende Tag zählt nie mit: ein Tag ist erst nach seinem Ende vollständig.
     `bis` = gestern (lokaler Kalendertag wie in erfasse). Lücken (Tage ohne Analyse) fehlen in der Liste; die Oberfläche setzt sie
     über die Tageszahl ein. [] ohne Datei."""
     tage = max(1, min(VERLAUF_MAX_TAGE, int(tage)))

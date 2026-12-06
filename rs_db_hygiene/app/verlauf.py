@@ -1,4 +1,4 @@
-"""Punkt 308: Reiter Dashboard › Zeitverlauf – wann ist wie viel dazugekommen, und wer war es?
+"""Reiter Dashboard › Zeitverlauf – wann ist wie viel dazugekommen, und wer war es?
 
 Rechnet auf den Tageswerten der Zuwachs-Statistik (zuwachs.db, je Entität und Kalendertag) und ordnet die Entitäten über das Ergebnis des
 Probelaufs (Analyse-Cache) Integration → Gerät → Entität zu. Die Recorder-DB wird nicht abgefragt.
@@ -27,8 +27,8 @@ MAX_KNOTEN = 60                   # Zeilen der Aufschlüsselung (Entitäten: meh
 MAX_ENTITAETEN = 300
 AUFFAELLIG_FAKTOR = 2.5           # Tag über dem 2,5-fachen des Tagesmedians
 MIN_TAGE_AUFFAELLIG = 7           # unter so vielen Tagen im Bild gibt es keine Markierung
-AUFFAELLIG_MIN_ANTEIL = 0.01      # Punkt 373: ein einzelner Eintrag gilt nur als auffällig, wenn er mindestens 1 % des Tages ausmacht
-AUFFAELLIG_MAX_TAGE = 5           # Punkt 373: so viele auffällige Tage nennt ein Eintrag der Aufschlüsselung höchstens
+AUFFAELLIG_MIN_ANTEIL = 0.01      # Ein einzelner Eintrag gilt nur als auffällig, wenn er mindestens 1 % des Tages ausmacht
+AUFFAELLIG_MAX_TAGE = 5           # So viele auffällige Tage nennt ein Eintrag der Aufschlüsselung höchstens
 TAG = datetime.date(1970, 1, 1)
 
 _CACHE = {}                       # (Stand der Zuwachsdatei, Stand der Analyse, Parameter) → Antwort
@@ -111,7 +111,7 @@ def baue(r, zuwachs_pfad, q):
     if geraet is not None and plat is None:
         raise ValueError("geraet braucht plattform")
     spalten = SPALTEN[daten]
-    bestand = q.get("sicht") == "bestand"      # Punkt 334: zuwachs_pfad ist dann bestand.db, die Werte sind Stände am Ende des Zeitraums statt Summen
+    bestand = q.get("sicht") == "bestand"      # zuwachs_pfad ist dann bestand.db, die Werte sind Stände am Ende des Zeitraums statt Summen
 
     con = sqlite3.connect(f"file:{zuwachs_pfad}?mode=ro", uri=True, timeout=60)
     try:
@@ -193,7 +193,7 @@ def baue(r, zuwachs_pfad, q):
 
     serien_summe, bucket_wert, bucket_summe, liste_summe, serien_ende = {}, {}, {}, {}, {}
     kat_eltern = {}
-    je_eintrag = aufl == "tag" and not bestand      # Punkt 373: Tageswerte je Eintrag der Aufschlüsselung (Integration, Gerät, Entität)
+    je_eintrag = aufl == "tag" and not bestand      # Tageswerte je Eintrag der Aufschlüsselung (Integration, Gerät, Entität)
     eintrag_tag = {}
     for z in zeilen:
         key, eltern = kategorie(z[0])
@@ -276,7 +276,7 @@ def baue(r, zuwachs_pfad, q):
             for b in buckets:
                 b["auffaellig"] = bool(b["voll"] and median and b["summe"] > AUFFAELLIG_FAKTOR * median)
 
-    # Punkt 373: auffällige Einträge – derselbe Maßstab je Serie bzw. je Eintrag der Aufschlüsselung (Integration, Gerät, Entität):
+    # Auffällige Einträge – derselbe Maßstab je Serie bzw. je Eintrag der Aufschlüsselung (Integration, Gerät, Entität):
     # Tageswert über dem 2,5-Fachen des eigenen Medians der vollen Tage im Bild (Tage ohne Wert zählen als 0) und mindestens 1 % des Tages
     volle_tage = [b["key"] for b in buckets if b["voll"]] if median is not None else []
 
@@ -317,7 +317,7 @@ def baue(r, zuwachs_pfad, q):
     for k in knoten:
         k["anteil"] = round(100 * k["wert"] / gesamt_liste, 1)
     knoten = knoten[:MAX_ENTITAETEN if ebene == "entitaet" else MAX_KNOTEN]
-    if volle_tage:      # Punkt 373: gewählter Tag → nur dessen Auffälligkeit; ganzer Zeitraum → die auffälligen Tage des Eintrags
+    if volle_tage:      # Gewählter Tag → nur dessen Auffälligkeit; ganzer Zeitraum → die auffälligen Tage des Eintrags
         for k in knoten:
             m, tage = auffaellige_tage(eintrag_tag.get(k["key"], {}))
             if sel is not None:

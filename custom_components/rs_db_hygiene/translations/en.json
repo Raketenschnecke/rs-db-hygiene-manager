@@ -10,9 +10,14 @@
         "description": "The app RS DB Hygiene Manager was discovered. Set it up so that status entities, buttons and the action rs_db_hygiene.loeschlauf_starten become available for automations?"
       }
     },
+    "error": {
+      "cannot_connect": "The app did not respond with the discovered connection data. Check that the app is running, then try again."
+    },
     "abort": {
       "single_instance_allowed": "The integration is already set up.",
-      "already_configured": "The integration is already set up; connection data updated."
+      "already_configured": "The integration is already set up; connection data updated.",
+      "discovery_ungueltig": "The app sent incomplete or invalid connection data. Restart the app; if this persists, report it as an issue.",
+      "already_in_progress": "Setup is already in progress."
     }
   },
   "services": {
@@ -245,6 +250,12 @@
     },
     "purge_states_leer": {
       "message": "RS DB Hygiene Manager: purge_states without entities prevented."
+    },
+    "nicht_geladen": {
+      "message": "RS DB Hygiene Manager: the integration is not loaded. Check the integration in Settings → Devices & services."
+    },
+    "app_nicht_verbunden": {
+      "message": "RS DB Hygiene Manager: no connection data of the app yet. Start the app (version 0.4.0 or later) so that it reports itself to Home Assistant."
     },
     "app_nicht_erreichbar": {
       "message": "RS DB Hygiene Manager: app not reachable ({fehler})."

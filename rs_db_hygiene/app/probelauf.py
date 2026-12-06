@@ -15,7 +15,7 @@ import time
 import bytewerte
 import regeln as rg
 
-MIN_KEEP_DAYS = 0      # Punkt 100/121: Kurzzeit „keine“ = alles vor heute 0:00 (ab 0.4.12; bis 0.4.11 Untergrenze 1 Tag wie loeschen.MIN_KEEP_DAYS)
+MIN_KEEP_DAYS = 0      # Kurzzeit „keine“ = alles vor heute 0:00
 
 
 def heute_lokal(jetzt=None):
@@ -25,8 +25,8 @@ def heute_lokal(jetzt=None):
 
 
 def stichtag(heute_tag, jetzt=None):
-    """Punkt 416 (0.7.1b28): Stichtag für Plan, Probelauf und Löschvorschläge – der spätere von Analysetag (heute_tag des
-    Analyse-Caches) und heutigem lokalem Datum. Seit 0.7.1b18 läuft die tägliche Analyse um 23:55; ihr Analysetag ist beim
+    """Stichtag für Plan, Probelauf und Löschvorschläge – der spätere von Analysetag (heute_tag des
+    Analyse-Caches) und heutigem lokalem Datum. Läuft die tägliche Analyse um 23:55; ihr Analysetag ist beim
     Nachtlauf am Morgen schon der Vortag. Mit dem Analysetag als Stichtag rechnete der Plan einen Tag zurück (am 03.12.2026
     0 geplante Zeilen, kein Löschlauf). Die Tageshistogramme bleiben gültig; Zeilen nach der Analyse fehlen in der Schätzung,
     der Lauf zählt vor jedem Paket ohnehin genau nach."""
@@ -41,9 +41,9 @@ def histogramm(con, sql):
 
 
 def ev_teiler(ev, heute):
-    """Punkt 255: Durch wie viele Tage der Event-Zuwachs im Fenster [heute-8, heute-1) zu teilen ist. Events kennen je Typ nur Tage mit
+    """Durch wie viele Tage der Event-Zuwachs im Fenster [heute-8, heute-1) zu teilen ist. Events kennen je Typ nur Tage mit
     Treffern; der älteste noch vorhandene Tag (über alle Typen) begrenzt das Fenster – bei einer 7-Tage-Regel ist heute-8 immer schon
-    gelöscht, es zählen dann 6 Tage statt fest 7. Mindestens 1, höchstens 7 (States: Punkt 192, fest ÷ 7, unverändert)."""
+    gelöscht, es zählen dann 6 Tage statt fest 7. Mindestens 1, höchstens 7 (States fest ÷ 7, unverändert)."""
     if not ev:
         return 7
     start = min((t for h in ev.values() for t, _n in h), default=heute - 8)
@@ -58,21 +58,21 @@ def _lade(cache_pfad, attr_pfad):
     """Analyse-Cache und Attribut-Analyse einlesen (gemeinsam für rechne und verlauf)."""
     con = sqlite3.connect(f"file:{cache_pfad}?mode=ro", uri=True)
     info = dict(con.execute("SELECT schluessel, wert FROM info"))
-    heute = stichtag(info["heute_tag"])      # Punkt 416
+    heute = stichtag(info["heute_tag"])
     pkd = int(info["purge_keep_days"])
     st = histogramm(con, "SELECT metadata_id, tag, n FROM st_tage")
     lts = histogramm(con, "SELECT lts_id, tag, n FROM lts_tage")
     kurz = histogramm(con, "SELECT lts_id, tag, n FROM kurz_tage")
     spalten = [d[0] for d in con.execute("SELECT * FROM entitaet LIMIT 0").description]
     ents = [dict(zip(spalten, z)) for z in con.execute("SELECT * FROM entitaet")]
-    try:   # ab Cache-Version 3 (0.3.0): Events je Typ und Tag
+    try:   # ab Cache-Version 3: Events je Typ und Tag
         ev = histogramm(con, "SELECT event_type, tag, n FROM ev_tage")
     except sqlite3.OperationalError:
         ev = None
     con.close()
 
     attr_letzt, attr_zuwachs, attr_zuwachs_z, attr_stand = {}, {}, {}, None
-    attr_frei = None     # Punkt 382: None = Attribut-Analyse vor 0.6.3b6 (ohne Art „frei“)
+    attr_frei = None     # None = Attribut-Analyse ohne Art „frei“
     if attr_pfad and os.path.exists(attr_pfad):
         ac = sqlite3.connect(f"file:{attr_pfad}?mode=ro", uri=True)
         ainfo = dict(ac.execute("SELECT schluessel, wert FROM info"))
@@ -87,7 +87,7 @@ def _lade(cache_pfad, attr_pfad):
                     attr_frei.setdefault(mid, []).append((tag, b, z))
             elif heute - 8 <= tag < heute - 1:      # 7 volle Tage
                 attr_zuwachs[mid] = attr_zuwachs.get(mid, 0) + b / 7
-                attr_zuwachs_z[mid] = attr_zuwachs_z.get(mid, 0) + z / 7    # Punkt 86: Attributzeilen je Tag
+                attr_zuwachs_z[mid] = attr_zuwachs_z.get(mid, 0) + z / 7    # Attributzeilen je Tag
         ac.close()
     return {"info": info, "heute": heute, "pkd": pkd, "st": st, "lts": lts, "kurz": kurz, "ents": ents, "ev": ev,
             "attr_letzt": attr_letzt, "attr_zuwachs": attr_zuwachs, "attr_zuwachs_z": attr_zuwachs_z, "attr_stand": attr_stand,
@@ -95,7 +95,7 @@ def _lade(cache_pfad, attr_pfad):
 
 
 def _unbenutzt_je_regel(regel_daten, u):
-    """Punkt 372: Ergebnisblock der Regeln vom Typ unbenutzt – das Kriterium ist global, das Entity-Muster (glob) der Regel
+    """Ergebnisblock der Regeln vom Typ unbenutzt – das Kriterium ist global, das Entity-Muster (glob) der Regel
     schränkt Treffer, Zu-/Abgänge und Karenz ein (leeres Muster = alle)."""
     def passt(eid, muster):
         return not muster or any(fnmatch.fnmatchcase(eid, m) for m in muster)
@@ -112,16 +112,16 @@ def _unbenutzt_je_regel(regel_daten, u):
 
 def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=False, halten_pfad=None,
            unbenutzt_pfad=None, verwendet=None, verwendet_info=None):
-    """unbenutzt_pfad/verwendet (Punkt 372): Zustandsdatei und Menge der verwendeten Entity-IDs für den Regeltyp unbenutzt.
+    """unbenutzt_pfad/verwendet: Zustandsdatei und Menge der verwendeten Entity-IDs für den Regeltyp unbenutzt.
     Ohne unbenutzt_pfad oder mit verwendet=None trifft dieser Typ nichts (Ergebnis-Schlüssel „unbenutzt“, dort das Feld „bekannt“ = False).
     verwendet_info: Kennzahlen der Verwendungsprüfung (optimierung.verwendung_sicher: grund, storage, dateien, dashboards, yaml, fehler,
     registry, aufgeloest, woerter); grund und Kennzahlen erscheinen im Ergebnisblock „unbenutzt“ (Felder grund und lesen). Die Zahl der
     verwendeten Entitäten (Feld groesse) zählt halte_unbenutzt über die Entitäten des Analyse-Caches, nicht die Wörter in verwendet."""
     d = _lade(cache_pfad, attr_pfad)
     info, heute, pkd, st, lts, kurz, ents, ev = (d[k] for k in ("info", "heute", "pkd", "st", "lts", "kurz", "ents", "ev"))
-    if halten_pfad:   # Punkt 201: Hysterese der vielschreiber-Regeln je Analyse-Stand fortschreiben
+    if halten_pfad:   # Hysterese der vielschreiber-Regeln je Analyse-Stand fortschreiben
         rg.halte_vielschreiber(regel_daten, ents, info.get("analyse_zeit"), halten_pfad)
-    # Punkt 372: Karenz der unbenutzt-Regeln fortschreiben; ohne Pfad oder bekannte Verwendung bleibt der Modulzustand leer
+    # Karenz der unbenutzt-Regeln fortschreiben; ohne Pfad oder bekannte Verwendung bleibt der Modulzustand leer
     if unbenutzt_pfad:
         unbenutzt = rg.halte_unbenutzt(regel_daten, ents, info.get("analyse_zeit"), unbenutzt_pfad, verwendet,
                                        grund=(verwendet_info or {}).get("grund"))
@@ -134,7 +134,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
     attr_letzt, attr_zuwachs, attr_zuwachs_z, attr_stand = (d[k] for k in ("attr_letzt", "attr_zuwachs", "attr_zuwachs_z", "attr_stand"))
     attr_frei = d.get("attr_frei")
     ziel = int(ziel_tage or pkd)
-    zb = min(pkd, ziel)    # Punkt 102: ohne Regeln bleibt höchstens purge_keep_days, im Prognosezeitraum höchstens ziel
+    zb = min(pkd, ziel)    # Ohne Regeln bleibt höchstens purge_keep_days, im Prognosezeitraum höchstens ziel
     mit_attr = bool(attr_letzt)
 
     aufl = rg.Aufloeser(regel_daten, mit_vorgemerkten)
@@ -147,17 +147,17 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
         d[k] = d.get(k, 0) + v
 
     for e in ents:
-        verwaist = e["status"] != "aktiv"     # schreibt nicht mehr: verwaist oder deaktiviert (Punkt 186)
-        still = not verwaist and schreibt_nicht(e, info)     # Punkt 407: aktiv, aber ohne States und ohne neue Statistik
+        verwaist = e["status"] != "aktiv"     # schreibt nicht mehr: verwaist oder deaktiviert
+        still = not verwaist and schreibt_nicht(e, info)     # Aktiv, aber ohne States und ohne neue Statistik
         erg = aufl.loese_e(e)
-        # Punkt 102 (0.4.8): „wirksam“ = Regel-Tage, höchstens purge_keep_days („global“ = purge_keep_days). Damit rechnen
-        # die Spalten „wirksam“, die Hinweise und die Löschmenge sofort – wie der Löschplan. Bis 0.4.7 stand hier der
-        # Prognosezeitraum (ziel), der nur für die Prognose gilt: kp/ap = höchstens der Prognosezeitraum.
+        # „wirksam“ = Regel-Tage, höchstens purge_keep_days („global“ = purge_keep_days). Damit rechnen
+        # die Spalten „wirksam“, die Hinweise und die Löschmenge sofort – wie der Löschplan. Der Prognosezeitraum (ziel)
+        # gilt nur für die Prognose.
         tage, hinweise = rg.wirksame_tage(erg, pkd)
         mid, lid = e["metadata_id"], e["lts_id"]
         k, a, lz = tage["kurzzeit"], tage["attribute"], tage["langzeit"]
         kp, ap = min(k, ziel), min(a, ziel)
-        # Punkt 100 (0.4.8) / 121 (0.4.12): Kurzzeit „keine“ (0 Tage) löscht alles vor heute 0:00 (MIN_KEEP_DAYS 0)
+        # Kurzzeit „keine“ (0 Tage) löscht alles vor heute 0:00 (MIN_KEEP_DAYS 0)
         kl, al = max(k, MIN_KEEP_DAYS), max(a, MIN_KEEP_DAYS)
 
         loesch = {
@@ -165,13 +165,13 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             "kurz": aelter(kurz, lid, heute - kl) if lid else 0,
             # Attribute inkl. Indexanteil, damit alle Attributwerte (Bestand, Zuwachs, Löschmenge) vergleichbar sind
             "attr_bytes": aelter_bytes(attr_letzt, mid, heute - al) * bytewerte.B_ATTR_FAKTOR if mit_attr else None,
-            # Punkt 63: Anzahl Attributzeilen, die mit den States wegfallen (zuletzt vor der Grenze benutzt)
+            # Anzahl Attributzeilen, die mit den States wegfallen (zuletzt vor der Grenze benutzt)
             "attr_zeilen": aelter_zeilen(attr_letzt, mid, heute - al) if mit_attr else None,
-            # Punkt 382: davon beim Abtrennen wirklich frei (ohne Attribute des neuesten States und geteilte); None = alte Attribut-Analyse
+            # Davon beim Abtrennen wirklich frei (ohne Attribute des neuesten States und geteilte); None = alte Attribut-Analyse
             "attr_frei": aelter_zeilen(attr_frei, mid, heute - al) if mit_attr and attr_frei is not None else None,
             "lts": (aelter(lts, lid, heute - lz) if lz is not None else 0) if lid else 0,
         }
-        # Wer in den letzten 7 vollen Tagen nichts schreibt (z. B. vom Recorder ausgeschlossen; Punkt 192), erzeugt auch keine neuen Attribute –
+        # Wer in den letzten 7 vollen Tagen nichts schreibt (z. B. vom Recorder ausgeschlossen), erzeugt auch keine neuen Attribute –
         # sonst würde der 7-Tage-Zuwachs von vor dem Ausschluss für den ganzen Prognosezeitraum hochgerechnet.
         if not e["rows_24h"]:
             zuwachs_attr = zuwachs_attr_z = 0
@@ -179,7 +179,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             zuwachs_attr = attr_zuwachs.get(mid, 0) if mit_attr else e["rows_24h"] * bytewerte.B_ATTR_FALLBACK
             zuwachs_attr_z = attr_zuwachs_z.get(mid, 0) if mit_attr else 0
         lts_jetzt = e["lts_rows"] if lid else 0
-        # Punkt 86: Zeilen je Tabelle im Bestand (Kachelraster, Zeile „Bestand“)
+        # Zeilen je Tabelle im Bestand (Kachelraster, Zeile „Bestand“)
         add(summe, "bestand_states", e["rows"] or 0)
         add(summe, "bestand_kurz", (e["kurz_rows"] or 0) if lid else 0)
         add(summe, "bestand_lts", lts_jetzt or 0)
@@ -191,7 +191,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
             basis = {"states": 0, "attribute": 0, "kurz": 0, "lts": lts_jetzt * bytewerte.B_LTS}
             prog_z = {"states": 0, "attribute": 0, "kurz": 0, "lts": behalten_lts or 0}
             basis_z = {"states": 0, "kurz": 0}
-            # Punkt 186: Verwaiste und Deaktivierte getrennt zählen (beide schreiben nicht mehr)
+            # Verwaiste und Deaktivierte getrennt zählen (beide schreiben nicht mehr)
             if verwaist:
                 wer = "verwaist" if rg.ist_verwaist(e["status"]) else "deaktiviert"
                 add(summe, wer + "_entitaeten", 1)
@@ -203,10 +203,10 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                 "states": e["rows_24h"] * bytewerte.B_STATE * kp,
                 "attribute": zuwachs_attr * bytewerte.B_ATTR_FAKTOR * ap,
                 "kurz": bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ * kp if lid else 0,
-                # Langzeit über den Prognosezeitraum (ab 0.1.6; vorher fest 1 Jahr)
+                # Langzeit über den Prognosezeitraum
                 "lts": ((lts_jetzt + bytewerte.LTS_PRO_TAG * ziel) if lz is None else bytewerte.LTS_PRO_TAG * lz) * bytewerte.B_LTS if lid else 0,
             }
-            # Punkt 86: dieselbe Prognose in Zeilen (Kachelraster, Zeile „Prognose“)
+            # Dieselbe Prognose in Zeilen (Kachelraster, Zeile „Prognose“)
             prog_z = {
                 "states": e["rows_24h"] * kp,
                 "attribute": zuwachs_attr_z * ap,
@@ -222,7 +222,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                 "lts": (lts_jetzt + bytewerte.LTS_PRO_TAG * ziel) * bytewerte.B_LTS if lid else 0,
             }
         if not verwaist and not still and erg["kurzzeit"]["wert"] == "global":
-            # Punkt 79: Kurzzeit „global“ = purge_keep_days (bei 7300 also 20 Jahre) – Zufluss je Tag für die Anzeige
+            # Kurzzeit „global“ = purge_keep_days (bei 7300 also 20 Jahre) – Zufluss je Tag für die Anzeige
             add(summe, "global_entitaeten", 1)
             add(summe, "global_states", e["rows"] or 0)
             add(summe, "global_zuwachs_tag", e["rows_24h"] or 0)
@@ -240,7 +240,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
         if loesch["attr_zeilen"]:
             add(summe, "loeschbar_attr_zeilen", loesch["attr_zeilen"])
 
-        # Attribute je Entität (Punkt 23)
+        # Attribute je Entität
         attr = {"attr_bytes": None, "attr_zeilen": None, "attr_zuwachs_tag": None, "attr_avg": None,
                 "attr_loesch": loesch["attr_bytes"], "attr_anteil": None}
         if mit_attr:
@@ -262,7 +262,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                                              "ersparnis_states": 0, "ersparnis_attr": 0, "ersparnis_lts": 0, "ersparnis_z_states": 0, "ersparnis_z_kurz": 0, "pz_states": 0, "pz_kurz": 0,
                                              "ueberstimmt": set(), "verwaist": set()})
 
-        # Überstimmte Regeln (Punkt 29) und überstimmte Entitätsregeln als Hinweis (Punkt 28)
+        # Überstimmte Regeln und überstimmte Entitätsregeln als Hinweis
         for art in rg.WERTE:
             for u in erg[art]["ueberstimmt"]:
                 eintrag(u["regel"])["ueberstimmt"].add(e["entity_id"])
@@ -287,7 +287,7 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                 r["ersparnis_z_kurz"] += basis_z["kurz"] - prog_z["kurz"]
                 r["pz_states"] += prog_z["states"]; r["pz_kurz"] += prog_z["kurz"]   # Endbestand in Zeilen für „States : 5-Min“
             elif art == "attribute":
-                # Punkt 254 (0.5.6b9): Attribute haben wieder einen eigenen Wert – Löschmenge und Ersparnis gehören der Regel,
+                # Attribute haben wieder einen eigenen Wert – Löschmenge und Ersparnis gehören der Regel,
                 # die ihn setzt (der Attribut-Standard hat keine Regel-ID und erscheint nur in den Summen)
                 r["attr_zeilen"] += loesch["attr_zeilen"] or 0
                 r["attr_bytes"] += loesch["attr_bytes"] or 0
@@ -308,31 +308,31 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
                        "loeschbar": loesch, "prognose_bytes": sum(prog.values()), "prognose_teile": prog,
                        # Prognose › Vorhaltung: Zeilen je Tabelle und die im Prognosezeitraum wirksame Kurzzeit (Tage)
                        "prognose_zeilen_teile": prog_z, "prognose_tage": kp,
-                       # Punkt 63: Block „Löschmenge sofort“ als flache Felder (Server-Filter, Sortierung, Summen)
-                       "loesch_summe": loesch["states"] + loesch["kurz"] + loesch["lts"] + (loesch["attr_zeilen"] or 0), "loesch_states": loesch["states"],   # Punkt 243: inkl. Attribute
+                       # Block „Löschmenge sofort“ als flache Felder (Server-Filter, Sortierung, Summen)
+                       "loesch_summe": loesch["states"] + loesch["kurz"] + loesch["lts"] + (loesch["attr_zeilen"] or 0), "loesch_states": loesch["states"],   # Inkl. Attribute
                        "loesch_kurz": loesch["kurz"], "loesch_lts": loesch["lts"], "loesch_attr_zeilen": loesch["attr_zeilen"],
-                       # Punkt 197 (0.5.5b9): Platz der Löschmenge sofort in Bytes – States, 5-Min, Langzeit und Attribute
+                       # Platz der Löschmenge sofort in Bytes – States, 5-Min, Langzeit und Attribute
                        "loesch_mb": (loesch["states"] * bytewerte.B_STATE + loesch["kurz"] * bytewerte.B_KURZ + loesch["lts"] * bytewerte.B_LTS
                                      + (loesch["attr_bytes"] or 0)),
                        "hinweise": hinweise, "geschuetzt": erg["geschuetzt"], "schutz": erg.get("schutz")})
         if erg.get("schutz"):
-            add(summe, "schutz_entitaeten", 1)    # Punkt 111
+            add(summe, "schutz_entitaeten", 1)
 
     events_liste, ev_prog, ev_basis = [], None, None
     if ev is not None:
         ev_prog = ev_basis = 0
-        teiler = ev_teiler(ev, heute)      # Punkt 255
+        teiler = ev_teiler(ev, heute)
         for typ, h in ev.items():
-            er = rg.event_regel(regel_daten, typ, pkd, mit_vorgemerkten)    # ab 0.3.1 über Regeln vom Typ event
-            k = er["tage"]           # Punkt 102: wirksam (höchstens purge_keep_days), nicht der Prognosezeitraum
+            er = rg.event_regel(regel_daten, typ, pkd, mit_vorgemerkten)    # über Regeln vom Typ event
+            k = er["tage"]           # Wirksam (höchstens purge_keep_days), nicht der Prognosezeitraum
             kp = min(k, ziel)
-            pro_tag = sum(n for t_, n in h if heute - 8 <= t_ < heute - 1) / teiler      # Punkt 255: Tage mit möglichen Daten (höchstens 7)
+            pro_tag = sum(n for t_, n in h if heute - 8 <= t_ < heute - 1) / teiler      # Tage mit möglichen Daten (höchstens 7)
             loesch = aelter(ev, typ, heute - max(k, MIN_KEEP_DAYS))
             p, b = pro_tag * bytewerte.B_EVENT * kp, pro_tag * bytewerte.B_EVENT * zb
             ev_prog += p
             ev_basis += b
             add(summe, "loeschbar_events", loesch)
-            add(summe, "bestand_events", sum(n for _t, n in h))           # Punkt 86
+            add(summe, "bestand_events", sum(n for _t, n in h))
             add(summe, "prognose_zeilen_events", pro_tag * kp)
             w = er["wert"] if er["regel"] else None
             if er["regel"]:   # Prognosen je Regel und Spalte „Treffer“ (Event-Typen statt Entitäten)
@@ -367,27 +367,27 @@ def rechne(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_vorgemerkten=
     ev_b = events * zb if ev_basis is None else ev_basis
     prognose = sum(v for k_, v in summe.items() if k_.startswith("prognose_") and not k_.startswith("prognose_zeilen_")) + ev_p
     basis_summe = sum(v for k_, v in summe.items() if k_.startswith("basis_")) + ev_b
-    # Punkt 86: Platz, den die Löschmenge sofort belegt (wird nach einem Repack in der Datei frei)
+    # Platz, den die Löschmenge sofort belegt (wird nach einem Repack in der Datei frei)
     summe["loesch_bytes"] = (summe.get("loeschbar_states", 0) * bytewerte.B_STATE + summe.get("loeschbar_kurz", 0) * bytewerte.B_KURZ
                              + summe.get("loeschbar_lts", 0) * bytewerte.B_LTS + summe.get("loeschbar_events", 0) * bytewerte.B_EVENT
                              + summe.get("loeschbar_attr_bytes", 0))
     return {
         "stand": {"analyse_zeit": float(info["analyse_zeit"]), "attribut_analyse": float(attr_stand) if attr_stand else None,
                   "db_bytes": int(info["db_bytes"]), "purge_keep_days": pkd, "ziel_tage": ziel,
-                  "mit_vorgemerkten": mit_vorgemerkten, "zeilengroessen": dict(bytewerte.MESSUNG)},   # Punkt 293
+                  "mit_vorgemerkten": mit_vorgemerkten, "zeilengroessen": dict(bytewerte.MESSUNG)},
         "summe": {**summe, "events_bytes": ev_p, "events_basis_bytes": ev_b, "prognose_bytes": prognose, "basis_bytes": basis_summe},
         "regeln": regeln_liste,
         "events": events_liste,
-        "unbenutzt": unbenutzt,      # Punkt 372: Treffer, Zu-/Abgänge, Karenz (global und je Regel)
+        "unbenutzt": unbenutzt,      # Treffer, Zu-/Abgänge, Karenz (global und je Regel)
         "entitaeten": zeilen,
     }
 
 
-STILL_S = 2 * 86400      # Punkt 407: so lange darf die letzte Langzeitzeile einer Entität ohne States zurückliegen, damit sie als schreibend gilt
+STILL_S = 2 * 86400      # So lange darf die letzte Langzeitzeile einer Entität ohne States zurückliegen, damit sie als schreibend gilt
 
 
 def schreibt_nicht(e, info):
-    """Punkt 407: schreibt die Entität nichts mehr? Verwaist und deaktiviert nie; eine aktive Entität ohne States (metadata_id fehlt,
+    """Schreibt die Entität nichts mehr? Verwaist und deaktiviert nie; eine aktive Entität ohne States (metadata_id fehlt,
     z. B. vom Recorder ausgeschlossen) nur dann noch, wenn ihre Langzeitstatistik in den letzten 2 Tagen weiterläuft."""
     if e["status"] != "aktiv":
         return True
@@ -411,20 +411,20 @@ def aelter_bytes(h, mid, grenze_tag):
 def _basis(e):
     b = {k: e[k] for k in ("entity_id", "domain", "status", "rows", "first_ts", "last_ts", "rows_24h",
                            "state_class", "device_class", "unit", "lts_rows", "lts_first_ts", "kurz_rows")}
-    # Herkunft gibt es ab Cache-Version 2 (0.1.4); ältere Caches liefern leere Felder bis zur nächsten Analyse
-    for k in ("herkunft_art", "herkunft", "herkunft_info", "device_id", "plattform"):   # plattform: Punkt 196 (Cache-Version 7)
+    # Herkunft gibt es ab Cache-Version 2; ältere Caches liefern leere Felder bis zur nächsten Analyse
+    for k in ("herkunft_art", "herkunft", "herkunft_info", "device_id", "plattform"):   # plattform: (Cache-Version 7)
         b[k] = e.get(k) or ""
-    # Punkte 118/120 (0.4.11): „erster“/„letzter“ über States, 5-Min-Statistik und Langzeit; die Werte je Datenart bleiben
+    # „erster“/„letzter“ über States, 5-Min-Statistik und Langzeit; die Werte je Datenart bleiben
     # einzeln erhalten (st_*, kurz_*, lts_*). Caches vor Version 4 haben keine 5-Min-Zeitstempel und nur tagesgenaue Langzeit.
     b.update(st_first_ts=e["first_ts"], st_last_ts=e["last_ts"], kurz_first_ts=e.get("kurz_first_ts"),
              kurz_last_ts=e.get("kurz_last_ts"), lts_last_ts=e.get("lts_last_ts"))
     anf = [t for t in (b["st_first_ts"], b["kurz_first_ts"], b["lts_first_ts"]) if t is not None]
     end = [t for t in (b["st_last_ts"], b["kurz_last_ts"], b["lts_last_ts"]) if t is not None]
     b["first_ts"], b["last_ts"] = (min(anf) if anf else None), (max(end) if end else None)
-    # Punkt 366: Verhältnis 5-Min : States im heutigen Bestand (für Sortierung und Filter der Tabelle Entitäten)
+    # Verhältnis 5-Min: States im heutigen Bestand (für Sortierung und Filter der Tabelle Entitäten)
     kz, st = b["kurz_rows"] or 0, b["rows"] or 0
     b["faktor_bestand"] = kz / st if st else (1e12 if kz else None)
-    kz = [t for t in (b["st_first_ts"], b["kurz_first_ts"]) if t is not None]   # Punkt 309: erster Kurzzeit-Datensatz (States, 5-Min); Langzeit: lts_first_ts
+    kz = [t for t in (b["st_first_ts"], b["kurz_first_ts"]) if t is not None]   # Erster Kurzzeit-Datensatz (States, 5-Min); Langzeit: lts_first_ts
     b["kz_first_ts"] = min(kz) if kz else None
     return b
 
@@ -442,7 +442,7 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
     Zeilengrößen; kann negativ sein) bleibt als fester Betrag stehen, damit der Startwert der Dateigröße entspricht.
     Varianten: ohne = keine Regeln (alles purge_keep_days, Langzeit unbegrenzt), ha = nur Regel HA:standard,
     aktiv = aktive Regeln (passive nur mit mit_passiven, wie Haken „passive Regeln mitrechnen“), alle = aktive und passive Regeln.
-    Punkt 191 (ersetzt Punkt 180): aktiv und alle mit der Regel HA:standard in ihrer eingestellten Kurzzeit – aktiv nur, wenn
+    Aktiv und alle mit der Regel HA:standard in ihrer eingestellten Kurzzeit – aktiv nur, wenn
     sie aktiv ist (oder mit mit_passiven), alle immer; ha bleibt fest bei 10 Tagen (Vergleich mit HA in der Grundeinstellung).
     """
     from bisect import bisect_right
@@ -454,7 +454,7 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
     ziel = int(ziel_tage or pkd)
     monate = max(1, ceil(ziel / MONAT - 1e-9))
     tage = [0] + [min(round(m * MONAT), ziel) for m in range(1, monate + 1)]
-    # Punkt 254: „ohne“ und „ha“ bilden HA nach: Attribute folgen den States (kein Attribut-Standard)
+    # „ohne“ und „ha“ bilden HA nach: Attribute folgen den States (kein Attribut-Standard)
     ohne = {"standard": {**rg.STANDARD, "attribute": "wie_kurzzeit"}, "regeln": []}
     varianten = {"ohne": (ohne, False), "ha": ({**ohne, "regeln": [{**rg.HA_STANDARD, "aktiv": True}]}, False),
                  "aktiv": (regel_daten, mit_passiven), "alle": (regel_daten, True)}
@@ -479,7 +479,7 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
                 rate[keep] = rate.get(keep, 0) + v
 
         for e in ents:
-            verwaist = e["status"] != "aktiv" or schreibt_nicht(e, info)     # schreibt nicht mehr (Punkte 186/407)
+            verwaist = e["status"] != "aktiv" or schreibt_nicht(e, info)     # schreibt nicht mehr
             t_, _h = rg.wirksame_tage(aufl.loese_e(e), pkd)
             k, a, lz = t_["kurzzeit"], t_["attribute"], t_["langzeit"]
             kl, al = max(k, MIN_KEEP_DAYS), max(a, MIN_KEEP_DAYS)
@@ -499,7 +499,7 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
                 zufluss(k, bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ)
                 zufluss(lz, bytewerte.LTS_PRO_TAG * bytewerte.B_LTS)
         if ev is not None:
-            teiler = ev_teiler(ev, heute)      # Punkt 255
+            teiler = ev_teiler(ev, heute)
             for typ, h in ev.items():
                 k = rg.event_regel(daten, typ, pkd, passiv)["tage"]
                 bestand_add(h, bytewerte.B_EVENT, max(k, MIN_KEEP_DAYS))
@@ -516,5 +516,5 @@ def verlauf(cache_pfad, attr_pfad, regel_daten, ziel_tage=None, mit_passiven=Fal
     return {"stand": {"analyse_zeit": float(info["analyse_zeit"]), "db_bytes": int(info["db_bytes"]), "purge_keep_days": pkd,
                       "ziel_tage": ziel, "mit_passiven": mit_passiven,
                       "ha_kurzzeit": ha_regel["kurzzeit"], "ha_langzeit": ha_regel.get("langzeit") or "unbegrenzt", "ha_aktiv": bool(ha_regel.get("aktiv")), "mit_attribute": mit_attr, "rest_bytes": rest, "daten_bytes": bestand,
-                      "zeilengroessen": dict(bytewerte.MESSUNG)},   # Punkt 293
+                      "zeilengroessen": dict(bytewerte.MESSUNG)},
             "tage": tage, "werte": {k: [round(rest + v) for v in r] for k, r in werte.items()}}

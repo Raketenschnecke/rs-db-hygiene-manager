@@ -1,6 +1,7 @@
 """Verbindung zur App „RS DB Hygiene Manager“: Status abfragen (30 s, im Lauf 5 s) und Befehle senden."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import timedelta
 import logging
 import time
@@ -20,11 +21,30 @@ from .const import DOMAIN, EVENT_LAUF_BEENDET, KOPF
 _LOGGER = logging.getLogger(__name__)
 NORMAL = timedelta(seconds=30)
 IM_LAUF = timedelta(seconds=5)
-# ab 0.4.4 (Punkt 108): erst nach so vielen Fehlschlägen in Folge werden die Entitäten unverfügbar; bis dahin bleibt der
-# letzte Stand stehen (Attribut veraltet_seit). Die App antwortet ab 0.4.9 ohnehin sofort aus ihrem Zwischenspeicher.
+# erst nach so vielen Fehlschlägen in Folge werden die Entitäten unverfügbar; bis dahin bleibt der
+# letzte Stand stehen (Attribut veraltet_seit). Die App antwortet ohnehin sofort aus ihrem Zwischenspeicher.
 FEHLER_BIS_UNVERFUEGBAR = 3
 ANFRAGE_TIMEOUT_S = 30
-BERICHT_TIMEOUT_S = 120   # Punkt 376 (0.6.2b1): die Berechnung des Berichts in der App kann dauern
+BERICHT_TIMEOUT_S = 120   # Die Berechnung des Berichts in der App kann dauern
+PRUEF_TIMEOUT_S = 10
+
+
+async def app_erreichbar(hass: HomeAssistant, host: str, port: int, schluessel: str) -> bool:
+    """Prüft vor dem Anlegen des Eintrags, ob die App mit den Discovery-Daten antwortet."""
+    try:
+        async with async_get_clientsession(hass).get(f"http://{host}:{port}/api/auto/status", headers={KOPF: schluessel},
+                                                     timeout=aiohttp.ClientTimeout(total=PRUEF_TIMEOUT_S)) as r:
+            return r.status == 200
+    except (aiohttp.ClientError, TimeoutError):
+        return False
+
+
+@dataclass
+class DbhDaten:
+    """Laufzeitdaten des Eintrags; ohne Verbindungsdaten der App gibt es keinen Coordinator."""
+
+    kompat: dict[str, Any]
+    coordinator: DbhCoordinator | None = None
 
 
 def fehler_text(e, timeout_s: int = ANFRAGE_TIMEOUT_S) -> str:
@@ -43,7 +63,7 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.session = async_get_clientsession(hass)
         self.fehler_in_folge = 0
         self.veraltet_seit: float | None = None
-        self.version: str | None = None    # Punkt 296/297: Version dieser Integration, gesetzt in async_setup_entry
+        self.version: str | None = None    # Version dieser Integration, gesetzt in async_setup_entry
 
     async def _anfrage(self, methode: str, pfad: str, daten: dict | None = None, params: dict | None = None,
                        timeout_s: int = ANFRAGE_TIMEOUT_S) -> tuple[int, dict]:
@@ -64,7 +84,7 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             text = str(e) if isinstance(e, UpdateFailed) else f"App nicht erreichbar: {fehler_text(e)}"
             self.fehler_in_folge += 1
             if self.data is not None and self.fehler_in_folge < FEHLER_BIS_UNVERFUEGBAR:
-                # Punkt 108: einzelner Aussetzer – letzten Stand behalten, als veraltet markieren
+                # Einzelner Aussetzer – letzten Stand behalten, als veraltet markieren
                 if self.veraltet_seit is None:
                     self.veraltet_seit = time.time()
                 _LOGGER.warning("RS DB Hygiene: %s (Fehlschlag %d von %d, letzter Stand bleibt)", text, self.fehler_in_folge, FEHLER_BIS_UNVERFUEGBAR)
@@ -93,15 +113,15 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return d
 
     async def bericht(self, params: dict) -> dict:
-        """Punkt 376 (0.6.2b1): Statusbericht der App (GET /bericht) holen und unverändert zurückgeben. Eigener, längerer
-        Timeout; kein Refresh nötig, der Aufruf ändert nichts am Status. Punkt 455: stichtag_setzen geht nicht mehr an die App
-        (dort seit 0.7.0 ohne Wirkung). Punkt 453: zeitraum_tage und vergleich_monate gehen beide mit; die App entscheidet
+        """Statusbericht der App (GET /bericht) holen und unverändert zurückgeben. Eigener, längerer
+        Timeout; kein Refresh nötig, der Aufruf ändert nichts am Status. stichtag_setzen geht nicht mehr an die App
+        (dort ohne Wirkung). zeitraum_tage und vergleich_monate gehen beide mit; die App entscheidet
         (Monate haben Vorrang) und nennt das im Bericht."""
         query = {"top_n": str(int(params["top_n"])), "details": str(params["details"])}
-        for k in ("zeitraum_tage", "vergleich_monate"):       # Punkt 444: nur mitschicken, was gesetzt ist
+        for k in ("zeitraum_tage", "vergleich_monate"):       # Nur mitschicken, was gesetzt ist
             if params.get(k) is not None:
                 query[k] = str(int(params[k]))
-        if params.get("sprache"):                              # Punkt 445: sonst wählt die App die Systemsprache von HA
+        if params.get("sprache"):                              # Sonst wählt die App die Systemsprache von HA
             query["sprache"] = str(params["sprache"])
         try:
             status, d = await self._anfrage("GET", "bericht", params=query, timeout_s=BERICHT_TIMEOUT_S)

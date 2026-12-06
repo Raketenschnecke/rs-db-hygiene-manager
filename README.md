@@ -138,6 +138,14 @@ From version 0.6.2 the app can summarise how well your rules still work while en
 - From 0.7.1 app and integration share the same version number. Update both together; new features of the status report (`vergleich_monate`, `sprache`) need both.
 - Changes are listed in [`rs_db_hygiene/CHANGELOG.md`](rs_db_hygiene/CHANGELOG.md) (German).
 
+## Removal
+
+1. **Integration:** Settings → Devices & services → RS DB Hygiene Manager → three-dot menu → Delete. This removes the entities; the actions `rs_db_hygiene.*` disappear after the next restart of Home Assistant. Then uninstall it in the Marketplace if you no longer want the files.
+2. **App:** stop it in Settings → Apps → RS DB Hygiene Manager, then uninstall it. The app keeps its own data (for example your rules in `regeln.json`) in its data folder; Home Assistant removes that folder when you uninstall the app, so export or note down your rules first if you want to keep them.
+3. **Optional:** delete the file `rs_db_hygiene_kompatibilitaet.json` in the Home Assistant configuration folder if you created it.
+
+Rows already deleted from the recorder database cannot be restored by removing the app or the integration. Restore them from a backup if needed.
+
 ## Notes
 
 - Deletion runs are only possible with the main switch enabled in the app configuration. Without it, the app deletes nothing.

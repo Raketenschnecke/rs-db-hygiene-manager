@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Punkt 302: freigegebene Recorder-Schemas. Gleiche Datei in rs_db_hygiene/app/ und custom_components/rs_db_hygiene/ (Test prüft Gleichheit). Eigene Freigabe ohne Release: Kopie als /homeassistant/rs_db_hygiene_kompatibilitaet.json.",
+  "_hinweis": "Freigegebene Recorder-Schemas. Gleiche Datei in rs_db_hygiene/app/ und custom_components/rs_db_hygiene/ (Test prüft Gleichheit). Eigene Freigabe ohne Release: Kopie als /homeassistant/rs_db_hygiene_kompatibilitaet.json.",
   "stand": "2026-12-04",
   "app": {"von": 53, "bis": 53},
   "integration": {"von": 53, "bis": 53},

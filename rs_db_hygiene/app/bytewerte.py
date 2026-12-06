@@ -1,6 +1,6 @@
 """Bytes je Zeile der Recorder-Tabellen – Schätzwerte für Prognose, Löschmenge, Empfehlungen, Verursacher und Statusbericht.
 
-Ab 0.7.1b1 eigenes Modul (vorher in probelauf.py). Gelesen von probelauf, optimierung, verlauf, verursacher, bericht und main.
+Eigenes Modul. Gelesen von probelauf, optimierung, verlauf, verursacher, bericht und main.
 Die Werte B_… ändern sich zur Laufzeit (messwerte_setzen); andere Module lesen sie deshalb immer als bytewerte.B_…
 und nie per „from bytewerte import …“ (das würde den Festwert einfrieren).
 """
@@ -18,7 +18,7 @@ B_EVENT = 145          # events + event_data inkl. Indizes
 KURZ_PRO_TAG = 288     # 5-Min-Statistik
 LTS_PRO_TAG = 24       # Stundenstatistik
 
-# Punkt 293: Die Festwerte oben sind nur noch der Rückfall. Liegt ein Stand in struktur.db vor (Analyse, Schritt 7), rechnen
+# Die Festwerte oben sind nur noch der Rückfall. Liegt ein Stand in struktur.db vor (Analyse, Schritt 7), rechnen
 # Prognose, Löschmenge und Empfehlungen mit den dort gemessenen Größen je Zeile (Tabelle samt Indizes ÷ Zeilen).
 # messwerte_setzen() setzt die Modulwerte; alle Module lesen sie als bytewerte.B_… und folgen damit.
 VORGABE = {"B_STATE": B_STATE, "B_KURZ": B_KURZ, "B_LTS": B_LTS, "B_EVENT": B_EVENT, "B_ATTR_FAKTOR": B_ATTR_FAKTOR}
@@ -48,7 +48,7 @@ def zeilengroessen(stand):
 
 
 def messwerte_setzen(struktur_pfad):
-    """Punkt 293: Modulwerte B_… aus dem letzten Stand in struktur.db setzen (nur bei geänderter Datei neu gelesen).
+    """Modulwerte B_… aus dem letzten Stand in struktur.db setzen (nur bei geänderter Datei neu gelesen).
     Fehlende oder unplausible Werte bleiben beim Festwert; MESSUNG beschreibt, was gilt. Liefert True bei einer Änderung."""
     mtime = os.path.getmtime(struktur_pfad) if os.path.exists(struktur_pfad) else 0
     if mtime == _MESS_MTIME[0]:

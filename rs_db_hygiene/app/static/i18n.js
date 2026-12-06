@@ -1,4 +1,4 @@
-/* Punkt 390 (0.7.1b2): Sprache der Oberfläche (Deutsch/Englisch).
+/* Sprache der Oberfläche (Deutsch/Englisch).
  *
  * Die Seite bleibt deutsch geschrieben. Bei Englisch übersetzt dieses Skript die sichtbaren Texte nachträglich im Browser
  * (Textknoten sowie title, aria-label, placeholder, label) über das Wörterbuch i18n/en.json: Schlüssel = deutscher Originaltext.
@@ -10,11 +10,11 @@
  *  - Zeilen mit Zahlen über Einträge mit Platzhalter {n} (z. B. „{n} Zeilen“).
  *  - Nur geänderte Knoten werden bearbeitet, nicht bei jeder Änderung das ganze Dokument.
  *  - Sprachwechsel lädt die Seite neu (die Inhalte werden ohnehin aus den Daten neu gezeichnet).
- *  - Keine Übersetzung in .mono, code, pre, textarea, script, style und [data-no-i18n] (Entity-IDs, Muster, YAML) und in den
- *    Zeilen der Löschprotokolle (Inhalte bleiben vorerst deutsch).
+ *  - Keine Übersetzung in .mono, code, pre, textarea, script, style und [data-no-i18n] (Entity-IDs, Muster, YAML) und
+ *    in den Löschprotokollen (Regelnamen und Meldungen).
  * Geschrieben wird nur über Textknoten (node.data) und setAttribute – nie innerHTML.
  *
- * Sprache (Punkt 391, ohne Knopf und ohne App-Option): die Sprache, die der Benutzer im HA-Profil eingestellt hat.
+ * Sprache (ohne Knopf und ohne App-Option): die Sprache, die der Benutzer im HA-Profil eingestellt hat.
  * Die App-Seite läuft unter Ingress als iframe im selben Ursprung wie das HA-Frontend; dieses setzt <html lang> auf die
  * aktive Sprache (Profil, vom Server abgeglichen). Reihenfolge: lang der HA-Seite > localStorage „selectedLanguage“ des
  * HA-Frontends > Sprache von HA (.storage/core.config, über api/sprache) > Browsersprache > Deutsch.
@@ -23,7 +23,7 @@
  */
 (() => {
   "use strict";
-  try { localStorage.removeItem("dbh_sprache"); } catch { /* Knopf aus 0.7.1b2 entfällt */ }
+  try { localStorage.removeItem("dbh_sprache"); } catch { /* alter Schlüssel, nicht mehr verwendet */ }
   const zuSprache = s => typeof s === "string" && s.trim() ? (s.trim().toLowerCase().startsWith("de") ? "de" : "en") : null;
   // HA-Frontend im übergeordneten Fenster (nur unter Ingress; anderer Ursprung oder kein Rahmen → null)
   const haSeite = () => { try { return window.parent !== window ? window.parent.document.documentElement : null; } catch { return null; } };
@@ -33,7 +33,7 @@
   let sprache = "de";
   let woerter = {}, teile = null, teilMusterRe = null;
   const cache = new Map();
-  // Punkt 447 (0.7.1b40): schon übersetzte Texte nicht noch einmal übersetzen. Setzt die Seite einen Text, meldet der
+  // schon übersetzte Texte nicht noch einmal übersetzen. Setzt die Seite einen Text, meldet der
   // MutationObserver danach auch die eigene Änderung; „10,77 Mio“ → „10.77M“ wurde so ein zweites Mal zu „10.77mo“ (Monate).
   const ergebnisse = new Set();
   const norm = s => s.replace(/\s+/g, " ").trim();
@@ -42,7 +42,7 @@
   const WORT = /[\p{L}\p{N}_]/u;
   function teilMuster() {
     // Einträge mit mindestens zwei Wörtern, längste zuerst (an einer Stelle gewinnt der längste Treffer).
-    // Wortgrenze nur an Enden, die ein Buchstabe oder eine Ziffer sind (Punkt 391: „) – von Hand wählbar“ nach „IDs“)
+    // Wortgrenze nur an Enden, die ein Buchstabe oder eine Ziffer sind (z. B. „) – von Hand wählbar“ nach „IDs“)
     const k = Object.keys(woerter).filter(s => s.length >= 8 && /\s/.test(s) && BUCHSTABE.test(s) && woerter[s] !== s && !s.includes("{"))
       .sort((a, b) => b.length - a.length);
     if (!k.length) return null;
@@ -51,7 +51,7 @@
     return new RegExp(k.map(teil).join("|"), "gu");
   }
 
-  // Punkt 391: Texte mit eingesetzten Werten, z. B. „Typ automatisch: {x} ({x}) – von Hand wählbar“.
+  // Texte mit eingesetzten Werten, z. B. „Typ automatisch: {x} ({x}) – von Hand wählbar“.
   // Jeder Wert wird für sich übersetzt (Zahlen und IDs bleiben, „genaue IDs“ → „exact IDs“) und in derselben Reihenfolge eingesetzt.
   function vorlagenBauen() {
     const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -67,7 +67,7 @@
   const DE_WOERTER = "[äöüßÄÖÜ]|\\b(?:der|die|das|den|dem|des|und|oder|mit|von|bei|für|nicht|ist|sind|wird|werden|ein|eine|einer|auf|aus|nach|im|zu|zur|zum|am|letzten|vollen|noch|nur|alle|keine?|Zeilen|Tage|Tagen|Regel|Regeln|Muster|Lauf|Kurzzeit|Langzeit|Stand|bleibt|wie|als|sich|oder|bzw)\\b";
   const DEUTSCH = new RegExp(DE_WOERTER), DEUTSCH_G = new RegExp(DE_WOERTER, "g");
 
-  // Punkt 391: Satzweise Rückfallstufe. Manche Texte zerlegt die Seite selbst (z. B. Kachel-Tooltips nur mit ihrem Teil
+  // Satzweise Rückfallstufe. Manche Texte zerlegt die Seite selbst (z. B. Kachel-Tooltips nur mit ihrem Teil
   // „Bestand: …“) oder setzt Sätze neu zusammen; dann gibt es keinen Eintrag für die ganze Zeile, wohl aber für den Absatz,
   // aus dem sie stammt. Aus jedem Eintrag mit gleicher Satzzahl in Deutsch und Englisch entsteht eine Satz-Zuordnung.
   // Satzende: Punkt nach einem Wort aus mindestens drei Buchstaben (nicht „z. B.“, „ca.“, „bzw.“, „inkl.“) oder nach Klammer/Zahl
@@ -98,9 +98,9 @@
   const reste = s => (s.match(DEUTSCH_G) || []).length;
   const besser = (a, b) => a === undefined ? b : b === undefined ? a : reste(b) < reste(a) ? b : a;
 
-  // Punkt 391: zusammengesetzte Zeilen („Thema: Text“, „A · B“, „A – B“, „A (B)“) – Teile einzeln übersetzen.
+  // zusammengesetzte Zeilen („Thema: Text“, „A · B“, „A – B“, „A (B)“) – Teile einzeln übersetzen.
   // Greift erst, wenn es für die ganze Zeile keinen Eintrag gibt; Teile ohne Eintrag bleiben, wie sie sind.
-  // 0.7.2b2: auch „A / B“ (z. B. „7 Tage / Attribute 3 Tage / unbegrenzt“) und „A + B“ (zusammengefasste Regeln)
+  // auch „A / B“ (z. B. „7 Tage / Attribute 3 Tage / unbegrenzt“) und „A + B“ (zusammengefasste Regeln)
   const TRENNER = [/^([^:]{1,60}?):\s(.+)$/su, /^(.+?)\s·\s(.+)$/su, /^(.+?)\s–\s(.+)$/su, /^(.+?);\s(.+)$/su, /^(.+?),\s(.+)$/su,
                    /^(.+?)\s\/\s(.+)$/su, /^(.+?)\s\+\s(.+)$/su];
   const ZEICHEN = [": ", " · ", " – ", "; ", ", ", " / ", " + "];
@@ -125,12 +125,12 @@
     }
     return undefined;
   }
-  // 0.7.1b11: gekürzte Listen enden auf „ …“ (z. B. Regelcheck „… nicht mehr: a.b, c.d, … …“) – zählt mit zur Liste
+  // gekürzte Listen enden auf „ …“ (z. B. Regelcheck „… nicht mehr: a.b, c.d, … …“) – zählt mit zur Liste
   const DATENLISTE = /^(?=[\w*?:-]*[.*|])[\w.*?|:-]+(?:, (?=[\w*?:-]*[.*|])[\w.*?|:-]+)*(?: …)?$/;       // eine ID oder Liste, jedes Glied mit . * oder |
   const DATENLISTE_G = /(?=[\w*?:-]*[.*|])[\w.*?|:-]+(?:, (?=[\w*?:-]*[.*|])[\w.*?|:-]+){2,}(?: …)?/g;
   function vorlage(text, tiefe) {
     if (tiefe > 12) return undefined;
-    // Listen von Entity-IDs/Mustern („a.b_*, c.d, …“) sind Daten: sie zählen weder zur Länge noch als langer Text (Punkt 394)
+    // Listen von Entity-IDs/Mustern („a.b_*, c.d, …“) sind Daten: sie zählen weder zur Länge noch als langer Text
     const kern = text.replace(DATENLISTE_G, "#").length;
     const lang = kern > 120;
     for (const v of vorlagen) {
@@ -150,8 +150,8 @@
 
   function t(text) {
     if (sprache === "de" || typeof text !== "string") return text;
-    if (ergebnisse.has(text)) return text;                     // Punkt 447: eigenes Ergebnis
-    // Punkt 396: deutsche Datumsangaben (auch in Beispielen wie „<1.9.2026“ und in Texten ohne Wörterbucheintrag) im Format des HA-Profils
+    if (ergebnisse.has(text)) return text;                     // eigenes Ergebnis
+    // deutsche Datumsangaben (auch in Beispielen wie „<1.9.2026“ und in Texten ohne Wörterbucheintrag) im Format des HA-Profils
     if (!BUCHSTABE.test(text)) return HAT_DATUM_DE.test(text) ? datumEN(text) : text;
     // mehrzeilige Texte (title mit Zeilenumbrüchen) zeilenweise – die Schlüssel sind einzelne Zeilen
     const neu = text.includes("\n") ? text.split("\n").map(zeile).join("\n") : zeile(text);
@@ -161,11 +161,11 @@
 
   // Zeilen mit Zahlen: Einträge mit {n} je Zahl, z. B. „{n} Tsd. Zeilen“ → „{n}k rows“ (Zahlen in Reihenfolge eingesetzt)
   const ZAHL = /\d+(?:[.,:/\u202f\u00a0]\d+)*/g;   // auch Datum und Uhrzeit (01.12.26, 01/12/2026, 17:50) als eine Zahl
-  // Punkt 394: Zahlen im deutschen Format (Tausenderpunkt „1.016“, Dezimalkomma „2,5“) – kommen aus dem Python-Teil der App –
-  // in eingesetzten Werten auf Englisch umstellen („1,016“, „2.5“). Version (0.7.1) und englisch
+  // Zahlen im deutschen Format (Tausenderpunkt „1.016“, Dezimalkomma „2,5“) – kommen aus dem Python-Teil der App –
+  // in eingesetzten Werten auf Englisch umstellen („1,016“, „2.5“). Versionsnummern und englisch
   // formatierte Zahlen der Seite („1,016“, „0.125“) passen nicht ins Muster und bleiben, wie sie sind.
   const ZAHL_DE = /(?<![\d.,])(?:[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?|\d+,\d{1,2})(?![\d]|[.,]\d)/g;
-  // Punkt 395: deutsches Datum aus dem Python-Teil („30.11.2026“, „30.11.26“) im Format des HA-Profils
+  // deutsches Datum aus dem Python-Teil („30.11.2026“, „30.11.26“) im Format des HA-Profils
   const DATUM_DE = /(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?![\d]|\.\d)/g;
   const datumEN = s => s.replace(DATUM_DE, (z, t, m, j) => {
     if (+t < 1 || +t > 31 || +m < 1 || +m > 12) return z;
@@ -173,7 +173,7 @@
     return datumText(d, { day: "numeric", month: "numeric", year: j.length === 2 ? "2-digit" : "numeric" }, "datum");
   });
   const zahlenEN = s => datumEN(s).replace(ZAHL_DE, z => z.replace(/\./g, "\u0000").replace(",", ".").replace(/\u0000/g, ","));
-  // 0.7.2b2/b3: Kurzangaben der Vorhaltezeiten auch mitten im Text („7T/2J“, „1J/∞“, „global/7T“, „A 3T“) – T/W/M/J → d/w/mo/y.
+  // Kurzangaben der Vorhaltezeiten auch mitten im Text („7T/2J“, „1J/∞“, „global/7T“, „A 3T“) – T/W/M/J → d/w/mo/y.
   // W und M nur in Gruppen mit „/“ (sonst Watt bzw. Millionen), T und J auch einzeln
   const EINHEIT = { T: "d", W: "w", M: "mo", J: "y" };
   const KURZ_GRUPPE = /(?<![\p{L}\p{N}_.])(?:\d+[TWMJ]|∞|global)(?:\/(?:\d+[TWMJ]|∞|global))+(?![\p{L}\p{N}_])/gu;
@@ -215,12 +215,11 @@
     if (erg === schluessel) return text;
     const aus = text.match(/^\s*/)[0] + erg + text.match(/\s*$/)[0];
     if (ergebnisse.size > 20000) ergebnisse.clear();
-    ergebnisse.add(aus);                                       // Punkt 447
+    ergebnisse.add(aus);
     return aus;
   }
 
-  // Punkt 390 (Vorgabe Andreas 01.12.): Inhalte der Löschprotokolle bleiben vorerst deutsch, nur Köpfe und Bedienung werden übersetzt
-  // Punkt 393 (0.7.1b11): Löschprotokoll-Tabellen werden jetzt übersetzt; Regelnamen und Meldungen darin tragen data-no-i18n.
+  // Löschprotokoll-Tabellen werden übersetzt; Regelnamen und Meldungen darin tragen data-no-i18n.
   // .mono (Entity-IDs, Muster) bleibt ausgenommen, Chips darin (Hinweise, Schutz) aber nicht.
   const AUSNAHME = "script,style,code,pre,textarea,[data-no-i18n]";
   const ausnehmen = el => !el || !!el.closest(AUSNAHME) || (!!el.closest(".mono") && !el.closest(".chip"));
@@ -319,7 +318,7 @@
     if (sprache === "en") { baum(document.body); beobachten(); }
   }
 
-  // Punkt 395: Zahlen-, Datums- und Uhrzeitformat wie im HA-Profil (Sprache, Zahlenformat, Datumsformat, Zeitformat).
+  // Zahlen-, Datums- und Uhrzeitformat wie im HA-Profil (Sprache, Zahlenformat, Datumsformat, Zeitformat).
   // HA hält die Einstellungen in hass.locale (FrontendLocaleData: language, number_format, date_format, time_format);
   // unter Ingress ist die HA-Seite same-origin und lesbar. Ohne sie gilt die Sprache der Oberfläche mit ihren Standards.
   function haLocale() {
@@ -381,7 +380,7 @@
     return teile.map(x => x.value).join("");
   }
 
-  // Punkt 396: Filtereingaben im Format des HA-Profils in die interne Schreibweise der Filter (wie spaltenfilter.py) umsetzen:
+  // Filtereingaben im Format des HA-Profils in die interne Schreibweise der Filter (wie spaltenfilter.py) umsetzen:
   // Datum → T.M.JJJJ, Zahl → Dezimalkomma ohne Tausendertrennzeichen. Ein Datum mit Punkt (1.9.2026) gilt immer als T.M.J,
   // eines mit vierstelliger Zahl vorn als J-M-T (ISO); sonst gilt die Reihenfolge des Profils.
   function filterKanon(typ, a) {

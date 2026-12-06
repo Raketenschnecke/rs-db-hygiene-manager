@@ -1,4 +1,4 @@
-"""Statusbericht als fertige Mail (Betreff, Text, HTML) – Punkt 380 (0.6.3b3).
+"""Statusbericht als fertige Mail (Betreff, Text, HTML).
 
 Die App setzt den Bericht komplett zusammen; die HA-Automation holt ihn über die Aktion rs_db_hygiene.bericht_erstellen ab
 (Antwortfeld `mail`) und versendet ihn nur noch (smtp.send_message: title = mail.betreff, message = mail.text,
@@ -9,10 +9,10 @@ Inhalte aus b; bei details=zahlen enthält b keine Entity-IDs, also auch die Mai
 escaped. Wirft nie: Fehlt ein Wert, steht „–“; scheitert die Darstellung ganz, liefert sie einen kurzen Hinweistext.
 Inline-CSS und Tabellen, weil Mailprogramme <style> oft ignorieren (Outlook rendert mit Word: keine nth-child-Regeln, daher
 Zebramuster und Hintergründe direkt je Zeile, mit bgcolor zusätzlich zu style).
-Punkt 400 (0.7.1b12): Sprache aus Parameter sprache oder b["stand"]["sprache"] (von bericht.baue gesetzt), Texte über
+Sprache aus Parameter sprache oder b["stand"]["sprache"] (von bericht.baue gesetzt), Texte über
 berichttext.tr (Wörterbuch bericht_en.json). Neues Layout: Themenblöcke mit dezenter Kopfzeile getrennt, Tabellen nur so breit
 wie ihr Inhalt, Zeilen im Zebramuster. Die deutsche Textfassung bleibt unverändert.
-Punkt 401 (0.7.1b13): Karten-Layout mit fester Breite für Outlook (siehe Abschnitt HTML). Punkt 402: Links in die App.
+Karten-Layout mit fester Breite für Outlook (siehe Abschnitt HTML). Links in die App.
 """
 import datetime
 import html
@@ -24,7 +24,7 @@ import berichttext as bt
 t_ = bt.t_
 AMPEL_TEXT = {"gruen": t_("grün"), "gelb": t_("gelb"), "rot": t_("rot")}
 AMPEL_FARBE = {"gruen": "#2e7d32", "gelb": "#f9a825", "rot": "#c62828"}
-# Punkt 423: Werte der Karte „Läufe“; Gelb dunkler als die Ampelfarbe, damit Schrift auf Weiß lesbar bleibt (Kontrast ≥ 3:1)
+# Werte der Karte „Läufe“; Gelb dunkler als die Ampelfarbe, damit Schrift auf Weiß lesbar bleibt (Kontrast ≥ 3:1)
 LAUF_FARBE = {"ok": "#2e7d32", "fehler": "#c62828", "gelb": "#b07800"}
 WERTUNG_FARBE = {"besser": "#2e7d32", "schlechter": "#c62828"}
 GRUPPEN = (("abdeckung", t_("Abdeckung")), ("drift", t_("Drift")), ("wirkung", t_("Wirkung")))
@@ -41,13 +41,13 @@ PROGNOSE_TEXT = t_("Die Prognose hängt stark vom Zeitraum ab: Sie zeigt, wie gr
 ZUWACHS_TEXT = t_("Zuwachs gemessen: neue Zeilen laut Zuwachs-Statistik. Erwartet: aus der Schreibrate der aktiven Entitäten "
                   "geschätzt, liegt meist etwas höher.")
 
-# Layout (Punkt 400): dezente Farben, überall gleich
+# Layout: dezente Farben, überall gleich
 SCHRIFT = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:14px;color:#222"
 KOPF_GRUND, KOPF_LINIE = "#e8edf2", "#607d8b"
 ZEBRA = "#f6f8fa"
 LINIE = "#e3e7eb"
 GRAU = "#5f6b76"
-GELB_TEXT = "#b07d00"     # Punkt 440: Gelb als Schriftfarbe (Ampelgelb #f9a825 ist auf Weiß zu hell)
+GELB_TEXT = "#b07d00"     # Gelb als Schriftfarbe (Ampelgelb #f9a825 ist auf Weiß zu hell)
 
 
 def _e(x):
@@ -83,7 +83,7 @@ def _sprache_von(b):
 
 def _tage(t, nach=False, s=None, kurz=False):
     """1825 → „1.825 Tage (≈ 5 Jahre)“ bzw. mit nach=True „nach 1.825 Tagen (≈ 5 Jahren)“.
-    kurz=True (Punkt 437, Zeilentext der Kennzahlen-Tabelle): ab einem Jahr nur „nach ≈ 5 Jahren“, sonst wie nach=True."""
+    kurz=True (Zeilentext der Kennzahlen-Tabelle): ab einem Jahr nur „nach ≈ 5 Jahren“, sonst wie nach=True."""
     s = s or _S("de")
     if not bt.zahl_ok(t) or t <= 0:
         return s.t("im Prognosezeitraum") if nach else "–"
@@ -120,7 +120,7 @@ def _delta(z, v, s):
     n = 2 if z["einheit"] == "GB" else 1 if z["einheit"] == "MB" else None
     t = f"{s.vz(z['delta'], n)} {z['einheit']}".strip()
     if z["schluessel"] == "eigene_regel" and bt.zahl_ok(z.get("delta_pp")):
-        # Punkt 436 (Andreas 04.12.2026): Anteil zuerst, danach die Anzahl – Pfeil und Farbe richten sich nach dem Anteil;
+        # Anteil zuerst, danach die Anzahl – Pfeil und Farbe richten sich nach dem Anteil;
         # Einheit Prozentpunkte („%-Pkt.“, englisch „pp“), nicht „%“ (das wäre eine relative Änderung)
         return s.t("{n} %-Pkt. ({n})", s.vz(z["delta_pp"], 1), t)
     if bt.zahl_ok(z.get("delta_pct")):
@@ -152,13 +152,13 @@ def _ampel(b, s):
 def betreff(b, jetzt=None, s=None):
     s = s or _S(_sprache_von(b))
     erstellt = _g(b, "stand", "erstellt")
-    # Punkt 415: Betreff „RS DB Hygiene Manager – Statusbericht 03.12.2026 (Ampelstatus: rot)“
+    # Betreff „RS DB Hygiene Manager – Statusbericht 03.12.2026 (Ampelstatus: rot)“
     return s.t("RS DB Hygiene Manager – Statusbericht {x} (Ampelstatus: {x})", s.zeit(erstellt if bt.zahl_ok(erstellt) else jetzt, "datum"),
                _ampel(b, s))
 
 
 def _seit(b):
-    """Punkt 406: Datum des Tagesstands, mit dem verglichen wurde (JJJJ-MM-TT wie der Dateiname des Stands), sonst None."""
+    """Datum des Tagesstands, mit dem verglichen wurde (JJJJ-MM-TT wie der Dateiname des Stands), sonst None."""
     z = _g(b, "stand", "vergleich_zeit")
     try:
         return datetime.date.fromtimestamp(z).isoformat() if isinstance(z, (int, float)) and not isinstance(z, bool) else None
@@ -181,7 +181,7 @@ def _schreibraten_text(b, s):
 
 
 def _zeitraum_text(b, s):
-    """Punkt 444: bei vergleich_monate „Zeitraum 3 Monate (seit 01.09.2026)“, sonst „Zeitraum 7 Tage“."""
+    """Bei vergleich_monate „Zeitraum 3 Monate (seit 01.09.2026)“, sonst „Zeitraum 7 Tage“."""
     m, von = _g(b, "stand", "vergleich_monate"), _g(b, "stand", "zeitraum_von")
     if m and von:
         try:
@@ -224,12 +224,12 @@ def text(b, s=None):
     a(t("Ampelstatus: {x}", _ampel(b, s)))
     for g in b.get("ampel_gruende") or []:
         a(f"- {g}")
-    # Punkt 440: Abschnitt „Hinweis“ wie in der HTML-Fassung
+    # Abschnitt „Hinweis“ wie in der HTML-Fassung
     a("")
     a(t("Hinweis"))
     a(t("Rot:") + " " + t("möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk"))
     a(t("Gelb:") + " " + t("Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten"))
-    # 0.7.3b3 (Andreas 05.12.2026): Regelcheck und Empfehlungen direkt unter dem Ampelstatus
+    # Regelcheck und Empfehlungen direkt unter dem Ampelstatus
     a("")
     a(t("Regelcheck (offene Hinweise des Regelwerk-Checks, siehe Reiter „Regeln“)"))
     for stufe, _f, name, erkl in REGELCHECK:
@@ -284,7 +284,7 @@ def text(b, s=None):
     return "\n".join(z)
 
 
-# ---------------------------------------------------------------- HTML (Punkt 401: Karten-Layout für Outlook)
+# HTML (Karten-Layout für Outlook)
 # Alles steckt in einer Tabelle mit fester Breite (Outlook ignoriert max-width), jeder Themenblock ist eine Karte mit Rahmen und
 # Kopfbalken, zwischen den Karten eine Leerzeile. Hierarchie: Mailtitel 20 px > Kartentitel 16 px > Gruppe 14 px fett > Zeile 14 px.
 # Feste Zeilenhöhe mit mso-line-height-rule, damit Outlook die Zeilen nicht aufbläht; keine Listen (ul), nur Tabellenzeilen.
@@ -295,26 +295,26 @@ GRUPPE_LINIE = "#b0bec5"
 EINZUG, EINZUG_UNTER = 14, 30
 LH = "line-height:20px;mso-line-height-rule:exactly"
 LINK_FARBE = "#1565c0"
-# Punkt 434: Pfeil hinter verlinkten Unterpunkten, einheitlich für alle Karten (zuerst im Regelcheck, Andreas 02.12.2026)
+# Pfeil hinter verlinkten Unterpunkten, einheitlich für alle Karten
 LINK_PFEIL = f'<span style="color:{LINK_FARBE};font-weight:normal"> ↗</span>'
-# Punkt 402: Ziele der Links in die App (Reiter und Filter wie in index.html, sprungZiel); Schlüssel = Vergleichszeile oder Karte
-# Punkt 463 (0.7.3b1): Sprung-Engine – ein Link trägt nur noch die Sprung-ID und das Datum des Berichts (?sprung=<id>&stand=JJJJ-MM-TT).
+# Ziele der Links in die App (Reiter und Filter wie in index.html, sprungZiel); Schlüssel = Vergleichszeile oder Karte
+# Sprung-Engine – ein Link trägt nur noch die Sprung-ID und das Datum des Berichts (?sprung=<id>&stand=JJJJ-MM-TT).
 # Was eine ID in der App öffnet (Reiter, Filter, Datenquelle), steht an EINER Stelle in der App (index.html, SPRUNG_ZIELE); die Mail
 # kennt die Oberfläche nicht mehr. Die IDs sind ein Vertrag mit verschickten Mails: nicht umbenennen, nur ergänzen.
 SPRUNG_IDS = frozenset({"entitaeten", "nur_standard", "ohne_regel", "regeln_aktiv", "neu_ohne_regel", "tote_muster",
                         "regeln_ohne_treffer", "umbenennung", "verwaist", "lts_ohne_entitaet", "prognose_gb", "laeufe", "regelcheck",
-                        "empfehlungen", "schreibrate_sprung",       # Punkt 462: Entitäten mit Schreibratensprung laut Bericht
-                        "vorlauf_neu",                              # Punkt 461 D: Dialog „Neue Entitäten“ (HA:standard)
-                        # Punkt 478 (0.7.3b3): Vorlauf-Warnungen der Ampel → betroffene Entitäten wie Knopf im Banner
+                        "empfehlungen", "schreibrate_sprung",       # Entitäten mit Schreibratensprung laut Bericht
+                        "vorlauf_neu",                              # Dialog „Neue Entitäten“ (HA:standard)
+                        # Vorlauf-Warnungen der Ampel → betroffene Entitäten wie Knopf im Banner
                         "vorlauf_pkd", "vorlauf_kurzzeit", "vorlauf_langzeit",
                         *("regelcheck_" + st for st in ("rot", "gelb", "grau", "tot")),
                         *("empfehlung_" + a for a in ("gruppe", "klasse", "unbenutzt", "herkunft", "entitaet", "verwaist", "event",
                                                       "langzeit", "attribute"))})
-LINK_ZIEL = SPRUNG_IDS      # alter Name (Punkt 402), Prüfungen „ziel in LINK_ZIEL“ bleiben gültig
+LINK_ZIEL = SPRUNG_IDS      # alter Name, Prüfungen „ziel in LINK_ZIEL“ bleiben gültig
 
-# 0.7.3b2 (Andreas 05.12.2026, „Neutrale Kurzcodes“): In der Adresse steht nicht der interne Name, sondern ein neutraler Kurzcode.
+# In der Adresse steht nicht der interne Name, sondern ein neutraler Kurzcode.
 # VERTRAG mit verschickten Mails: Codes nie ändern, nie neu vergeben, nur hinten anfügen. Dieselbe Tabelle steht als SPRUNG_CODES in
-# static/index.html (Test prüft Gleichheit). Links mit den internen Namen (0.7.3b1) bleiben dort als Alias gültig.
+# static/index.html (Test prüft Gleichheit). Links mit den internen Namen bleiben dort als Alias gültig.
 SPRUNG_CODES = {
     "entitaeten": "j01", "nur_standard": "j02", "ohne_regel": "j03", "regeln_aktiv": "j04", "neu_ohne_regel": "j05",
     "tote_muster": "j06", "regeln_ohne_treffer": "j07", "umbenennung": "j08", "verwaist": "j09", "lts_ohne_entitaet": "j10",
@@ -329,16 +329,16 @@ assert set(SPRUNG_CODES) == SPRUNG_IDS and len(SPRUNG_NAME) == len(SPRUNG_CODES)
 
 
 def sprung_name(code_oder_name):
-    """Kurzcode (ab 0.7.3b2) oder interner Name (0.7.3b1) → interner Name; unbekannt → unverändert."""
+    """Kurzcode oder interner Name → interner Name; unbekannt → unverändert."""
     return SPRUNG_NAME.get(code_oder_name, code_oder_name)
 
 
 class _Link(str):
-    """Punkt 463: Adresse des App-Panels samt Datum des Berichts (stand), das jeder Sprung-Link mitträgt."""
+    """Adresse des App-Panels samt Datum des Berichts (stand), das jeder Sprung-Link mitträgt."""
     stand = None
 
 
-# Punkt 403 (Andreas, 02.12.2026): Einzellinks nur, wo sie genauer springen als der Link der Karte – „Aktive Entitäten“ führt
+# Einzellinks nur, wo sie genauer springen als der Link der Karte – „Aktive Entitäten“ führt
 # wie die Karte in den Reiter Entitäten und bekommt keinen eigenen Link
 OHNE_EINZELLINK = {"entitaeten"}
 SCHRIFTART = "font-family:'Segoe UI',Arial,Helvetica,sans-serif"
@@ -385,10 +385,10 @@ def _link_ok(link):
 
 
 def _a(link, ziel, inhalt_html, stil="", extra=None, pfeil=False):
-    """Punkt 402: inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Sprung-ID aus SPRUNG_IDS); ohne link unverändert.
-    Punkt 463: der Link trägt nur sprung=<ID> und stand=<Berichtsdatum>; extra wird nicht mehr gebraucht (die App holt z. B. das
+    """inhalt_html als Link in die App (link = Adresse des App-Panels, ziel = Sprung-ID aus SPRUNG_IDS); ohne link unverändert.
+    Der Link trägt nur sprung=<ID> und stand=<Berichtsdatum>; extra wird nicht mehr gebraucht (die App holt z. B. das
     Datum des Vergleichsstands selbst aus dem zuletzt gespeicherten Bericht) und bleibt nur für Aufrufer außerhalb.
-    Punkt 434: pfeil = kleiner blauer Pfeil ↗ hinter dem Text wie im Regelcheck (nur wenn tatsächlich verlinkt)."""
+    Pfeil = kleiner blauer Pfeil ↗ hinter dem Text wie im Regelcheck (nur wenn tatsächlich verlinkt)."""
     if not _link_ok(link) or ziel not in SPRUNG_IDS:
         return inhalt_html
     par = {"sprung": SPRUNG_CODES[ziel], **({"stand": link.stand} if getattr(link, "stand", None) else {})}
@@ -399,7 +399,7 @@ def _a(link, ziel, inhalt_html, stil="", extra=None, pfeil=False):
 
 def _karte(titel, inhalt, s=None, link=None, ziel=None, titel_html=None):
     """Themenblock als Karte: Rahmen, Kopfbalken (Ebene 2) und Inhalt in einer Tabelle. Mit link: rechts im Balken „Im Browser öffnen“ (nicht „App“: klingt nach der Companion-App).
-    titel_html (Punkt 421): fertiges HTML für den Kopfbalken statt des Textes titel (Statuskarte mit eingefärbtem Statuswort)."""
+    titel_html: fertiges HTML für den Kopfbalken statt des Textes titel (Statuskarte mit eingefärbtem Statuswort)."""
     if titel_html is not None:
         titel = ""
     titel_html = titel_html if titel_html is not None else _e(titel) if titel is not None else ""
@@ -421,15 +421,15 @@ def _abstand(h=20):
 
 
 def _ampel_karte(b, s, link=None):
-    """Punkt 421 (0.7.1b31): Ampel als Karte wie die Blöcke darunter – Kopfbalken „Ampelstatus: <Statuswort>“ (nur das Statuswort
-    eingefärbt, Punkt 415), Gründe als Liste mit quadratischen Markern in der Ampelfarbe und gleichem Einzug wie „Was hat sich
+    """Ampel als Karte wie die Blöcke darunter – Kopfbalken „Ampelstatus: <Statuswort>“ (nur das Statuswort
+    eingefärbt), Gründe als Liste mit quadratischen Markern in der Ampelfarbe und gleichem Einzug wie „Was hat sich
     verändert?“, die Hinweise zur Datenlage (b["datenlage"], Ende von ampel_gruende) grau darunter."""
     farbe = AMPEL_FARBE.get(b.get("ampel"), "#757575")
     ag = [g for g in b.get("ampel_gruende") or [] if isinstance(g, str)]
     dl = b.get("datenlage") if isinstance(b.get("datenlage"), list) else []
     n = max(len(ag) - len(dl), 0) if ag[len(ag) - len(dl):] == dl else len(ag)
     gruende, daten = ag[:n], ag[n:]
-    # Punkt 422: Marker in der Farbe des einzelnen Grundes (rot/gelb), nicht der Gesamtampel; ohne ampel_stufen (ältere Berichte) wie bisher
+    # Marker in der Farbe des einzelnen Grundes (rot/gelb), nicht der Gesamtampel; ohne ampel_stufen (ältere Berichte) wie bisher
     st = b.get("ampel_stufen") if isinstance(b.get("ampel_stufen"), list) and len(b.get("ampel_stufen")) == len(ag) else None
     marker = [AMPEL_FARBE.get(st[i], farbe) if st else farbe for i in range(len(gruende))]
     # eigene Zellen statt <span>: Outlook (Word) ignoriert padding an Inline-Elementen
@@ -438,34 +438,34 @@ def _ampel_karte(b, s, link=None):
                   f'<td bgcolor="{farbe}" style="background:{farbe};color:#ffffff;padding:1px 14px;font-size:16px;font-weight:bold;{LH}">'
                   f'{_e(_ampel(b, s))}</td></tr></table>')
     p = []
-    # Punkt 463: Sprung-ID je Grund (b["ampel_ziele"], parallel zu ampel_gruende) – z. B. Schreibratensprung → genau diese Entitäten
+    # Sprung-ID je Grund (b["ampel_ziele"], parallel zu ampel_gruende) – z. B. Schreibratensprung → genau diese Entitäten
     zl = b.get("ampel_ziele") if isinstance(b.get("ampel_ziele"), list) and len(b.get("ampel_ziele")) == len(ag) else [None] * len(ag)
     if gruende:
         p.append(_tab([f'<tr><td valign="top" width="1" style="width:1px;white-space:nowrap;padding:6px 8px 0 {EINZUG}px;color:{m};{LH}">■</td>'
                        f'<td style="padding:6px {EINZUG}px 0 0;{LH}">{_a(link, z, _e(g), pfeil=True)}</td></tr>'
                        for g, m, z in zip(gruende, marker, zl)]))
-    # Punkt 440: Abschnitt „Hinweis“ (vorher „Datenlage“): Erläuterung Rot/Gelb (Grundsatz Punkt 439) ohne Marker, nur das Farbwort
+    # Abschnitt „Hinweis“: Erläuterung Rot/Gelb (Grundsatz) ohne Marker, nur das Farbwort
     # eingefärbt – soll nicht wie ein Befund aussehen; danach die Hinweise zur Datenlage
     zeilen = [f'<b style="color:{AMPEL_FARBE["rot"]}">{_e(s.t("Rot:"))}</b> {_e(s.t("möglicher ungewollter Datenverlust, z. B. durch inkonsistentes Regelwerk"))}',
               f'<b style="color:{GELB_TEXT}">{_e(s.t("Gelb:"))}</b> {_e(s.t("Pflegebedarf, z. B. inkonsistentes Regelwerk; kein Datenverlust zu erwarten"))}'] + [_e(g) for g in daten]
     p.append(_tab([f'<tr><td style="padding:12px {EINZUG}px 2px;font-size:12px;font-weight:bold;color:{GRAU};{LH}">'
                    f'{_e(s.t("Hinweis"))}</td></tr>']
-                  # Punkt 443: 8 px Abstand zwischen der Rot/Gelb-Erläuterung und der ersten Datenlage-Zeile (padding statt margin: Outlook)
+                  # 8 px Abstand zwischen der Rot/Gelb-Erläuterung und der ersten Datenlage-Zeile (padding statt margin: Outlook)
                   + [f'<tr><td style="padding:{8 if i == 2 else 2}px {EINZUG}px 2px;color:{GRAU};font-size:12px;line-height:17px;mso-line-height-rule:exactly">'
                      f"{z}</td></tr>" for i, z in enumerate(zeilen)]))
-    # Punkt 434: „Im Browser öffnen ›“ auch im Kopf der Statuskarte (Ziel: Start der App, Reiter Entitäten)
+    # „Im Browser öffnen ›“ auch im Kopf der Statuskarte (Ziel: Start der App, Reiter Entitäten)
     return _karte(None, "".join(p) or "&nbsp;", s, link, "entitaeten", titel_html=titel_html)
 
 
 def _ampel_teil(b, s):
     """Ampel mit Gründen; die Hinweise zur Datenlage (b["datenlage"], Ende von ampel_gruende) grau darunter.
-    Seit Punkt 421 nicht mehr in der Mail (dort _ampel_karte); bleibt für Aufrufer außerhalb."""
+    Nicht mehr in der Mail (dort _ampel_karte); bleibt für Aufrufer außerhalb."""
     farbe = AMPEL_FARBE.get(b.get("ampel"), "#757575")
     ag = [g for g in b.get("ampel_gruende") or [] if isinstance(g, str)]
     dl = b.get("datenlage") if isinstance(b.get("datenlage"), list) else []
     n = max(len(ag) - len(dl), 0) if ag[len(ag) - len(dl):] == dl else len(ag)
     gruende, daten = ag[:n], ag[n:]
-    # Punkt 415: „Ampelstatus:“ in normaler Schrift, eingefärbt ist nur das Statuswort
+    # „Ampelstatus:“ in normaler Schrift, eingefärbt ist nur das Statuswort
     p = ['<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 0"><tr>'
          f'<td style="padding:4px 8px 4px 0;font-weight:bold;{LH}">{_e(s.t("Ampelstatus:"))}</td>'
          f'<td bgcolor="{farbe}" style="background:{farbe};color:#ffffff;padding:4px 14px;font-weight:bold;{LH}">'
@@ -490,7 +490,7 @@ def _wert_heute(b, gruppe, k, einheit, s):
 
 
 def _umbruch(k):
-    """Punkt 437 (Andreas 04.12.2026): „Prognose nach … ↗“ bleibt einzeilig (vorher Pfeil allein in Zeile 2). Passt in 680 px nur
+    """„Prognose nach … ↗“ bleibt einzeilig. Passt in 680 px nur
     mit dem kurzen Zeilentext aus _tage(kurz=True); die Tage stehen im Hinweis unter der Tabelle."""
     return ";white-space:nowrap" if k == "prognose_gb" else ""
 
@@ -515,7 +515,7 @@ def _kennzahlen(b, s, link=None):
                       ("h", t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl")), False, "umbenennung"),
                       ("v", "verwaist", ""), ("v", "lts_ohne_entitaet", ""),
                       ("h", _schreibraten_text(b, s), s.z(_g(b, "drift", "schreibrate_sprung_anzahl")), False,
-                       "schreibrate_sprung" if _g(b, "drift", "schreibrate_sprung_anzahl") else None)],     # Punkt 462
+                       "schreibrate_sprung" if _g(b, "drift", "schreibrate_sprung_anzahl") else None)],
             "wirkung": [("v", "db_gb", "GB"), ("v", "prognose_gb", "GB"), ("v", "zuwachs_mb_woche", "MB"),
                         ("h", zuwachs_text[1], f"{s.z(_g(b, 'wirkung', 'zuwachs_prognose_mb_woche'), 1)} MB", False),
                         ("h", t("Gelöschte Zeilen"), s.z(_g(b, "wirkung", "geloescht_zeilen")), False)]}
@@ -548,7 +548,7 @@ def _kennzahlen(b, s, link=None):
                     farbe = WERTUNG_FARBE.get(r.get("wertung"))
                     if farbe:
                         mass = r.get("delta") or 0       # Pfeil = Richtung der angezeigten Zahl, Farbe = Bewertung
-                        # Punkt 436 (Andreas 04.12.2026): „Mit eigener Regel“ – Pfeil nach dem Anteil (Prozentpunkte) wie die Farbe,
+                        # „Mit eigener Regel“ – Pfeil nach dem Anteil (Prozentpunkte) wie die Farbe,
                         # sonst „▲ +18 (−1,0 Pp)“ in Rot, wenn die Zahl steigt und der Anteil fällt
                         if k == "eigene_regel" and bt.zahl_ok(r.get("delta_pp")) and r.get("delta_pp"):
                             mass = r["delta_pp"]
@@ -563,7 +563,7 @@ def _kennzahlen(b, s, link=None):
                 text_, wert, unter = eintrag[1:4]
                 ziel = eintrag[4] if len(eintrag) > 4 else None
                 extra = None
-                if ziel == "neu_ohne_regel" and not _seit(b):     # Punkt 406: ohne Vergleichsstand kein Link
+                if ziel == "neu_ohne_regel" and not _seit(b):     # Ohne Vergleichsstand kein Link
                     ziel = None
                 zellen = [_td(("└ " if unter else "") + _a(link, ziel, _e(text_), extra=extra, pfeil=True), unter=unter)]
                 zellen += ([_td("", True, unter=unter)] if mit else []) + [_td(_e(wert), True, unter=unter)]
@@ -594,7 +594,7 @@ def _fazit_karte(b, s, link=None):
 
 
 def _laeufe_karte(b, s, link=None):
-    """Punkt 423 (0.7.1b33, Andreas): eine Zeile je Kennzahl wie in „Kennzahlen“; eingefärbt ist nur der Wert und nur bei > 0
+    """Eine Zeile je Kennzahl wie in „Kennzahlen“; eingefärbt ist nur der Wert und nur bei > 0
     (Gesamt immer schwarz, ok grün, Fehler rot, Abgebrochen und Nächte ohne Lauf gelb)."""
     zeilen = []
     for i, (k, name, farbe) in enumerate((("gesamt", s.t("Gesamt"), None), ("ok", s.t("ok"), LAUF_FARBE["ok"]),
@@ -614,8 +614,8 @@ def _regelcheck_karte(b, s, link=None):
         n = _g(b, "regelcheck", stufe)
         null = not (bt.zahl_ok(n) and n > 0)
         farbe = "#9e9e9e" if null else f
-        # Stufenname behält seine Farbe; ein kleiner blauer Pfeil dahinter zeigt den Link (Andreas, 02.12.2026).
-        # Punkt 403: Link auf die Regeln mit genau diesem Befund; ohne Befund (0) kein Link
+        # Stufenname behält seine Farbe; ein kleiner blauer Pfeil dahinter zeigt den Link.
+        # Link auf die Regeln mit genau diesem Befund; ohne Befund (0) kein Link
         ziel = None if null else "regelcheck_" + stufe
         z.append(_tr([_td(_a(link, ziel, f'<b style="color:{farbe}">{_e(t(name))}</b>', pfeil=True), extra=";white-space:nowrap"),
                       _td(_e(s.z(n)), True, extra=f";color:{'#9e9e9e' if null else '#222'}"),
@@ -640,12 +640,12 @@ def _empfehlungen_karte(b, s, link=None):
 def html_mail(b, s=None, link=None):
     s = s or _S(_sprache_von(b))
     t = s.t
-    # Punkt 421: Titel und Kopfzeile ohne Rahmen über den Karten, der Status als eigene Karte wie die Blöcke darunter
+    # Titel und Kopfzeile ohne Rahmen über den Karten, der Status als eigene Karte wie die Blöcke darunter
     kopf = ('<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">'
             f'<tr><td style="padding:0 2px;font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
             f'{_e(t("RS DB Hygiene Manager – Statusbericht"))}</td></tr>'
             f'<tr><td style="padding:2px 2px 0;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</td></tr></table>')
-    # 0.7.3b3 (Andreas 05.12.2026): Regelcheck und Empfehlungen direkt unter dem Ampelstatus
+    # Regelcheck und Empfehlungen direkt unter dem Ampelstatus
     karten = [kopf, _ampel_karte(b, s, link), _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link), _fazit_karte(b, s, link),
               _kennzahlen(b, s, link), _laeufe_karte(b, s, link)]
     innen = "".join((_abstand() if i else "") + f'<tr><td style="padding:0">{k}</td></tr>' for i, k in enumerate(k for k in karten if k))
@@ -661,12 +661,12 @@ def html_mail(b, s=None, link=None):
 
 
 def mail(b, sprache=None, link=None):
-    """{"betreff", "text", "html"} zum Bericht b. Wirft nie. sprache (Punkt 400) hat Vorrang vor b["stand"]["sprache"].
-    link (Punkt 402): Adresse des App-Panels in HA (main.gui_link); damit führen Kennzahlen und Kartentitel in den passenden
+    """{"betreff", "text", "html"} zum Bericht b. Wirft nie. sprache hat Vorrang vor b["stand"]["sprache"].
+    link: Adresse des App-Panels in HA (main.gui_link); damit führen Kennzahlen und Kartentitel in den passenden
     Reiter der App. Ohne link (oder kein http/https) enthält die Mail keine Links."""
     b = b if isinstance(b, dict) else {}
     s = _S(sprache or _sprache_von(b))
-    if _link_ok(link):                     # Punkt 463: Datum des Berichts in jedem Link
+    if _link_ok(link):                     # Datum des Berichts in jedem Link
         link = _Link(link)
         try:
             link.stand = datetime.date.fromtimestamp(_g(b, "stand", "erstellt")).isoformat()

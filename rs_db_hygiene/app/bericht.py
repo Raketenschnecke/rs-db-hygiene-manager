@@ -1,7 +1,7 @@
 """Statusbericht zum Regelwerk für die wöchentliche Mail – liest nur, rechnet eine reine Funktion.
 
-Herkunft: Punkt 376 (0.6.2b1): Statusbericht. Punkt 379 (0.6.3b2): Vergleich über Tagesstände statt Stichtag-Flag.
-Punkt 380 (0.6.3b3): Kennzahlen und Regel-IDs im Tagesstand, Block „vergleich“ (Veränderung zum Vergleichsstand). Die Anbindung (Endpunkt, Datenbeschaffung, Mailversand) liegt in main.py;
+Herkunft: Statusbericht. Vergleich über Tagesstände statt Stichtag-Flag.
+Kennzahlen und Regel-IDs im Tagesstand, Block „vergleich“ (Veränderung zum Vergleichsstand). Die Anbindung (Endpunkt, Datenbeschaffung, Mailversand) liegt in main.py;
 dieses Modul bekommt ein Eingabe-Dict `e` und liefert ein Ergebnis-Dict. Es fragt nie die Recorder-Datenbank ab und öffnet
 zuwachs.db ausschließlich lesend (mode=ro). Nur Standardbibliothek plus die App-Module probelauf, regeln und tote.
 baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Felder null und ampel_gruende nennt den Grund.
@@ -9,15 +9,15 @@ baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Fel
 Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werden null, der Grund steht in ampel_gruende):
   probelauf, tote, regelcheck, vorschlaege, laeufe, zuwachs_pfad, registry, stichtag, db_bytes, prognose_bytes,
   prognose_tage, lts_ohne, app_version, regeln, umbenannt, vorlauf
-  vorlauf = Punkt 419: Liste aus warnungen.vorlauf_pruefung (Vorlauf bis purge_keep_days bzw. HA:standard alte Daten erreichen)
-  stichtag = der Vergleichsstand (Punkt 379: von main.py per vergleich_waehlen aus den Tagesständen gewählt)
-  umbenannt = Punkt 414: {alte ID: heutige ID} über alle Tagesstände (umbenennungen(), in main.py zwischengespeichert);
+  vorlauf = Liste aus warnungen.vorlauf_pruefung (Vorlauf bis purge_keep_days bzw. HA:standard alte Daten erreichen)
+  stichtag = der Vergleichsstand (von main.py per vergleich_waehlen aus den Tagesständen gewählt)
+  umbenannt = {alte ID: heutige ID} über alle Tagesstände (umbenennungen, in main.py zwischengespeichert);
               None = Registry nicht lesbar
 
 Festlegungen
-  Vergleichsstand  Punkt 379: Nach jeder erfolgreichen Analyse legt main.py einen Tagesstand ab (stand_sichern, Ordner
+  Vergleichsstand: Nach jeder erfolgreichen Analyse legt main.py einen Tagesstand ab (stand_sichern, Ordner
                     bericht_staende, eine Datei je Kalendertag Ortszeit, eine spätere Analyse am selben Tag überschreibt sie,
-                    die STAENDE_BEHALTEN jüngsten bleiben, Punkt 444: dazu der letzte Stand jedes der MONATE_BEHALTEN
+                    die STAENDE_BEHALTEN jüngsten bleiben: dazu der letzte Stand jedes der MONATE_BEHALTEN
                     jüngsten abgeschlossenen Monate). Mit vergleich_monate gilt der jüngste Stand vor dem Monatsbeginn. Verglichen wird gegen den jüngsten Stand, der mindestens
                     zeitraum_tage alt ist; fehlt er, gegen den ältesten Stand vor heute (dann Hinweis „nur über n Tage“).
                     Ein Stand von heute ist nie Vergleichsbasis.
@@ -49,16 +49,16 @@ Festlegungen
                     (Event-Typen, Entitäten ohne Regel, Regeln nicht im Probelauf) steht unter „ohne_zuordnung“. Die Summe je
                     Regel ist damit immer gleich dem Gesamtwert.
   Umbenennung       Registry-Eintrag mit gleicher id (ersatzweise platform + unique_id) und anderer entity_id; als Verdacht zählt
-                    nur, wenn eine Regel die alte ID fest nennt (tote.feste_ids). Punkt 414: erkannt über alle Tagesstände (Eingabe
+                    nur, wenn eine Regel die alte ID fest nennt (tote.feste_ids). Erkannt über alle Tagesstände (Eingabe
                     umbenannt, wie Dialog und Regelwerk-Check der App), nicht mehr nur über den Vergleichsstand.
-  Tote Muster       Punkt 414: nur Einträge ohne neue ID; umbenannte zählen allein unter „Verdacht auf Umbenennung“ (gelb),
-                    nicht zusätzlich als totes Muster. Punkt 422: tote Muster färben die Ampel gelb (bis 0.7.1b31 rot).
-  ampel_stufen      Punkt 422: Stufe je Eintrag von ampel_gruende (rot, gelb, grau = Datenlage), gleiche Reihenfolge.
+  Tote Muster: nur Einträge ohne neue ID; umbenannte zählen allein unter „Verdacht auf Umbenennung“ (gelb),
+                    nicht zusätzlich als totes Muster. Tote Muster färben die Ampel gelb.
+  ampel_stufen: Stufe je Eintrag von ampel_gruende (rot, gelb, grau = Datenlage), gleiche Reihenfolge.
   purge_keep_days   aus dem Probelauf (stand), zum Vergleich: damit rechnet der Prognose-Sensor der Integration.
   prognose_tage     ziel_tage des Probelaufs: Zeitraum, für den prognose_gb und die Ersparnis rechnen (ohne Angabe = purge_keep_days).
   ersparnis_mb der Empfehlungen
                     ersparnis_bytes des Vorschlags (eingesparter Platz im Prognosezustand) in MB – keine zeitliche Umrechnung.
-  vergleich         Punkt 380: Kennzahlen des Vergleichsstands (stand["kennzahlen"], ab 0.6.3b3) gegen die dieses Berichts; ältere
+  vergleich: Kennzahlen des Vergleichsstands (stand["kennzahlen"]) gegen die dieses Berichts; ältere
                     Stände ohne Kennzahlen liefern nur Entitäten (aus der ID-Liste), sonst alt = null. Regeln neu/entfernt aus
                     stand["regeln"] (aktive Regel-IDs). Prognose nur vergleichbar bei gleichem prognose_tage. fazit = kurze Sätze nur zu
                     Auffälligem (Schwellen FAZIT_*), ohne IDs.
@@ -83,7 +83,7 @@ import regeln as rg
 import tote as tote_modul
 
 # Empfehlungstexte je Vorschlagsart (optimierung.vorschlaege, Feld art) – feste Texte, daher auch bei details=zahlen ohne IDs
-# Punkt 400: Texte mit t_ markiert, übersetzt erst beim Einsetzen (berichttext.tr)
+# Texte mit t_ markiert, übersetzt erst beim Einsetzen (berichttext.tr)
 t_ = bt.t_
 ART_TEXT = {"gruppe": t_("Gruppenregel für gleichartige Entitäten (ein Muster statt vieler Einzelregeln)"),
             "klasse": t_("Regel für eine Geräteklasse"),
@@ -105,14 +105,14 @@ GB = 10 ** 9
 _ID_MUSTER = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 STATUS_OK, STATUS_FEHLER, STATUS_ABBRUCH = ("fertig",), ("Fehler",), ("abgebrochen", "unterbrochen")
 OHNE_ZUORDNUNG = "ohne_zuordnung"
-GRUENDE = ("geloescht", "unbekannt", "verwaist", "geraet")   # Punkt 460: geraet = Gerät ohne aktive Entität
-STAENDE_BEHALTEN = 31         # Punkt 444: so viele Tagesstände bleiben (Andreas 04.12.2026; vorher 14, Punkt 379)
-MONATE_BEHALTEN = 25          # Punkt 444: zusätzlich der letzte Stand jedes der so vielen jüngsten abgeschlossenen Monate
-MONATE_MAX = 24               # Punkt 444: größter Wert für vergleich_monate (braucht das Ende des Monats davor)
-TAGE_MAX = STAENDE_BEHALTEN - 1   # Punkt 464: größter Wert für zeitraum_tage (der Stand von heute ist nie Basis)
+GRUENDE = ("geloescht", "unbekannt", "verwaist", "geraet")   # Geraet = Gerät ohne aktive Entität
+STAENDE_BEHALTEN = 31         # So viele Tagesstände bleiben
+MONATE_BEHALTEN = 25          # Zusätzlich der letzte Stand jedes der so vielen jüngsten abgeschlossenen Monate
+MONATE_MAX = 24               # Größter Wert für vergleich_monate (braucht das Ende des Monats davor)
+TAGE_MAX = STAENDE_BEHALTEN - 1   # Größter Wert für zeitraum_tage (der Stand von heute ist nie Basis)
 _STAND_MUSTER = re.compile(r"^stand_(\d{8})\.json\.gz$")
 MIGRIERT = ".stichtag_migriert"   # Marker im Ordner der Tagesstände: alte bericht_stichtag.json einmalig übernommen
-# Punkt 380: Kennzahlen, die im Tagesstand landen (Abschnitt → Feld des Berichts)
+# Kennzahlen, die im Tagesstand landen (Abschnitt → Feld des Berichts)
 KENNZAHLEN = (("abdeckung", "entitaeten"), ("abdeckung", "eigene_regel"), ("abdeckung", "eigene_regel_pct"),
               ("abdeckung", "nur_standard"), ("drift", "tote_muster"), ("drift", "regeln_ohne_treffer"), ("drift", "verwaist"),
               ("drift", "lts_ohne_entitaet"), ("wirkung", "db_gb"), ("wirkung", "prognose_gb"), ("wirkung", "prognose_tage"),
@@ -151,7 +151,7 @@ def schwellen_aus_optionen(opt):
 
 
 def _umbenennung_kuerzer(paare, regeldaten, pl):
-    """Punkt 439: markiert Paare mit kuerzer=True, wenn das Regelwerk die neue ID für mindestens einen Wert kürzer hält (oder
+    """Markiert Paare mit kuerzer=True, wenn das Regelwerk die neue ID für mindestens einen Wert kürzer hält (oder
     nicht mehr schützt), als es dieselbe Entität unter der alten ID hielte. Grundlage: Merkmale der Entität aus dem Probelauf;
     fehlen sie oder das Regelwerk, bleibt das Paar unmarkiert (gelb)."""
     pk = ((pl or {}).get("stand") or {}).get("purge_keep_days")
@@ -164,7 +164,7 @@ def _umbenennung_kuerzer(paare, regeldaten, pl):
             e_neu = ents.get(p["neu"])
             if not e_neu:
                 continue
-            if rg.umbenennung_kuerzer(aufl, e_neu, p["alt"], pk):     # Punkt 471: dieselbe Prüfung wie der Regelcheck
+            if rg.umbenennung_kuerzer(aufl, e_neu, p["alt"], pk):     # Dieselbe Prüfung wie der Regelcheck
                 p["kuerzer"] = True
     except (KeyError, TypeError, ValueError, AttributeError):
         return
@@ -240,7 +240,7 @@ def _schreibe_gz(pfad, daten):
 
 
 def staende_aufraeumen(ordner, behalten=STAENDE_BEHALTEN, monate=MONATE_BEHALTEN):
-    """Die `behalten` jüngsten Tagesstände lassen, dazu (Punkt 444) den letzten Stand jedes der `monate` jüngsten Monate vor dem
+    """Die `behalten` jüngsten Tagesstände lassen, dazu den letzten Stand jedes der `monate` jüngsten Monate vor dem
     Monat des jüngsten Stands (Monatsstand = Vergleichsbasis für vergleich_monate). Gibt die Zahl der gelöschten zurück.
     Andere Dateien bleiben."""
     alle = staende(ordner)
@@ -281,7 +281,7 @@ def stand_sichern(ordner, stand, behalten=STAENDE_BEHALTEN):
 
 
 def migriere_stichtag(alt_pfad, ordner):
-    """Einmalig: alte bericht_stichtag.json (Punkt 376) als Tagesstand ihres Datums übernehmen. Die alte Datei bleibt liegen.
+    """Einmalig: alte bericht_stichtag.json als Tagesstand ihres Datums übernehmen. Die alte Datei bleibt liegen.
     Ein Marker im Ordner verhindert, dass sie nach dem Aufräumen erneut übernommen wird. Gibt True zurück, wenn übernommen."""
     marker = os.path.join(ordner, MIGRIERT)
     if os.path.exists(marker) or not os.path.exists(alt_pfad):
@@ -305,13 +305,13 @@ def migriere_stichtag(alt_pfad, ordner):
 
 
 def monatsbeginn(heute, monate):
-    """Punkt 444: erster Tag des Monats `monate` Monate vor dem Monat von `heute` (date). 04.12.2026, 3 → 01.09.2026."""
+    """Erster Tag des Monats `monate` Monate vor dem Monat von `heute` (date). 04.12.2026, 3 → 01.09.2026."""
     jahr, monat = divmod(heute.year * 12 + heute.month - 1 - int(monate), 12)
     return datetime.date(jahr, monat + 1, 1)
 
 
 def zeitraum_monate(monate, jetzt=None):
-    """Punkt 444: Zeitraum in Tagen für vergleich_monate – vom Monatsbeginn (monatsbeginn) bis heute, beide Tage mitgezählt.
+    """Zeitraum in Tagen für vergleich_monate – vom Monatsbeginn (monatsbeginn) bis heute, beide Tage mitgezählt.
     04.12.2026, 3 Monate → 01.09. bis 04.12. = 95 Tage. Vergleichsbasis ist der letzte Stand vor dem Monatsbeginn (31.08.)."""
     jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     heute = _datum(jetzt)
@@ -320,7 +320,7 @@ def zeitraum_monate(monate, jetzt=None):
 
 def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None, monate=None):
     """Vergleichsstand für einen Bericht: jüngster Tagesstand mit Datum ≤ heute − zeitraum_tage, sonst der älteste vor heute.
-    Punkt 444: mit `monate` statt dessen der jüngste Stand vor dem Monatsbeginn (monatsbeginn), sonst der älteste vor heute.
+    Mit `monate` statt dessen der jüngste Stand vor dem Monatsbeginn (monatsbeginn), sonst der älteste vor heute.
     None, wenn es keinen Stand vor heute gibt oder er nicht lesbar ist (dann der nächstältere lesbare)."""
     jetzt = time.time() if not zahl_ok(jetzt) else jetzt
     heute = _datum(jetzt)
@@ -337,14 +337,14 @@ def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None, monate=None):
     for d, p in reihenfolge:
         st = lies_stand(p)
         if st is not None and zahl_ok(st.get("zeit")):
-            bekannt = bekannte_ids(ordner, d)       # Punkt 484
+            bekannt = bekannte_ids(ordner, d)
             st["bekannt"] = sorted(bekannt) if bekannt is not None else None
             return st
     return None
 
 
 def bekannte_ids(ordner, bis_datum):
-    """Punkt 484 (0.7.3b8): Vereinigung der aktiven Entity-IDs aller Tagesstände mit Datum ≤ bis_datum. „Neu“ ist nur, was in
+    """Vereinigung der aktiven Entity-IDs aller Tagesstände mit Datum ≤ bis_datum. „Neu“ ist nur, was in
     keinem dieser Stände vorkommt – ein einzelner lückenhafter Stand (z. B. Integration während der Analyse nicht geladen) macht
     bekannte Entitäten so nicht zu neuen. None, wenn kein Stand mit Entitätsliste lesbar ist."""
     ids, gelesen = set(), False
@@ -375,7 +375,7 @@ zahl_ok = bt.zahl_ok
 
 
 def tagesbeginn_ts(datum_iso):
-    """Punkt 485: Zeitstempel 0:00 Ortszeit des Tages JJJJ-MM-TT, None bei ungültiger Angabe."""
+    """Zeitstempel 0:00 Ortszeit des Tages JJJJ-MM-TT, None bei ungültiger Angabe."""
     try:
         return time.mktime(datetime.datetime.strptime(str(datum_iso), "%Y-%m-%d").timetuple())
     except (TypeError, ValueError, OverflowError):
@@ -383,7 +383,7 @@ def tagesbeginn_ts(datum_iso):
 
 
 def _tagesbeginn_von(st):
-    """Punkt 485: 0:00 Ortszeit des Tages, an dem der Vergleichsstand st entstand."""
+    """0:00 Ortszeit des Tages, an dem der Vergleichsstand st entstand."""
     try:
         return time.mktime(_datum(st["zeit"]).timetuple())
     except (KeyError, TypeError, ValueError, OverflowError, OSError):
@@ -391,14 +391,14 @@ def _tagesbeginn_von(st):
 
 
 def daten_vor(x, ab_ts):
-    """Punkt 485 (0.7.3b9): True, wenn die Entität vor ab_ts schon Kurzzeitdaten hatte (erster KZe = States/5-Min) – dann ist sie
+    """True, wenn die Entität vor ab_ts schon Kurzzeitdaten hatte (erster KZe = States/5-Min) – dann ist sie
     nicht „neu“, egal ob sie in einem Tagesstand fehlte (Lücke, gelöscht und wiederhergestellt)."""
     kz = (x or {}).get("kz_first_ts")
     return zahl_ok(kz) and zahl_ok(ab_ts) and kz < ab_ts
 
 
 def _bekannt(st):
-    """Punkt 484: IDs aller Tagesstände bis zum Vergleichsstand (von vergleich_waehlen angehängt), sonst leer."""
+    """IDs aller Tagesstände bis zum Vergleichsstand (von vergleich_waehlen angehängt), sonst leer."""
     b = (st or {}).get("bekannt")
     return [i for i in b if isinstance(i, str)] if isinstance(b, (set, list, tuple)) else []
 
@@ -439,9 +439,9 @@ def _umbenannt(alt_registry, neu_map):
 
 
 def umbenennungen(registry, ordner, anzahl=STAENDE_BEHALTEN):
-    """Punkt 409: {alte entity_id: heutige entity_id} über die `anzahl` jüngsten Tagesstände in ordner (jüngster zuerst; eine ID,
+    """{alte entity_id: heutige entity_id} über die `anzahl` jüngsten Tagesstände in ordner (jüngster zuerst; eine ID,
     die mehrmals umbenannt wurde, zeigt auf ihren heutigen Namen). registry = Inhalt von core.entity_registry; nicht lesbar → {}.
-    Umbenennungen vor dem ältesten gelesenen Tagesstand sind nicht erkennbar. Punkt 444: die zusätzlich gehaltenen Monatsstände
+    Umbenennungen vor dem ältesten gelesenen Tagesstand sind nicht erkennbar. Die zusätzlich gehaltenen Monatsstände
     liest diese Erkennung nicht (jeder Stand kostet Entpacken und Parsen), sie bleibt bei den Tagesständen."""
     ein = _registry_eintraege(registry)
     if ein is None:
@@ -466,7 +466,7 @@ def _aktive_regeln(regeldaten):
 
 
 def kennzahlen_aus(b):
-    """Punkt 380: Kennzahlen eines fertigen Berichts für den Tagesstand ({Feld: Wert}); None ohne Bericht."""
+    """Kennzahlen eines fertigen Berichts für den Tagesstand ({Feld: Wert}); None ohne Bericht."""
     if not isinstance(b, dict):
         return None
     out = {}
@@ -477,7 +477,7 @@ def kennzahlen_aus(b):
 
 
 def stichtag_neu(e, jetzt=None, b=None):
-    """Was als Tagesstand gespeichert wird: aktive Entitäten, Registry-Zuordnung, aktive Regel-IDs und (Punkt 380) die Kennzahlen
+    """Was als Tagesstand gespeichert wird: aktive Entitäten, Registry-Zuordnung, aktive Regel-IDs und die Kennzahlen
     des Berichts b, der aus derselben Eingabe gerechnet wurde."""
     e = e if isinstance(e, dict) else {}
     jetzt = time.time() if jetzt is None else jetzt
@@ -511,14 +511,14 @@ def _gemessen(info, quellen, von, bis):
     return {t for t in range(max(von, a), min(bis, b + 1)) if t not in weg}
 
 
-# Punkt 487 (0.7.3b10): Trend der Schreibrate (States) je Entität, 7 gemessene Tage gegen die 7 davor
+# Trend der Schreibrate (States) je Entität, 7 gemessene Tage gegen die 7 davor
 TREND_TAGE = 7
 TREND_MIN_TAG = 100            # unter dieser Rate je Tag (in beiden Zeiträumen) kein Pfeil – kleine Werte schwanken stark
 TREND_STUFEN = ("stark_steigend", "steigend", "gleich", "fallend", "stark_fallend", "ohne")
 
 
 def trend_stufe(jetzt, davor, faktor=None):
-    """Punkt 487: Stufe aus Ø Zeilen je Tag (letzte 7 Tage) und Ø der 7 Tage davor: ≥ +100 % stark steigend, > +20 % steigend,
+    """Stufe aus Ø Zeilen je Tag (letzte 7 Tage) und Ø der 7 Tage davor: ≥ +100 % stark steigend, > +20 % steigend,
     ±20 % gleich, bis −50 % fallend, ≤ −50 % stark fallend; „ohne“ bei zu wenig Daten oder ohne Vorzeitraum.
     Vorher gemessen, aber 0 Zeilen und jetzt über der Mindestrate: stark steigend. faktor = schreibrate_faktor des Berichts:
     ab diesem Faktor immer stark steigend (auch wenn er unter 2 liegt), damit jeder Schreibratensprung als ↑ erscheint."""
@@ -532,7 +532,7 @@ def trend_stufe(jetzt, davor, faktor=None):
 
 
 def states_trend(pfad, heute, tage=TREND_TAGE):
-    """Punkt 487: {entity_id: (Ø Zeilen je Tag letzte `tage` Tage, Ø der `tage` davor oder None)} – dieselbe Rechnung wie der
+    """{entity_id: (Ø Zeilen je Tag letzte `tage` Tage, Ø der `tage` davor oder None)} – dieselbe Rechnung wie der
     Schreibratensprung im Statusbericht (_zuwachs_lesen: States + Kurzzeitstatistik + Attribute, nur gemessene Tage, laufender
     Tag zählt nicht). Mit trend_stufe(…, faktor) steht jede dort gemeldete Entität hier auf „stark steigend“."""
     jetzt, davor, wo, _n, n_davor = _zuwachs_lesen(pfad, heute, tage)
@@ -650,9 +650,9 @@ def _zahl(x, n=1):
 
 def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=None, sprache="de", monate=None, anpassung=None):
     """Statusbericht als Dict (Struktur siehe Modulkopf und Schnittstelle). Wirft nie wegen fehlender oder kaputter Eingaben.
-    sprache (Punkt 400): Sprache der Texte (ampel_gruende, fazit, hinweis, Empfehlungen, Zeilentexte), „de“ oder „en“.
-    monate (Punkt 444): Vergleich über Kalendermonate; der Zeitraum ergibt sich dann aus zeitraum_monate (zeitraum_tage entfällt).
-    anpassung (Punkte 453/464): vom Aufrufer angepasste Parameter, je als Hinweis zur Datenlage im Bericht:
+    sprache: Sprache der Texte (ampel_gruende, fazit, hinweis, Empfehlungen, Zeilentexte), „de“ oder „en“.
+    monate: Vergleich über Kalendermonate; der Zeitraum ergibt sich dann aus zeitraum_monate (zeitraum_tage entfällt).
+    anpassung: vom Aufrufer angepasste Parameter, je als Hinweis zur Datenlage im Bericht:
     zeitraum_ignoriert = angefragte Tage (vergleich_monate hatte Vorrang), zeitraum_gekappt = angefragte Tage (> TAGE_MAX)."""
     e = e if isinstance(e, dict) else {}
     sp = bt.sprache_norm(sprache)
@@ -679,12 +679,12 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
     heute = _tag(jetzt)
     out = _leer()
     gr, gelb, rot = [], [], []        # Gründe für fehlende Angaben; Ampel-Gründe gelb und rot
-    ziel_von = {}                     # Punkt 462/463: Ampel-Grund → Sprung-ID des Links in die App
+    ziel_von = {}                     # Ampel-Grund → Sprung-ID des Links in die App
     anpassung = anpassung if isinstance(anpassung, dict) else {}
-    if zahl_ok(anpassung.get("zeitraum_ignoriert")):          # Punkt 453
+    if zahl_ok(anpassung.get("zeitraum_ignoriert")):
         gr.append(T("Zeitraum (Tage) = {n} wurde ignoriert, weil Vergleich über Monate gesetzt ist (Monate haben Vorrang).",
                     Z(anpassung["zeitraum_ignoriert"])))
-    if zahl_ok(anpassung.get("zeitraum_gekappt")):            # Punkt 464
+    if zahl_ok(anpassung.get("zeitraum_gekappt")):
         gr.append(T("Zeitraum auf {n} statt {n} Tage begrenzt (so weit reichen die Tagesstände) – für längere Zeiträume "
                     "„Vergleich über Monate“ verwenden.", Z(TAGE_MAX), Z(anpassung["zeitraum_gekappt"])))
     pl = e.get("probelauf") if isinstance(e.get("probelauf"), dict) else None
@@ -724,15 +724,15 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         out["wirkung"]["top_ohne_regel"] = [zeile(x) for x in nach_zeilen(x for x in akt if not eigene(x))[:top_n]]
         rangliste = {x["entity_id"] for x in nach_zeilen(akt)[:int(s["top_n_ohne_regel"])]}
         if st is not None and isinstance(st.get("entitaeten"), list):
-            alt = {i for i in st["entitaeten"] if isinstance(i, str)} | set(_bekannt(st))     # Punkt 484
+            alt = {i for i in st["entitaeten"] if isinstance(i, str)} | set(_bekannt(st))
             ab_ts = _tagesbeginn_von(st)
-            neu = [x for x in akt if x["entity_id"] not in alt and not daten_vor(x, ab_ts)]     # Punkt 485
+            neu = [x for x in akt if x["entity_id"] not in alt and not daten_vor(x, ab_ts)]
             neu_ohne = nach_zeilen(x for x in neu if not eigene(x))
             ab.update(neu_seit_stichtag=len(neu), neu_ohne_regel=len(neu_ohne), neu_ohne_regel_top=[zeile(x) for x in neu_ohne[:top_n]])
             treffer = {x["entity_id"] for x in neu_ohne} & rangliste
             if treffer:
                 gelb.append(T("{n} neue Entität(en) ohne Regel gehören zu den {n} stärksten Schreibern.", Z(len(treffer)), Z(s['top_n_ohne_regel'])))
-                ziel_von[gelb[-1]] = "neu_ohne_regel"           # 0.7.3b2: Gründe der Ampel verlinkt
+                ziel_von[gelb[-1]] = "neu_ohne_regel"           # Gründe der Ampel verlinkt
         else:
             gr.append(T("Noch kein älterer Vergleichsstand – die App legt nach jeder Analyse einen Tagesstand an, "
                         "verglichen wird ab dem Folgetag."))
@@ -741,7 +741,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                         "und Zuwachs rechnen unabhängig davon aus der Zuwachs-Statistik.",
                         Z(out['stand']['vergleich_tage']), Z(zeitraum), bt.datum(sp, _datum(st['zeit']))))
         out["drift"]["verwaist"] = sum(1 for x in pl.get("entitaeten") or [] if isinstance(x, dict) and rg.ist_verwaist(x.get("status")))
-        # Punkt 441: Die Abdeckung färbt die Ampel nicht mehr (Grundsatz Punkt 439: viele Entitäten nur unter HA:standard sind eine
+        # Die Abdeckung färbt die Ampel nicht mehr (Grundsatz: viele Entitäten nur unter HA:standard sind eine
         # bewusste Entscheidung, kein Pflegefehler; drohender Verlust über HA:standard meldet der Vorlauf). Sie bleibt Kennzahl und
         # Vergleichszeile; die Option bericht_abdeckung_gelb_pct entfällt (ein gespeicherter Wert wird ignoriert).
 
@@ -755,11 +755,11 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         je = dict.fromkeys(GRUENDE, 0)
         for lst in t.values():
             for m in lst or []:
-                if isinstance(m, dict) and m.get("grund") in je and not (umb or {}).get(m.get("muster")):   # Punkt 414: ohne umbenannte
+                if isinstance(m, dict) and m.get("grund") in je and not (umb or {}).get(m.get("muster")):   # Ohne umbenannte
                     je[m["grund"]] += 1
         n = sum(je.values())
         out["drift"]["tote_muster"], out["drift"]["tote_je_grund"] = n, je
-        # Punkt 422 (0.7.1b32, Andreas): tote Muster färben die Ampel nur noch gelb; der Schlüssel der Option heißt aus
+        # Tote Muster färben die Ampel gelb; der Schlüssel der Option heißt aus
         # Kompatibilität weiter bericht_tote_muster_rot, ist aber die Schwelle für Gelb
         if n and n >= s["tote_muster_rot"] > 0:
             gelb.append(T("{n} tote Regelmuster (Entität gelöscht, unbekannt oder verwaist).", Z(n)))
@@ -775,7 +775,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             and r.get("typ") not in ("ha_standard", "event") and not treffer.get(r.get("id")))
 
     def umbenennung():
-        # Punkt 414: Quelle ist die Eingabe umbenannt (alle Tagesstände, wie die App) statt des Vergleichsstands allein
+        # Quelle ist die Eingabe umbenannt (alle Tagesstände, wie die App) statt des Vergleichsstands allein
         if umb is None:
             gr.append(T("Umbenennungen nicht geprüft (Registry nicht lesbar)."))
             return
@@ -789,7 +789,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         paare.sort(key=lambda p: p["alt"])
         _umbenennung_kuerzer(paare, regeldaten, pl)
         out["drift"]["umbenennung_verdacht_anzahl"], out["drift"]["umbenennung_verdacht"] = len(paare), paare
-        # Punkt 439: rot, wenn die neue ID dadurch kürzer gehalten wird als unter dem alten Namen (möglicher ungewollter Datenverlust)
+        # Rot, wenn die neue ID dadurch kürzer gehalten wird als unter dem alten Namen (möglicher ungewollter Datenverlust)
         n_kurz = sum(1 for p in paare if p.get("kuerzer"))
         if n_kurz:
             rot.append(T("{n} umbenannte Entität(en) werden unter der neuen ID kürzer gehalten als unter dem alten Namen in den Regeln "
@@ -824,7 +824,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         out["drift"]["schreibrate_sprung_anzahl"], out["drift"]["schreibrate_sprung"] = len(sprung), sprung
         if sprung:
             gelb.append(T("{n} Entität(en) schreiben mehr als {n}-mal so oft wie im Zeitraum davor.", Z(len(sprung)), Z(s['schreibrate_faktor'])))
-            ziel_von[gelb[-1]] = "schreibrate_sprung"      # Punkt 462: Link aus der Mail auf genau diese Entitäten
+            ziel_von[gelb[-1]] = "schreibrate_sprung"      # Link aus der Mail auf genau diese Entitäten
 
     def prognose():
         w = out["wirkung"]
@@ -865,7 +865,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if letzter:
             lf["letzter"] = {"start": letzter["start"], "ende": letzter.get("ende"), "status": letzter.get("status"),
                              "geloescht": letzter.get("geloescht")}
-        if lf["fehler"]:      # Punkt 439: gelb – ein Fehler im Lauf löscht nichts ungewollt
+        if lf["fehler"]:      # Gelb – ein Fehler im Lauf löscht nichts ungewollt
             gelb.append(T("{n} Löschlauf/-läufe mit Fehler im Zeitraum.", Z(lf['fehler'])))
             ziel_von[gelb[-1]] = "laeufe"
         je = _entfernt_je_entitaet(im)
@@ -897,7 +897,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             gr.append(T("Regelcheck nicht verfügbar."))
             return
         out["regelcheck"] = {k: rc.get(k) for k in ("rot", "gelb", "grau", "tot", "unwirksam_gelb")}
-        # Punkt 439 (Grundsatz Ampel): rot nur bei möglichem ungewolltem Datenverlust – eine geltende Regel hält kürzer als die
+        # (Grundsatz Ampel): rot nur bei möglichem ungewolltem Datenverlust – eine geltende Regel hält kürzer als die
         # überstimmte. Die Option bericht_regelcheck_rot entfällt (ein gespeicherter Wert wird ignoriert).
         if zahl_ok(rc.get("rot")) and rc["rot"] > 0:
             rot.append(T("Regelcheck: {n} Befund(e) mit möglichem ungewolltem Datenverlust (geltende Regel hält kürzer als die überstimmte).",
@@ -908,8 +908,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             ziel_von[gelb[-1]] = "regelcheck_gelb"
 
     def vorlauf():
-        """Punkt 419: Vorlauf bis zur ersten Löschung durch purge_keep_days (HA) bzw. die Regel HA:standard (App).
-        Nicht quittierte Warnungen färben die Ampel (Stufe gelb ab 14, rot ab 7 Tagen Vorlauf, warnungen.VORLAUF_*, Punkt 480)."""
+        """Vorlauf bis zur ersten Löschung durch purge_keep_days (HA) bzw. die Regel HA:standard (App).
+        Nicht quittierte Warnungen färben die Ampel (Stufe gelb ab 14, rot ab 7 Tagen Vorlauf, warnungen.VORLAUF_*)."""
         vl = e.get("vorlauf")
         if not isinstance(vl, list):
             gr.append(T("Vorlauf der Löschgrenzen nicht geprüft (keine Daten)."))
@@ -926,14 +926,14 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if w.get("quittiert"):
                 continue
             if w.get("wert") == "neu":
-                # Punkt 461 D: Neuzugänge nach der Bestätigung, gebündelt nach Gerät bzw. Integration; Punkt 480: rot ab 7 Tagen
+                # Neuzugänge nach der Bestätigung, gebündelt nach Gerät bzw. Integration: rot ab 7 Tagen
                 frist = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"]) + g))
                          if zahl_ok(w.get("aeltester_tag")) else "–")
                 ziel = rot if w.get("stufe") == "rot" else gelb
                 ziel.append(T("{n} neue Entität(en) aus {n} Gerät(en) bzw. Integration(en) fallen auf HA:standard (Kurzzeit {n} Tage) – "
                               "erste Löschung ab {x}. In der App je Gerät eine Geräteregel anlegen oder „Standard passt“ wählen.",
                               Z(w.get("anzahl") or 0), Z((w.get("anzahl_geraete") or 0) + (w.get("anzahl_integrationen") or 0)), Z(g), frist))
-                ziel_von[ziel[-1]] = "vorlauf_neu"             # Punkt 461 D: Link öffnet den Dialog „Neue Entitäten“
+                ziel_von[ziel[-1]] = "vorlauf_neu"             # Link öffnet den Dialog „Neue Entitäten“
                 continue
             if w.get("quelle") == "pkd":
                 text = (T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
@@ -949,7 +949,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                         T("Die App löscht laufend Daten nach der Regel HA:standard (Kurzzeit {n} Tage).", Z(g)))
             ziel = rot if w.get("stufe") == "rot" else gelb
             ziel.append(text)
-            # Punkt 478 (0.7.3b3): Link auf die betroffenen Entitäten (wie Knopf „Betroffene Entitäten“ im Banner der App)
+            # Link auf die betroffenen Entitäten (wie Knopf „Betroffene Entitäten“ im Banner der App)
             ziel_von[ziel[-1]] = "vorlauf_pkd" if w.get("quelle") == "pkd" else (
                 "vorlauf_langzeit" if w.get("wert") == "langzeit" else "vorlauf_kurzzeit")
         out["vorlauf"] = liste
@@ -968,7 +968,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         out["empfehlungen"] = emp[:top_n]
 
     def vergleich():
-        """Punkt 380: Veränderung zum Vergleichsstand. Läuft nach allen anderen Blöcken (nutzt deren Werte)."""
+        """Veränderung zum Vergleichsstand. Läuft nach allen anderen Blöcken (nutzt deren Werte)."""
         v = out["vergleich"]
         if st is None:
             return
@@ -979,9 +979,9 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         alt_ids = {i for i in st["entitaeten"] if isinstance(i, str)} if isinstance(st.get("entitaeten"), list) else None
         if alt_ids is not None and pl is not None:
             jetzt_ids = {x["entity_id"] for x in akt}
-            # Punkt 484: neu = in keinem Tagesstand bis zum Vergleichsstand; weggefallen bleibt gegen den Vergleichsstand selbst
+            # Neu = in keinem Tagesstand bis zum Vergleichsstand; weggefallen bleibt gegen den Vergleichsstand selbst
             ab_ts = _tagesbeginn_von(st)
-            vorher = {x["entity_id"] for x in akt if daten_vor(x, ab_ts)}      # Punkt 485
+            vorher = {x["entity_id"] for x in akt if daten_vor(x, ab_ts)}
             neu_l, weg_l = sorted(jetzt_ids - alt_ids - set(_bekannt(st)) - vorher), sorted(alt_ids - jetzt_ids)
             v.update(neu=len(neu_l), weggefallen=len(weg_l), neu_ohne_regel=out["abdeckung"]["neu_ohne_regel"],
                      neu_liste=neu_l, weggefallen_liste=weg_l)
@@ -1050,10 +1050,10 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
 
     out["ampel"] = None if pl is None else "rot" if rot else "gelb" if gelb else "gruen"
     out["ampel_gruende"] = rot + gelb + gr
-    out["ampel_stufen"] = ["rot"] * len(rot) + ["gelb"] * len(gelb) + ["grau"] * len(gr)   # Punkt 422: Marker je Grund in der Mail
-    out["datenlage"] = list(gr)     # Punkt 401: die Hinweise zur Datenlage am Ende von ampel_gruende (Mail zeigt sie getrennt)
-    out["ampel_ziele"] = [ziel_von.get(g) for g in out["ampel_gruende"]]   # Punkt 463: Sprung-ID je Grund (None = ohne Link)
-    # Punkt 462/463: Listen, die die App für die Sprung-Links braucht – nur in der gespeicherten bericht.json, nie in der Antwort
+    out["ampel_stufen"] = ["rot"] * len(rot) + ["gelb"] * len(gelb) + ["grau"] * len(gr)   # Marker je Grund in der Mail
+    out["datenlage"] = list(gr)     # Die Hinweise zur Datenlage am Ende von ampel_gruende (Mail zeigt sie getrennt)
+    out["ampel_ziele"] = [ziel_von.get(g) for g in out["ampel_gruende"]]   # Sprung-ID je Grund (None = ohne Link)
+    # Listen, die die App für die Sprung-Links braucht – nur in der gespeicherten bericht.json, nie in der Antwort
     # an die Integration bzw. in der Mail (main.auto_bericht entfernt den Schlüssel); bleibt auch bei details=zahlen erhalten
     out["sprung"] = {"schreibrate_sprung": [x["entity_id"] for x in out["drift"]["schreibrate_sprung"] if x.get("entity_id")]}
     if not ids:
@@ -1072,7 +1072,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
 
 def de(x, n=None):
     """Zahl deutsch formatiert: Komma als Dezimalzeichen, ohne Tausenderpunkt (wie bisher in der Mail); n = Nachkommastellen.
-    Punkt 400: Formatierung je Sprache in berichttext.zahl."""
+    Formatierung je Sprache in berichttext.zahl."""
     return bt.zahl("de", x, n)
 
 
@@ -1082,7 +1082,7 @@ def vz(x, n=None):
 
 
 def _fazit(v, sp="de"):
-    """Kurzfazit (Punkt 380): nur Auffälliges, als feste Sätze ohne IDs. Punkt 400: in der Sprache sp."""
+    """Kurzfazit: nur Auffälliges, als feste Sätze ohne IDs. In der Sprache sp."""
     def T(text, *werte):
         return bt.tr(sp, text, *werte)
 

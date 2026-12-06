@@ -6,7 +6,7 @@ Je voll abgeschlossenem lokalen Kalendertag und Entität werden vier Zahlen fest
   lts     neue Zeilen in statistics (Langzeit)
   attr    neue Zeilen in state_attributes, die an diesem Tag erstmals von States der Entität benutzt wurden
   events  neue Zeilen in events (alle Event-Typen) – gehören keiner Entität, stehen unter der Kennung ev:<Event-Typ> und
-          zählen nur in der Summe über alle Entitäten (Punkt 284)
+          zählen nur in der Summe über alle Entitäten
 
 Anders als der Analyse-Cache wird die Datei nie neu aufgebaut, sondern nur fortgeschrieben: Der Recorder und die
 Löschläufe der App entfernen alte Zeilen, die Tageswerte bleiben. Ein einmal erfasster Tag wird nie kleiner (MAX).
@@ -21,11 +21,11 @@ höhere attributes_id als alle früheren. Gemerkt wird die höchste bis zum letz
 neu an einem Tag sind die Ids darüber, die States dieses Tages benutzen. Erfasst wird daher erst ab dem übernächsten Tag
 nach dem ersten Lauf (attr_von).
 
-Nachtrag (Punkt 294, nachtrag.py): Ältere Tage lassen sich aus einer Kopie der Recorder-Datenbank nachtragen. Liegt zwischen
+Nachtrag (nachtrag.py): Ältere Tage lassen sich aus einer Kopie der Recorder-Datenbank nachtragen. Liegt zwischen
 Nachtrag und bisheriger Abdeckung eine Lücke, steht sie in info als <quelle>_luecken (JSON-Liste [von, bis]); dort liefern
 lies() und lies_events() None statt 0.
 
-Speicherdauer (Punkt 287): Die Tageswerte bleiben ZUWACHS_MONATE Monate (App-Option zuwachs_monate, 1 bis 240). Nach jedem Lauf werden ältere
+Speicherdauer: Die Tageswerte bleiben ZUWACHS_MONATE Monate (App-Option zuwachs_monate, 1 bis 240). Nach jedem Lauf werden ältere
 Tage entfernt und die Abdeckung der Quellen entsprechend gekürzt; neu erfasst wird nichts, was vor der Grenze liegt.
 
 Nur Standardbibliothek; schreibt ausschließlich in die eigene Datei, die HA-Datenbank wird nur lesend geöffnet.
@@ -64,7 +64,7 @@ _CACHE_QUELLEN = {
              "WHERE t.tag >= ? AND t.tag <= ?", "SELECT MIN(tag) FROM kurz_tage"),
     "lts": ("SELECT e.entity_id, t.tag, t.n FROM lts_tage t JOIN entitaet e ON e.lts_id = t.lts_id "
             "WHERE t.tag >= ? AND t.tag <= ?", "SELECT MIN(tag) FROM lts_tage"),
-    # Punkt 284: Events je Event-Typ; die Kennung ev: hält sie von den Entity-IDs getrennt
+    # Events je Event-Typ; die Kennung ev: hält sie von den Entity-IDs getrennt
     "events": ("SELECT 'ev:' || event_type, tag, n FROM ev_tage WHERE tag >= ? AND tag <= ?", "SELECT MIN(tag) FROM ev_tage"),
 }
 
@@ -110,7 +110,7 @@ def info_lesen(con):
 
 
 def _luecken(info, quelle):
-    """Punkt 294: Tage ohne Messung innerhalb der Abdeckung (nach einem Nachtrag aus einer alten Datenbank) als Menge."""
+    """Tage ohne Messung innerhalb der Abdeckung (nach einem Nachtrag aus einer alten Datenbank) als Menge."""
     try:
         return {t for von, bis in json.loads(info.get(f"{quelle}_luecken") or "[]") for t in range(int(von), int(bis) + 1)}
     except (ValueError, TypeError):
@@ -165,7 +165,7 @@ def _beschneide(con, grenze):
     for q in QUELLEN:
         if f"{q}_von" in info and int(info[f"{q}_von"]) < grenze:
             info_setzen(con, **{f"{q}_von": grenze})
-        if info.get(f"{q}_luecken"):         # Punkt 294: Lücken vor der Grenze sind mit ihren Tagen weg
+        if info.get(f"{q}_luecken"):         # Lücken vor der Grenze sind mit ihren Tagen weg
             try:
                 rest = [l for l in json.loads(info[f"{q}_luecken"]) if int(l[1]) >= grenze]
             except (ValueError, TypeError):
@@ -225,9 +225,9 @@ def fortschreiben(zuwachs_pfad, cache_pfad, ha_pfad, meta, heute, monate=ZUWACHS
 
 
 def lies_events(zuwachs_pfad, von=None, bis=None, muster=None):
-    """Neue Event-Zeilen pro Tag: Summe über alle Event-Typen und der Verlauf je Typ (Punkt 286).
+    """Neue Event-Zeilen pro Tag: Summe über alle Event-Typen und der Verlauf je Typ.
 
-    muster (Punkt 292): Liste von Event-Typen bzw. Mustern mit * und ? wie in Event-Regeln – dann nur die passenden Typen,
+    muster: Liste von Event-Typen bzw. Mustern mit * und ? wie in Event-Regeln – dann nur die passenden Typen,
     die Summe läuft über sie (Zuwachs-Chart in der Event-Regelkarte). Leere Liste = keine Typen.
 
     Liefert {"abdeckung", "tage": [{"tag", "datum", "events"}], "typen": [{"event_type", "summe", "werte": [je Tag]}]};
@@ -248,10 +248,10 @@ def lies_events(zuwachs_pfad, von=None, bis=None, muster=None):
         je_typ = {}
         for eid, tag, n in zeilen:
             je_typ.setdefault(eid[3:], {})[tag] = n
-        if muster is not None:      # Punkt 292: gleiche Prüfung wie regeln.event_regel (genauer Name oder fnmatch, groß/klein genau)
+        if muster is not None:      # Gleiche Prüfung wie regeln.event_regel (genauer Name oder fnmatch, groß/klein genau)
             je_typ = {t: d for t, d in je_typ.items() if any(m == t or fnmatch.fnmatchcase(t, m) for m in muster)}
         tage = list(range(von, bis + 1))
-        luecken = _luecken(info, "events")       # Punkt 294: dort None statt 0
+        luecken = _luecken(info, "events")       # Dort None statt 0
         typen = sorted(({"event_type": t, "summe": sum(d.values()), "werte": [None if tag in luecken else d.get(tag, 0) for tag in tage]}
                         for t, d in je_typ.items()), key=lambda x: (-x["summe"], x["event_type"]))
         summen = [None if tag in luecken else sum(t["werte"][i] for t in typen) for i, tag in enumerate(tage)]

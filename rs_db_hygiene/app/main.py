@@ -1,6 +1,6 @@
 """RS DB Hygiene Manager – Web-Oberfläche (Ingress) und Nachtlauf.
 
-Ab 0.2.0 Löschlauf Stufe A: Kurzzeit-States per recorder.purge_entities, nur manuell und nur mit Hauptschalter
+Löschlauf Stufe A: Kurzzeit-States per recorder.purge_entities, nur manuell und nur mit Hauptschalter
 (loeschen.py). Die App selbst schreibt nie in die HA-Datenbank; sie ist nur lesend eingebunden.
 """
 import asyncio
@@ -50,20 +50,20 @@ OPTIONEN_PFAD = os.path.join(DATA, "options.json")
 CACHE = os.path.join(DATA, "cache.db")
 ATTR = os.path.join(DATA, "attribute.db")
 ZUWACHS = os.path.join(DATA, "zuwachs.db")      # Tageswerte neuer Zeilen je Entität, wird nur fortgeschrieben (zuwachs.py)
-BESTAND = os.path.join(DATA, "bestand.db")        # Punkt 334: Bestand je Entität und Tag (bestand.py)
-STRUKTUR = os.path.join(DATA, "struktur.db")    # Punkt 288: Tagesstand der Tabellen für den Reiter Dashboard (struktur.py)
+BESTAND = os.path.join(DATA, "bestand.db")        # Bestand je Entität und Tag (bestand.py)
+STRUKTUR = os.path.join(DATA, "struktur.db")    # Tagesstand der Tabellen für den Reiter Dashboard (struktur.py)
 REGELN = os.path.join(DATA, "regeln.json")
-HALTEN = os.path.join(DATA, "vielschreiber_halten.json")   # Punkt 201: Hysterese der vielschreiber-Regeln
-UNBENUTZT_HALTEN = os.path.join(DATA, "unbenutzt_halten.json")   # Punkt 372: Karenz der unbenutzt-Regeln
+HALTEN = os.path.join(DATA, "vielschreiber_halten.json")   # Hysterese der vielschreiber-Regeln
+UNBENUTZT_HALTEN = os.path.join(DATA, "unbenutzt_halten.json")   # Karenz der unbenutzt-Regeln
 LAEUFE = os.path.join(DATA, "laeufe")
-BERICHT = os.path.join(DATA, "bericht.json")                    # Punkt 376: letzter Statusbericht
+BERICHT = os.path.join(DATA, "bericht.json")                    # Letzter Statusbericht
 BERICHT_BASIS = os.path.join(DATA, "bericht_basis.json")        # vorberechnete teure Bausteine (Vorschläge, Regelcheck-Zusammenfassung)
-BERICHT_STICHTAG = os.path.join(DATA, "bericht_stichtag.json")  # bis 0.6.3b1 der Stichtag; ab Punkt 379 nur noch Migrationsquelle
-BERICHT_STAENDE = os.path.join(DATA, "bericht_staende")          # Punkt 379: Tagesstände als Vergleichsbasis des Berichts
+BERICHT_STICHTAG = os.path.join(DATA, "bericht_stichtag.json")  # nur noch Migrationsquelle für den Stichtag
+BERICHT_STAENDE = os.path.join(DATA, "bericht_staende")          # Tagesstände als Vergleichsbasis des Berichts
 LAEUFE_SUMME = os.path.join(DATA, "laeufe_summe.json")
 VORLAGE = os.path.join(APP_DIR, "regeln_vorlage.json")
-SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")   # Punkt 123
-VORLAUF_QUITT = os.path.join(DATA, "vorlauf_quittiert.json")   # Punkt 419: quittierte Vorlauf-Warnungen {schlüssel: Zeitpunkt}
+SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")
+VORLAUF_QUITT = os.path.join(DATA, "vorlauf_quittiert.json")   # Quittierte Vorlauf-Warnungen {schlüssel: Zeitpunkt}
 HA_CONFIG = "/homeassistant"
 ENTITY_REGISTRY = f"{HA_CONFIG}/.storage/core.entity_registry"
 INGRESS_IP = "172.30.32.2"
@@ -83,17 +83,17 @@ class Zustand:
         self.letzter_fehler = None
         self.letzter_job = None
         self._pl_cache = {}
-        self._vl_cache = {}        # Punkt 179: Prognose-Verlauf (Popup an den DB-Größe-Kacheln)
-        self._hist = (None, None)  # Punkt 188: (Stunde, bisherige DB-Größe)
+        self._vl_cache = {}        # Prognose-Verlauf (Popup an den DB-Größe-Kacheln)
+        self._hist = (None, None)  # (Stunde, bisherige DB-Größe)
         self.lauf = None           # laufender Löschlauf (loeschen.Lauf)
-        self._rechnen = threading.Lock()   # Punkt 189: Probelauf/Verlauf nacheinander rechnen
+        self._rechnen = threading.Lock()   # Probelauf/Verlauf nacheinander rechnen
 
     def mtime(self, pfad):
         return os.path.getmtime(pfad) if os.path.exists(pfad) else 0
 
     @staticmethod
     def verwendung_stempel():
-        """Punkt 372: (verwendet, verwendet_info, Fingerabdruck) der Verwendung der Entitäten. Nicht bestimmbar (Lesefehler, keine
+        """(verwendet, verwendet_info, Fingerabdruck) der Verwendung der Entitäten. Nicht bestimmbar (Lesefehler, keine
         Referenzdatei, Registry nicht lesbar, Fehler bei der Auswertung) → verwendet None, der Grund steht in verwendet_info (Regel
         unbenutzt trifft dann nichts). verwendung_sicher fängt Fehler selbst ab; eigener 5-Minuten-Cache. Der Fingerabdruck (Inhalt der
         Menge samt Grund und Kennzahlen) gehört in den Schlüssel jedes Caches, dessen Ergebnis von der Verwendung abhängt: ändert sich
@@ -106,20 +106,20 @@ class Zustand:
     def probelauf(self, ziel, vorgemerkt):
         if not os.path.exists(CACHE):
             return None
-        bytewerte.messwerte_setzen(STRUKTUR)        # Punkt 293: gemessene Zeilengrößen (Datei-Zeit steckt im Schlüssel)
-        verwendet, verwendet_info, stempel = self.verwendung_stempel()      # Punkt 372
-        # Punkt 416: der Tag gehört in den Schlüssel – nach Mitternacht rechnet der Probelauf mit dem neuen Stichtag
+        bytewerte.messwerte_setzen(STRUKTUR)        # Gemessene Zeilengrößen (Datei-Zeit steckt im Schlüssel)
+        verwendet, verwendet_info, stempel = self.verwendung_stempel()
+        # Der Tag gehört in den Schlüssel – nach Mitternacht rechnet der Probelauf mit dem neuen Stichtag
         schluessel = (ziel, vorgemerkt, self.mtime(CACHE), self.mtime(ATTR), self.mtime(REGELN), self.mtime(STRUKTUR), stempel,
                       probelauf.heute_lokal())
         if schluessel in self._pl_cache:           # Treffer ohne Warten, auch während eine andere Rechnung läuft
             return self._pl_cache[schluessel]
-        # Punkt 189: Rechnungen nacheinander – gleichzeitige Anfragen (Kacheln, Entitäten, Plan der Integration) rechnen
+        # Rechnungen nacheinander – gleichzeitige Anfragen (Kacheln, Entitäten, Plan der Integration) rechnen
         # denselben Probelauf nicht mehrfach parallel; wer wartet, findet danach das Ergebnis im Cache
         with self._rechnen:
             if schluessel not in self._pl_cache:
                 erg = probelauf.rechne(CACHE, ATTR, rg.lade(REGELN, VORLAGE), ziel, vorgemerkt, halten_pfad=HALTEN,
                                        unbenutzt_pfad=UNBENUTZT_HALTEN, verwendet=verwendet, verwendet_info=verwendet_info)
-                # 0.5.4 (Punkte 170–176): bis zu drei Stände behalten – Vorschau und Empfehlungen rechnen teils mit
+                # bis zu drei Stände behalten – Vorschau und Empfehlungen rechnen teils mit
                 # anderen Parametern als die Tabellen und sollen deren Stand nicht verdrängen
                 alt = {k: v for k, v in self._pl_cache.items() if k[2:] == schluessel[2:]}
                 while len(alt) >= 3:
@@ -130,25 +130,25 @@ class Zustand:
     def verlauf(self, ziel, passiv):
         if not os.path.exists(CACHE):
             return None
-        bytewerte.messwerte_setzen(STRUKTUR)        # Punkt 293
-        # Punkt 372: der Verlauf ruft halte_unbenutzt nicht auf; ein Probelauf setzt vorher den Modulzustand (Regeltyp unbenutzt).
+        bytewerte.messwerte_setzen(STRUKTUR)
+        # Der Verlauf ruft halte_unbenutzt nicht auf; ein Probelauf setzt vorher den Modulzustand (Regeltyp unbenutzt).
         # Außerhalb von _rechnen aufgerufen (nicht wiederbetretbar) – probelauf() nimmt die Sperre selbst und gibt sie wieder frei.
         try:
             self.probelauf(ziel, passiv)
-        except Exception:
+        except Exception:  # noqa: BLE001 – ein fehlgeschlagener Probelauf darf den Verlauf nie verhindern
             _LOG.exception("Probelauf vor dem Verlauf fehlgeschlagen – Regeltyp unbenutzt ggf. mit altem Stand")
-        # Punkt 372: die Treffer der Regel unbenutzt hängen von der Verwendung ab – deren Fingerabdruck gehört in den Schlüssel
+        # Die Treffer der Regel unbenutzt hängen von der Verwendung ab – deren Fingerabdruck gehört in den Schlüssel
         schluessel = (ziel, passiv, self.mtime(CACHE), self.mtime(ATTR), self.mtime(REGELN), self.mtime(STRUKTUR),
-                      self.verwendung_stempel()[2], probelauf.heute_lokal())      # Punkt 416: Stichtag
+                      self.verwendung_stempel()[2], probelauf.heute_lokal())      # Stichtag
         if schluessel in self._vl_cache:
             return self._vl_cache[schluessel]
-        with self._rechnen:                         # Punkt 189: wie probelauf
+        with self._rechnen:                         # Wie probelauf
             if schluessel not in self._vl_cache:
                 self._vl_cache = {schluessel: probelauf.verlauf(CACHE, ATTR, rg.lade(REGELN, VORLAGE), ziel, passiv)}
             return self._vl_cache[schluessel]
 
     def historie(self):
-        """Punkt 188: bisherige DB-Größe (Sensor der Integration, max. 2 Jahre) – höchstens einmal je Stunde aus der HA-DB."""
+        """Bisherige DB-Größe (Sensor der Integration, max. 2 Jahre) – höchstens einmal je Stunde aus der HA-DB."""
         stunde = int(time.time() // 3600)
         if self._hist[0] != stunde:
             try:
@@ -164,10 +164,8 @@ class Zustand:
 Z = Zustand()
 
 
-# ---------------------------------------------------------------- Jobs
-
 def _zuwachs_monate():
-    """Punkt 287: Speicherdauer der Zuwachsdaten in Monaten (App-Option zuwachs_monate, 1 bis 240, Vorgabe 24)."""
+    """Speicherdauer der Zuwachsdaten in Monaten (App-Option zuwachs_monate, 1 bis 240, Vorgabe 24)."""
     try:
         monate = int(optionen().get("zuwachs_monate"))
     except (TypeError, ValueError):
@@ -176,7 +174,7 @@ def _zuwachs_monate():
 
 
 def _analyse_sync():
-    # Punkt 133 (0.5.3): Schritt 0 – Recorder-Einrichtung frisch prüfen (Ergebnis zeigt die GUI als Banner)
+    # Schritt 0 – Recorder-Einrichtung frisch prüfen (Ergebnis zeigt die GUI als Banner)
     try:
         _PKD["schl"] = None
         for w in pkd_pruefung()["warnungen"]:
@@ -190,7 +188,7 @@ def _analyse_sync():
     reg, gel = analyse.lies_registry(f"{HA_CONFIG}/.storage/core.entity_registry")
     try:
         reg_d = analyse.lies_registry_details(f"{HA_CONFIG}/.storage/core.entity_registry")
-    except Exception:  # noqa: BLE001 – Zusatzinformation (Punkte 185/186), die Analyse soll trotzdem laufen
+    except Exception:  # noqa: BLE001 – Zusatzinformation, die Analyse soll trotzdem laufen
         _LOG.exception("Registry-Details konnten nicht gelesen werden")
         reg_d = {}
     zustaende = analyse.hole_zustaende()
@@ -216,7 +214,7 @@ def _cache_version():
 
 
 def _cache_info():
-    """Punkt 407: Tabelle info des Caches als dict (analyse_zeit als Zahl); None ohne Cache."""
+    """Tabelle info des Caches als dict (analyse_zeit als Zahl); None ohne Cache."""
     if not os.path.exists(CACHE):
         return None
     import sqlite3
@@ -235,7 +233,7 @@ def _cache_info():
 def _attribut_sync():
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
     erg = analyse.attribut_analyse(db, ATTR)
-    try:   # Punkt 334: die Attributzeilen im heutigen Bestand mit dem frischen Stand nachziehen
+    try:   # Die Attributzeilen im heutigen Bestand mit dem frischen Stand nachziehen
         bestand.attribute_nachtragen(BESTAND, CACHE, ATTR, analyse.lokaler_tag(time.time()))
     except Exception:  # noqa: BLE001 – Zusatzstatistik
         _LOG.exception("Bestand: Attribute konnten nicht nachgetragen werden")
@@ -243,7 +241,7 @@ def _attribut_sync():
 
 
 def _beide_sync():
-    """Punkt 90 (0.4.5): Knopf „Analyse starten“ der Web-GUI – erst die Analyse, direkt danach die Attribut-Analyse (ein Job)."""
+    """Knopf „Analyse starten“ der Web-GUI – erst die Analyse, direkt danach die Attribut-Analyse (ein Job)."""
     _LOG.info("Analyse und Attribut-Analyse: Schritt 1/2 Analyse")
     erg = {"analyse": _analyse_sync()}
     if Z.job is not None:
@@ -257,7 +255,7 @@ HERZSCHLAG_S = 30
 
 
 async def _herzschlag(art):
-    """Punkt 109 (0.4.9): alle 30 s eine Zeile im App-Log, solange eine Analyse läuft – zeigt, dass die App lebt."""
+    """Alle 30 s eine Zeile im App-Log, solange eine Analyse läuft – zeigt, dass die App lebt."""
     start = time.time()
     while True:
         await asyncio.sleep(HERZSCHLAG_S)
@@ -281,12 +279,12 @@ async def starte_job(art, fn=None, zusatz=None, danach=None):
     Z.job = {"art": art, "start": time.time(), **(zusatz or {})}
 
     async def lauf():
-        herz = asyncio.create_task(_herzschlag(art)) if art in ("analyse", "attribute", "beide") else None   # Punkt 109
+        herz = asyncio.create_task(_herzschlag(art)) if art in ("analyse", "attribute", "beide") else None
         try:
             ergebnis = await asyncio.to_thread(fn or {"analyse": _analyse_sync, "attribute": _attribut_sync, "beide": _beide_sync}[art])
             Z.letzter_job = {"art": art, "ende": time.time(), "ok": True, "ergebnis": ergebnis}
             Z.letzter_fehler = None
-            if art in ("analyse", "attribute", "beide"):         # Punkt 376: Statusbericht im Hintergrund vorberechnen
+            if art in ("analyse", "attribute", "beide"):         # Statusbericht im Hintergrund vorberechnen
                 _bericht_vorberechnen()
         except Exception as e:  # noqa: BLE001 – Fehler in der GUI anzeigen
             _LOG.exception("Job %s fehlgeschlagen", art)
@@ -306,10 +304,10 @@ async def starte_job(art, fn=None, zusatz=None, danach=None):
 JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf"}
 
 
-BEIDE = {"zusatz": {"schritt": "analyse"}}      # Punkt 318: Analyse und danach Attribut-Analyse als ein Job (Zustand wie beim Knopf der GUI)
+BEIDE = {"zusatz": {"schritt": "analyse"}}      # Analyse und danach Attribut-Analyse als ein Job (Zustand wie beim Knopf der GUI)
 
 
-# 0.7.1b18 (zu Punkt 405, Entscheidung Andreas 02.12.2026): feste Uhrzeit statt App-Option analyse_uhrzeit. Kurz vor Mitternacht,
+# Feste Uhrzeit statt App-Option analyse_uhrzeit. Kurz vor Mitternacht,
 # damit der Tagesstand (struktur.db, Sparklines) dem Stand um 24:00 möglichst nahe kommt; er zählt für den Tag des Starts.
 ANALYSE_UHRZEIT = "23:55"
 
@@ -319,7 +317,7 @@ async def nachtlauf():
     if _cache_version() < analyse.CACHE_VERSION:
         _LOG.info("Cache fehlt oder hat alten Aufbau – starte Analyse")
         await starte_job("analyse")
-    elif not os.path.exists(STRUKTUR):          # Punkt 288: erster Start mit Reiter Dashboard – Stand sofort erfassen
+    elif not os.path.exists(STRUKTUR):          # Erster Start mit Reiter Dashboard – Stand sofort erfassen
         _LOG.info("Struktur der Datenbank noch nicht erfasst – starte Analyse")
         await starte_job("analyse")
     zuletzt = None
@@ -331,20 +329,19 @@ async def nachtlauf():
             await starte_job("beide", **BEIDE)
 
 
-# ---------------------------------------------------------------- HTTP
 
 # Nur für Tests außerhalb des Add-ons: zusätzlich erlaubte Client-IPs (kommagetrennt).
-# Punkt 322: Im Add-on (SUPERVISOR_TOKEN gesetzt) wirkt DBH_ERLAUBT nie – die Ingress-Sperre lässt sich dort nicht aufheben.
+# Im Add-on (SUPERVISOR_TOKEN gesetzt) wirkt DBH_ERLAUBT nie – die Ingress-Sperre lässt sich dort nicht aufheben.
 IM_ADDON = bool(os.environ.get("SUPERVISOR_TOKEN"))
 ERLAUBT = {INGRESS_IP, "127.0.0.1"} | ({ip.strip() for ip in os.environ.get("DBH_ERLAUBT", "").split(",") if ip.strip()} if not IM_ADDON else set())
 if IM_ADDON and os.environ.get("DBH_ERLAUBT"):
-    _LOG.warning("DBH_ERLAUBT wird im Add-on ignoriert.")
+    _LOG.warning("DBH_ERLAUBT wird im Add-on ignoriert")
 
 
-# Punkt 164 (0.5.4): Name und Version dieser App (vom Supervisor; ohne Supervisor aus DBH_APP_NAME/DBH_APP_VERSION) –
+# Name und Version dieser App (vom Supervisor; ohne Supervisor aus DBH_APP_NAME/DBH_APP_VERSION) –
 # die Oberfläche zeigt damit, ob sie zur stabilen App oder zur Beta gehört
 APP = {"name": os.environ.get("DBH_APP_NAME"), "version": os.environ.get("DBH_APP_VERSION")}
-SCHLUESSEL = {"wert": None}     # Zugang der Integration (Punkt 62), beim Start aus /data gelesen bzw. erzeugt
+SCHLUESSEL = {"wert": None}     # Zugang der Integration, beim Start aus /data gelesen bzw. erzeugt
 
 
 @web.middleware
@@ -356,7 +353,7 @@ async def nur_ingress(request, handler):
     elif request.remote not in ERLAUBT:
         return web.Response(status=403, text="Nur über Home-Assistant-Ingress erreichbar")
     else:
-        # Punkt 320: Schutz gegen Anfragen fremder Webseiten (CSRF) – zusätzlich zu Ingress
+        # Schutz gegen Anfragen fremder Webseiten (CSRF) – zusätzlich zu Ingress
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             if request.headers.get("Sec-Fetch-Site") == "cross-site":
                 return web.Response(status=403, text="Anfrage von fremder Seite abgelehnt")
@@ -366,9 +363,9 @@ async def nur_ingress(request, handler):
         antwort = await handler(request)
     except rg.RegelFehler as e:
         antwort = web.json_response({"fehler": str(e)}, status=400)
-    # Punkt 332: die Seite fragt der Browser bei jedem Laden nach (304 ohne Änderung, sonst sofort die neue Fassung nach einem
+    # Die Seite fragt der Browser bei jedem Laden nach (304 ohne Änderung, sonst sofort die neue Fassung nach einem
     # Update, ohne Strg+F5); API-Antworten sind Live-Daten und werden nie zwischengespeichert
-    # Punkt 390: Sprachdateien wie die Seite (304 ohne Änderung)
+    # Sprachdateien wie die Seite (304 ohne Änderung)
     antwort.headers.setdefault("Cache-Control", "no-cache" if request.path in ("/", "/i18n.js", "/i18n/en.json") else "no-store")
     return antwort
 
@@ -384,7 +381,7 @@ async def index(_request):
     return web.FileResponse(os.path.join(APP_DIR, "static", "index.html"))
 
 
-# Punkt 390: Sprache der Oberfläche. Nur diese beiden Dateien werden ausgeliefert, nicht der ganze Ordner static.
+# Sprache der Oberfläche. Nur diese beiden Dateien werden ausgeliefert, nicht der ganze Ordner static.
 async def i18n_skript(_request):
     return web.FileResponse(os.path.join(APP_DIR, "static", "i18n.js"))
 
@@ -408,7 +405,7 @@ def ha_sprache(pfad=HA_CORE_CONFIG):
 
 def sprache(ha=None):
     """Sprache von Home Assistant als „de“ oder „en“: Deutsch bleibt Deutsch, jede andere Sprache wird Englisch; nicht lesbar → Deutsch.
-    Punkt 391: nur noch Rückfall für die Oberfläche – vorrangig folgt sie der Profilsprache im HA-Frontend (siehe i18n.js)."""
+    Nur noch Rückfall für die Oberfläche – vorrangig folgt sie der Profilsprache im HA-Frontend (siehe i18n.js)."""
     ha = ha_sprache() if ha is None else ha
     if not ha:
         return "de"
@@ -433,25 +430,25 @@ async def status(request):
         attr = dict(con.execute("SELECT schluessel, wert FROM info"))
         con.close()
     await asyncio.to_thread(_integration_abfragen)
-    integration = {"da": _INTEGRATION["da"], "exakt": _INTEGRATION["exakt"],      # Punkt 272: Chips in der Oberfläche
+    integration = {"da": _INTEGRATION["da"], "exakt": _INTEGRATION["exakt"],      # Chips in der Oberfläche
                    "version": _INTEGRATION["version"] if time.time() - _INTEGRATION["version_zeit"] < 300 else None}
     return web.json_response({"job": Z.job, "letzter_job": Z.letzter_job, "fehler": Z.letzter_fehler,
                               "analyse": info, "attribute": attr, "optionen": optionen(), "integration": integration,
                               "regeln_geaendert": Z.mtime(REGELN), "app": APP,
                               "pruefung": await asyncio.to_thread(pkd_pruefung),
-                              # Punkt 419: Banner „Löschgrenze erreicht bald alte Daten“; Punkt 477: ?vorlauf_warten=1 nach dem
+                              # Banner „Löschgrenze erreicht bald alte Daten“: ?vorlauf_warten=1 nach dem
                               # Speichern von Regeln – wartet auf die neue Rechnung statt das alte Ergebnis zu liefern
                               "vorlauf": await vorlauf_status(request.query.get("vorlauf_warten") == "1"),
-                              "kompatibilitaet": await asyncio.to_thread(_schema_befund)})     # Punkt 302: Chip
+                              "kompatibilitaet": await asyncio.to_thread(_schema_befund)})     # Chip
 
 
 _PKD = {"schl": None, "erg": None}
 
 
 def pkd_pruefung():
-    """Punkt 85: purge_keep_days der configuration.yaml gegen die aktiven Regeln; neu nur bei geänderten Dateien."""
+    """purge_keep_days der configuration.yaml gegen die aktiven Regeln; neu nur bei geänderten Dateien."""
     cfg = f"{HA_CONFIG}/configuration.yaml"
-    # Punkt 133: bei `recorder: !include …` zählt auch die eingebundene Datei
+    # Bei `recorder: !include …` zählt auch die eingebundene Datei
     schl = (Z.mtime(cfg), Z.mtime(_PKD["include"]) if _PKD.get("include") else None, Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD))
     if _PKD["schl"] != schl:
         rec = analyse.lies_recorder(cfg)
@@ -461,11 +458,11 @@ def pkd_pruefung():
         except Exception:  # noqa: BLE001 – kaputte Regeldatei meldet der Tab Regeln; die Prüfung nutzt dann nur die Option
             regel_daten = {"standard": {}, "regeln": []}
         _PKD.update(schl=schl, erg={"ha_purge_keep_days": rec["purge_keep_days"], "auto_purge": rec["auto_purge"],
-                                    "warnungen": warnungen.pkd_pruefung(rec, None, regel_daten)})   # Punkt 442: ohne App-Option
+                                    "warnungen": warnungen.pkd_pruefung(rec, None, regel_daten)})   # Ohne App-Option
     return _PKD["erg"]
 
 
-# Punkt 419 (0.7.1b30): Vorlauf bis zur ersten Löschung durch purge_keep_days bzw. die Regel HA:standard
+# Vorlauf bis zur ersten Löschung durch purge_keep_days bzw. die Regel HA:standard
 _VORLAUF = {"schl": None, "erg": [], "task": None}
 
 
@@ -491,7 +488,7 @@ def _vorlauf_rechnen(pl=False):
 async def vorlauf_status(warten=False):
     """Für /api/status: wartet nie auf eine Rechnung. Ist der Stand veraltet, rechnet ein Hintergrund-Task neu; bis dahin gilt
     das letzte Ergebnis (die Statusabfrage zeigt während eines Jobs den Fortschritt und darf nicht hängen).
-    Punkt 477 (0.7.3b3): warten=True (Oberfläche nach dem Speichern von Regeln) wartet bis zu VORLAUF_WARTEN_S Sekunden auf
+    Warten=True (Oberfläche nach dem Speichern von Regeln) wartet bis zu VORLAUF_WARTEN_S Sekunden auf
     das Ergebnis zum aktuellen Stand; läuft noch eine Rechnung zum alten Stand, danach auf eine weitere."""
     if not warten:
         return _vorlauf_anstossen()
@@ -530,7 +527,7 @@ def _vorlauf_anstossen():
 
 
 def _vorschau_ha_standard(neu):
-    """Punkt 461 A: Was eine geänderte Regel HA:standard (neu = {aktiv, kurzzeit, langzeit}) gegenüber heute kürzt – je Art
+    """Was eine geänderte Regel HA:standard (neu = {aktiv, kurzzeit, langzeit}) gegenüber heute kürzt – je Art
     (Kurzzeit, Langzeit) die alte und neue wirksame Grenze, ob gekürzt wird, und die Löschmenge sofort der Entitäten, deren Wert
     danach von HA:standard kommt (Probelauf mit dem geänderten Regelwerk). schluessel = die Quittungen, die das Speichern als
     Bestätigung setzt (Quelle:Art:Grenze wie die Vorlauf-Warnung)."""
@@ -574,7 +571,7 @@ def _vorschau_ha_standard(neu):
 
 
 async def vorlauf_vorschau(request):
-    """Punkt 461 A: Vorschau für den Dialog HA-Standard vor dem Speichern (POST {aktiv, kurzzeit, langzeit})."""
+    """Vorschau für den Dialog HA-Standard vor dem Speichern (POST {aktiv, kurzzeit, langzeit})."""
     body = await request.json()
     if not isinstance(body, dict):
         return web.json_response({"fehler": "Ungültige Anfrage"}, status=400)
@@ -585,23 +582,23 @@ async def vorlauf_vorschau(request):
 
 
 async def vorlauf_quittieren(request):
-    """Punkt 419: Vorlauf-Warnung quittieren ({schluessel, quittiert: true}) oder die Quittung zurücknehmen (quittiert: false).
+    """Vorlauf-Warnung quittieren ({schluessel, quittiert: true}) oder die Quittung zurücknehmen (quittiert: false).
     Der Schlüssel enthält den Grenzwert – ändert sich purge_keep_days bzw. HA:standard, erscheint die Warnung neu."""
     body = await request.json()
     schl = str(body.get("schluessel") or "")
-    # Punkt 461 D: dazu „Standard passt“ je Bündel neuer Entitäten (Gerät bzw. Integration, gekoppelt an die Kurzzeit-Grenze)
+    # Dazu „Standard passt“ je Bündel neuer Entitäten (Gerät bzw. Integration, gekoppelt an die Kurzzeit-Grenze)
     if not re.fullmatch(r"(pkd|ha_standard):(kurzzeit|langzeit):\d{1,5}|ha_standard:neu:(geraet|integration):[A-Za-z0-9_.-]{1,64}:\d{1,5}", schl):
         return web.json_response({"fehler": "Unbekannter Schlüssel"}, status=400)
     q = await asyncio.to_thread(_vorlauf_quittiert)
     if body.get("quittiert", True):
         m = re.fullmatch(r"ha_standard:(kurzzeit|langzeit):\d{1,5}", schl)
-        if m:   # Punkt 477 (0.7.3b3): je Art gilt nur die zuletzt quittierte Grenze von HA:standard – ältere verwerfen
+        if m:   # Je Art gilt nur die zuletzt quittierte Grenze von HA:standard – ältere verwerfen
             q = {k: v for k, v in q.items() if not k.startswith(":".join(("ha_standard", m.group(1), "")))}
         q[schl] = time.time()
     else:
         q.pop(schl, None)
     await asyncio.to_thread(bericht.schreibe_json, VORLAUF_QUITT, q)
-    # Punkt 477: neu rechnen statt nur das Feld quittiert umzusetzen – eine Quittung wirkt auch auf die Neuzugänge;
+    # Neu rechnen statt nur das Feld quittiert umzusetzen – eine Quittung wirkt auch auf die Neuzugänge;
     # die Antwort zeigt damit sofort den neuen Stand (Banner ohne Verzögerung)
     schl_neu = _vorlauf_schluessel()
     try:
@@ -609,7 +606,7 @@ async def vorlauf_quittieren(request):
     except Exception:  # noqa: BLE001 – dann wie bisher nur das Feld setzen; die nächste Statusabfrage rechnet neu
         _LOG.exception("Prüfung Vorlauf der Löschgrenzen fehlgeschlagen")
         for w in _VORLAUF["erg"]:
-            w["quittiert"] = w["schluessel"] in q and w.get("stufe") != "rot"    # Punkt 480: Rot nur nach neuer Rechnung
+            w["quittiert"] = w["schluessel"] in q and w.get("stufe") != "rot"    # Rot nur nach neuer Rechnung
     _LOG.info("Vorlauf-Warnung %s %s", schl, "quittiert" if body.get("quittiert", True) else "wieder aktiv")
     return web.json_response({"quittiert": sorted(q), "vorlauf": _VORLAUF["erg"]})
 
@@ -632,11 +629,11 @@ async def probelauf_summe(request):
     if not r:
         return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=404)
     return web.json_response({"stand": r["stand"], "summe": r["summe"], "regeln": r["regeln"], "events": r.get("events", []),
-                              "unbenutzt": r.get("unbenutzt")})      # Punkt 372: Treffer, Zu-/Abgänge, Karenz der unbenutzt-Regeln
+                              "unbenutzt": r.get("unbenutzt")})      # Treffer, Zu-/Abgänge, Karenz der unbenutzt-Regeln
 
 
 async def prognose_verlauf(request):
-    """Punkt 179: DB-Größe je Monat über den Prognosezeitraum – ohne Regeln, nur HA:standard, aktive (passive nur mit Haken), aktive + passive Regeln."""
+    """DB-Größe je Monat über den Prognosezeitraum – ohne Regeln, nur HA:standard, aktive (passive nur mit Haken), aktive + passive Regeln."""
     ziel, vm = _parameter(request)
     r = await asyncio.to_thread(Z.verlauf, ziel, vm)
     if not r:
@@ -645,8 +642,8 @@ async def prognose_verlauf(request):
 
 
 async def zuwachs_events(request):
-    """Punkt 286: Event-Zuwachs pro Tag – Summe und je Event-Typ (Chart der Kachel Events). ?von=…&bis=… wie bei /api/zuwachs.
-    Punkt 292: ?muster=… (kommagetrennt, * und ? wie in Event-Regeln) beschränkt auf die passenden Event-Typen."""
+    """Event-Zuwachs pro Tag – Summe und je Event-Typ (Chart der Kachel Events). ?von=…&bis=… wie bei /api/zuwachs.
+    ?muster=… (kommagetrennt, * und ? wie in Event-Regeln) beschränkt auf die passenden Event-Typen."""
     if not os.path.exists(ZUWACHS):
         return web.json_response({"fehler": "Noch keine Zuwachs-Statistik vorhanden"}, status=404)
     q = request.query
@@ -655,21 +652,21 @@ async def zuwachs_events(request):
         bis = zuwachs.datum_tag(q["bis"]) if q.get("bis") else None
     except ValueError:
         return web.json_response({"fehler": "von/bis als JJJJ-MM-TT oder Tageszahl angeben"}, status=400)
-    # Punkt 292: ?muster=script_*,call_service – nur passende Event-Typen (Zuwachs-Chart der Event-Regelkarte)
+    # ?muster=script_*,call_service – nur passende Event-Typen (Zuwachs-Chart der Event-Regelkarte)
     muster = [x.strip() for x in q["muster"].split(",") if x.strip()] if "muster" in q else None
     return web.json_response(await asyncio.to_thread(zuwachs.lies_events, ZUWACHS, von, bis, muster))
 
 
 async def struktur_lesen(_request):
-    """Punkt 288: letzter Tagesstand der Datenbank-Struktur (Reiter Dashboard) und der Stand davor; stand null ohne Erfassung."""
+    """Letzter Tagesstand der Datenbank-Struktur (Reiter Dashboard) und der Stand davor; stand null ohne Erfassung."""
     erg = await asyncio.to_thread(struktur.lies, STRUKTUR)
     await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)
-    erg["zeilengroessen"] = bytewerte.MESSUNG          # Punkt 293: womit die Prognose rechnet
+    erg["zeilengroessen"] = bytewerte.MESSUNG          # Womit die Prognose rechnet
     return web.json_response(erg)
 
 
 async def struktur_verlauf(request):
-    """Punkt 405: Zeilen je Tabelle der Tagesstände der letzten abgeschlossenen Tage bis gestern (Sparklines der Kacheln, Zeile
+    """Zeilen je Tabelle der Tagesstände der letzten abgeschlossenen Tage bis gestern (Sparklines der Kacheln, Zeile
     Bestand); der laufende Tag zählt nie mit. ?tage=30 (1–400)."""
     try:
         tage = int(request.query.get("tage", "30"))
@@ -693,7 +690,7 @@ async def zuwachs_tage(request):
 
 
 async def werte_lesen(request):
-    """Punkt 312: gespeicherte Werte einer Entität (States, 5-Min, Langzeit) aus der HA-DB, auf ≤ 400 Zeitfenster verdichtet.
+    """Gespeicherte Werte einer Entität (States, 5-Min, Langzeit) aus der HA-DB, auf ≤ 400 Zeitfenster verdichtet.
     ?entity=sensor.x&tage=90 (0 = alles)."""
     q = request.query
     if not q.get("entity"):
@@ -727,7 +724,7 @@ async def events_aufschluesselung(request):
 
 
 async def klassen(_request):
-    """Punkt 166: alle Paare domain|device_class aktiver und deaktivierter Entitäten (Punkt 185) aus der letzten Analyse – Auswahl für klasse-Regeln.
+    """Alle Paare domain|device_class aktiver und deaktivierter Entitäten aus der letzten Analyse – Auswahl für klasse-Regeln.
     zaehler = davon Zähler (state_class total/total_increasing), die der Zähler-Schutz von klasse-Regeln ausnimmt."""
     r = await asyncio.to_thread(Z.probelauf, None, False)
     if not r:
@@ -743,7 +740,7 @@ async def klassen(_request):
 
 
 async def plattformen(_request):
-    """Punkt 196: alle Integrationen (platform der Registry) nicht verwaister Entitäten – Auswahl für herkunft-Regeln.
+    """Alle Integrationen (platform der Registry) nicht verwaister Entitäten – Auswahl für herkunft-Regeln.
     Gleiche Form wie api/klassen; leer, solange der Cache noch keine Integration kennt (vor Cache-Version 7)."""
     r = await asyncio.to_thread(Z.probelauf, None, False)
     if not r:
@@ -760,7 +757,7 @@ async def plattformen(_request):
 
 
 async def geraete(_request):
-    """Punkt 460: alle Geräte (device_id der Registry) mit nicht verwaisten Entitäten aus der letzten Analyse – Auswahl für
+    """Alle Geräte (device_id der Registry) mit nicht verwaisten Entitäten aus der letzten Analyse – Auswahl für
     geraet-Regeln. Gleiche Form wie api/klassen, dazu name (Gerätename) und info (Hersteller · Modell · Bereich)."""
     r = await asyncio.to_thread(Z.probelauf, None, False)
     if not r:
@@ -782,7 +779,7 @@ async def geraete(_request):
 
 
 async def pareto(request):
-    """Punkt 194: Wer schreibt am meisten? Stufen Top N mit Anteil am Zuwachs und Ersparnis bei `tage` Tagen Kurzzeit."""
+    """Wer schreibt am meisten? Stufen Top N mit Anteil am Zuwachs und Ersparnis bei `tage` Tagen Kurzzeit."""
     ziel, vm = _parameter(request)
     t = request.query.get("tage", "14")
     tage = int(t) if t.isdigit() and int(t) > 0 else 14
@@ -796,7 +793,7 @@ async def pareto(request):
 
 
 async def verursacher_lesen(request):
-    """Punkt 305: Reiter Analyse – Plattform → Gerät → Entität nach Zuwachs je Tag oder Bestand, Pareto-Kurve, Erstauftreten-Kohorten."""
+    """Reiter Analyse – Plattform → Gerät → Entität nach Zuwachs je Tag oder Bestand, Pareto-Kurve, Erstauftreten-Kohorten."""
     ziel, vm = _parameter(request)
     r = await asyncio.to_thread(Z.probelauf, ziel, vm)
     if not r:
@@ -808,7 +805,7 @@ async def verursacher_lesen(request):
 
 
 async def verursacher_baum(request):
-    """Punkt 306: Baum Integration → Gerät → Entität für den zoombaren Donut im Reiter Dashboard (je Vorhaltezeit)."""
+    """Baum Integration → Gerät → Entität für den zoombaren Donut im Reiter Dashboard (je Vorhaltezeit)."""
     ziel, vm = _parameter(request)
     r = await asyncio.to_thread(Z.probelauf, ziel, vm)
     if not r:
@@ -826,7 +823,7 @@ async def prognose_vorhaltung(request):
 
 
 async def verlauf_lesen(request):
-    """Punkt 308: Reiter Dashboard › Zeitverlauf – Zuwachs im Jahr/Monat/Tag-Verlauf, aufgeteilt nach Kategorie oder Tabelle."""
+    """Reiter Dashboard › Zeitverlauf – Zuwachs im Jahr/Monat/Tag-Verlauf, aufgeteilt nach Kategorie oder Tabelle."""
     if not os.path.exists(ZUWACHS):
         return web.json_response({"fehler": "Noch keine Zuwachs-Statistik vorhanden"}, status=404)
     ziel, vm = _parameter(request)
@@ -834,7 +831,7 @@ async def verlauf_lesen(request):
     if not r:
         return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=404)
     try:
-        bestand_sicht = request.query.get("sicht") == "bestand"      # Punkt 334: Bestand statt Zuwachs
+        bestand_sicht = request.query.get("sicht") == "bestand"      # Bestand statt Zuwachs
         if bestand_sicht and not os.path.exists(BESTAND):
             return web.json_response({"fehler": "Noch kein Bestand erfasst – er entsteht mit der nächsten Analyse"}, status=404)
         return web.json_response(await asyncio.to_thread(verlauf.baue, r, BESTAND if bestand_sicht else ZUWACHS, request.query))
@@ -850,13 +847,13 @@ ATTR_SUMMEN = ("attr_bytes", "attr_zuwachs_tag", "attr_loesch")
 
 
 def summen(liste):
-    """Summe bzw. Anzahl je Spalte (Punkt 12)."""
+    """Summe bzw. Anzahl je Spalte."""
     s = {"entitaeten": len(liste), "geraete": len({e["device_id"] for e in liste if e.get("device_id")}),
-         "plattformen": len({e["plattform"] for e in liste if e.get("plattform")}),   # Punkt 339
+         "plattformen": len({e["plattform"] for e in liste if e.get("plattform")}),
          "aktiv": 0, "deaktiviert": 0, "verwaist": 0, "rows": 0, "rows_24h": 0, "lts_rows": 0, "kurz_rows": 0, "loeschbar": 0,
          "loesch_summe": 0, "loesch_states": 0, "loesch_kurz": 0, "loesch_lts": 0, "loesch_attr_zeilen": None, "loesch_mb": 0,
          "first_ts": None, "last_ts": None, "kz_first_ts": None, "lts_first_ts": None,
-         # Punkt 115: Entitäten mit Label und Zahl verschiedener Labels
+         # Entitäten mit Label und Zahl verschiedener Labels
          "labels": sum(1 for e in liste if e.get("labels")),
          "label_namen": len({x["name"] for e in liste for x in e.get("labels_info") or []})}
     for art in rg.WERTE:
@@ -872,16 +869,16 @@ def summen(liste):
             s["attr_zeilen"] = (s["attr_zeilen"] or 0) + e["attr_zeilen"]
             gewicht += (e["rows"] or 0) * bytewerte.B_STATE
         s["aktiv" if e["status"] == "aktiv" else "deaktiviert" if e["status"] == "deaktiviert" else "verwaist"] += 1
-        for k in ("rows", "rows_24h", "lts_rows", "kurz_rows"):   # kurz_rows: Punkt 135 (0.5.3)
+        for k in ("rows", "rows_24h", "lts_rows", "kurz_rows"):   # kurz_rows
             s[k] += e[k] or 0
         s["loeschbar"] += e["loeschbar"]["states"] or 0
-        for k in ("loesch_summe", "loesch_states", "loesch_kurz", "loesch_lts", "loesch_mb"):   # loesch_mb: Punkt 197
+        for k in ("loesch_summe", "loesch_states", "loesch_kurz", "loesch_lts", "loesch_mb"):   # loesch_mb
             s[k] += e.get(k) or 0
         if e.get("loesch_attr_zeilen") is not None:
             s["loesch_attr_zeilen"] = (s["loesch_attr_zeilen"] or 0) + e["loesch_attr_zeilen"]
         if e["first_ts"] and (s["first_ts"] is None or e["first_ts"] < s["first_ts"]):
             s["first_ts"] = e["first_ts"]
-        for k in ("kz_first_ts", "lts_first_ts"):   # Punkt 309
+        for k in ("kz_first_ts", "lts_first_ts"):
             if e.get(k) and (s[k] is None or e[k] < s[k]):
                 s[k] = e[k]
         if e["last_ts"] and (s["last_ts"] is None or e["last_ts"] > s["last_ts"]):
@@ -901,7 +898,7 @@ _LABELS = {"schl": None, "daten": {}}
 
 
 def _mit_labels(r):
-    """Punkt 115 (0.4.10): HA-Labels (Entität und Gerät) live aus der Registry an die Entitäten hängen – ohne neue Analyse.
+    """HA-Labels (Entität und Gerät) live aus der Registry an die Entitäten hängen – ohne neue Analyse.
     Neu gelesen wird nur, wenn sich eine der drei Registry-Dateien geändert hat; danach je Probelauf-Stand einmal."""
     schl = tuple(Z.mtime(os.path.join(HA_CONFIG, ".storage", d)) for d in herkunft.LABEL_DATEIEN)
     if _LABELS["schl"] != schl:
@@ -924,7 +921,7 @@ _TREND = {"schl": None, "daten": {}}
 
 
 def _mit_trend(r):
-    """Punkt 487 (0.7.3b10): Trend der Schreibrate (wie Schreibratensprung im Statusbericht: 7 gemessene Tage gegen die 7 davor) aus zuwachs.db an jede Entität:
+    """Trend der Schreibrate (wie Schreibratensprung im Statusbericht: 7 gemessene Tage gegen die 7 davor) aus zuwachs.db an jede Entität:
     trend (Stufe), trend_pct, trend_jetzt, trend_davor (Ø Zeilen je Tag). Neu gelesen bei geänderter zuwachs.db oder neuem Tag."""
     heute = (datetime.date.today() - datetime.date(1970, 1, 1)).days
     schl = (Z.mtime(ZUWACHS), heute)
@@ -946,15 +943,15 @@ def _mit_trend(r):
     return r
 
 
-# Punkt 406: „mit/ohne eigene Regel“ wie im Statusbericht (bericht.abdeckung): maßgeblich ist die Kurzzeit; die Auffangregel
-# HA-Standard (seit Punkt 127 eine echte Regel mit Muster *) zählt nicht als eigene Regel. Vorher zählte jede Regel in irgendeiner
+# „mit/ohne eigene Regel“ wie im Statusbericht (bericht.abdeckung): maßgeblich ist die Kurzzeit; die Auffangregel
+# HA-Standard (eine echte Regel mit Muster *) zählt nicht als eigene Regel. Vorher zählte jede Regel in irgendeiner
 # Spalte – mit aktivem HA-Standard hatte so jede Entität eine Regel, „ohne Regel“ blieb immer leer.
 def _eigene_regel(e):
     rid = (((e.get("werte") or {}).get("kurzzeit")) or {}).get("regel")
     return bool(rid) and rid != rg.HA_STANDARD_ID
 
 
-# Punkt 406/484: Filter „neu seit Vergleichsstand“ – Entitäten, die in keinem Tagesstand bis zum Datum (bericht_staende) aktiv waren,
+# Filter „neu seit Vergleichsstand“ – Entitäten, die in keinem Tagesstand bis zum Datum (bericht_staende) aktiv waren,
 # wie „Neu seit …“ im Statusbericht. Die ID-Menge je Tagesstand wird zwischengespeichert (Datei und Änderungszeit als Schlüssel).
 _NEU_BASIS = {"schl": None, "ids": None}
 
@@ -965,7 +962,7 @@ def _staende_daten():
 
 
 def _neu_basis(datum_iso):
-    """Punkt 484 (0.7.3b8): Vereinigung der aktiven Entity-IDs aller Tagesstände bis einschließlich datum_iso (JJJJ-MM-TT) –
+    """Vereinigung der aktiven Entity-IDs aller Tagesstände bis einschließlich datum_iso (JJJJ-MM-TT) –
     „neu“ ist nur, was in keinem davon vorkommt. None, wenn es den Stand des Datums nicht (mehr) gibt."""
     alle = bericht.staende(BERICHT_STAENDE)
     ziel = next((d for d, _p in alle if d.isoformat() == datum_iso), None)
@@ -984,7 +981,7 @@ _IDLISTEN = {}
 
 def _gefiltert(r, q, fehler_ziel=None):
     _mit_labels(r)
-    _mit_trend(r)      # Punkt 487
+    _mit_trend(r)
     such = (q.get("q") or "").lower()
     liste_k = (q.get("f_liste") or "").strip()
     liste = _IDLISTEN.get(liste_k) if liste_k else None
@@ -993,7 +990,7 @@ def _gefiltert(r, q, fehler_ziel=None):
     domain, status_f, regel_f = q.get("domain"), q.get("status"), q.get("regel")
     neu_seit = (q.get("neu_seit") or "").strip()
     basis = _neu_basis(neu_seit) if neu_seit else None
-    ab_ts = bericht.tagesbeginn_ts(neu_seit) if basis is not None else None     # Punkt 485
+    ab_ts = bericht.tagesbeginn_ts(neu_seit) if basis is not None else None
     if neu_seit and basis is None and fehler_ziel is not None:
         fehler_ziel["neu_seit"] = "Tagesstand nicht mehr vorhanden, Filter „neu seit“ wird ignoriert"
     hinweis = q.get("hinweis") == "1"
@@ -1016,11 +1013,11 @@ def _gefiltert(r, q, fehler_ziel=None):
             continue
         if status_f == "deaktiviert" and e["status"] != "deaktiviert":
             continue
-        # Punkt 483 (0.7.3b7): Tagesstände enthalten nur aktive Entitäten – „neu seit“ daher nur für heute aktive (wie der Bericht),
+        # Tagesstände enthalten nur aktive Entitäten – „neu seit“ daher nur für heute aktive (wie der Bericht),
         # sonst erschienen alle deaktivierten und verwaisten Entitäten als neu
         if basis is not None and (e["entity_id"] in basis or e["status"] != "aktiv"):
             continue
-        # Punkt 485 (0.7.3b9): neu nur ohne Kurzzeitdaten vor dem Stichtag (erster KZe am Stichtag oder später); die Tagesstände
+        # Neu nur ohne Kurzzeitdaten vor dem Stichtag (erster KZe am Stichtag oder später); die Tagesstände
         # bleiben zusätzlich Bedingung, sonst erschiene nach jedem Löschlauf jede Entität mit kurzer Vorhaltung als neu
         if ab_ts is not None and bericht.daten_vor(e, ab_ts):
             continue
@@ -1033,7 +1030,7 @@ def _gefiltert(r, q, fehler_ziel=None):
         if hinweis and not (e["hinweise"] or e["geschuetzt"]):
             continue
         out.append(e)
-    # ab 0.4.1 (Punkt 74) Mehrfachsortierung: sort=status,-rows (Minus = absteigend), stabil von der letzten Stufe her
+    # Mehrfachsortierung: sort=status,-rows (Minus = absteigend), stabil von der letzten Stufe her
     for k, ab in reversed(sortierung(q)):
         out.sort(key=_sortwert(k), reverse=ab)
     return out
@@ -1051,7 +1048,7 @@ def sortierung(q):
 def _sortwert(k):
     if k == "loeschbar":
         return lambda e: e["loeschbar"]["states"]
-    if k in ("labels", "device_class", "plattform"):      # Punkte 115/167/339: ohne Label, Klasse bzw. Integration hinten (aufsteigend)
+    if k in ("labels", "device_class", "plattform"):      # Ohne Label, Klasse bzw. Integration hinten (aufsteigend)
         return lambda e: (not e.get(k), (e.get(k) or "").lower())
     if k in ("entity_id", "status", "herkunft"):
         return lambda e: (e.get(k) or "").lower()
@@ -1065,8 +1062,8 @@ async def entitaeten(request):
         return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=404)
     fehler = {}
     liste = _gefiltert(r, request.query, fehler)
-    if request.query.get("nur_ids") == "1":    # Punkt 91: „alle N gefilterten auswählen“
-        # Punkt 369: dazu je Regel, wie viele der gefilterten Entitäten sie trifft – Vorschlagsliste für „Regel erweitern“
+    if request.query.get("nur_ids") == "1":    # „alle N gefilterten auswählen“
+        # Dazu je Regel, wie viele der gefilterten Entitäten sie trifft – Vorschlagsliste für „Regel erweitern“
         zaehler = {}
         for e in liste:
             for regel in {v["regel"] for v in (e["werte"] or {}).values() if v["regel"]}:
@@ -1084,7 +1081,7 @@ async def entitaeten(request):
 
 
 class _SichererCsvWriter:
-    """Punkt 321: Textzellen, die mit = + - @ (oder Tab/CR) beginnen, bekommen ein ' vorangestellt – Tabellenkalkulationen
+    """Textzellen, die mit = + - @ (oder Tab/CR) beginnen, bekommen ein ' vorangestellt – Tabellenkalkulationen
     führen sie sonst als Formel aus. Zahlen bleiben unverändert."""
 
     def __init__(self, buf):
@@ -1106,13 +1103,13 @@ async def export_csv(request):
                 "loeschmenge_sofort_states", "loeschmenge_sofort_kurz", "loeschmenge_sofort_lts",
                 "attr_bestand_bytes", "attr_zeilen", "attr_zuwachs_tag_bytes", "attr_avg_bytes",
                 "loeschmenge_sofort_attr_bytes", "attr_anteil_prozent", "hinweise",
-                # Punkte 118/120 (0.4.11): erster/letzter über alle Datenarten, dahinter je Datenart
+                # Erster/letzter über alle Datenarten, dahinter je Datenart
                 *[f"{a}{k}" for a in ("", "states_", "kurz_", "lts_") for k in ("erster", "letzter")],
-                "loeschmenge_sofort_bytes", "integration", "kurz_je_state_bestand"])   # Punkte 197/339/366: am Ende, damit die übrigen Spalten ihren Platz behalten
+                "loeschmenge_sofort_bytes", "integration", "kurz_je_state_bestand"])   # Am Ende, damit die übrigen Spalten ihren Platz behalten
     ts = lambda t: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t)) if t else ""  # noqa: E731
-    zeilen = _gefiltert(r, request.query)      # hängt auch die Labels an (Punkt 115)
+    zeilen = _gefiltert(r, request.query)      # hängt auch die Labels an
     name = "dbh_probelauf.csv"
-    if request.method == "POST":               # Punkt 91: „Auswahl als CSV“ – genau die gewählten Entitäten, ohne Filter
+    if request.method == "POST":               # „Auswahl als CSV“ – genau die gewählten Entitäten, ohne Filter
         ids = set((await request.json()).get("ids") or [])
         zeilen, name = [e for e in r["entitaeten"] if e["entity_id"] in ids], "dbh_auswahl.csv"
     for e in zeilen:
@@ -1140,13 +1137,13 @@ async def regeln_lesen(_request):
 
 async def regeln_schreiben(request):
     body = await request.json()
-    # Punkt 429: wie Ersetzen gesperrt, solange ein Löschlauf läuft – der Lauf arbeitet nach dem Plan vom Start und sähe
+    # Wie Ersetzen gesperrt, solange ein Löschlauf läuft – der Lauf arbeitet nach dem Plan vom Start und sähe
     # eine Änderung (z. B. eine neue Schutz-Regel) nicht mehr
     alt_daten = rg.lade(REGELN, VORLAGE)
     neu = body["daten"]
     zusammen = None
     if float(body.get("version") or 0) != Z.mtime(REGELN) and isinstance(body.get("basis"), dict):
-        # Punkt 454 (0.7.3b1): Regeln wurden inzwischen anderswo gespeichert – auf Regelebene zusammenführen, wenn keine der
+        # Regeln wurden inzwischen anderswo gespeichert – auf Regelebene zusammenführen, wenn keine der
         # hier geänderten Regeln (und keine geänderte Einstellung) dort ebenfalls geändert wurde
         zusammen = _regeln_zusammenfuehren(alt_daten, neu, body["basis"])
         if isinstance(zusammen, list):
@@ -1158,7 +1155,7 @@ async def regeln_schreiben(request):
     gesperrt = _ersetzen_gesperrt(body)
     if gesperrt is not None:
         return gesperrt
-    # Punkt 127: HA-Standard ist nicht löschbar – fehlt sie in der Eingabe, bleibt sie mit ihrem bisherigen Schalter erhalten
+    # HA-Standard ist nicht löschbar – fehlt sie in der Eingabe, bleibt sie mit ihrem bisherigen Schalter erhalten
     if all(r.get("id") != rg.HA_STANDARD_ID for r in neu.get("regeln") or []):
         alt = next((r for r in alt_daten["regeln"] if r["id"] == rg.HA_STANDARD_ID), None)
         if alt:
@@ -1166,7 +1163,7 @@ async def regeln_schreiben(request):
     daten = rg.speichere(REGELN, neu)
     _std_quittungen_verwerfen(alt_daten, daten)
     _LOG.info("Regeln gespeichert%s: %s", " (mit Änderung aus anderem Fenster zusammengeführt)" if zusammen else "",
-              _regeln_aenderung_text(alt_daten, daten))       # Punkt 454: nachvollziehbar, wer wann was geändert hat
+              _regeln_aenderung_text(alt_daten, daten))       # Nachvollziehbar, wer wann was geändert hat
     return web.json_response({"daten": daten, "version": Z.mtime(REGELN), "zusammengefuehrt": bool(zusammen),
                               "ueberschneidungen": rg.entity_ueberschneidungen(daten)})
 
@@ -1176,7 +1173,7 @@ def _regeln_je_id(daten):
 
 
 def _regeln_aenderung_text(alt, neu):
-    """Punkt 454: kurze Zusammenfassung für das Log, z. B. „R27 geändert, R90 neu, R12 entfernt, attribut_standard“."""
+    """Kurze Zusammenfassung für das Log, z. B. „R27 geändert, R90 neu, R12 entfernt, attribut_standard“."""
     a, n = _regeln_je_id(alt), _regeln_je_id(neu)
     teile = [f"{i} geändert" for i in n if i in a and n[i] != a[i]] + [f"{i} neu" for i in n if i not in a] \
         + [f"{i} entfernt" for i in a if i not in n]
@@ -1185,7 +1182,7 @@ def _regeln_aenderung_text(alt, neu):
 
 
 def _regeln_zusammenfuehren(aktuell, neu, basis):
-    """Punkt 454: neu wurde auf dem Stand basis bearbeitet, inzwischen gilt aktuell. basis = {"regeln": {id: Regel|None},
+    """Neu wurde auf dem Stand basis bearbeitet, inzwischen gilt aktuell. basis = {"regeln": {id: Regel|None},
     "felder": {schluessel: wert}} enthält nur, was der Aufrufer geändert hat, im Zustand vor seiner Änderung.
     Rückgabe: zusammengeführte Daten, oder die Liste der Regel-IDs/Felder, die auch anderswo geändert wurden (Konflikt)."""
     akt, nn = _regeln_je_id(aktuell), _regeln_je_id(neu)
@@ -1211,20 +1208,20 @@ def _regeln_zusammenfuehren(aktuell, neu, basis):
     return daten
 
 
-# Punkte 123/124 (0.5.2): Regeln verwalten – Zurücksetzen, Sicherungen, Export und Import.
+# Regeln verwalten – Zurücksetzen, Sicherungen, Export und Import.
 # Jede Ersetzung legt vorher eine Sicherung an und ist gesperrt, solange ein Löschlauf läuft.
 def _ersetzen_gesperrt(body):
     if Z.job and Z.job.get("art") == "loeschen":
         return web.json_response({"fehler": "gesperrt, solange der Löschlauf läuft"}, status=409)
     if float(body.get("version") or 0) != Z.mtime(REGELN):
-        # Punkt 454: verständlicher Text (Ursache ist fast immer ein anderes Fenster oder Gerät)
+        # Verständlicher Text (Ursache ist fast immer ein anderes Fenster oder Gerät)
         return web.json_response({"fehler": "Die Regeln wurden inzwischen in einem anderen Fenster geändert – bitte neu laden."},
                                  status=409)
     return None
 
 
 def _std_quittungen_verwerfen(alt, neu):
-    """Punkt 480 (0.7.3b5): Ändert sich HA:standard (Kurz- bzw. Langzeit oder aktiv; Speichern, Import, Wiederherstellen,
+    """Ändert sich HA:standard (Kurz- bzw. Langzeit oder aktiv; Speichern, Import, Wiederherstellen,
     Zurücksetzen …), gilt das Wegklicken der Warnung dieser Art nicht mehr – auch nicht für eine früher schon einmal quittierte
     Grenze und auch bei einer Verlängerung. Der Dialog HA-Standard quittiert beim Kürzen erst nach dem Speichern."""
     a = _regeln_je_id(alt).get(rg.HA_STANDARD_ID) or {}
@@ -1257,7 +1254,7 @@ def _vorlage():
 
 async def regeln_verwalten(_request):
     """Kennzahlen für die Rückfragen: aktuelle Regeln, Startregeln und die Liste der Sicherungen.
-    Punkt 182: startvorlage markiert Stände mit genau dem Inhalt der Startregeln."""
+    Startvorlage markiert Stände mit genau dem Inhalt der Startregeln."""
     vorlage = _vorlage()
     fp = rg.fingerabdruck(vorlage)
     return web.json_response({"aktuell": rg.kennzahlen(rg.lade(REGELN, VORLAGE), fp), "vorlage": rg.kennzahlen(vorlage),
@@ -1304,7 +1301,7 @@ async def regeln_import(request):
 
 
 async def regel_vorschau(request):
-    """Welche Entitäten träfe diese Regel – wo wird sie überstimmt (Punkt 29) und was bewirkt sie (Punkt 170)?
+    """Welche Entitäten träfe diese Regel – wo wird sie überstimmt und was bewirkt sie ?
 
     Treffer: die Regel allein betrachtet (mit Zähler-Schutz). Überstimmt: im vollständigen Regelwerk, in das die
     Regel an ihrer Stelle eingesetzt wird (bestehende ID ersetzt, neue am Ende), gewinnt bei mindestens einem Wert,
@@ -1321,7 +1318,7 @@ async def regel_vorschau(request):
     hist = await asyncio.to_thread(optimierung.histogramme, CACHE, ATTR)
     fn = optimierung.event_wirkung if regel["typ"] == "event" else optimierung.wirkung
     erg = await asyncio.to_thread(fn, regel, r, bestand, hist, ziel)
-    # Punkt 291: Die Wirkung oben vergleicht mit dem heutigen Regelwerk – bei einer gespeicherten Regel ist sie selbst darin
+    # Die Wirkung oben vergleicht mit dem heutigen Regelwerk – bei einer gespeicherten Regel ist sie selbst darin
     # enthalten, unverändert also 0. Dazu die Ersparnis der gespeicherten Fassung wie in „Prognosen je Regel“ (gegenüber
     # „ohne Regeln“); die Karte zeigt gespeichert + Änderung. None = Regel noch nicht gespeichert bzw. im Probelauf ohne Wirkung.
     gesp = next((x for x in r.get("regeln", []) if x.get("regel") == regel["id"]), None)
@@ -1331,7 +1328,7 @@ async def regel_vorschau(request):
 
 
 async def optimierungen(request):
-    """Punkt 176: Regelvorschläge aus der letzten Analyse."""
+    """Regelvorschläge aus der letzten Analyse."""
     ziel, vm = _parameter(request)
     r = await asyncio.to_thread(Z.probelauf, ziel, vm)
     if not r:
@@ -1364,22 +1361,22 @@ async def optimierung_ignorieren(request):
 
 
 async def _regelcheck_daten():
-    """Punkt 232: Regelwerk-Check auf dem Probelauf (nur aktive Regeln) – zwischengespeichert je Stand."""
+    """Regelwerk-Check auf dem Probelauf (nur aktive Regeln) – zwischengespeichert je Stand."""
     r = await asyncio.to_thread(Z.probelauf, None, False)
     if not r:
         return None, None, None
     bestand = rg.lade(REGELN, VORLAGE)
     ign = optimierung.lies_ignoriert(DATA)
-    live = await asyncio.to_thread(tote.live_oder_none, ENTITY_REGISTRY)     # Punkt 281: tote Muster live prüfen (30 s Zwischenspeicher)
-    umb = await asyncio.to_thread(_umbenennungen)                              # Punkt 414: umbenannte getrennt von toten Mustern
-    kaum = _kaum_volumen_mb()                                                  # Punkt 458
+    live = await asyncio.to_thread(tote.live_oder_none, ENTITY_REGISTRY)     # Tote Muster live prüfen (30 s Zwischenspeicher)
+    umb = await asyncio.to_thread(_umbenennungen)                              # Umbenannte getrennt von toten Mustern
+    kaum = _kaum_volumen_mb()
     schl = (id(r), (r.get("stand") or {}).get("analyse_zeit"), Z.mtime(REGELN), tuple(sorted(ign)), id(live[0]) if live else None,
             tuple(sorted(umb.items())), kaum)
     return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb, kaum)
 
 
 def _kaum_volumen_mb():
-    """Punkt 458: Option regelcheck_kaum_volumen_mb (Vorgabe 20, 0 = Befund „kaum Volumen“ aus)."""
+    """Option regelcheck_kaum_volumen_mb (Vorgabe 20, 0 = Befund „kaum Volumen“ aus)."""
     try:
         return max(0, int(optionen().get("regelcheck_kaum_volumen_mb", regelcheck.KAUM_VOLUMEN_MB)))
     except (TypeError, ValueError):
@@ -1387,7 +1384,7 @@ def _kaum_volumen_mb():
 
 
 async def _tote_befund():
-    """Punkt 281: (Regeldaten, Bezug der Prüfung, Probelauf-Zeilen je Entität) – live, ersatzweise nach der Analyse."""
+    """(Regeldaten, Bezug der Prüfung, Probelauf-Zeilen je Entität) – live, ersatzweise nach der Analyse."""
     bestand = rg.lade(REGELN, VORLAGE)
     pl = await asyncio.to_thread(Z.probelauf, None, False)
     live = await asyncio.to_thread(tote.live_oder_none, ENTITY_REGISTRY, True)
@@ -1396,7 +1393,7 @@ async def _tote_befund():
 
 
 async def regeln_tote(_request):
-    """Punkt 281: Regeln mit toten Entitäten samt Befund und den Daten, die noch in der DB liegen."""
+    """Regeln mit toten Entitäten samt Befund und den Daten, die noch in der DB liegen."""
     bestand, bz, zeilen, analyse_da = await _tote_befund()
     if bz["live"] is None and not analyse_da:
         return web.json_response({"verfuegbar": False, "grund": "Weder HA noch eine Analyse liefert den Stand der Entitäten – bitte zuerst eine Analyse starten."})
@@ -1421,7 +1418,7 @@ async def regeln_tote(_request):
 
 
 async def regeln_tote_ersetzen(request):
-    """Punkt 410: gewählte tote Einträge umbenannter Entitäten in den Regeln durch die heutige ID ersetzen. Befund und Umbenennungen
+    """Gewählte tote Einträge umbenannter Entitäten in den Regeln durch die heutige ID ersetzen. Befund und Umbenennungen
     werden hier frisch berechnet, die Anzeige gibt nur die Auswahl vor. Sicherung der Regeln wie beim Entfernen; an HA und der
     Datenbank wird nichts verändert."""
     body = await request.json()
@@ -1445,8 +1442,8 @@ _UMB = {"schl": None, "daten": None}
 
 
 def _umbenennungen_oder_none():
-    """Punkt 409: {alte ID: heutige ID} aus Registry und allen gespeicherten Tagesständen; None, wenn die Registry nicht lesbar ist.
-    Punkt 414: die eine Quelle für Dialog, Regelwerk-Check und Statusbericht; zwischengespeichert, solange sich die Registry-Datei
+    """{alte ID: heutige ID} aus Registry und allen gespeicherten Tagesständen; None, wenn die Registry nicht lesbar ist.
+    Die eine Quelle für Dialog, Regelwerk-Check und Statusbericht; zwischengespeichert, solange sich die Registry-Datei
     und die Tagesstände nicht ändern (sonst läse jeder Regelwerk-Check alle Tagesstände neu)."""
     try:
         schl = (os.path.getmtime(ENTITY_REGISTRY),
@@ -1464,7 +1461,7 @@ def _umbenennungen():
 
 
 async def regeln_tote_entfernen(request):
-    """Punkt 281: gewählte tote Einträge aus den Regeln nehmen. Der Befund wird hier frisch berechnet, die Anzeige gibt nur die Auswahl vor.
+    """Gewählte tote Einträge aus den Regeln nehmen. Der Befund wird hier frisch berechnet, die Anzeige gibt nur die Auswahl vor.
     Sicherung der Regeln wie bei Import und Wiederherstellen; an HA und der Datenbank wird nichts verändert."""
     body = await request.json()
     gesperrt = _ersetzen_gesperrt(body)
@@ -1484,7 +1481,7 @@ async def regeln_tote_entfernen(request):
 
 
 async def regeln_entitaeten_entfernen(request):
-    """Punkt 343: ausgewählte Entitäten aus einer Regel nehmen (Entitätentabelle › „Aus Regel entfernen“).
+    """Ausgewählte Entitäten aus einer Regel nehmen (Entitätentabelle › „Aus Regel entfernen“).
     Ohne `regel` nur die Übersicht: welche Regeln nennen Entitäten der Auswahl mit fester ID. Mit `regel` wird entfernt –
     mit Sicherung der Regeln wie bei den toten Einträgen; an HA und der Datenbank ändert sich nichts."""
     body = await request.json()
@@ -1507,7 +1504,7 @@ async def regeln_entitaeten_entfernen(request):
 
 
 async def regeln_entitaeten_hinzufuegen(request):
-    """Punkt 369: ausgewählte Entitäten als feste Einträge in eine bestehende Regel aufnehmen (Entitätentabelle › „Regel erweitern“).
+    """Ausgewählte Entitäten als feste Einträge in eine bestehende Regel aufnehmen (Entitätentabelle › „Regel erweitern“).
     Sicherung der Regeln wie bei „Aus Regel entfernen“; an HA und der Datenbank ändert sich nichts."""
     body = await request.json()
     ids = [str(i) for i in body.get("ids") or []]
@@ -1533,7 +1530,7 @@ async def regelcheck_lesen(_request):
     _r, _b, daten = await _regelcheck_daten()
     if daten is None:
         return web.json_response({"befunde": [], "fehler": "Noch keine Analyse vorhanden"})
-    # Punkt 414: tote_gesamt und umbenannt_gesamt der Zusammenfassung sind getrennt (Punkt 413 rechnete das hier nach)
+    # tote_gesamt und umbenannt_gesamt der Zusammenfassung sind getrennt
     return web.json_response({**daten, "dauer_s": round(time.time() - t0, 2)})
 
 
@@ -1572,7 +1569,7 @@ async def regelcheck_uebernehmen(request):
 
 
 async def muster_verdichten(request):
-    """Punkt 171: Platzhalter-Muster für eine Auswahl von Entity-IDs."""
+    """Platzhalter-Muster für eine Auswahl von Entity-IDs."""
     body = await request.json()
     r = await asyncio.to_thread(Z.probelauf, None, False)
     if not r:
@@ -1581,7 +1578,7 @@ async def muster_verdichten(request):
 
 
 async def entitaet_liste(_request):
-    """Punkte 172/173: kompakte Liste aller Entitäten für Autovervollständigung und „Regel für …“ –
+    """Kompakte Liste aller Entitäten für Autovervollständigung und „Regel für …“ –
     [entity_id, Zeilen je Tag, nicht verwaist (1/0; glob-Regeln treffen auch Deaktivierte), Zähler (1/0), device_class, Status]."""
     r = await asyncio.to_thread(Z.probelauf, None, False)
     if not r:
@@ -1592,7 +1589,7 @@ async def entitaet_liste(_request):
 
 
 async def regel_pruefen(request):
-    """Punkt 54: Warnungen vor dem Speichern einer Regel (Energie-Dashboard, Zähler, kurze Kurzzeit, Helfer, breite Event-Muster)."""
+    """Warnungen vor dem Speichern einer Regel (Energie-Dashboard, Zähler, kurze Kurzzeit, Helfer, breite Event-Muster)."""
     body = await request.json()
     regel = rg.normalisiere({"regeln": [body], "events": {}})["regeln"][0]
     pl = await asyncio.to_thread(Z.probelauf, None, False)
@@ -1603,7 +1600,7 @@ async def regel_pruefen(request):
 
 
 def _lts_ohne_lesen():
-    """Punkt 407: Zeilen von lts_ohne_entitaet (nur Statistiken, deren Entität es in HA nicht mehr gibt) als Liste von dicts."""
+    """Zeilen von lts_ohne_entitaet (nur Statistiken, deren Entität es in HA nicht mehr gibt) als Liste von dicts."""
     if not os.path.exists(CACHE):
         return []
     import sqlite3
@@ -1617,7 +1614,7 @@ def _lts_ohne_lesen():
 
 async def lts_ohne(_request):
     z = await asyncio.to_thread(_lts_ohne_lesen)
-    try:   # Punkt 407: gesperrte Zeilen (Energie-Dashboard, Helfer) für die Auswahl zum Löschen
+    try:   # Gesperrte Zeilen (Energie-Dashboard, Helfer) für die Auswahl zum Löschen
         ktx = await asyncio.to_thread(warnungen.kontext, HA_CONFIG)
     except Exception:  # noqa: BLE001 – dann ist nichts auswählbar
         _LOG.exception("Energie- und Helfer-Quellen nicht ermittelt")
@@ -1630,7 +1627,7 @@ async def lts_ohne(_request):
 
 
 async def lts_loeschen(request):
-    """Punkt 407: ausgewählte Statistiken ohne Entität endgültig löschen (samt statistics_meta) – als Löschlauf mit Protokoll.
+    """Ausgewählte Statistiken ohne Entität endgültig löschen (samt statistics_meta) – als Löschlauf mit Protokoll.
 
     Body: {"statistic_ids": [...], "zaehler_bestaetigt": bool}. Nur Einträge aus dem Reiter (nicht in HA laut Analyse), live
     erneut geprüft; Quellen des Energie-Dashboards und von Helfern sind gesperrt; Zähler nur mit eigener Bestätigung."""
@@ -1667,7 +1664,7 @@ async def lts_loeschen(request):
                                   + ", ".join(fremd[:5])}, status=409)
     try:
         ktx = await asyncio.to_thread(warnungen.kontext, HA_CONFIG)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 – unlesbare Quellen sperren das Löschen, statt den Aufruf abbrechen zu lassen
         _LOG.exception("Energie- und Helfer-Quellen nicht ermittelt")
         return web.json_response({"fehler": "Energie- und Helfer-Quellen nicht lesbar – es wird nichts gelöscht."}, status=409)
     sperre = _sperre_meta(ktx)
@@ -1687,44 +1684,43 @@ async def lts_loeschen(request):
     pkd = await asyncio.to_thread(_aktuelle_pkd)
     info = await asyncio.to_thread(_cache_info)
     p = loeschen.plan_statistik(ids, {x: zeilen[x].get("rows") for x in ids}, pkd, (info or {}).get("analyse_zeit"), grenze_b,
-                                {x: zeilen[x].get("kurz_rows") for x in ids})     # Punkt 399
+                                {x: zeilen[x].get("kurz_rows") for x in ids})
     p["sperre_meta"] = sorted(sperre)
     if not await _starte_lauf(p, "manuell (Statistik ohne Entität)"):
         return web.json_response({"fehler": "Es läuft bereits ein Job"}, status=409)
     return web.json_response({"gestartet": True, "job": Z.job, "anzahl": len(ids)}, status=202)
 
 
-# ---------------------------------------------------------------- Löschlauf (Stufe A)
 
 def _loesch_optionen():
     opt = optionen()
     return (bool(opt.get("loeschen_freigegeben")), int(opt.get("loeschen_max_zeilen") or 5_000_000),
-            int(opt.get("loeschen_max_zeilen_b") or 2_000_000),     # Punkt 82: eigene Grenze für Stufe B
-            int(opt.get("loeschen_max_zeilen_attr") or 2_000_000))  # Punkt 295: eigene Grenze fürs Abtrennen der Attribute
+            int(opt.get("loeschen_max_zeilen_b") or 2_000_000),     # Eigene Grenze für Stufe B
+            int(opt.get("loeschen_max_zeilen_attr") or 2_000_000))  # Eigene Grenze fürs Abtrennen der Attribute
 
 
 def _pkd_wirksam():
-    """purge_keep_days aus der configuration.yaml. Punkt 442: Die App-Option purge_keep_days (Punkt 103, wirkte nur nach unten)
+    """purge_keep_days aus der configuration.yaml. Die App-Option purge_keep_days (wirkte nur nach unten)
     entfällt – ein kleinerer Wert ließ Regeln zwischen beiden Werten unausgeführt, ohne dass HA früher löschte; ein gespeicherter
     Wert wird ignoriert."""
     return analyse.lies_purge_keep_days(f"{HA_CONFIG}/configuration.yaml")
 
 
 def _aktuelle_pkd():
-    """purge_keep_days, wie die nächste Analyse ihn nähme (Punkt 83) – nach der Regel aus Punkt 103."""
+    """purge_keep_days, wie die nächste Analyse ihn nähme – nach der Regel."""
     return _pkd_wirksam()
 
 
-_PLAN_LAUFEND = {}     # Punkt 383: laufende Plan-Berechnungen je Schlüssel
+_PLAN_LAUFEND = {}     # Laufende Plan-Berechnungen je Schlüssel
 
 
 async def _loesch_plan(request_or_regel, ausnahme=None):
-    """Löschplan; Punkt 383: Fragen App-Oberfläche, Status der Integration und Start des Laufs gleichzeitig nach demselben Plan
+    """Löschplan: Fragen App-Oberfläche, Status der Integration und Start des Laufs gleichzeitig nach demselben Plan
     (gleiche Regel und Ausnahme, gleicher Stand von Analyse, Regeln, Optionen und Job), rechnet nur die erste Anfrage; die übrigen
     warten auf dasselbe Ergebnis und bekommen eine eigene Kopie. Bisher rechneten nach jeder Analyse zwei bis drei Berechnungen
     zu je 10–20 s gleichzeitig und bremsten sich gegenseitig."""
     regel = request_or_regel if isinstance(request_or_regel, (str, type(None))) else (request_or_regel.query.get("regel") or None)
-    if ausnahme is None:   # Punkt 53: einmalige Ausnahme über der Obergrenze, vom Nutzer bestätigt
+    if ausnahme is None:   # Einmalige Ausnahme über der Obergrenze, vom Nutzer bestätigt
         ausnahme = not isinstance(request_or_regel, (str, type(None))) and request_or_regel.query.get("ausnahme") == "1"
     schl = (regel, bool(ausnahme), Z.mtime(CACHE), Z.mtime(ATTR), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD), (Z.job or {}).get("art"), bool(Z.lauf))
     laufend = _PLAN_LAUFEND.get(schl)
@@ -1741,7 +1737,7 @@ async def _loesch_plan(request_or_regel, ausnahme=None):
 
 
 async def _loesch_plan_rechnen(regel, ausnahme):
-    uhr = _Stoppuhr("Plan")                                   # Punkt 108: langsame Schritte ins Log
+    uhr = _Stoppuhr("Plan")                                   # Langsame Schritte ins Log
     pl = await asyncio.to_thread(Z.probelauf, None, False)   # ohne passive Regeln, Zeitraum = purge_keep_days
     uhr("Probelauf")
     if not pl:
@@ -1749,8 +1745,8 @@ async def _loesch_plan_rechnen(regel, ausnahme):
     frei, grenze, grenze_b, grenze_attr = _loesch_optionen()
     stufe_b = await asyncio.to_thread(_integration_da)
     uhr("Integration prüfen (HA-API)")
-    exakt = stufe_b and await asyncio.to_thread(_integration_exakt)       # Punkt 121
-    try:   # Punkt 54: Energie- und Helfer-Quellen; Punkt 407: sie werden nie samt statistics_meta gelöscht
+    exakt = stufe_b and await asyncio.to_thread(_integration_exakt)
+    try:   # Energie- und Helfer-Quellen: sie werden nie samt statistics_meta gelöscht
         ktx = await asyncio.to_thread(warnungen.kontext, HA_CONFIG)
     except Exception:  # noqa: BLE001 – ohne Kontext: keine Warnungen, aber auch kein Löschen samt Meta über Regeln
         _LOG.exception("Energie- und Helfer-Quellen nicht ermittelt")
@@ -1762,17 +1758,17 @@ async def _loesch_plan_rechnen(regel, ausnahme):
     p["freigegeben"] = frei
     pkd = await asyncio.to_thread(_aktuelle_pkd)
     p["sperren"] = loeschen.sperren(p, frei, Z.job, os.environ.get("SUPERVISOR_TOKEN"), pkd)
-    # Läufe aus HA analysieren bei altem Stand vorher selbst (Punkt 83) – dafür keine Sperre wegen der Analyse
+    # Läufe aus HA analysieren bei altem Stand vorher selbst – dafür keine Sperre wegen der Analyse
     p["sperren_auto"] = loeschen.sperren(p, frei, Z.job, os.environ.get("SUPERVISOR_TOKEN"), pkd, analyse_pruefen=False)
-    # Punkt 302: Recorder-Schema nicht freigegeben → jeder Löschlauf gesperrt (manuell, aus HA, Nachtlauf), Analysen laufen weiter
+    # Recorder-Schema nicht freigegeben → jeder Löschlauf gesperrt (manuell, aus HA, Nachtlauf), Analysen laufen weiter
     p["schema"] = await asyncio.to_thread(_schema_befund)
     if p["schema"]["befund"]:
         p["sperren"].insert(0, p["schema"]["befund"]["text"])
         p["sperren_auto"].insert(0, p["schema"]["befund"]["text"])
     uhr("Recorder-Schema prüfen")
-    # Punkt 126: mit Grenze lokale Mitternacht (exakt) gilt auch eine Analyse vom Vortag als veraltet
+    # Mit Grenze lokale Mitternacht (exakt) gilt auch eine Analyse vom Vortag als veraltet
     p["analyse_veraltet"] = loeschen.analyse_veraltet(p["analyse_zeit"], p["purge_keep_days"], pkd, loeschen.ANALYSE_FRISCH_S, exakt=p.get("exakt", False))
-    # Punkt 110 (0.4.9): während eines Backups startet kein neuer Lauf (manuell und aus HA)
+    # Während eines Backups startet kein neuer Lauf (manuell und aus HA)
     bk = await asyncio.to_thread(loeschen.backup_laeuft, os.environ.get("SUPERVISOR_TOKEN"))
     uhr("Backup prüfen")
     p["backup"] = bk[1] if bk[0] else None
@@ -1784,7 +1780,7 @@ async def _loesch_plan_rechnen(regel, ausnahme):
     p["regel_namen"] = {r["id"]: r["name"] for r in regel_daten["regeln"]}
     p["verwaist_ungedeckt"] = loeschen.verwaist_ungedeckt(pl, regel_daten)
     p["nicht_ausgefuehrt"] = _nicht_ausgefuehrt(pl, regel_daten, p["stufe_b"])
-    try:   # Punkt 54: Risiken dieses Laufs
+    try:   # Risiken dieses Laufs
         if ktx is None:
             raise RuntimeError("Energie- und Helfer-Quellen fehlen")
         p["risiken"] = warnungen.risiken_plan(p, pl, ktx)
@@ -1793,7 +1789,7 @@ async def _loesch_plan_rechnen(regel, ausnahme):
         p["risiken"] = []
     laeufe = await asyncio.to_thread(loeschen.protokolle, LAEUFE, 1, Z.lauf.start if Z.lauf else None)
     uhr("Löschprotokoll")
-    # Punkt 303 (geschlossen 26.11.): Prognose für den Status der Integration über den Zeitraum der Option prognose_jahre
+    # Prognose für den Status der Integration über den Zeitraum der Option prognose_jahre
     # (wie der Statusbericht), nicht über purge_keep_days; der Löschplan selbst bleibt bei purge_keep_days
     try:
         pp = await asyncio.to_thread(Z.probelauf, _prognose_ziel(), False) or pl
@@ -1829,7 +1825,7 @@ async def loesch_start(request):
 
 
 def _sperre_meta(ktx):
-    """Punkt 407: statistic_ids, die nie samt statistics_meta gelöscht werden – Quellen des Energie-Dashboards und von Helfern.
+    """statistic_ids, die nie samt statistics_meta gelöscht werden – Quellen des Energie-Dashboards und von Helfern.
     Ohne Kontext (Fehler beim Lesen) die Markierung SPERRE_ALLE: dann wird gar nichts samt Meta gelöscht."""
     if ktx is None:
         return {loeschen.SPERRE_ALLE}
@@ -1838,13 +1834,13 @@ def _sperre_meta(ktx):
 
 async def _starte_lauf(p, ausgeloest):
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
-    lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE,   # Punkt 260
-                         in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY))                            # Punkt 407
+    lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE,
+                         in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY))
 
     async def danach():   # danach Protokoll aufräumen und frische Zahlen für Kacheln und Löschpotenzial
         Z.lauf = None
         await asyncio.to_thread(_protokoll_aufraeumen)
-        await starte_job("beide", **BEIDE)      # Punkt 318: auch die Attribut-Analyse, sonst bleibt sie bis zur nächsten Nacht stehen
+        await starte_job("beide", **BEIDE)      # Auch die Attribut-Analyse, sonst bleibt sie bis zur nächsten Nacht stehen
 
     ok = await starte_job("loeschen", lauf.fuehre_aus, {"fortschritt": lauf.fortschritt, "nur_regel": p["nur_regel"]}, danach)
     if ok:
@@ -1852,22 +1848,22 @@ async def _starte_lauf(p, ausgeloest):
     return ok
 
 
-# ---------------------------------------------------------------- Automatik (Punkt 62): Schnittstelle für die Integration
+# Automatik: Schnittstelle für die Integration
 
 _AUTO = {"zeit": 0, "schl": None, "p": None, "rechnet": False}
 LANGSAM_S = 5
-WARNUNG_S = 10      # Punkt 117 (0.4.10): erst ab hier WARNING; der Probelauf braucht nach jeder Analyse gut 5 s
+WARNUNG_S = 10      # Erst ab hier WARNING; der Probelauf braucht nach jeder Analyse gut 5 s
 
 
 def _langsam(dauer, text, *args):
-    """Punkt 117: langsame Schritte ab LANGSAM_S als INFO, ab WARNUNG_S als WARNING ins Log."""
+    """Langsame Schritte ab LANGSAM_S als INFO, ab WARNUNG_S als WARNING ins Log."""
     if dauer > LANGSAM_S:
         _LOG.log(logging.WARNING if dauer > WARNUNG_S else logging.INFO, text, *args)
 
 
 class _Stoppuhr:
-    """Punkt 108 (0.4.9): misst Schritte; was länger als LANGSAM_S dauert, steht mit Name und Dauer im Log
-    (ab 0.4.10 erst über WARNUNG_S als Warnung, Punkt 117)."""
+    """Misst Schritte; was länger als LANGSAM_S dauert, steht mit Name und Dauer im Log
+    (erst über WARNUNG_S als Warnung)."""
 
     def __init__(self, was):
         self.was, self.t = was, time.time()
@@ -1897,7 +1893,7 @@ async def _auto_plan_rechnen(schl):
 async def _auto_plan():
     """Plan für den Status der Integration (fragt alle 30 s, im Lauf alle 5 s).
 
-    Ab 0.4.9 (Punkt 108) wartet die Abfrage nie auf die Neuberechnung: Ist der Stand älter als 15 s oder haben sich
+    Wartet die Abfrage nie auf die Neuberechnung: Ist der Stand älter als 15 s oder haben sich
     Analyse, Regeln, Optionen oder der Job geändert, rechnet ein Hintergrund-Task nach; geantwortet wird sofort mit dem
     letzten Stand. Nur ganz ohne Stand (erste Abfrage nach dem Start) wird gewartet."""
     schl = (Z.mtime(CACHE), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD), (Z.job or {}).get("art"))
@@ -1930,7 +1926,7 @@ async def auto_status(request):
     info = _info(CACHE)
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
     db_bytes = await asyncio.to_thread(analyse.db_belegt_bytes, db) if os.path.exists(db) else None
-    _BERICHT["db"] = (time.time(), db_bytes)       # Punkt 376: der Statusbericht nimmt diesen Wert, statt selbst zu messen
+    _BERICHT["db"] = (time.time(), db_bytes)       # Der Statusbericht nimmt diesen Wert, statt selbst zu messen
     await _bericht_zaehler_async()
     laeufe = await asyncio.to_thread(loeschen.protokolle, LAEUFE, 1, Z.lauf.start if Z.lauf else None)
     uhr("Löschprotokoll")
@@ -1940,11 +1936,11 @@ async def auto_status(request):
     return web.json_response(st)
 
 
-# ---------------------------------------------------------------- Statusbericht (Punkt 376)
+# Statusbericht
 
 _BERICHT = {"lock": None, "zaehler": None, "geladen": False, "task": None, "nochmal": False, "db": (0, None)}
 STANDARD_BERICHT = (7, 5, "zahlen")
-PROGNOSE_JAHRE = 1.0      # Punkte 376/303: Prognosezeitraum von Bericht und Sensor, wie die Vorgabe der Oberfläche      # nur dieser Aufruf speist die Zähler der Sensoren
+PROGNOSE_JAHRE = 1.0      # Prognosezeitraum von Bericht und Sensor, wie die Vorgabe der Oberfläche; nur dieser Aufruf speist die Zähler der Sensoren
 DB_BYTES_ALTER_S = 600
 
 
@@ -2013,7 +2009,7 @@ def _prognose_ziel():
 def _basis_stempel(pl):
     return {"analyse_zeit": (pl.get("stand") or {}).get("analyse_zeit"), "ziel_tage": (pl.get("stand") or {}).get("ziel_tage"), "regeln_mtime": Z.mtime(REGELN), "attr_mtime": Z.mtime(ATTR),
             "struktur_mtime": Z.mtime(STRUKTUR), "ignoriert": sorted(optimierung.lies_ignoriert(DATA)),
-            "stichtag": probelauf.heute_lokal()}      # Punkt 416
+            "stichtag": probelauf.heute_lokal()}
 
 
 async def _bericht_vorschlaege(pl, frisch=False):
@@ -2059,8 +2055,8 @@ async def _db_bytes_bericht():
 
 
 def _vergleich_laden(zeitraum, monate=None):
-    """Punkt 379: einmalig alten Stichtag übernehmen, dann den Vergleichsstand für den Zeitraum wählen (Dateizugriff, im Thread).
-    Punkt 444: mit monate der letzte Stand vor dem Monatsbeginn (bericht.vergleich_waehlen)."""
+    """Einmalig alten Stichtag übernehmen, dann den Vergleichsstand für den Zeitraum wählen (Dateizugriff, im Thread).
+    Mit monate der letzte Stand vor dem Monatsbeginn (bericht.vergleich_waehlen)."""
     try:
         bericht.migriere_stichtag(BERICHT_STICHTAG, BERICHT_STAENDE)
     except Exception:  # noqa: BLE001 – eine kaputte Altdatei darf den Vergleich nicht verhindern
@@ -2070,14 +2066,14 @@ def _vergleich_laden(zeitraum, monate=None):
 
 async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None, monate=None):
     """Eingabe-Dict für bericht.baue. Jeder Baustein für sich: Fehler → Eintrag None, nie ein Abbruch.
-    zeitraum bestimmt den Vergleichsstand (Punkt 379), ohne Angabe der des Standardberichts."""
+    zeitraum bestimmt den Vergleichsstand, ohne Angabe der des Standardberichts."""
     e = {"probelauf": pl, "zuwachs_pfad": ZUWACHS, "app_version": APP["version"]}
     e["vorschlaege"] = vorschlaege if vorschlaege is not None else await _bericht_vorschlaege(pl, frisch)
 
     async def baustein(name, fn):
         try:
             e[name] = await fn()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 – ein fehlender Baustein darf den übrigen Bericht nicht verhindern
             _LOG.exception("Statusbericht: Baustein %s nicht berechnet", name)
             e[name] = None
 
@@ -2089,7 +2085,7 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None, mo
         bestand_, bz, _z, _da = await _tote_befund()
         return tote.finde(bestand_, bz)
 
-    async def umbenannt_f():        # Punkt 414: dieselbe Erkennung wie Dialog und Regelwerk-Check (None = Registry nicht lesbar)
+    async def umbenannt_f():        # Dieselbe Erkennung wie Dialog und Regelwerk-Check (None = Registry nicht lesbar)
         return await asyncio.to_thread(_umbenennungen_oder_none)
 
     async def laeufe_f():
@@ -2110,7 +2106,7 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None, mo
     async def prog_b():
         return (pl.get("summe") or {}).get("prognose_bytes")
 
-    async def vorlauf_f():         # Punkt 419: Vorlauf der Löschgrenzen (quittierte zählen nicht für die Ampel)
+    async def vorlauf_f():         # Vorlauf der Löschgrenzen (quittierte zählen nicht für die Ampel)
         return await asyncio.to_thread(_vorlauf_rechnen, pl)
 
     async def prog_t():
@@ -2127,7 +2123,7 @@ async def _standardbericht(pl, vorschlaege=None, e=None):
     """Standardbericht (7 Tage, nur Zahlen) rechnen und als Zähler-Quelle ablegen; ersetzt bericht.json nicht bei Fehlern."""
     if e is None:
         e = await _bericht_eingabe(pl, vorschlaege)
-    sp = sprache(await asyncio.to_thread(ha_sprache) or "")       # Punkt 400: Texte in der Systemsprache von HA
+    sp = sprache(await asyncio.to_thread(ha_sprache) or "")       # Texte in der Systemsprache von HA
     b = await asyncio.to_thread(bericht.baue, e, *STANDARD_BERICHT, bericht.schwellen_aus_optionen(optionen()), None, sp)
     await _bericht_speichern(b, True)
     return b
@@ -2150,8 +2146,8 @@ async def _bericht_vorberechnung():
                         except Exception:  # noqa: BLE001 – Tagesstand trotzdem sichern, dann ohne Kennzahlen
                             _LOG.exception("Statusbericht: Standardbericht fehlgeschlagen")
                             b = None
-                        # Punkt 379: Tagesstand nach jeder erfolgreichen Analyse; die Vergleichsbasis (vor heute) ist schon gewählt.
-                        # Punkt 380: erst nach dem Standardbericht, damit dessen Kennzahlen im Stand landen.
+                        # Tagesstand nach jeder erfolgreichen Analyse; die Vergleichsbasis (vor heute) ist schon gewählt.
+                        # Erst nach dem Standardbericht, damit dessen Kennzahlen im Stand landen.
                         try:
                             await asyncio.to_thread(bericht.stand_sichern, BERICHT_STAENDE, bericht.stichtag_neu(e, b=b))
                         except Exception:  # noqa: BLE001 – ohne Tagesstand fehlt nur der spätere Vergleich
@@ -2175,12 +2171,12 @@ def _bericht_vorberechnen():
 
 def _bericht_parameter(q):
     """(zeitraum_tage, top_n, details, stichtag_setzen, vergleich_monate, anpassung) aus der Query; ValueError mit Text bei
-    ungültigen Werten. stichtag_setzen wird seit Punkt 379 nur noch geprüft und nicht mehr ausgewertet (still ignoriert,
-    Kompatibilität; die Integration schickt ihn ab 0.7.3b1 nicht mehr, Punkt 455).
-    Punkt 444: vergleich_monate (1–24) vergleicht über Kalendermonate.
-    Punkt 453 (0.7.3b1): zeitraum_tage zusammen mit vergleich_monate ist kein Fehler mehr – die Monate haben Vorrang,
+    ungültigen Werten. stichtag_setzen wird nur noch geprüft und nicht mehr ausgewertet (still ignoriert,
+    Kompatibilität; die Integration schickt ihn nicht mehr).
+    vergleich_monate (1–24) vergleicht über Kalendermonate.
+    zeitraum_tage zusammen mit vergleich_monate ist kein Fehler mehr – die Monate haben Vorrang,
     anpassung["zeitraum_ignoriert"] = angefragter Wert (Hinweis im Bericht, Warnung im Log).
-    Punkt 464 (0.7.3b1): zeitraum_tage über bericht.TAGE_MAX (Tagesstände − 1) wird gekappt statt abgelehnt,
+    zeitraum_tage über bericht.TAGE_MAX (Tagesstände − 1) wird gekappt statt abgelehnt,
     anpassung["zeitraum_gekappt"] = angefragter Wert."""
     def zahl(name, vorgabe, lo, hi):
         roh = q.get(name)
@@ -2218,7 +2214,7 @@ _SPRACHCODE = re.compile(r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$")
 
 
 async def _bericht_sprache(q):
-    """Punkt 400: Sprache des Berichts – Parameter sprache (z. B. de, en, en-GB), sonst die Systemsprache von HA (core.config).
+    """Sprache des Berichts – Parameter sprache (z. B. de, en, en-GB), sonst die Systemsprache von HA (core.config).
     de* → Deutsch, jede andere Sprache → Englisch. ValueError bei einem Wert, der kein Sprachcode ist."""
     roh = q.get("sprache")
     if roh is None or roh == "":
@@ -2232,10 +2228,10 @@ _LINK_ADRESSE = re.compile(r"^https?://[^\s/?#]+(?:/[^\s?#]*)?$")
 
 
 def gui_link(opt=None, pfad=HA_CORE_CONFIG):
-    """Punkt 402: Adresse des App-Panels in HA für die Links der Statusmail, z. B. https://ha.example.org/95ad5907_rs_db_hygiene.
+    """Adresse des App-Panels in HA für die Links der Statusmail, z. B. https://ha.example.org/95ad5907_rs_db_hygiene.
     HA öffnet Apps unter /<slug>; die App liest ?reiter=…&filter=… dort aus der Adresse des HA-Fensters (siehe index.html).
     Basis: App-Option bericht_link_adresse, sonst die interne URL aus core.config (bewusst nicht die externe: die Mail läuft über
-    fremde Mailserver, Andreas' Entscheidung 02.12.2026), sonst (Punkt 404: interne URL in HA auf „Automatisch“, nichts gespeichert)
+    fremde Mailserver), sonst (interne URL in HA auf „Automatisch“, nichts gespeichert)
     IP des Hosts und Port von HA aus dem Supervisor (APP["host_adresse"], beim Start gelesen).
     None ohne Adresse oder ohne slug (außerhalb von HA) – dann keine Links."""
     slug = APP.get("slug")
@@ -2258,9 +2254,9 @@ def gui_link(opt=None, pfad=HA_CORE_CONFIG):
 
 
 async def auto_bericht(request):
-    """Punkt 376: Statusbericht für die wöchentliche Mail der Integration (Schlüsselschutz über nur_ingress)."""
+    """Statusbericht für die wöchentliche Mail der Integration (Schlüsselschutz über nur_ingress)."""
     try:
-        zeitraum, top_n, details, _setzen, monate, anpassung = _bericht_parameter(request.query)   # Punkt 379: _setzen ohne Wirkung
+        zeitraum, top_n, details, _setzen, monate, anpassung = _bericht_parameter(request.query)   # _setzen ohne Wirkung
         sp = await _bericht_sprache(request.query)
     except ValueError as f:
         return web.json_response({"fehler": str(f)}, status=400)
@@ -2275,28 +2271,28 @@ async def auto_bericht(request):
             pl = await asyncio.to_thread(Z.probelauf, _prognose_ziel(), False)
             if not pl:
                 return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=409)
-            if monate:                         # Punkt 444: Zeitraum vom Monatsbeginn bis heute
+            if monate:                         # Zeitraum vom Monatsbeginn bis heute
                 zeitraum = bericht.zeitraum_monate(monate)
             e = await _bericht_eingabe(pl, zeitraum=zeitraum, monate=monate)
             b = await asyncio.to_thread(bericht.baue, e, zeitraum, top_n, details, bericht.schwellen_aus_optionen(optionen()), None, sp,
                                         monate, anpassung)
-            # Punkt 380: fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch; Punkt 400: in der Sprache sp
-            link = await asyncio.to_thread(gui_link)        # Punkt 402: Links aus der Mail in die App
+            # Fertige Mail (Betreff, Text, HTML) – die Automation versendet sie nur noch: in der Sprache sp
+            link = await asyncio.to_thread(gui_link)        # Links aus der Mail in die App
             b["mail"] = await asyncio.to_thread(bericht_mail.mail, b, sp, link)
             await _bericht_speichern(b, not monate and (zeitraum, top_n, details) == STANDARD_BERICHT)
     except Exception as f:  # noqa: BLE001 – klare Antwort statt 500 ohne Text
         _LOG.exception("Statusbericht fehlgeschlagen")
         return web.json_response({"fehler": f"Statusbericht fehlgeschlagen: {f}"}, status=500)
-    # Punkt 462/463: die Listen der Sprung-Links (Entity-IDs) bleiben in der App, auch bei details=zahlen nicht in der Antwort
+    # Die Listen der Sprung-Links (Entity-IDs) bleiben in der App, auch bei details=zahlen nicht in der Antwort
     return web.json_response({k: v for k, v in b.items() if k != "sprung"})
 
 
 async def sprung(request):
-    """Punkt 463 (0.7.3b1): Daten zu einer Sprung-ID aus einem Link der Statusmail, immer aus dem zuletzt gespeicherten Bericht
-    (keine Archivierung älterer Berichte, Andreas 05.12.2026). stand = Erstellungsdatum dieses Berichts (JJJJ-MM-TT); die
+    """Daten zu einer Sprung-ID aus einem Link der Statusmail, immer aus dem zuletzt gespeicherten Bericht
+    (keine Archivierung älterer Berichte). stand = Erstellungsdatum dieses Berichts (JJJJ-MM-TT); die
     Oberfläche vergleicht es mit dem Datum im Link. seit = Datum des Vergleichsstands (für neu_ohne_regel). Für Listen
     (schreibrate_sprung) legt der Server die IDs wie POST /api/idliste ab und gibt den Schlüssel für den Filter f_liste zurück."""
-    sid = bericht_mail.sprung_name(request.query.get("id") or "")   # 0.7.3b2: Kurzcode oder alter Name
+    sid = bericht_mail.sprung_name(request.query.get("id") or "")   # Kurzcode oder alter Name
     b = await asyncio.to_thread(bericht.lies_json, BERICHT)
     if not isinstance(b, dict):
         return web.json_response({"id": sid, "stand": None, "fehler": "Noch kein Statusbericht vorhanden"})
@@ -2334,8 +2330,8 @@ async def auto_loeschlauf(request):
         return web.json_response({"gestartet": False, "sperren": ["Noch keine Analyse vorhanden."]}, status=409)
     if p["sperren_auto"]:
         return web.json_response({"gestartet": False, "sperren": p["sperren_auto"]}, status=409)
-    # Punkt 427: Jeder Lauf aus HA analysiert unmittelbar vorher neu und löscht dann nach dem frischen Plan – nicht nur bei altem
-    # Stand (Punkt 83: älter als 6 h, purge_keep_days geändert, Analyse vom Vortag). Die Sperren oben prüfen nur, ob ein Lauf
+    # Jeder Lauf aus HA analysiert unmittelbar vorher neu und löscht dann nach dem frischen Plan – nicht nur bei altem
+    # Stand (älter als 6 h, purge_keep_days geändert, Analyse vom Vortag). Die Sperren oben prüfen nur, ob ein Lauf
     # überhaupt in Frage kommt; maßgeblich sind die Sperren des frischen Plans in _auto_lauf_nach_analyse.
     grund = p["analyse_veraltet"] or "Analyse unmittelbar vor jedem Lauf aus HA"
     if not await starte_job("analyse", danach=lambda: _auto_lauf_nach_analyse(regel, grund)):
@@ -2346,7 +2342,7 @@ async def auto_loeschlauf(request):
 
 
 async def _auto_lauf_nach_analyse(regel, grund):
-    """Punkt 83: nach der vorgeschalteten Analyse den Lauf mit frischem Plan starten. Darf er nicht starten, steht das im
+    """Nach der vorgeschalteten Analyse den Lauf mit frischem Plan starten. Darf er nicht starten, steht das im
     Löschprotokoll (Status „nicht gestartet“) – die Integration meldet dann trotzdem rs_db_hygiene_lauf_beendet."""
     _AUTO["zeit"] = 0
     p, gruende = None, []
@@ -2375,7 +2371,7 @@ async def auto_analyse(_request):
 
 
 async def auto_attribut_analyse(_request):
-    """ab 0.4.1 (Punkt 65): Attribut-Analyse aus HA heraus (Knopf, Dienst, Automation) – lesend, ohne Automatik-Schalter."""
+    """Attribut-Analyse aus HA heraus (Knopf, Dienst, Automation) – lesend, ohne Automatik-Schalter."""
     ok = await starte_job("attribute")
     _AUTO["zeit"] = 0
     return web.json_response({"gestartet": ok, "sperren": [] if ok else ["Es läuft bereits ein Job."]}, status=202 if ok else 409)
@@ -2405,7 +2401,7 @@ async def loesch_summe(_request):
 
 
 def _protokoll_aufraeumen():
-    """Monatssumme nachtragen und Läufe älter als protokoll_tage löschen (Punkt 45)."""
+    """Monatssumme nachtragen und Läufe älter als protokoll_tage löschen."""
     try:
         tage = int(optionen().get("protokoll_tage", 365) or 0)
         weg = loeschen.aufraeumen(LAEUFE, LAEUFE_SUMME, tage, Z.lauf.start if Z.lauf else None)
@@ -2415,22 +2411,22 @@ def _protokoll_aufraeumen():
         _LOG.exception("Löschprotokoll aufräumen fehlgeschlagen")
 
 
-_INTEGRATION = {"zeit": 0, "da": False, "exakt": False, "version": None, "version_zeit": 0,   # Punkt 272: version meldet die Integration im Kopf ihrer Anfragen
-                "schema": None}           # Punkt 302: Bereich freigegebener Schemas der Integration (ab 0.6.2b1 im Kopf)
+_INTEGRATION = {"zeit": 0, "da": False, "exakt": False, "version": None, "version_zeit": 0,   # Version meldet die Integration im Kopf ihrer Anfragen
+                "schema": None}           # Bereich freigegebener Schemas der Integration (im Kopf)
 INTEGRATION_FRISCH_S = 300
 _HA_VERSION = {"zeit": 0, "wert": None, "befund": ""}
 
 
 def _integration_kopf(request):
-    """Version (Punkt 272) und Schema-Bereich (Punkt 302) aus dem Kopf einer Anfrage der Integration merken."""
-    v = request.headers.get("X-DBH-Integration-Version")     # ab 0.5.6b16
+    """Version und Schema-Bereich aus dem Kopf einer Anfrage der Integration merken."""
+    v = request.headers.get("X-DBH-Integration-Version")
     if v:
         _INTEGRATION.update(version=v[:40], version_zeit=time.time(),
                             schema=kompat.bereich_aus_kopf(request.headers.get(kompat.KOPF_SCHEMA)))
 
 
 def _ha_version():
-    """HA-Version vom Supervisor (für die Meldungen von Punkt 302), 10 Minuten zwischengespeichert; ohne Supervisor None."""
+    """HA-Version vom Supervisor (für die Meldungen zur Schema-Freigabe), 10 Minuten zwischengespeichert; ohne Supervisor None."""
     if time.time() - _HA_VERSION["zeit"] > 600:
         try:
             wert = automatik.supervisor_api("/core/info")["data"]["version"]
@@ -2441,7 +2437,7 @@ def _ha_version():
 
 
 def _schema_befund():
-    """Punkt 302: {"schema", "quelle", "eigene_freigabe", "integration", "befund"} – befund None heißt: Löschen erlaubt."""
+    """{"schema", "quelle", "eigene_freigabe", "integration", "befund"} – befund None heißt: Löschen erlaubt."""
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
     k = kompat.lade(HA_CONFIG)
     schema = kompat.schema_der_db(db)
@@ -2452,7 +2448,7 @@ def _schema_befund():
     if text != _HA_VERSION.get("befund"):       # nur bei Änderung ins Log, nicht bei jeder Statusabfrage
         _HA_VERSION["befund"] = text
         if befund:
-            _LOG.warning("Löschen gesperrt (Punkt 302): %s [%s]", befund["text"], befund["details"])
+            _LOG.warning("Löschen gesperrt: %s [%s]", befund["text"], befund["details"])
         else:
             _LOG.info("Recorder-Schema %s freigegeben (%s)", schema, k["quelle"])
     return {"schema": schema, "quelle": k["quelle"], "eigene_freigabe": k["quelle"] == "eigene",
@@ -2472,13 +2468,13 @@ def _integration_da():
 
 
 def _integration_exakt():
-    """Punkt 121 (0.4.12): Bietet die Integration purge_states (ab 0.4.5) – Löschen bis zur lokalen Mitternacht?"""
+    """Bietet die Integration purge_states – Löschen bis zur lokalen Mitternacht?"""
     _integration_abfragen()
     return _INTEGRATION["exakt"]
 
 
 def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
-    """Was ein Lauf nicht löscht (Punkt 44): Attribute (Stufe C) – ohne Integration auch Langzeit, 5-Min-Statistik, Events."""
+    """Was ein Lauf nicht löscht: Attribute (Stufe C) – ohne Integration auch Langzeit, 5-Min-Statistik, Events."""
     aktiv = [r for r in regel_daten["regeln"] if r.get("aktiv", True)]
     su = pl["summe"]
     return {"langzeit_regeln": sum(1 for r in aktiv if r.get("langzeit") not in (None, "", "unbegrenzt")),
@@ -2487,13 +2483,13 @@ def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
             "attr_bytes": su.get("loeschbar_attr_bytes"), "events_zeilen": su.get("loeschbar_events", 0), "stufe_b": stufe_b}
 
 
-# Punkt 412: App-Optionen, die es nicht mehr gibt. Ein früher gespeicherter Wert bleibt sonst in der Konfiguration beim Supervisor
+# App-Optionen, die es nicht mehr gibt. Ein früher gespeicherter Wert bleibt sonst in der Konfiguration beim Supervisor
 # stehen, und der meldet ihn bei jedem API-Aufruf der App als unbekannte Option (bei Läufen alle 5 s wegen /jobs/info).
-VERALTETE_OPTIONEN = ("analyse_uhrzeit",)      # entfallen mit 0.7.1b18
+VERALTETE_OPTIONEN = ("analyse_uhrzeit",)      # entfallen
 
 
 def veraltete_optionen(optionen):
-    """Punkt 412: (Namen der gespeicherten veralteten Optionen, Optionen ohne sie) – ohne Fund ([], None)."""
+    """(Namen der gespeicherten veralteten Optionen, Optionen ohne sie) – ohne Fund ([], None)."""
     if not isinstance(optionen, dict):
         return [], None
     alt = [k for k in VERALTETE_OPTIONEN if k in optionen]
@@ -2501,7 +2497,7 @@ def veraltete_optionen(optionen):
 
 
 def _veraltete_optionen_entfernen(d):
-    """Punkt 412: veraltete Optionen einmal beim Start aus der gespeicherten Konfiguration entfernen (POST /addons/self/options
+    """Veraltete Optionen einmal beim Start aus der gespeicherten Konfiguration entfernen (POST /addons/self/options
     mit allen übrigen Werten unverändert). Wirkt wie einmal „Speichern“ in der App-Konfiguration; ein Fehler stört den Start nicht."""
     alt, neu = veraltete_optionen(d.get("options"))
     if not alt:
@@ -2517,11 +2513,11 @@ def _veraltete_optionen_entfernen(d):
 def _app_info():
     try:
         d = automatik.supervisor_api("/addons/self/info")["data"]
-        APP.update(name=d.get("name"), version=d.get("version"), slug=d.get("slug"))   # Punkt 402: slug für die Links der Mail
+        APP.update(name=d.get("name"), version=d.get("version"), slug=d.get("slug"))   # Slug für die Links der Mail
         _veraltete_optionen_entfernen(d)
     except Exception as e:  # noqa: BLE001 – nur Anzeige
         _LOG.warning("Name und Version der App nicht lesbar: %s", e)
-    try:   # Punkt 404: Rückfall für die Links der Mail, wenn in HA keine interne URL gespeichert ist
+    try:   # Rückfall für die Links der Mail, wenn in HA keine interne URL gespeichert ist
         APP["host_adresse"] = host_adresse(automatik.supervisor_api("/core/info")["data"],
                                            automatik.supervisor_api("/network/info")["data"])
     except Exception as e:  # noqa: BLE001 – ohne Adresse nur keine Links
@@ -2529,7 +2525,7 @@ def _app_info():
 
 
 def host_adresse(core, netz):
-    """Punkt 404: http(s)://<IPv4 des Hosts>:<Port von HA> aus Supervisor /core/info (port, ssl) und /network/info (erste IPv4
+    """http(s)://<IPv4 des Hosts>:<Port von HA> aus Supervisor /core/info (port, ssl) und /network/info (erste IPv4
     der primären, verbundenen Schnittstelle, z. B. „192.168.1.5/24“). So erreicht man HA im Heimnetz auch bei interner URL
     „Automatisch“. None, wenn etwas fehlt."""
     try:
@@ -2550,14 +2546,14 @@ def host_adresse(core, netz):
 
 async def beim_start(app):
     await asyncio.to_thread(_protokoll_aufraeumen)
-    await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)   # Punkt 293: gemessene Zeilengrößen ab dem Start
-    try:   # Punkt 85: Prüfung bei jedem Start (die GUI zeigt sie als Banner)
+    await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)   # Gemessene Zeilengrößen ab dem Start
+    try:   # Prüfung bei jedem Start (die GUI zeigt sie als Banner)
         for w in (await asyncio.to_thread(pkd_pruefung))["warnungen"]:
             _LOG.warning("%s %s", w.get("titel", ""), w["text"])
     except Exception:  # noqa: BLE001 – die Prüfung darf den Start nicht verhindern
         _LOG.exception("Prüfung purge_keep_days fehlgeschlagen")
     SCHLUESSEL["wert"] = await asyncio.to_thread(automatik.schluessel, DATA)
-    if os.environ.get("SUPERVISOR_TOKEN"):   # nur im Add-on: Name/Version (Punkt 164)
+    if os.environ.get("SUPERVISOR_TOKEN"):   # nur im Add-on: Name/Version
         await asyncio.to_thread(_app_info)
     if os.environ.get("SUPERVISOR_TOKEN"):   # nur im Add-on: bei HA anmelden (Discovery)
         app["discovery"] = asyncio.create_task(asyncio.to_thread(automatik.melde_discovery, SCHLUESSEL["wert"]))
@@ -2584,8 +2580,8 @@ def erstelle_app():
         web.get("/api/entitaeten", entitaeten),
         web.get("/api/klassen", klassen),
         web.get("/api/plattformen", plattformen),
-        web.get("/api/geraete", geraete),        # Punkt 460
-        web.get("/api/sprung", sprung),          # Punkt 463
+        web.get("/api/geraete", geraete),
+        web.get("/api/sprung", sprung),
         web.get("/api/pareto", pareto),
         web.get("/api/verursacher", verursacher_lesen),
         web.get("/api/verursacher/baum", verursacher_baum),
@@ -2599,8 +2595,8 @@ def erstelle_app():
         web.post("/api/regeln/pruefen", regel_pruefen),
         web.get("/api/optimierungen", optimierungen),
         web.post("/api/optimierungen/ignorieren", optimierung_ignorieren),
-        web.post("/api/vorlauf/quittieren", vorlauf_quittieren),       # Punkt 419
-        web.post("/api/vorlauf/vorschau", vorlauf_vorschau),           # Punkt 461 A
+        web.post("/api/vorlauf/quittieren", vorlauf_quittieren),
+        web.post("/api/vorlauf/vorschau", vorlauf_vorschau),
         web.post("/api/idliste", idliste_ablegen),
         web.get("/api/regelcheck", regelcheck_lesen),
         web.post("/api/regelcheck/vorschau", regelcheck_vorschau),
@@ -2618,7 +2614,7 @@ def erstelle_app():
         web.get("/api/regeln/export", regeln_export),
         web.post("/api/regeln/import", regeln_import),
         web.get("/api/lts_ohne_entitaet", lts_ohne),
-        web.post("/api/lts_ohne_entitaet/loeschen", lts_loeschen),     # Punkt 407
+        web.post("/api/lts_ohne_entitaet/loeschen", lts_loeschen),
         web.get("/api/loeschen/plan", loesch_plan),
         web.post("/api/loeschen/start", loesch_start),
         web.post("/api/loeschen/abbrechen", loesch_abbrechen),

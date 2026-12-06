@@ -1,4 +1,4 @@
-"""Nachtrag der Zuwachs-Statistik aus einer älteren Kopie der Recorder-Datenbank (Punkt 294).
+"""Nachtrag der Zuwachs-Statistik aus einer älteren Kopie der Recorder-Datenbank.
 
 Die zuwachs.db erfasst beim ersten Lauf nur, was die Recorder-Datenbank noch hält; Tage, deren Zeilen die App oder der
 Recorder schon gelöscht hatten, stehen zu niedrig oder gar nicht drin. Eine Kopie der Datenbank von vorher (etwa aus
@@ -88,7 +88,7 @@ def zaehle(ha):
             zeilen += [(meta[m], tag, n) for m, n, _mx in roh if m in meta]
             grenze = max([grenze] + [mx for _m, _n, mx in roh])
         erg["attr"] = (von, bis, zeilen)
-        _LOG.info("attr: %d Tageswerte, %d Zeilen (%.0f s)", len(zeilen), sum(z[2] for z in zeilen), time.time() - t)
+        _LOG.info("Attribute: %d Tageswerte, %d Zeilen (%.0f s)", len(zeilen), sum(z[2] for z in zeilen), time.time() - t)
     return erg
 
 

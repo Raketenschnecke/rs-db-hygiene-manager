@@ -1,4 +1,4 @@
-"""Tote Entitäten in Regeln (Punkt 281) – liest nur; die Regeldatei ändert main.py über die Sicherungen der Regelverwaltung.
+"""Tote Entitäten in Regeln – liest nur; die Regeldatei ändert main.py über die Sicherungen der Regelverwaltung.
 
 Wenn Entitäten gelöscht oder umbenannt werden, bleiben ihre genauen IDs in den Regeln stehen. Geprüft werden alle Muster,
 die eine einzelne Entity-ID nennen: Typ entity (auch E:-Regeln) sowie glob und schutz ohne Platzhalter (z. B. weather.glinde).
@@ -24,10 +24,10 @@ _PLATZHALTER = re.compile(r"[*?\[]")
 _ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 _CACHE = {"zeit": 0, "live": None}
 ZWISCHENSPEICHER_S = 30
-# Punkt 409: Befundtext, wenn die Registry-Einträge der Tagesstände zeigen, dass die Entität heute unter anderer ID steht
+# Befundtext, wenn die Registry-Einträge der Tagesstände zeigen, dass die Entität heute unter anderer ID steht
 UMBENANNT_TEXT = "in HA umbenannt, neue ID:"
 GRUND_TEXT = {"geloescht": "in der Registry gelöscht (entfernt oder umbenannt)", "unbekannt": "nirgends mehr bekannt", "verwaist": "verwaist (laut Analyse)",
-              "geraet": "Gerät ohne aktive Entität (laut Analyse)"}     # Punkt 460
+              "geraet": "Gerät ohne aktive Entität (laut Analyse)"}
 
 
 def feste_ids(regel):
@@ -43,7 +43,7 @@ def _zustaende():
     """Aktuelle Zustände aus HA. Nur für Testcontainer ohne Supervisor: Liegt im Datenordner eine states_test.json
     (Momentaufnahme von /api/states), gilt sie statt der HA-API. Im Add-on gibt es diese Datei nicht."""
     datei = os.path.join(os.environ.get("DBH_DATA", "/data"), "states_test.json")
-    # Punkt 322: im Add-on (SUPERVISOR_TOKEN gesetzt) wird die Testdatei nie gelesen
+    # Im Add-on (SUPERVISOR_TOKEN gesetzt) wird die Testdatei nie gelesen
     if not os.environ.get("SUPERVISOR_TOKEN") and os.path.exists(datei):
         with open(datei, encoding="utf-8") as f:
             return json.load(f)
@@ -75,7 +75,7 @@ def bezug(ents, live=None):
     """Grundlage der Prüfung: live (lebend, gelöscht) oder None, dazu die IDs der Analyse und ihre verwaisten."""
     return {"live": live, "ids": {e["entity_id"] for e in ents},
             "verwaist": {e["entity_id"] for e in ents if rg.ist_verwaist(e["status"])},
-            # Punkt 460: Geräte mit mindestens einer nicht verwaisten Entität; None, solange die Analyse keine device_id kennt
+            # Geräte mit mindestens einer nicht verwaisten Entität; None, solange die Analyse keine device_id kennt
             "geraete": ({e["device_id"] for e in ents if e.get("device_id") and not rg.ist_verwaist(e["status"])}
                         if any(e.get("device_id") for e in ents) else None)}
 
@@ -91,7 +91,7 @@ def grund(m, bz):
 
 
 def tote_muster(regel, bz):
-    """[{muster, grund}] der toten festen IDs einer Regel. Punkt 460: bei Typ geraet die Geräte, die in der letzten Analyse
+    """[{muster, grund}] der toten festen IDs einer Regel. Bei Typ geraet die Geräte, die in der letzten Analyse
     keine nicht verwaiste Entität mehr haben (Gerät gelöscht oder alle Entitäten verwaist)."""
     if regel["typ"] == "geraet":
         if bz.get("geraete") is None:
@@ -133,7 +133,7 @@ def entferne(regel_daten, tot, auswahl=None):
 
 
 def ersetze(regel_daten, tot, umbenannt, auswahl):
-    """Punkt 410: tote Einträge, deren Entität umbenannt wurde, durch die heutige ID ersetzen. Regeldaten plus Bericht
+    """Tote Einträge, deren Entität umbenannt wurde, durch die heutige ID ersetzen. Regeldaten plus Bericht
     {muster, regeln_geaendert, schon}.
 
     tot: wie finde(); umbenannt: {alte ID: heutige ID}; auswahl: Liste [Regel-ID, alte ID]. Ersetzt wird nur, was tot ist und eine

@@ -14,16 +14,16 @@ def werte(d):
     """Werte und Attribute je Entitäts-Schlüssel aus /api/auto/status der App."""
     plan = d.get("plan") or {}
     ll = d.get("letzter_lauf") or {}
-    bz = d.get("bericht_zaehler") or {}     # Punkt 376 (0.6.2b1): fehlt bei älterer App → Sensoren unbekannt
+    bz = d.get("bericht_zaehler") or {}     # Fehlt bei älterer App → Sensoren unbekannt
     ampel = bz.get("ampel")
     return {
-        # ab 0.4.1 (Punkt 66) verständliche Namen der Schalter; „sperren“ bleibt (wird in Automationen benutzt)
+        # verständliche Namen der Schalter; „sperren“ bleibt (wird in Automationen benutzt)
         "status": (d.get("zustand"), {"sperren": d.get("sperren") or [], "fehler": d.get("fehler"), "job": d.get("job"),
                                       "hauptschalter_loeschen_freigegeben": d.get("loeschen_freigegeben"),
                                       "automatik_laeufe_aus_ha_freigegeben": d.get("automatik_freigegeben"),
                                       "schalter_ort": SCHALTER_ORT,
                                       "statistik_und_events_loeschbar": d.get("stufe_b"),
-                                      # ab 0.4.4 (Punkt 108): gesetzt, solange die App kurz nicht antwortet und der letzte Stand gilt
+                                      # gesetzt, solange die App kurz nicht antwortet und der letzte Stand gilt
                                       "veraltet_seit": _ts(d.get("veraltet_seit")), "veraltet_grund": d.get("veraltet_grund")}),
         "laeuft": (bool(d.get("laeuft")), {"job": d.get("job")}),
         "fortschritt": (d.get("fortschritt"), {}),
@@ -31,7 +31,7 @@ def werte(d):
         "letzter_lauf": (_ts(ll.get("ende") or ll.get("start")), {k: ll.get(k) for k in ("status", "geloescht", "attributzeilen", "dauer_s", "umfang", "ausgeloest", "fehler")}),
         "letzter_lauf_geloescht": (ll.get("geloescht"), {"attributzeilen": ll.get("attributzeilen")}),
         "db_groesse": (round(d["db_bytes"] / 1e9, 2) if d.get("db_bytes") else None, {}),
-        # ab 0.4.3 (Punkt 81): Zeitraum der Prognose als Attribut; er folgt purge_keep_days (seit Punkt 79 bis 20 Jahre)
+        # Zeitraum der Prognose als Attribut; er folgt purge_keep_days (bis 20 Jahre)
         "prognose": (round(d["prognose_bytes"] / 1e9, 1) if d.get("prognose_bytes") else None,
                      {"tage": d.get("prognose_tage"), "jahre": round(d["prognose_tage"] / 365, 1) if d.get("prognose_tage") else None}),
         "analyse_stand": (_ts(d.get("analyse_zeit")), {}),

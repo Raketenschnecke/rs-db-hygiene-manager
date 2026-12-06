@@ -1,19 +1,19 @@
-"""Knöpfe: Löschlauf starten (alle aktiven Regeln), Analyse starten, Attribut-Analyse starten (ab 0.4.1), Löschlauf abbrechen."""
+"""Knöpfe: Löschlauf starten (alle aktiven Regeln), Analyse starten, Attribut-Analyse starten, Löschlauf abbrechen."""
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
 
-from .entitaet import DbhEntitaet
+from .entity import DbhEntitaet
 
 KNOEPFE = {"loeschlauf_starten": "loeschlauf", "analyse_starten": "analyse", "attribut_analyse_starten": "attribut_analyse", "abbrechen": "abbrechen"}
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(DbhKnopf(entry.runtime_data, k, pfad) for k, pfad in KNOEPFE.items())
+    async_add_entities(DbhKnopf(entry.runtime_data.coordinator, k, pfad) for k, pfad in KNOEPFE.items())
 
 
 class DbhKnopf(DbhEntitaet, ButtonEntity):
-    PLATTFORM = "button"      # Punkt 417: feste ID button.rs_db_hygiene_<schlüssel>
+    PLATTFORM = "button"      # Feste ID button.rs_db_hygiene_<schlüssel>
 
     def __init__(self, coordinator, schluessel, pfad):
         super().__init__(coordinator, schluessel)

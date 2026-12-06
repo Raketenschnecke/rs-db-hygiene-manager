@@ -1,12 +1,11 @@
 """Regelmodell: Vorhaltezeiten pro Entität.
 
-Attribute (Punkt 254, ab 0.5.6b9): Der Wert „Attribute“ ist wieder eigenständig. Es gibt einen Attribut-Standard
+Attribute: Der Wert „Attribute“ ist wieder eigenständig. Es gibt einen Attribut-Standard
 (Schlüssel attribut_standard der Regeldatei, Voreinstellung „wie_kurzzeit“ = Attribute folgen den States wie bisher, z. B. 30d
 spart Platz); jede Regel kann ihn überschreiben (Dauer oder „wie_kurzzeit“). Attribute werden nach dieser Frist von den States getrennt (states.attributes_id = NULL, nur über die
 Integration), die States selbst bleiben bis zu ihrer Kurzzeit. Wirksam ist nie mehr als die Kurzzeit der Entität.
 Schutz-Regeln haben dafür die Option „Attribute mitschützen“ (attribute_schutz, Voreinstellung an = wie bisher):
 an = Attribute bleiben so lange wie die States, aus = es gilt der Attribut-Standard bzw. eine andere Regel.
-(Ab 0.3.4 bis 0.5.6b8 folgten die Attribute immer der Kurzzeit; Sammelliste 61.)
 
   kurzzeit   Rohdaten (states) und 5-Min-Statistik     Standard "global" (= purge_keep_days)
   attribute  Attribute der Rohdaten                     Standard "wie_kurzzeit"
@@ -20,51 +19,51 @@ Auflösung je Wert getrennt: Es gilt die höchstrangige aktive Regel, die den We
 Rang: entity > geraet > glob > klasse > herkunft > unbenutzt > vielschreiber, innerhalb eines Typs die Reihenfolge in der Datei.
 Zähler-Schutz: glob/klasse greifen nie bei state_class total/total_increasing.
 
-Rang ab 0.1.7: E:-Regeln (eigene Vorhaltezeiten aus dem Entitäts-Dialog) stehen immer ganz vorn, unabhängig
+Rang: E:-Regeln (eigene Vorhaltezeiten aus dem Entitäts-Dialog) stehen immer ganz vorn, unabhängig
 von ihrer Position in der Datei; danach entity > glob > klasse > herkunft > unbenutzt > vielschreiber > verwaist.
 Je Wert wird neben dem Gewinner auch die Liste der überstimmten Regeln geliefert (Nachvollziehbarkeit).
 
-Typ „verwaist“ (ab 0.1.6) wirkt ausschließlich auf verwaiste Entitäten. Ab 0.1.7 gelten für Verwaiste zusätzlich
+Typ „verwaist“ wirkt ausschließlich auf verwaiste Entitäten. Gelten für Verwaiste zusätzlich
 die entity-Regeln (E: und andere mit genauer Entity-ID) – mit Vorrang; glob und klasse nur für aktive.
   Muster: Art-Wörter alle | geloescht | ohne_spur | deaktiviert (ohne Art-Wort = alle) und optional Entity-Muster (glob).
-  „alle“ umfasst nur die echten Verwaisten; Deaktivierte (Punkt 186, in der Registry mit disabled_by, ohne Zustand) trifft nur das
-  Art-Wort deaktiviert. Punkt 482 (0.7.3b7): Musterregeln (geraet, glob, klasse, herkunft, unbenutzt, vielschreiber) gelten wie bei
+  „alle“ umfasst nur die echten Verwaisten; Deaktivierte (in der Registry mit disabled_by, ohne Zustand) trifft nur das
+  Art-Wort deaktiviert. Musterregeln (geraet, glob, klasse, herkunft, unbenutzt, vielschreiber) gelten wie bei
   Verwaisten nur für aktive Entitäten; für Deaktivierte gelten schutz, entity (auch E:), verwaist und HA:standard.
   Nur hier ist Kurzzeit „keine“ erlaubt (sofort alles); empfohlen ist eine Frist wie 30 Tage.
 
-Typ „event“ (ab 0.3.1, Punkt 51): Vorhaltezeit je Event-Typ als Regel in der Regelliste.
+Typ „event“: Vorhaltezeit je Event-Typ als Regel in der Regelliste.
   Muster sind Event-Typen, auch mit Platzhalter (call_service, script_*); gesetzt wird nur die Kurzzeit (= Vorhaltezeit
   der Events), Attribute und Langzeit nicht. Wirkt nie auf Entitäten. Rang: genaue Namen vor Platzhaltern, dann die
-  Reihenfolge in der Datei. Der Eintrag "events" aus 0.3.0 wird beim Laden in Regeln EV:<typ> übernommen; fehlt er
+  Reihenfolge in der Datei. Der Eintrag "events" wird beim Laden in Regeln EV:<typ> übernommen; fehlt er
   ganz, entsteht der Startwert EV:call_service mit 7 Tagen.
 
-Typ „schutz“ (ab 0.4.9, Punkt 111): Daten, die nie gekürzt werden dürfen. Höchster Rang, noch vor E:-Regeln;
+Typ „schutz“: Daten, die nie gekürzt werden dürfen. Höchster Rang, noch vor E:-Regeln;
   setzt fest Kurzzeit „global“ und Langzeit „unbegrenzt“ (andere Werte werden beim Laden ersetzt). Muster wie glob
   (Platzhalter erlaubt), gilt für aktive und verwaiste Entitäten, auch für Zähler. Der Löschplan schließt geschützte
   Entitäten zusätzlich ausdrücklich aus.
 
-Typ „ha_standard“ (ab 0.5.3, Punkt 127): genau eine Regel mit der festen ID HA:standard. Sie bildet das Löschverhalten
+Typ „ha_standard“: genau eine Regel mit der festen ID HA:standard. Sie bildet das Löschverhalten
   von Home Assistant in der Grundeinstellung ab (Recorder purge_keep_days 10): Kurzzeit 10 Tage (States, 5-Min-Statistik,
   Attribute), Langzeit unbegrenzt, Events 10 Tage. Gilt für alle Entitäten – auch verwaiste und Zähler – und alle
   Event-Typen, mit dem niedrigsten Rang: Jede andere Regel geht vor. Muster und Langzeit sind fest; aktiv/passiv und
-  (ab 0.5.5b7, Punkt 190) die Kurzzeit lassen sich ändern – sie gilt dann auch für die Events, Name und Notiz nennen
+  die Kurzzeit lassen sich ändern – sie gilt dann auch für die Events, Name und Notiz nennen
   den Wert. Der Prognose-Verlauf rechnet die Linie „nur HA-Standard“ immer mit 10 Tagen. Die Regel kann nicht entfernt werden: Fehlt sie, wird sie beim Laden passiv ergänzt
   (bestehende Installationen, ältere Exporte); die Startregeln enthalten sie aktiv.
 
-Typ „geraet“ (ab 0.7.3b1, Punkt 460): Muster sind Geräte-IDs (device_id der Registry, aus der Analyse). Trifft alle nicht
+Typ „geraet“: Muster sind Geräte-IDs (device_id der Registry, aus der Analyse). Trifft alle nicht
 verwaisten Entitäten des Geräts außer Zählern (wie glob), auch später hinzukommende; bleibt bei Umbenennungen gültig. Rang
 zwischen entity und glob. Gerät ohne nicht verwaiste Entität = tote Regel (tote.tote_muster).
-Typ „herkunft“ (ab 0.5.5b9, Punkt 196): Muster sind Integrationen (platform der Registry, z. B. unifi, snmp, mobile_app),
+Typ „herkunft“: Muster sind Integrationen (platform der Registry, z. B. unifi, snmp, mobile_app),
   auch mit Platzhaltern. Wirkt wie glob nur auf nicht verwaiste Entitäten, Zähler-Schutz inklusive; Rang nach klasse.
 
-Typ „vielschreiber“ (ab 0.5.5b9, Punkt 193): genau ein Muster ist eine Zahl = Schwelle in Zeilen je Tag (Zuwachs der
+Typ „vielschreiber“: genau ein Muster ist eine Zahl = Schwelle in Zeilen je Tag (Zuwachs der
   Analyse); weitere Muster sind optionale Entity-Muster (glob) als Einschränkung. Trifft nicht verwaiste Entitäten mit
   Zuwachs ≥ Schwelle, Zähler-Schutz inklusive; Rang nach herkunft, vor verwaist. Wirkt dynamisch: Wer mehr schreibt,
-  fällt nach der nächsten Analyse darunter, wer weniger schreibt, wieder heraus. Ab 0.5.5b12 (Punkt 201) mit Hysterese:
+  fällt nach der nächsten Analyse darunter, wer weniger schreibt, wieder heraus. Mit Hysterese:
   Wer bei der vorigen Analyse dazugehörte, bleibt, bis sein Zuwachs unter 80 % der Schwelle fällt – sonst pendeln
   Entitäten nahe der Schwelle zwischen kurzer und langer Kurzzeit. Den Stand hält halte_vielschreiber() je Analyse fest.
 
-Typ „unbenutzt“ (ab 0.6.1b2, Punkt 372): nennt nur das Kriterium, welche Entitäten er trifft, bestimmt jede Analyse neu –
+Typ „unbenutzt“: nennt nur das Kriterium, welche Entitäten er trifft, bestimmt jede Analyse neu –
   nicht verwaiste Entitäten, die laut optimierung.verwendung_sicher() nirgends verwendet werden (Dashboards, Automationen, Skripte,
   Szenen, Templates, Helfer, Energie, ESPHome-/Blueprint-YAML, Python-Skripte, Personen, Freigaben für Sprachassistenten) und das seit
   mindestens KARENZ_TAGE (7) vollen Tagen (7 * 86400 s) durchgehend, gemessen vom Zeitpunkt der Feststellung bis zum Analyse-Stand.
@@ -96,36 +95,36 @@ WERTE = ("kurzzeit", "attribute", "langzeit")
 EINHEIT_TAGE = {"d": 1, "w": 7, "m": 30, "j": 365}
 EINHEIT_NAME = {"d": "Tage", "w": "Wochen", "m": "Monate", "j": "Jahre"}
 SONDERWERTE = {"kurzzeit": {"global", "keine"}, "attribute": {"wie_kurzzeit", "keine"}, "langzeit": {"unbegrenzt", "keine"}}
-ATTR_STANDARD = "wie_kurzzeit"      # Punkt 254: Voreinstellung des Attribut-Standards (Attribute folgen der Kurzzeit; 30 d o. ä. einstellbar)
+ATTR_STANDARD = "wie_kurzzeit"      # Voreinstellung des Attribut-Standards (Attribute folgen der Kurzzeit; 30 d o. ä. einstellbar)
 STANDARD = {"kurzzeit": "global", "attribute": ATTR_STANDARD, "langzeit": "unbegrenzt"}
-# Punkt 460 (0.7.3b1): Typ geraet (alle Entitäten eines Geräts, Muster = device_id) zwischen entity und glob
+# Typ geraet (alle Entitäten eines Geräts, Muster = device_id) zwischen entity und glob
 TYP_RANG = {"schutz": 0, "entity": 1, "geraet": 1.5, "glob": 2, "klasse": 3, "herkunft": 4, "unbenutzt": 5, "vielschreiber": 6, "verwaist": 7,
-            "event": 8, "ha_standard": 9}      # Punkt 372: unbenutzt nach herkunft, vor vielschreiber
-# Punkte 193/196/372: wirken wie glob/klasse nur auf nicht verwaiste Entitäten und nie auf Zähler
-MUSTER_TYPEN = ("geraet", "glob", "klasse", "herkunft", "unbenutzt", "vielschreiber")   # Punkt 460: geraet wie glob
-# Punkt 372: Karenz des Typs unbenutzt (Kalendertage durchgehend unbenutzt, bevor die Regel trifft). UNBENUTZT: Modulzustand für
+            "event": 8, "ha_standard": 9}      # Unbenutzt nach herkunft, vor vielschreiber
+# Wirken wie glob/klasse nur auf nicht verwaiste Entitäten und nie auf Zähler
+MUSTER_TYPEN = ("geraet", "glob", "klasse", "herkunft", "unbenutzt", "vielschreiber")   # Geraet wie glob
+# Karenz des Typs unbenutzt (Kalendertage durchgehend unbenutzt, bevor die Regel trifft). UNBENUTZT: Modulzustand für
 # _trifft – Entitäten, die die Karenz erfüllt haben (gesetzt von halte_unbenutzt); bekannt=False: Verwendung nicht bestimmbar
 KARENZ_TAGE = 7
-# Punkt 372: Plausibilitätssperre – ist die Verwendungsmenge um mehr als diesen Anteil kleiner als der zuletzt akzeptierte Wert,
+# Plausibilitätssperre – ist die Verwendungsmenge um mehr als diesen Anteil kleiner als der zuletzt akzeptierte Wert,
 # gilt der Analyse-Stand als nicht bestimmbar (halte_unbenutzt)
 EINBRUCH_ANTEIL = 0.3
-# Punkt 372: Zählweise der Plausibilitätssperre in der Zustandsdatei (2 = verwendete Entitäten aus ents; Dateien ohne dieses Feld
+# Zählweise der Plausibilitätssperre in der Zustandsdatei (2 = verwendete Entitäten aus ents; Dateien ohne dieses Feld
 # zählten Wörter mit Punkt): weicht sie ab, wird die Basis ohne Vergleich neu übernommen
 ZAEHLWEISE = 2
 UNBENUTZT = {"treffer": frozenset(), "bekannt": False}
-NIE_UNBENUTZT_DOMAINS = ("automation", "script")    # Punkt 372: wie optimierung.NIE_UNBENUTZT (kein Import dorthin)
-_GERAET_MUSTER = re.compile(r"^[A-Za-z0-9_-]{1,64}$")   # Punkt 460: device_id der Registry
+NIE_UNBENUTZT_DOMAINS = ("automation", "script")    # Wie optimierung.NIE_UNBENUTZT (kein Import dorthin)
+_GERAET_MUSTER = re.compile(r"^[A-Za-z0-9_-]{1,64}$")   # device_id der Registry
 _SCHWELLE = re.compile(r"^(?:>=|≥)?\s*(\d{1,9})$")
-# Punkt 201: Hysterese der Vielschreiber – Austritt erst unter diesem Anteil der Schwelle. HALTEN: je Regel-ID die
+# Hysterese der Vielschreiber – Austritt erst unter diesem Anteil der Schwelle. HALTEN: je Regel-ID die
 # Schwelle und die Entitäten, die bei der vorigen Analyse dazugehörten (gesetzt von halte_vielschreiber)
 HYSTERESE = 0.8
 HALTEN = {}
-SCHUTZ_WERTE = {"kurzzeit": "global", "langzeit": "unbegrenzt"}   # Punkt 111: fest; Attribute je nach attribute_schutz (Punkt 254)
-# Punkt 127 (0.5.3): Regel „HA-Standard“ – Werte, Name und Notiz fest, nur aktiv/passiv änderbar
+SCHUTZ_WERTE = {"kurzzeit": "global", "langzeit": "unbegrenzt"}   # Fest; Attribute je nach attribute_schutz
+# Regel „HA-Standard“ – Werte, Name und Notiz fest, nur aktiv/passiv änderbar
 HA_STANDARD_ID = "HA:standard"
 HA_STANDARD_TAGE = 10           # Voreinstellung des Recorders (purge_keep_days)
 HA_STANDARD = {"id": HA_STANDARD_ID, "typ": "ha_standard", "muster": ["*"],
-               "name": f"HA-Standard – {HA_STANDARD_TAGE}T/∞",   # Punkt 241
+               "name": f"HA-Standard – {HA_STANDARD_TAGE}T/∞",
                "notiz": (f"Bildet das Löschverhalten von Home Assistant in der Grundeinstellung ab (purge_keep_days {HA_STANDARD_TAGE}): "
                          f"States, 5-Min-Statistik, Attribute und Events nach {HA_STANDARD_TAGE} Tagen, Langzeitstatistik nie. "
                          "Gilt für alles ohne eigene Regel (niedrigster Rang). Nicht löschbar, nur passiv schaltbar."),
@@ -133,9 +132,9 @@ HA_STANDARD = {"id": HA_STANDARD_ID, "typ": "ha_standard", "muster": ["*"],
 
 
 def ha_standard(kurzzeit, aktiv, langzeit="unbegrenzt"):
-    """Punkt 190: Regel HA-Standard mit einstellbarer Kurzzeit (Dauer, gilt auch für Events). Bei 10 Tagen wie HA_STANDARD;
+    """Regel HA-Standard mit einstellbarer Kurzzeit (Dauer, gilt auch für Events). Bei 10 Tagen wie HA_STANDARD;
     sonst Auffangregel nach diesem Vorbild – Name und Notiz nennen den eingestellten Wert. Muster und Typ bleiben fest.
-    Punkt 249: auch die Langzeit ist einstellbar (Dauer oder unbegrenzt) – dann fängt die Regel alles ein, was keine
+    Auch die Langzeit ist einstellbar (Dauer oder unbegrenzt) – dann fängt die Regel alles ein, was keine
     andere Regel für die Langzeit erfasst („Lumpensammler“)."""
     if kurzzeit == HA_STANDARD["kurzzeit"] and langzeit == "unbegrenzt":
         return {**HA_STANDARD, "aktiv": aktiv}
@@ -148,11 +147,11 @@ def ha_standard(kurzzeit, aktiv, langzeit="unbegrenzt"):
                       "Gilt für alles ohne eigene Regel (niedrigster Rang). Nicht löschbar, nur Kurzzeit und Langzeit einstellbar und passiv schaltbar.")}
 
 
-# Punkt 241: Suffix der Vorhaltedauer im Regelnamen „– 30T/2J“ (Kurzzeit/Langzeit; unbegrenzt bzw. ohne eigene Langzeit ∞,
+# Suffix der Vorhaltedauer im Regelnamen „– 30T/2J“ (Kurzzeit/Langzeit; unbegrenzt bzw. ohne eigene Langzeit ∞,
 # Event-Regeln nur die Vorhaltezeit). Beim Speichern einer Regel ersetzt es ein vorhandenes Suffix (alt „– 30 Tage / 1 Jahr“,
 # „7d/unbegrenzt“ oder neu), ein Zusatz in Klammern dahinter („(vor R07)“) bleibt erhalten.
 _EINH_KURZ = {"d": "T", "w": "W", "m": "M", "j": "J"}
-_DAUER = r"(?:(?:A\s*)?\d+\s*(?:Tage?|Wochen?|Monate?|Jahre?|[TWMJdwmj])|unbegrenzt|global|keine|∞)"   # Punkt 254: „A 14T“ = Attribut-Wert
+_DAUER = r"(?:(?:A\s*)?\d+\s*(?:Tage?|Wochen?|Monate?|Jahre?|[TWMJdwmj])|unbegrenzt|global|keine|∞)"   # „A 14T“ = Attribut-Wert
 _SUFFIX = re.compile(rf"(?:\s+[–-]\s+{_DAUER}(?:\s*/\s*{_DAUER})*|\s+{_DAUER}\s*/\s*{_DAUER})(\s*\([^()]*\))?\s*$")
 
 
@@ -168,7 +167,7 @@ def wert_kurz(w, leer="∞"):
 
 
 def suffix(r):
-    # Punkt 254: Regel nur mit Attribut-Wert (ohne Kurz- und Langzeit) → „A 14T“ statt „global/∞“
+    # Regel nur mit Attribut-Wert (ohne Kurz- und Langzeit) → „A 14T“ statt „global/∞“
     a = r.get("attribute")
     if r.get("typ") != "event" and not r.get("kurzzeit") and not r.get("langzeit") and a and a != "wie_kurzzeit":
         return f"A {wert_kurz(a)}"
@@ -185,13 +184,13 @@ def name_mit_suffix(name, r):
 
 
 VERWAIST_ARTEN = {"alle", "geloescht", "ohne_spur", "deaktiviert"}
-# Status aus der Analyse → Art-Wort der Regel; „alle“ umfasst nur die echten Verwaisten, nicht die Deaktivierten (Punkt 186)
+# Status aus der Analyse → Art-Wort der Regel; „alle“ umfasst nur die echten Verwaisten, nicht die Deaktivierten
 VERWAIST_STATUS = {"verwaist_geloescht": "geloescht", "verwaist": "ohne_spur"}
 ART_STATUS = {**VERWAIST_STATUS, "deaktiviert": "deaktiviert"}
 
 
 def ist_verwaist(status):
-    """Punkt 186: nur Entitäten, die es in HA nicht mehr gibt – deaktivierte (in der Registry, ohne Zustand) zählen nicht dazu."""
+    """Nur Entitäten, die es in HA nicht mehr gibt – deaktivierte (in der Registry, ohne Zustand) zählen nicht dazu."""
     return status in VERWAIST_STATUS
 _DAUER = re.compile(r"^(\d{1,5})([dwmj])$")
 # Startwert, wenn die Regeldatei noch keine Events kennt: call_service 7 Tage
@@ -236,7 +235,7 @@ def normalisiere(daten):
     for art in ("kurzzeit", "langzeit"):
         w = pruefe_wert(art, (daten.get("standard") or {}).get(art, STANDARD[art]))
         std[art] = w or STANDARD[art]
-    # Punkt 254: Attribut-Standard als eigener Schlüssel (fehlt er, 30 Tage); „keine“ gibt es hier nicht
+    # Attribut-Standard als eigener Schlüssel (fehlt er, 30 Tage); „keine“ gibt es hier nicht
     at = pruefe_wert("attribute", daten.get("attribut_standard") or ATTR_STANDARD)
     if at == "keine":
         raise RegelFehler("Attribut-Standard: „keine“ ist nicht erlaubt (Dauer oder wie_kurzzeit)")
@@ -248,13 +247,13 @@ def normalisiere(daten):
             raise RegelFehler(f"Regel-ID doppelt: {rid}")
         ids.add(rid)
         typ = r.get("typ")
-        if typ == "ha_standard" or rid == HA_STANDARD_ID:     # Punkt 127: alles fest außer aktiv und (Punkt 190) Kurzzeit
+        if typ == "ha_standard" or rid == HA_STANDARD_ID:     # Alles fest außer aktiv und Kurzzeit
             if typ != "ha_standard" or rid != HA_STANDARD_ID:
                 raise RegelFehler(f"{rid}: Typ ha_standard und ID {HA_STANDARD_ID} gehören fest zusammen (genau eine Regel)")
             kz = pruefe_wert("kurzzeit", r.get("kurzzeit") or HA_STANDARD["kurzzeit"])
             if not _DAUER.match(kz):
                 raise RegelFehler(f"{rid}: Kurzzeit braucht eine Dauer (n d/w/m/j), nicht „{kz}“")
-            lz = pruefe_wert("langzeit", r.get("langzeit") or "unbegrenzt")      # Punkt 249
+            lz = pruefe_wert("langzeit", r.get("langzeit") or "unbegrenzt")
             if lz != "unbegrenzt" and not _DAUER.match(lz):
                 raise RegelFehler(f"{rid}: Langzeit braucht eine Dauer (n d/w/m/j) oder unbegrenzt, nicht „{lz}“")
             regeln.append(ha_standard(kz, r.get("aktiv", True) is not False, lz))
@@ -265,16 +264,16 @@ def normalisiere(daten):
         if isinstance(roh, str):
             roh = re.split(r"[\n,]", roh)
         muster = [str(m).strip() for m in roh if str(m).strip()]
-        if not muster and typ != "unbenutzt":      # Punkt 372: bei unbenutzt bedeutet leer „alle unbenutzten Entitäten“
+        if not muster and typ != "unbenutzt":      # Bei unbenutzt bedeutet leer „alle unbenutzten Entitäten“
             raise RegelFehler(f"{rid}: mindestens ein Muster nötig")
         if typ == "klasse" and any("|" not in m for m in muster):
             raise RegelFehler(f"{rid}: klasse-Muster haben die Form domain|device_class")
-        if typ == "vielschreiber":            # Punkt 193: genau eine Schwelle, Rest Entity-Muster
+        if typ == "vielschreiber":            # Genau eine Schwelle, Rest Entity-Muster
             zahlen = [m for m in muster if _SCHWELLE.match(m)]
             if len(zahlen) != 1 or int(_SCHWELLE.match(zahlen[0]).group(1)) < 1:
                 raise RegelFehler(f"{rid}: vielschreiber braucht genau eine Schwelle in Zeilen je Tag (Zahl ≥ 1), z. B. 500")
             muster = [_SCHWELLE.match(zahlen[0]).group(1)] + [m for m in muster if m not in zahlen]
-        if typ == "geraet" and any(not _GERAET_MUSTER.match(m) for m in muster):   # Punkt 460
+        if typ == "geraet" and any(not _GERAET_MUSTER.match(m) for m in muster):
             raise RegelFehler(f"{rid}: Muster vom Typ geraet sind Geräte-IDs (device_id der Registry, Buchstaben, Ziffern, _ und -)")
         if typ == "herkunft" and any(not _EVENT_MUSTER.match(m) for m in muster):   # gleiche Zeichen wie Event-Typen
             raise RegelFehler(f"{rid}: Muster vom Typ herkunft (Anzeige: integration) sind Integrationen wie unifi oder mobile_app (Kleinbuchstaben, Ziffern, _ . * ?)")
@@ -282,14 +281,14 @@ def normalisiere(daten):
                "aktiv": r.get("aktiv", True) is not False, "notiz": str(r.get("notiz") or "")}
         for art in WERTE:
             neu[art] = pruefe_wert(art, r.get(art))
-        if typ == "schutz":                   # Punkt 111: Werte fest; Punkt 254: Attribute mitschützen (Voreinstellung an)
+        if typ == "schutz":                   # Werte fest: Attribute mitschützen (Voreinstellung an)
             schutz_attr = r.get("attribute_schutz", True) is not False
             neu.update(SCHUTZ_WERTE)
             neu["attribute"] = "wie_kurzzeit" if schutz_attr else None
             neu["attribute_schutz"] = schutz_attr
-        if neu["attribute"] == "keine":       # Punkt 254: Attribute ganz ohne Frist gibt es nicht (Mindestfrist 1 Tag)
+        if neu["attribute"] == "keine":       # Attribute ganz ohne Frist gibt es nicht (Mindestfrist 1 Tag)
             raise RegelFehler(f"{rid}: Attribute „keine“ ist nicht erlaubt (Dauer, wie_kurzzeit oder leer = Attribut-Standard)")
-        if typ == "unbenutzt" and neu["langzeit"]:     # Punkt 372: Stundenstatistik lässt sich nach dem Löschen nicht wiederherstellen
+        if typ == "unbenutzt" and neu["langzeit"]:     # Stundenstatistik lässt sich nach dem Löschen nicht wiederherstellen
             raise RegelFehler(f"{rid}: Regeln vom Typ unbenutzt setzen keine Langzeit (das Löschen der Stundenstatistik ist nicht umkehrbar) – nur Kurzzeit und Attribute")
         if neu["kurzzeit"] == "keine" and typ != "verwaist":
             raise RegelFehler(f"{rid}: Kurzzeit „keine“ ist nur beim Regeltyp verwaist erlaubt")
@@ -305,7 +304,7 @@ def normalisiere(daten):
         if not any(neu[a] for a in WERTE):
             raise RegelFehler(f"{rid}: Regel setzt keinen Wert")
         regeln.append(neu)
-    # Übernahme aus 0.3.0 (Punkt 51): "events": {typ: wert} → Regeln EV:<typ>; ohne Schlüssel der Startwert
+    # Übernahme: "events": {typ: wert} → Regeln EV:<typ>; ohne Schlüssel der Startwert
     for typ, wert in (daten["events"] if "events" in daten else STANDARD_EVENTS).items():
         typ = str(typ).strip()
         if not _EVENT_TYP.match(typ):
@@ -320,7 +319,7 @@ def normalisiere(daten):
         ids.add(rid)
         regeln.append({"id": rid, "name": f"Events {typ}", "typ": "event", "muster": [typ], "aktiv": True,
                        "notiz": "übernommen aus der Event-Liste (0.3.0)", "kurzzeit": w, "attribute": None, "langzeit": None})
-    # Punkt 127: Die Regel HA-Standard ist nicht löschbar – fehlt sie, wird sie passiv ergänzt
+    # Die Regel HA-Standard ist nicht löschbar – fehlt sie, wird sie passiv ergänzt
     if HA_STANDARD_ID not in {r["id"] for r in regeln}:
         regeln.append({**HA_STANDARD, "aktiv": False})
     # "events" bleibt leer stehen, damit der Startwert nach dem Löschen der Regel nicht wiederkommt
@@ -337,7 +336,7 @@ def event_regel(daten, typ, purge_keep_days, mit_passiven=False):
     for i, r in enumerate(daten["regeln"]):
         if r["typ"] not in ("event", "ha_standard") or not (r["aktiv"] or mit_passiven):
             continue
-        if r["typ"] == "ha_standard":         # Punkt 127: alle Event-Typen, nach allen Event-Regeln
+        if r["typ"] == "ha_standard":         # Alle Event-Typen, nach allen Event-Regeln
             treffer.append((2, i, r, "*"))
             continue
         m = next((m for m in r["muster"] if m == typ), None) or next((m for m in r["muster"] if fnmatch.fnmatchcase(typ, m)), None)
@@ -377,17 +376,17 @@ def speichere(pfad, daten):
     return daten
 
 
-# Punkte 123/124 (0.5.2): Sicherungen vor Zurücksetzen, Wiederherstellen und Import
+# Sicherungen vor Zurücksetzen, Wiederherstellen und Import
 # Dateiname regeln_<JJJJMMTT>_<hhmmss>_<grund>[<n>].json – n nur, wenn zwei Sicherungen in dieselbe Sekunde fallen
 SICHERUNGEN_BEHALTEN = 10
 _SICHERUNG = re.compile(r"^regeln_\d{8}_\d{6}_([a-z]+?)(\d*)\.json$")
 GRUENDE = {"zuruecksetzen": "vor Zurücksetzen", "wiederherstellen": "vor Wiederherstellen", "import": "vor Import",
-           "regelcheck": "vor Regelwerk-Check"}   # Punkt 232
+           "regelcheck": "vor Regelwerk-Check"}
 
 
 def kennzahlen(daten, vorlage=None):
     """Anzahl Regeln und davon aktive – für Rückfragen und die Sicherungsliste.
-    Mit vorlage (Fingerabdruck der Startregeln) zusätzlich startvorlage: gleicher Inhalt wie die Startregeln (Punkt 182)."""
+    Mit vorlage (Fingerabdruck der Startregeln) zusätzlich startvorlage: gleicher Inhalt wie die Startregeln."""
     r = daten.get("regeln") or []
     k = {"anzahl": len(r), "aktiv": sum(1 for x in r if x.get("aktiv", True) is not False)}
     if vorlage is not None:
@@ -453,7 +452,7 @@ def liste_sicherungen(ordner, vorlage=None):
 def lies_sicherung(ordner, name):
     if not _SICHERUNG.match(name or ""):
         raise RegelFehler("Unbekannte Sicherung")
-    # Der Pfad stammt aus der Verzeichnisliste, nicht aus der Eingabe: der Name wird nur verglichen (Punkt 368, CodeQL py/path-injection)
+    # Der Pfad stammt aus der Verzeichnisliste, nicht aus der Eingabe: der Name wird nur verglichen (CodeQL py/path-injection)
     p = next((os.path.join(ordner, n) for n in (os.listdir(ordner) if os.path.isdir(ordner) else ()) if n == name and os.path.isfile(os.path.join(ordner, n))), None)
     if p is None:
         raise RegelFehler("Sicherung nicht gefunden")
@@ -462,7 +461,7 @@ def lies_sicherung(ordner, name):
 
 
 def halte_vielschreiber(daten, ents, stand, pfad):
-    """Punkt 201: Hysterese der vielschreiber-Regeln über Analysen hinweg.
+    """Hysterese der vielschreiber-Regeln über Analysen hinweg.
 
     Je Regel steht in pfad: Schwelle, Analyse-Stand, die Entitäten dieses Stands (ids) und die des vorigen (vorher).
     Bei einem neuen Analyse-Stand wird ids zu vorher; bei geänderter Schwelle beginnt die Regel neu. HALTEN bekommt je
@@ -482,7 +481,7 @@ def halte_vielschreiber(daten, ents, stand, pfad):
         if z.get("schwelle") != s:
             z = {}
         vorher = set(z.get("vorher") or []) if z.get("stand") == stand else set(z.get("ids") or [])
-        ids = {e["entity_id"] for e in ents if e["status"] == "aktiv"          # Punkt 482: nur aktive
+        ids = {e["entity_id"] for e in ents if e["status"] == "aktiv"          # Nur aktive
                and ((e["rows_24h"] or 0) >= s or (e["entity_id"] in vorher and (e["rows_24h"] or 0) >= HYSTERESE * s))}
         neu[r["id"]] = {"schwelle": s, "stand": stand, "ids": sorted(ids), "vorher": sorted(vorher)}
         HALTEN[r["id"]] = (s, frozenset(vorher))
@@ -497,7 +496,7 @@ def _ganzzahl(x):
 
 
 def _plausibel(wert, grenze):
-    """Punkt 372: Zeitstempel (Sekunden seit 1970) aus der Zustandsdatei als float, wenn plausibel (1e9 < wert <= grenze), sonst None.
+    """Zeitstempel (Sekunden seit 1970) aus der Zustandsdatei als float, wenn plausibel (1e9 < wert <= grenze), sonst None.
     Wahrheitswerte, NaN, unendliche, zu kleine und in der Zukunft liegende Werte gelten als unplausibel."""
     try:
         s = float(wert)
@@ -522,7 +521,7 @@ def _schreibe_json(pfad, daten):
 
 
 def _blind_merken(pfad, alt, wand, zusatz):
-    """Punkt 372: Beginn der blinden Phase (Verwendung nicht bestimmbar oder Plausibilitätssperre) in der Zustandsdatei vermerken
+    """Beginn der blinden Phase (Verwendung nicht bestimmbar oder Plausibilitätssperre) in der Zustandsdatei vermerken
     (blind_ab, Wanduhr, nur beim ersten Mal) – nur wenn es Karenz-Stände zu verschieben gibt (seit nicht leer). zusatz: weitere
     Felder, die mitgeschrieben werden (Größenfelder). seit/ids/vorher/stand bleiben unverändert. True, wenn nichts zu schreiben war oder
     das Schreiben gelang; False bei OSError (dann bleibt es bei „trifft nichts“)."""
@@ -534,13 +533,13 @@ def _blind_merken(pfad, alt, wand, zusatz):
     try:
         _schreibe_json(pfad, neu)
     except OSError as x:
-        _LOG.warning("unbenutzt-Stand nicht gespeichert: %s", x)
+        _LOG.warning("Stand der Regel unbenutzt nicht gespeichert: %s", x)
         return False
     return True
 
 
 def halte_unbenutzt(daten, ents, stand, pfad, verwendet, grund=None):
-    """Punkt 372: Karenz der unbenutzt-Regeln über Analysen hinweg.
+    """Karenz der unbenutzt-Regeln über Analysen hinweg.
 
     verwendet: Menge der verwendeten Entity-IDs (optimierung.verwendung_sicher) oder None, wenn sie nicht bestimmbar ist (Lesefehler,
     keine Referenzdatei, Registry nicht lesbar; grund nennt den Text für die GUI) – dann trifft die Regel nichts (UNBENUTZT leer,
@@ -553,7 +552,7 @@ def halte_unbenutzt(daten, ents, stand, pfad, verwendet, grund=None):
     wenn er dann nicht erneut mehr als 30 % unter dem vorgemerkten liegt – eine echte Änderung (viele Dashboards gelöscht) blockiert die
     Regel so nicht dauerhaft. Wachstum ist nie ein Sperrgrund; ohne gespeicherten Wert (erster Lauf) gibt es keinen Vergleich; die Sperre
     erkennt auch keinen schleichenden Rückgang in kleinen Schritten. Hat die Zustandsdatei eine andere Zählweise (Feld zaehlweise fehlt
-    oder ≠ ZAEHLWEISE, z. B. Dateien bis 0.6.1b2, die Wörter zählten), wird die Basis ohne Vergleich neu übernommen.
+    oder ≠ ZAEHLWEISE, z. B. ältere Dateien, die Wörter zählten), wird die Basis ohne Vergleich neu übernommen.
     Blinde Phase (W5): Gilt die Verwendung als nicht bestimmbar oder greift die Plausibilitätssperre, vermerkt die Datei beim ersten Mal
     den Beginn (blind_ab, Wanduhr; nur wenn es Karenz-Stände gibt; seit/ids/vorher/stand unverändert). Bei der nächsten gültigen
     Auswertung rücken alle bestehenden seit um die Dauer der blinden Phase nach hinten (höchstens bis zur Feststellung), blind_ab entfällt:
@@ -623,7 +622,7 @@ def halte_unbenutzt(daten, ents, stand, pfad, verwendet, grund=None):
         try:
             _schreibe_json(pfad, neu)
         except OSError as x:      # ohne gespeicherten Stand würde die Karenz nie ablaufen: sicher nichts treffen
-            _LOG.warning("unbenutzt-Stand nicht gespeichert: %s", x)
+            _LOG.warning("Stand der Regel unbenutzt nicht gespeichert: %s", x)
             return unbekannt("Zustandsdatei der Regel nicht schreibbar")
     UNBENUTZT["treffer"], UNBENUTZT["bekannt"] = frozenset(ids), True
     karenz = sorted(({"entity_id": eid, "rest_tage": min(KARENZ_TAGE, max(1, math.ceil((karenz_s - (jetzt - s)) / 86400)))}
@@ -643,26 +642,26 @@ class Aufloeser:
 
     @staticmethod
     def _trifft(r, eid, domain, dc, status="aktiv", zuwachs=None, plattform="", geraet=None):
-        if r["typ"] == "vielschreiber":       # Punkt 193: Schwelle (erstes Muster) und optional Entity-Muster
+        if r["typ"] == "vielschreiber":       # Schwelle (erstes Muster) und optional Entity-Muster
             schwelle, globs = int(r["muster"][0]), r["muster"][1:]
             gehalten = False
             if (zuwachs or 0) < schwelle:
-                h = HALTEN.get(r["id"])      # Punkt 201: bleibt dabei bis unter 80 % der Schwelle
+                h = HALTEN.get(r["id"])      # Bleibt dabei bis unter 80 % der Schwelle
                 if not (h and h[0] == schwelle and eid in h[1] and (zuwachs or 0) >= HYSTERESE * schwelle):
                     return None
                 gehalten = True
             if globs and not any(fnmatch.fnmatchcase(eid, m) for m in globs):
                 return None
             return f"≥ {schwelle}/Tag" + (f" (gehalten bis {int(HYSTERESE * schwelle)})" if gehalten else "")
-        if r["typ"] == "unbenutzt":           # Punkt 372: nirgends verwendet, Karenz erfüllt (Stand aus halte_unbenutzt), optional glob
+        if r["typ"] == "unbenutzt":           # Nirgends verwendet, Karenz erfüllt (Stand aus halte_unbenutzt), optional glob
             if eid not in UNBENUTZT["treffer"]:
                 return None
             if r["muster"] and not any(fnmatch.fnmatchcase(eid, m) for m in r["muster"]):
                 return None
             return "nirgends verwendet"
-        if r["typ"] == "geraet":              # Punkt 460: Gerät der Registry (device_id), auch künftige Entitäten des Geräts
+        if r["typ"] == "geraet":              # Gerät der Registry (device_id), auch künftige Entitäten des Geräts
             return next((m for m in r["muster"] if geraet and m == geraet), None)
-        if r["typ"] == "herkunft":            # Punkt 196: Integration der Registry
+        if r["typ"] == "herkunft":            # Integration der Registry
             return next((m for m in r["muster"] if plattform and fnmatch.fnmatchcase(plattform, m)), None)
         if r["typ"] == "verwaist":
             arten = {m for m in r["muster"] if m in VERWAIST_ARTEN} or {"alle"}
@@ -672,7 +671,7 @@ class Aufloeser:
             if globs:
                 return next((m for m in globs if fnmatch.fnmatchcase(eid, m)), None)
             return ", ".join(sorted(arten))
-        if r["typ"] == "ha_standard":         # Punkt 127: alles
+        if r["typ"] == "ha_standard":         # Alles
             return "*"
         if r["typ"] == "entity":
             return next((m for m in r["muster"] if m == eid), None)
@@ -681,7 +680,7 @@ class Aufloeser:
         return next((m for m in r["muster"] if m == f"{domain}|{dc}"), None)
 
     def loese_e(self, e):
-        """loese() für eine Entität aus Analyse/Probelauf (Punkte 193/196: mit Zuwachs und Integration)."""
+        """loese für eine Entität aus Analyse/Probelauf (mit Zuwachs und Integration)."""
         return self.loese(e["entity_id"], e.get("state_class"), e.get("device_class"), e.get("status") or "aktiv",
                           zuwachs=e.get("rows_24h"), plattform=e.get("plattform") or "", geraet=e.get("device_id"))
 
@@ -690,10 +689,10 @@ class Aufloeser:
         zuwachs (Zeilen je Tag) und plattform (Integration) brauchen nur die Typen vielschreiber und herkunft."""
         domain = eid.split(".", 1)[0]
         zaehler = (state_class or "").startswith("total")
-        verwaist = status != "aktiv"          # Punkt 482 (0.7.3b7): Musterregeln nur für aktive (vorher Punkt 186: Deaktivierte erreichbar)
+        verwaist = status != "aktiv"          # Musterregeln nur für aktive
         ergebnis, ueberstimmt, geschuetzt = {}, {a: [] for a in WERTE}, []
         for r in self.regeln:
-            # verwaist-Regeln nur für Verwaiste und Deaktivierte; Musterregeln nur für Aktive; entity und schutz für alle (Punkt 30)
+            # verwaist-Regeln nur für Verwaiste und Deaktivierte; Musterregeln nur für Aktive; entity und schutz für alle
             if r["typ"] == "event":       # Event-Regeln wirken nie auf Entitäten
                 continue
             if r["typ"] == "verwaist" and status == "aktiv":
@@ -706,18 +705,18 @@ class Aufloeser:
             m = self._trifft(r, eid, domain, device_class or "", status, zuwachs, plattform, geraet)
             if not m:
                 continue
-            # Punkt 127: HA-Standard gilt auch für Zähler (HA löscht deren States ebenso; Langzeit bleibt unbegrenzt)
+            # HA-Standard gilt auch für Zähler (HA löscht deren States ebenso; Langzeit bleibt unbegrenzt)
             if zaehler and r["typ"] not in ("entity", "verwaist", "schutz", "ha_standard"):
                 geschuetzt.append(r["id"])
                 continue
-            if zaehler and r["typ"] == "ha_standard":     # Punkt 249: Zähler behalten ihre Langzeit immer (Energiestatistik), auch bei Standard-Langzeit mit Dauer
+            if zaehler and r["typ"] == "ha_standard":     # Zähler behalten ihre Langzeit immer (Energiestatistik), auch bei Standard-Langzeit mit Dauer
                 setzt = [a for a in setzt if a != "langzeit"]
             if r["typ"] == "schutz" and not ergebnis.get("schutz"):
-                ergebnis["schutz"] = r["id"]      # Punkt 111: geschützt (Schloss in der GUI, Ausschluss im Löschplan)
+                ergebnis["schutz"] = r["id"]      # Geschützt (Schloss in der GUI, Ausschluss im Löschplan)
             for a in setzt:
                 eintrag = {"wert": r[a], "regel": r["id"], "muster": m}
                 if a in ergebnis:
-                    ueberstimmt[a].append(eintrag)   # Kette für die Nachvollziehbarkeit (Punkt 29)
+                    ueberstimmt[a].append(eintrag)   # Kette für die Nachvollziehbarkeit
                 else:
                     ergebnis[a] = eintrag
         for a in WERTE:
@@ -729,7 +728,7 @@ class Aufloeser:
 
 
 def rang(r):
-    """Sortierschlüssel: Schutz vor allem (Punkt 111), dann E:-Regeln (Punkt 28), dann nach Typ."""
+    """Sortierschlüssel: Schutz vor allem, dann E:-Regeln, dann nach Typ."""
     if r["typ"] == "schutz":
         return -1
     return 0 if str(r.get("id", "")).startswith("E:") else TYP_RANG[r["typ"]]
@@ -747,7 +746,7 @@ def entity_ueberschneidungen(daten):
 
 
 def umbenennung_kuerzer(aufl, e_neu, alt_id, purge_keep_days):
-    """Punkt 439/471: True, wenn das Regelwerk (aufl = Aufloeser) die Entität e_neu (Merkmale aus dem Probelauf) unter ihrer
+    """True, wenn das Regelwerk (aufl = Aufloeser) die Entität e_neu (Merkmale aus dem Probelauf) unter ihrer
     heutigen ID für mindestens einen Wert kürzer hält – oder nicht mehr schützt –, als es sie unter der alten ID alt_id hielte.
     Gemeinsam für Statusbericht (Ampel) und Regelcheck (Befund „umbenannt“), damit beide gleich urteilen."""
     erg_neu, erg_alt = aufl.loese_e(e_neu), aufl.loese_e({**e_neu, "entity_id": alt_id})

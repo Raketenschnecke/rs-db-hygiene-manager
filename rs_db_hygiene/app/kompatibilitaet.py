@@ -1,4 +1,4 @@
-"""Punkt 302: Freigabe des Recorder-Schemas – Löschen nur, wenn App (und Integration) den Aufbau der Datenbank kennen.
+"""Freigabe des Recorder-Schemas – Löschen nur, wenn App (und Integration) den Aufbau der Datenbank kennen.
 
 Die Freigaben stehen in `kompatibilitaet.json` neben diesem Modul (gleiche Datei in custom_components/rs_db_hygiene/):
   app / integration   Bereich freigegebener Schemas {"von": n, "bis": m}
@@ -79,7 +79,7 @@ def _drin(schema, b):
 
 
 def bewerte(schema, kompat, integration=None, ha_version=None):
-    """None, wenn Löschen erlaubt ist; sonst {"fall", "text", "details"}. Fälle laut Punkt 302:
+    """None, wenn Löschen erlaubt ist; sonst {"fall", "text", "details"}. Fälle:
     1 Integration veraltet · 2 RS DB Hygiene Manager zu alt für diese HA-Version · 3 HA zu alt · 4 App veraltet ·
     0 Freigabe-Datei ungültig oder Schema nicht lesbar. integration: Bereich der Integration aus ihrem Kopf (None = unbekannt)."""
     if kompat.get("daten") is None:

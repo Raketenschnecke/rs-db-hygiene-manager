@@ -1,6 +1,6 @@
 name: Build app
 
-# Punkt 381: Baut das App-Image auf echten Runnern für amd64 und aarch64 (kein QEMU) und prüft,
+# Baut das App-Image auf echten Runnern für amd64 und aarch64 (kein QEMU) und prüft,
 # dass die App startet und antwortet. Ohne Supervisor, ohne Home Assistant, ohne Recorder-Datenbank.
 
 on:

@@ -1,19 +1,19 @@
-"""Empfehlungen (Punkt 176, Reiter bis 0.5.4b7 „Optimierungen“) und Wirkung einer Regel (Punkt 170) – liest nur.
+"""Empfehlungen und Wirkung einer Regel – liest nur.
 
 Alles rechnet auf dem Probelauf (Analyse-Cache + aktuelle Regeln), ohne neue Abfrage der HA-Datenbank:
 
   wirkung()     Was eine Regel im Regelwerk bewirkt, verglichen mit den heutigen Regeln: Treffer, Überstimmungen,
                 zusätzliche Löschmenge sofort (aus den Tageshistogrammen) und Ersparnis im Prognosezeitraum.
   vorschlaege() Regelvorschläge nach der Analyse: Gruppen (Diagnose-Endungen), einzelne Entitäten (Vielschreiber,
-                große Attribute, nirgends verwendet, deaktiviert, Uhrzeit), zusammengefasst je Klasse (Punkt 208), je
-                Integration (Punkt 205) oder Namensmuster; für nirgends verwendete Entitäten die dynamische Regel
-                vom Typ unbenutzt (Punkt 372, ersetzt die statische Sammelregel der Punkte 233/234; wird sie empfohlen oder
+                große Attribute, nirgends verwendet, deaktiviert, Uhrzeit), zusammengefasst je Klasse, je
+                Integration oder Namensmuster; für nirgends verwendete Entitäten die dynamische Regel
+                vom Typ unbenutzt (ersetzt die frühere statische Sammelregel; wird sie empfohlen oder
                 besteht sie, entfallen Einzel-/Bündelvorschläge, deren einziger Grund „nirgends verwendet“ ist);
                 verwaiste ohne Regel, Event-Typen ohne Event-Regel.
                 Leitplanken: nie Energie- oder Helfer-Quellen, nie geschützte Entitäten oder Zähler, die Langzeit nur
-                in der eigenen Empfehlung „Langzeit“ (Punkt 249, nirgends verwendete Entitäten);
+                in der eigenen Empfehlung „Langzeit“ (nirgends verwendete Entitäten);
                 nur wo heute keine eigene Kurzzeit gilt (Standard bzw. HA-Standard) und der Vorschlag kürzer ist.
-  verdichte()   Punkt 171: Muster mit Platzhaltern, die genau eine Auswahl von Entity-IDs treffen.
+  verdichte: Muster mit Platzhaltern, die genau eine Auswahl von Entity-IDs treffen.
 """
 import fnmatch
 import json
@@ -32,41 +32,41 @@ import regeln as rg
 # Schwellen der Vorschläge
 VIEL_PRO_TAG = 2000          # ab hier „Vielschreiber“ (≈ alle 43 s ein neuer Wert)
 VIEL_SEHR = 10000            # ab hier Vorschlag 14 statt 30 Tage
-ATTR_PROGNOSE_MIN = 100_000_000   # Punkt 254: Empfehlung „Attribute“ ab 100 MB Zuwachs im Prognosezeitraum je Entität (Zuwachs/Tag × wirksame Attribut-Tage)
+ATTR_PROGNOSE_MIN = 100_000_000   # Empfehlung „Attribute“ ab 100 MB Zuwachs im Prognosezeitraum je Entität (Zuwachs/Tag × wirksame Attribut-Tage)
 UNBENUTZT_PRO_TAG = 500      # nirgends verwendet und mindestens so viele Zeilen je Tag
-UNBENUTZT_BUENDEL = 100      # Punkt 236: ab hier zählen unbenutzte Entitäten für Bündel (klasse, herkunft, Sammelregel) mit
+UNBENUTZT_BUENDEL = 100      # Ab hier zählen unbenutzte Entitäten für Bündel (klasse, herkunft, Sammelregel) mit
 GRUPPE_MIN = 3               # Mindestzahl Entitäten einer Gruppe
 GRUPPE_PRO_TAG = 1000        # Mindestzuwachs einer Gruppe (Zeilen je Tag)
 EVENT_PRO_TAG = 1000         # Event-Typen ab so vielen Events je Tag
 TAGE = {"gruppe": "7d", "viel": "30d", "viel_sehr": "14d", "attribute": "14d", "unbenutzt": "14d", "deaktiviert": "30d",
         "verwaist": "30d", "event": "14d", "herkunft": "30d", "uhrzeit": "1d",
-        "langzeit_unbenutzt": "1j"}   # Punkt 249 (252: 1 Jahr statt 90 Tage): Langzeit nirgends verwendeter Entitäten
-# Punkt 205: ab so vielen Einzelvorschlägen einer Integration eine herkunft-Regel statt vieler entity-Regeln (Punkt 234:
-# 3 statt 5); nicht für Sammel-Integrationen, unter denen ganz verschiedene Geräte und Helfer stehen (auch keine Sammelregel)
+        "langzeit_unbenutzt": "1j"}   # Langzeit nirgends verwendeter Entitäten
+# Ab so vielen Einzelvorschlägen einer Integration eine herkunft-Regel statt vieler entity-Regeln
+# (3); nicht für Sammel-Integrationen, unter denen ganz verschiedene Geräte und Helfer stehen (auch keine Sammelregel)
 HERKUNFT_MIN = 3
 HERKUNFT_NIE = ("mqtt", "esphome", "template", "group", "automation", "script", "scene", "statistics", "utility_meter",
                 "integration", "derivative", "filter", "min_max", "threshold", "trend", "history_stats", "zha", "zwave_js",
                 "knx", "modbus", "rest", "command_line", "sql", "homeassistant")
-# Punkt 208: klasse-Gruppe nur, wenn höchstens dieser Anteil der übrigen freien Entitäten der Klasse irgendwo verwendet wird
+# Klasse-Gruppe nur, wenn höchstens dieser Anteil der übrigen freien Entitäten der Klasse irgendwo verwendet wird
 # (ohne Verwendungsprüfung: wenn die Vorschläge mindestens die Hälfte der Klasse ausmachen)
 KLASSE_VERWENDET = 0.1
-# Punkt 206: Automationen und Skripte nennt keine andere Stelle – „nirgends verwendet“ wäre für sie immer wahr
+# Automationen und Skripte nennt keine andere Stelle – „nirgends verwendet“ wäre für sie immer wahr
 NIE_UNBENUTZT = ("automation", "script")
-# Punkt 372: Notiz der früheren statischen Sammelregeln (entity mit fester Liste) – die dynamische Regel ersetzt sie
+# Notiz der früheren statischen Sammelregeln (entity mit fester Liste) – die dynamische Regel ersetzt sie
 SAMMEL_NOTIZ = "Empfehlung des RS DB HM: alle unbenutzten Entitäten in einer Regel"
-UHRZEIT_PLATTFORMEN = ("time_date",)   # Punkt 208: Uhrzeit-/Datumssensoren, Verlauf ohne Nutzen
+UHRZEIT_PLATTFORMEN = ("time_date",)   # Uhrzeit-/Datumssensoren, Verlauf ohne Nutzen
 # Endungen typischer Diagnose-Entitäten (Funk, Laufzeit, Netz, Systemwerte) – Grundlage der Gruppen
 DIAGNOSE_ENDUNGEN = ("rssi", "linkquality", "signal_strength", "wifi_signal", "signal", "uptime", "last_seen", "last_restart",
                      "ip", "ip_address", "ssid", "bssid", "mac", "mac_address", "heap", "free_heap", "free_memory", "loop_time",
                      "cpu_load", "lqi", "snr", "noise", "connected_clients", "boot_time", "last_boot", "restart_reason",
-                     # Punkt 237: deutsche Namen
+                     # Deutsche Namen
                      "signalstarke", "wlan_signal", "wifi_signalstarke", "paket_id", "packet_id", "letzter_neustart",
                      "ip_adresse", "betriebszeit")
-# Punkt 237: Endungen von Diagnose-Entitäten (entity_category diagnostic) außerhalb der Liste – mindestens so viele Wortteile
+# Endungen von Diagnose-Entitäten (entity_category diagnostic) außerhalb der Liste – mindestens so viele Wortteile
 # oder Zeichen, damit kurze Endungen wie _max oder _id nicht künftige fremde Entitäten treffen
 DIAG_MIN_TEILE, DIAG_MIN_ZEICHEN, DIAG_MAX_TEILE = 2, 8, 3
 _LOG = logging.getLogger("optimierung")
-# Punkt 372 (Erkennung der Verwendung). Alle Regexe ohne Rücksicht auf Groß-/Kleinschreibung (HA akzeptiert z. B. entity_id: sensor.Temp_WZ);
+# (Erkennung der Verwendung). Alle Regexe ohne Rücksicht auf Groß-/Kleinschreibung (HA akzeptiert z. B. entity_id: sensor.Temp_WZ);
 # Funde werden in Kleinbuchstaben übernommen. _ID erfasst quotierte und freie Entity-IDs (states('sensor.x'), states["sensor.x"],
 # state_attr('sensor.x', …), is_state(…), expand(…), entity_id: sensor.x), aber bei der Punktschreibweise states.sensor.x.state nur
 # „states.sensor“ und „x.state“ – dafür die beiden Regexe unten (states.<domain>.<objekt> und states.<domain>['<objekt>'])
@@ -93,14 +93,14 @@ _WORT = re.compile(r"[A-Za-z0-9_]+")
 _ZITAT = re.compile(r"""\"((?:[^\"\\\n]|\\.)*)\"|'([^'\n]*)'""")
 _KOMMENTAR = re.compile(r"\s#.*$")
 _ANKER = re.compile(r"^(?:[&!][^\s]*\s+)+")
-# Referenzdateien in .storage (Präfix). Punkt 372 zusätzlich: person (device_trackers) und homeassistant.exposed_entities (für Sprachassistenten
+# Referenzdateien in .storage (Präfix). Zusätzlich: person (device_trackers) und homeassistant.exposed_entities (für Sprachassistenten
 # freigegebene Entitäten) [Fachwissen, nicht geprüft: Aufbau dieser Dateien]. Bewusst nicht dabei: core.restore_state und trace.* (nennen auch
 # längst ungenutzte Entitäten), die Registry-Dateien (nennen jede Entität) und cloud (kann Webhook-Kennungen enthalten, Nutzen unbelegt).
 # Der Präfixvergleich trifft auch Verwandte wie lovelace_resources, lovelace.<dashboard> oder Sicherungs-/Zwischendateien mit demselben Anfang:
 # zusätzliche Treffer machen eine Entität höchstens „verwendet“ (sichere Seite), eine unlesbare davon zählt als Lesefehler
 REFERENZ_DATEIEN = ("lovelace", "lovelace_dashboards", "energy", "core.config_entries", "automations", "scripts", "scenes",
                     "person", "homeassistant.exposed_entities")
-# Punkt 372: Quellen, in denen jeder Skalarwert, der genau einer Bereichs-/Label-/Etagen-ID oder einem solchen Namen entspricht, als Ziel gilt
+# Quellen, in denen jeder Skalarwert, der genau einer Bereichs-/Label-/Etagen-ID oder einem solchen Namen entspricht, als Ziel gilt
 # (Blueprint-Eingaben und andere frei benannte Schlüssel). Dazu alle YAML-Dateien; nie die Registry-Dateien oder core.config_entries
 SKALAR_QUELLEN = ("lovelace", "automations", "scripts", "scenes")
 # .storage-Dateien, die als Dashboard-Quelle zählen: das Standard-Dashboard und weitere Dashboards (lovelace.<url>)
@@ -109,17 +109,16 @@ MAX_LOG = 10        # höchstens so viele Lesefehler je Durchlauf einzeln loggen
 IGNORIERT_DATEI = "optimierungen_ignoriert.json"
 
 
-# ---------------------------------------------------------------- Histogramme (für die Löschmenge sofort)
 
 _HIST = {"schl": None}
 
 
 def histogramme(cache_pfad, attr_pfad=None):
     """Tageshistogramme States, 5-Min, Langzeit und heute_tag/pkd – je Cache-Stand einmal gelesen.
-    Punkt 254: mit attr_pfad zusätzlich die Attributzeilen je Tag der letzten Nutzung (für die Löschmenge einer Attribut-Regel)."""
+    Mit attr_pfad zusätzlich die Attributzeilen je Tag der letzten Nutzung (für die Löschmenge einer Attribut-Regel)."""
     schl = (os.path.getmtime(cache_pfad) if os.path.exists(cache_pfad) else None,
             os.path.getmtime(attr_pfad) if attr_pfad and os.path.exists(attr_pfad) else None,
-            pl_.heute_lokal())      # Punkt 416: nach Mitternacht neuer Stichtag, auch ohne neue Analyse
+            pl_.heute_lokal())      # Nach Mitternacht neuer Stichtag, auch ohne neue Analyse
     if _HIST["schl"] != schl:
         con = sqlite3.connect(f"file:{cache_pfad}?mode=ro", uri=True)
         info = dict(con.execute("SELECT schluessel, wert FROM info"))
@@ -160,21 +159,21 @@ def vorfilter(regel, ents):
         return [e for e in ents if f'{e["domain"]}|{e.get("device_class") or ""}' in s]
     if t == "verwaist":
         return [e for e in ents if e["status"] != "aktiv"]
-    if t == "vielschreiber":      # Punkt 193: nur wer die Schwelle erreicht
+    if t == "vielschreiber":      # Nur wer die Schwelle erreicht
         s = int(m[0])
         return [e for e in ents if (e["rows_24h"] or 0) >= s]
-    if t == "geraet":             # Punkt 460
+    if t == "geraet":
         s = set(m)
         return [e for e in ents if e.get("device_id") in s]
-    if t == "herkunft":           # Punkt 196
+    if t == "herkunft":
         return [e for e in ents if e.get("plattform") and any(fnmatch.fnmatchcase(e["plattform"], x) for x in m)]
-    if t == "unbenutzt":          # Punkt 372: dynamisch – Treffer des Kerns (Karenz erfüllt), leeres Muster = alle, sonst glob als Einschränkung
+    if t == "unbenutzt":          # Dynamisch – Treffer des Kerns (Karenz erfüllt), leeres Muster = alle, sonst glob als Einschränkung
         return [e for e in ents if e["entity_id"] in rg.UNBENUTZT["treffer"]
                 and (not m or any(fnmatch.fnmatchcase(e["entity_id"], x) for x in m))]
     return ents
 
 
-# ---------------------------------------------------------------- Wirkung einer Regel (Punkt 170)
+# Wirkung einer Regel
 
 def _regelwerk_mit(regel, bestand):
     liste = [regel if x["id"] == regel["id"] else x for x in bestand["regeln"]]
@@ -233,16 +232,16 @@ def wirkung(regel, pl, bestand, hist, ziel=None, beispiele=12, mit_ents=False):
                 d = min(alt["kurzzeit"], ziel) - min(neu["kurzzeit"], ziel)
                 pro_tag = (e["rows_24h"] or 0) * bytewerte.B_STATE + (bytewerte.KURZ_PRO_TAG * bytewerte.B_KURZ if lid else 0)
                 w["ersparnis_bytes"] += d * pro_tag
-                w["ersparnis_kurz_bytes"] += d * pro_tag   # Punkt 253: getrennt ausgewiesen
+                w["ersparnis_kurz_bytes"] += d * pro_tag   # Getrennt ausgewiesen
                 w["verlaengert"] += d < 0
-        # Punkt 254: Attribute haben einen eigenen Wert (höchstens die Kurzzeit) – ihre Ersparnis folgt den wirksamen Tagen und
+        # Attribute haben einen eigenen Wert (höchstens die Kurzzeit) – ihre Ersparnis folgt den wirksamen Tagen und
         # gehört der Regel, die Kurzzeit oder Attribute setzt
         if (g["kurzzeit"]["regel"] == regel["id"] or g["attribute"]["regel"] == regel["id"]) and e["status"] == "aktiv" \
                 and alt["attribute"] is not None and neu["attribute"] is not None:
             da = min(alt["attribute"], ziel) - min(neu["attribute"], ziel)
             ersp_attr = da * (e.get("attr_zuwachs_tag") or 0)
             w["ersparnis_bytes"] += ersp_attr
-            w["ersparnis_attr_bytes"] += ersp_attr   # Punkt 254: getrennt von Kurzzeit und Langzeit ausgewiesen
+            w["ersparnis_attr_bytes"] += ersp_attr   # Getrennt von Kurzzeit und Langzeit ausgewiesen
             w["verlaengert"] += da < 0 and not (g["kurzzeit"]["regel"] == regel["id"] and alt["kurzzeit"] is not None
                                                   and min(alt["kurzzeit"], ziel) - min(neu["kurzzeit"], ziel) < 0)
         if hist.get("attr") and g["attribute"]["regel"] == regel["id"] and neu["attribute"] is not None:
@@ -304,7 +303,6 @@ def event_wirkung(regel, pl, bestand, hist, ziel=None):
             "einheit": "Event-Typen", "ziel_tage": ziel, **w}
 
 
-# ---------------------------------------------------------------- Kontext: Registry und Verwendung
 
 def _json(pfad):
     try:
@@ -324,7 +322,7 @@ def registry_info(config):
 
 
 _VERWENDET = {"zeit": 0, "ttl": 300, "ergebnis": None, "config": None}
-_VERWENDET_SPERRE = threading.Lock()     # Punkt 372: bei Cache-Ablauf rechnet nur ein Thread, die anderen warten auf dessen Ergebnis
+_VERWENDET_SPERRE = threading.Lock()     # Bei Cache-Ablauf rechnet nur ein Thread, die anderen warten auf dessen Ergebnis
 
 
 def _lies_registry(pfad):
@@ -341,7 +339,7 @@ def _lies_registry(pfad):
 
 
 def _json_texte(obj):
-    """Punkt 372: alle Zeichenketten eines geladenen JSON-Dokuments (iterativ): (Werte, Schlüssel, Ziele). Die Werte sind die entschlüsselten
+    """Alle Zeichenketten eines geladenen JSON-Dokuments (iterativ): (Werte, Schlüssel, Ziele). Die Werte sind die entschlüsselten
     Texte (aus \\" wird ", aus \\n ein Zeilenumbruch) – nur so erkennen die Regexe Templates in .storage-Dateien. Ziele = [(schluessel,
     [Zeichenketten])] für Einträge mit Ziel-Schlüssel (area_id, area, label_id, floor_id), Wert als Zeichenkette oder Liste von Zeichenketten."""
     werte, schluessel, ziele, stapel = [], [], [], [obj]
@@ -362,7 +360,7 @@ def _json_texte(obj):
 
 
 def _yaml_skalare(text):
-    """Punkt 372: mögliche Skalarwerte einer YAML-Datei ohne YAML-Parser (grob, auf der sicheren Seite): Anführungszeichen-Inhalte, der Rest
+    """Mögliche Skalarwerte einer YAML-Datei ohne YAML-Parser (grob, auf der sicheren Seite): Anführungszeichen-Inhalte, der Rest
     jeder Zeile hinter „- “ bzw. „Schlüssel: “ ohne Kommentar und YAML-Anker/-Tags, Elemente einer Flow-Liste [a, b]. Restlücke: Werte über
     mehrere Zeilen (Block-/Faltungs-Skalare) und Namen mit Sonderzeichen in einer Flow-Liste ohne Anführungszeichen."""
     for zeile in text.splitlines():
@@ -576,7 +574,7 @@ def _berechne_verwendung(config):
 
 
 def verwendung(config):
-    """Punkt 372: Verwendung der Entitäten samt Kennzahlen: {"ids": set, "storage": n, "dateien": n, "dashboards": n, "yaml": n, "fehler": n,
+    """Verwendung der Entitäten samt Kennzahlen: {"ids": set, "storage": n, "dateien": n, "dashboards": n, "yaml": n, "fehler": n,
     "registry": bool, "aufgeloest": n}. ids sind alle Entity-IDs (klein geschrieben), die irgendwo in der Konfiguration genannt werden:
     Dashboards, Automationen, Skripte, Szenen, Templates und Helfer (UI und YAML), Energie-Dashboard, ESPHome- und Blueprint-YAML,
     Python-Skripte (python_scripts, pyscript), Jinja-Makros, Personen und Freigaben für Sprachassistenten (soweit in
@@ -610,7 +608,7 @@ def verwendung(config):
 
 
 def verwendung_grund(v):
-    """Punkt 372: None, wenn die Verwendung verlässlich bestimmt ist, sonst der Grund (Text für die GUI). Nicht bestimmbar bei
+    """None, wenn die Verwendung verlässlich bestimmt ist, sonst der Grund (Text für die GUI). Nicht bestimmbar bei
     Lesefehlern, ohne gelesene .storage-Referenzdatei, ohne gelesene Dashboard-Quelle (.storage/lovelace*) und YAML-Datei oder bei nicht
     lesbarer Entity-Registry."""
     if not v["registry"]:
@@ -627,7 +625,7 @@ def verwendung_grund(v):
 
 
 def verwendung_sicher(config):
-    """Punkt 372: (ids, info). ids = Menge der verwendeten Entity-IDs oder None, wenn die Verwendung nicht bestimmbar ist; info =
+    """(ids, info). ids = Menge der verwendeten Entity-IDs oder None, wenn die Verwendung nicht bestimmbar ist; info =
     {grund, storage, dateien, dashboards, yaml, fehler, registry, aufgeloest, woerter} (grund None = bestimmbar; woerter = Größe der Menge
     ids, sie zählt jedes Wort mit Punkt und ist keine Entitätenzahl – die zählt halte_unbenutzt)."""
     try:
@@ -648,7 +646,7 @@ def verwendete_ids(config):
     return verwendung(config)["ids"]
 
 
-# ---------------------------------------------------------------- Vorschläge (Punkt 176)
+# Vorschläge
 
 def _endung(eid):
     name = eid.split(".", 1)[1]
@@ -681,7 +679,7 @@ def _anzahl(n, ein, mehr):
     return f"{n:,} {ein if n == 1 else mehr}".replace(",", ".")
 
 
-# Punkt 232 (offener Teil, 0.5.6b2): Erweitern statt neu – bestehende Regel gleichen Typs, in die ein Vorschlag passt
+# Erweitern statt neu – bestehende Regel gleichen Typs, in die ein Vorschlag passt
 ERWEITERN_TYPEN = ("entity", "glob", "klasse", "herkunft", "event")
 
 
@@ -717,9 +715,9 @@ def _erweiterbar(vorschlag, bestand, pl, hist, ziel):
 def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
     ents = [e for e in pl.get("entitaeten", [])]
     reg = registry_info(config)
-    # Punkt 372: zwei Größen. verwendet = sichere Menge, None bei nicht bestimmbarer Verwendung (Lesefehler, keine Referenzdatei, Registry
+    # Zwei Größen. verwendet = sichere Menge, None bei nicht bestimmbarer Verwendung (Lesefehler, keine Referenzdatei, Registry
     # nicht lesbar): Grundlage für alles, was auf NICHT-Verwendung beruht (dynamische Regel, Einzelvorschläge „nirgends verwendet“,
-    # Diagnose-Gruppen Punkt 237, Langzeit Punkt 249) – bei None entfallen diese Vorschläge. verwendet_teil = möglicherweise
+    # Diagnose-Gruppen, Langzeit) – bei None entfallen diese Vorschläge. verwendet_teil = möglicherweise
     # unvollständige Menge, nur für die bremsende Prüfung bei klasse/integration („von den übrigen werden X verwendet“): Teilwissen
     # bremst weiterhin, fehlendes Wissen nie ein Vorschlag mehr.
     verwendet = verwendung_sicher(config)[0] or None
@@ -736,21 +734,21 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
         return ((e["werte"] or {}).get("kurzzeit") or {}).get("tage")
 
     def neu(vid, art, titel, typ, muster, kurzzeit, gruende, name, notiz="", immer=False, langzeit=None, attribut=None, schaetzung=None):
-        """schaetzung (Punkt 372): Entity-IDs, über die die Wirkung einer dynamischen Regel (unbenutzt) geschätzt wird – ihre Treffer
+        """schaetzung: Entity-IDs, über die die Wirkung einer dynamischen Regel (unbenutzt) geschätzt wird – ihre Treffer
         sind während der Karenz leer, die Rechnung nimmt stattdessen eine entity-Regel mit diesen IDs und derselben Kurzzeit
         (Rang spielt keine Rolle: die Kandidaten haben heute keine eigene Kurzzeit). Der Vorschlag selbst bleibt die dynamische Regel."""
         regel = {"id": "VORSCHLAG", "name": name, "typ": typ, "muster": muster, "aktiv": False, "notiz": notiz,
                  "kurzzeit": kurzzeit, "attribute": attribut, "langzeit": langzeit}
-        regel["name"] = rg.name_mit_suffix(name, regel)   # Punkt 241: „– 14T/∞“ statt „– 14 Tage“
+        regel["name"] = rg.name_mit_suffix(name, regel)   # „– 14T/∞“ statt „– 14 Tage“
         norm = rg.normalisiere({"regeln": [regel], "events": {}})["regeln"][0]
         rechenregel = {**norm, "typ": "entity", "muster": sorted(schaetzung)} if schaetzung is not None else norm
         w = event_wirkung(norm, pl, bestand, hist, ziel=ziel) if typ == "event" else wirkung(rechenregel, pl, bestand, hist, ziel=ziel, mit_ents=True)
-        if not immer and (not w["gewinnt"] or w["ersparnis_bytes"] <= 0 and not w["loesch_bytes"]):   # immer: Punkt 239
+        if not immer and (not w["gewinnt"] or w["ersparnis_bytes"] <= 0 and not w["loesch_bytes"]):   # immer
             return None
-        # Punkte 205/208: herkunft/klasse haben Rang vor vielschreiber – nie vorschlagen, wenn sie irgendwo verlängern
+        # Herkunft/klasse haben Rang vor vielschreiber – nie vorschlagen, wenn sie irgendwo verlängern
         if typ in ("herkunft", "klasse") and (w.get("verlaengert") or w["ersparnis_bytes"] <= 0):
             return None
-        if w.get("verlaengert"):   # Punkte 205/208: herkunft/klasse haben Rang vor vielschreiber und können verlängern
+        if w.get("verlaengert"):   # Herkunft/klasse haben Rang vor vielschreiber und können verlängern
             gruende = gruende + [f"⚠ verlängert die Kurzzeit von {_anzahl(w['verlaengert'], 'Entität', 'Entitäten')}, "
                                  "für die heute eine kürzere Regel gilt (Rang) – in der Maske prüfen"]
         vorhanden = regeln_muster.get((typ, tuple(sorted(muster))))
@@ -768,14 +766,14 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
              "passiv": passiv,
              **{k: w[k] for k in ("anzahl", "anzahl_geschuetzt", "anzahl_ueberstimmt", "gewinnt", "zuwachs_tag", "bestand",
                                   "loesch_bytes", "ersparnis_bytes")},
-             **{k: w[k] for k in ("ersparnis_kurz_bytes", "ersparnis_lang_bytes", "ersparnis_attr_bytes") if k in w},   # Punkt 253: Events ohne Langzeit haben sie nicht
+             **{k: w[k] for k in ("ersparnis_kurz_bytes", "ersparnis_lang_bytes", "ersparnis_attr_bytes") if k in w},   # Events ohne Langzeit haben sie nicht
              "loesch_zeilen": (w.get("loesch_states", 0) + w.get("loesch_kurz", 0) + w.get("loesch_lts", 0) + w.get("loesch_events", 0)
                                + w.get("loesch_attr", 0)),
              "beispiele": [t["entity_id"] for t in w["treffer"][:6]]}
         out.append(v)
         return v
 
-    # 0. Punkt 372: dynamische Regel „nirgends verwendet“ (Typ unbenutzt, leeres Muster) statt statischer Sammelregeln. Nur mit bekannter
+    # 0. Dynamische Regel „nirgends verwendet“ (Typ unbenutzt, leeres Muster) statt statischer Sammelregeln. Nur mit bekannter
     # Verwendung, ohne bestehende unbenutzt-Regel (aktiv oder passiv) und wenn mindestens eine freie unbenutzte Entität mit Daten länger
     # als der Vorschlag behalten würde. Die Treffer der echten Regel sind während der Karenz leer – die Wirkung wird deshalb über die
     # heute unbenutzten freien Entitäten geschätzt (neu(..., schaetzung=ids)); der Vorschlag selbst bleibt die dynamische Regel.
@@ -807,7 +805,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
             dyn_empfohlen = bool(v_dyn) and not v_dyn["ignoriert"]     # ignoriert: der Nutzer verzichtet darauf, die Einzelvorschläge kehren zurück
 
     def durch_unbenutzt_gedeckt(eid):
-        """Auflage B (Punkt 372): Trifft die dynamische Regel diese Entität (empfohlen oder bereits vorhanden, aktiv oder passiv; mit
+        """Auflage B: Trifft die dynamische Regel diese Entität (empfohlen oder bereits vorhanden, aktiv oder passiv; mit
         Entity-Muster nur dessen Treffer), entfallen Vorschläge, deren einziger Grund „nirgends verwendet“ ist."""
         if verwendet is None:
             return False
@@ -835,7 +833,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
         if v:
             vergeben.update(e["entity_id"] for e in l)
 
-    # Punkt 237: Diagnose-Entitäten (Kategorie diagnostic) mit Endungen außerhalb der Liste → glob-Regel, nur für unbenutzte
+    # Diagnose-Entitäten (Kategorie diagnostic) mit Endungen außerhalb der Liste → glob-Regel, nur für unbenutzte
     # und nur, wenn das Muster heute ausschließlich solche Entitäten ändert (Gegenprobe über alle aktiven Entitäten)
     if verwendet is not None:
         regel_von = {r["id"]: r for r in bestand["regeln"]}
@@ -884,7 +882,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
                 vergeben.update(e["entity_id"] for e in l)
 
     # 2. einzelne Entitäten: Vielschreiber, große Attribute, nirgends verwendet, deaktiviert
-    # Punkt 236: unbenutzte mit 100–499 Zeilen je Tag (schwach) zählen nur für Bündel (klasse, herkunft, Sammelregel)
+    # Unbenutzte mit 100–499 Zeilen je Tag (schwach) zählen nur für Bündel (klasse, herkunft, Sammelregel)
     einzeln, schwach = [], []
     for e in sorted(ents, key=lambda x: -(x["rows_24h"] or 0)):
         eid = e["entity_id"]
@@ -893,29 +891,29 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
         ri = reg.get(eid) or {}
         n, gruende, tage = e["rows_24h"] or 0, [], []
         unbenutzt = verwendet is not None and eid not in verwendet and e["domain"] not in NIE_UNBENUTZT
-        unb_grund = False      # Punkt 372: „nirgends verwendet“ ist (einer) der Gründe dieses Einzelvorschlags
+        unb_grund = False      # „nirgends verwendet“ ist (einer) der Gründe dieses Einzelvorschlags
         gedeckt = unbenutzt and durch_unbenutzt_gedeckt(eid)
         if ri.get("deaktiviert") and (e["rows"] or 0) > 0:
             gruende.append("in HA deaktiviert – schreibt nichts mehr, Altdaten bleiben sonst bis purge_keep_days")
             tage.append(TAGE["deaktiviert"])
         if n >= VIEL_PRO_TAG:
-            zeilen = f"{n:,}".replace(",", ".")      # nur die Zahl mit Tausenderpunkt, nicht das Komma im Satz (Punkt 394)
+            zeilen = f"{n:,}".replace(",", ".")      # nur die Zahl mit Tausenderpunkt, nicht das Komma im Satz
             gruende.append(f"Vielschreiber: {zeilen} Zeilen je Tag (Ø 7 volle Tage, ≈ alle {max(1, round(86400 / n))} s)")
             tage.append(TAGE["viel_sehr" if n >= VIEL_SEHR else "viel"])
         if unbenutzt and n >= UNBENUTZT_PRO_TAG:
             gruende.append("nirgends verwendet (nicht in Dashboards, Automationen, Skripten, Templates, Helfern, Energie)")
             tage.append(TAGE["unbenutzt"])
             unb_grund = True
-        if (e.get("plattform") or ri.get("platform")) in UHRZEIT_PLATTFORMEN and n:   # Punkt 208
+        if (e.get("plattform") or ri.get("platform")) in UHRZEIT_PLATTFORMEN and n:
             gruende.append("Uhrzeit/Datum: der Verlauf hat keinen Nutzen")
             tage.append(TAGE["uhrzeit"])
         if not gruende:
-            # Punkt 372: die dynamische Regel deckt die Entität – kein schwacher Kandidat für Bündel
+            # Die dynamische Regel deckt die Entität – kein schwacher Kandidat für Bündel
             if unbenutzt and not gedeckt and n >= UNBENUTZT_BUENDEL and (kurz_wirksam(e) or 0) > _tage_von(TAGE["unbenutzt"]):
                 schwach.append((eid, TAGE["unbenutzt"], ["nirgends verwendet, unter 500 Zeilen je Tag (nur im Bündel)"]))
             continue
         if unb_grund and gedeckt and len(gruende) == 1:
-            continue       # Punkt 372: einziger Grund „nirgends verwendet“ und von der dynamischen Regel gedeckt → kein Einzelvorschlag
+            continue       # Einziger Grund „nirgends verwendet“ und von der dynamischen Regel gedeckt → kein Einzelvorschlag
         kz = min(tage, key=_tage_von)
         if (kurz_wirksam(e) or 0) <= _tage_von(kz):
             continue
@@ -940,16 +938,16 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
         return [e for e in ents if pruef(e) and _frei(e, ktx) and (kurz_wirksam(e) or 0) > _tage_von(kz)]
 
     def buendel(l, wo):
-        """Erste Begründung eines Bündels: Einzelvorschläge und schwache Kandidaten (Punkt 236)."""
+        """Erste Begründung eines Bündels: Einzelvorschläge und schwache Kandidaten."""
         st = sum(1 for x in l if x[0] in stark)
         sw = f"{len(l) - st} {'weitere ' if st else ''}unbenutzte mit 100–499 Zeilen je Tag"
         t = f"{wo}: " + (_anzahl(st, 'Einzelvorschlag', 'Einzelvorschläge') + (f" und {sw}" if len(l) > st else "") if st else sw)
         return t + " – eine Regel statt vieler"
 
-    # Punkt 372: die statische Sammelregel (Punkte 233/234, entity mit fester Liste) entfällt – unbenutzte Entitäten, für die keine
+    # Die statische Sammelregel (entity mit fester Liste) entfällt – unbenutzte Entitäten, für die keine
     # klasse-/herkunft-Regel passt, deckt die dynamische Regel (Block „0.“ oben) ab
 
-    # Punkt 208: Einzelvorschläge derselben Klasse (domain|device_class) → eine klasse-Regel, wenn die übrigen freien
+    # Einzelvorschläge derselben Klasse (domain|device_class) → eine klasse-Regel, wenn die übrigen freien
     # Entitäten der Klasse (fast) nirgends verwendet werden – sonst träfe die Regel Werte, die jemand nutzt (z. B. power)
     je_kl = {}
     for x in einzeln + schwach:
@@ -983,8 +981,8 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
             if v and vid not in ignoriert:
                 vergeben.update(x[0] for x in l)
 
-    # Punkt 205: viele Einzelvorschläge einer Integration → eine herkunft-Regel (trifft alle Entitäten der Integration);
-    # Uhrzeit-Integrationen schon ab einem Vorschlag. Punkt 234: Kurzzeit wie bei klasse die längste der Einzelvorschläge,
+    # Viele Einzelvorschläge einer Integration → eine herkunft-Regel (trifft alle Entitäten der Integration);
+    # Uhrzeit-Integrationen schon ab einem Vorschlag. Kurzzeit wie bei klasse die längste der Einzelvorschläge,
     # Verwendungsprüfung wie bei klasse, sonst Sammelregel
     je_pl = {}
     for x in einzeln + schwach:
@@ -1019,7 +1017,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
                     "Empfehlung des RS DB HM: eine Regel je Integration statt vieler einzelner")
             if v and vid not in ignoriert:
                 vergeben.update(x[0] for x in l)
-    einzeln = [x for x in einzeln if x[0] not in vergeben]   # schwache ohne Bündel entfallen (Punkt 236)
+    einzeln = [x for x in einzeln if x[0] not in vergeben]   # schwache ohne Bündel entfallen
 
     # gleichartige Einzelvorschläge (gleiche Kurzzeit) zu Mustern verdichten, die nur Kandidaten treffen
     for kz in sorted({k for _e, k, _g in einzeln}, key=_tage_von):
@@ -1041,7 +1039,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
             neu(f"entitaet:{eid}", "entitaet", eid, "entity", [eid], kz, gruende, f"{eid} – {rg.anzeige(kz)}",
                 "Empfehlung des RS DB HM")
 
-    # 3. verwaiste Entitäten: Punkt 239 – immer vorschlagen, solange keine aktive verwaist-Regel existiert (ohne Mengenschwelle
+    # 3. verwaiste Entitäten: immer vorschlagen, solange keine aktive verwaist-Regel existiert (ohne Mengenschwelle
     # und Ersparnisprüfung, auch ohne Verwaiste: vorbeugend für künftige)
     if not any(r["typ"] == "verwaist" and r["aktiv"] for r in bestand["regeln"]):
         alt = [e for e in ents if rg.ist_verwaist(e["status"]) and not e.get("schutz")]
@@ -1071,7 +1069,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
             [f"{ev['pro_tag']:,} Events je Tag ohne eigene Event-Regel".replace(",", "."),
              "Events braucht nur das Logbuch („Aktivität“)"], f"Events {typ} – 14 Tage", "Empfehlung des RS DB HM")
 
-    # 5. Punkt 249: Langzeit (Stundenstatistik) nirgends verwendeter Entitäten – Sammelregel nur mit Langzeit; der Rest (auch künftige
+    # 5. Langzeit (Stundenstatistik) nirgends verwendeter Entitäten – Sammelregel nur mit Langzeit; der Rest (auch künftige
     # Entitäten) wird über die Langzeit der Regel HA:standard aufgefangen („Lumpensammler“)
     if verwendet is not None:
         lz = TAGE["langzeit_unbenutzt"]
@@ -1098,7 +1096,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
                 f"Langzeit nirgends verwendet – {rg.anzeige(lz)}", "Empfehlung des RS DB HM: Stundenstatistik ohne Nutzen begrenzen",
                 langzeit=lz)
 
-    # 6. Punkt 254: Attribute mit großem Zuwachs – Sammelregel (entity, gilt auch für Zähler) nur mit Attribut-Wert; Kurzzeit und Langzeit
+    # 6. Attribute mit großem Zuwachs – Sammelregel (entity, gilt auch für Zähler) nur mit Attribut-Wert; Kurzzeit und Langzeit
     # bleiben unverändert, die States werden nicht gelöscht. Nur Entitäten, deren Attribut-Wert heute vom Attribut-Standard kommt
     # (nicht von einer Regel – auch nicht von Schutz-Regeln mit „Attribute mitschützen“) und länger als der Vorschlag ist.
     at = TAGE["attribute"]
@@ -1126,11 +1124,11 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
             f"Attribute groß – A {rg.anzeige(at)}", "Empfehlung des RS DB HM: Attribute mit großem Zuwachs früher von den States trennen",
             attribut=at)
 
-    out.sort(key=lambda v: (-(v["ersparnis_bytes"] or 0), -(v["zuwachs_tag"] or 0)))   # Punkt 207: bei Gleichstand Zuwachs
+    out.sort(key=lambda v: (-(v["ersparnis_bytes"] or 0), -(v["zuwachs_tag"] or 0)))   # Bei Gleichstand Zuwachs
     return out
 
 
-# ---------------------------------------------------------------- Wer schreibt am meisten? (Punkt 194)
+# Wer schreibt am meisten?
 
 PARETO_STUFEN = (10, 25, 50, 100, 250)
 
@@ -1183,7 +1181,7 @@ def setze_ignoriert(daten_ordner, vid, an):
     return s
 
 
-# ---------------------------------------------------------------- Muster verdichten (Punkt 171)
+# Muster verdichten
 
 def _kandidaten(eid):
     """Präfix- und Endungsmuster einer Entity-ID an den Grenzen „_“ (z. B. sensor.a_b_c → sensor.a_*, sensor.a_b_*,

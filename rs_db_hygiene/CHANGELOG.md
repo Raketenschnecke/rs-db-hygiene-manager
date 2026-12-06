@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b12 (Beta) – App und Integration
+- **Integration, Aktionen:** Alle Aktionen (purge, purge_states, loeschlauf_starten, analyse_starten, attribut_analyse_starten, bericht_erstellen) sind registriert, sobald die Integration geladen ist, und bleiben beim Entladen, Neuladen oder Löschen des Eintrags bis zum nächsten HA-Neustart bestehen. Die Löschaktionen purge und purge_states arbeiten unabhängig vom Eintrag (auch während HA die Verbindung zur App neu versucht) und lesen die Schema-Freigabe bei jedem Aufruf neu – eine eigene Freigabe-Datei wirkt damit sofort. Die Aktionen der App-Brücke melden einen Fehler, wenn kein Eintrag geladen ist oder noch keine Verbindung zur App besteht.
+- **Integration, Entladen:** Schlägt das Entladen der Plattformen fehl, bleibt die Verbindung zur App bestehen und HA bekommt „fehlgeschlagen“ gemeldet; der Eintrag ist nicht mehr halb entladen.
+- **Integration, Einrichtung über die Discovery:** Vor dem Anlegen prüft die Bestätigung, ob die App mit den gemeldeten Verbindungsdaten antwortet; sonst erscheint „Verbindung fehlgeschlagen“ und die Bestätigung kann wiederholt werden.
+- **Integration, intern:** Laufzeitdaten nur noch im Eintrag (kein hass.data), Basis-Entität in entity.py. Am Verhalten der Entitäten ändert sich nichts.
+- **Doku:** README mit Abschnitt „Removal“ (Integration und App entfernen).
+- **Integration, Einrichtung:** Unvollständige oder ungültige Verbindungsdaten aus der Discovery der App brechen die Einrichtung mit einer Meldung ab statt mit einem unbehandelten Fehler. Die Einrichtung über die UI setzt dieselbe eindeutige Kennung wie die Discovery; zwei gleichzeitige Einrichtungen sind nicht mehr möglich. „single_config_entry“ wird bewusst nicht gesetzt – HA würde damit jede weitere Discovery abbrechen, und neue Verbindungsdaten der App kämen nicht mehr an.
+- **Code:** Kommentare in Python, Oberfläche (index.html, i18n.js) und Workflows ohne Verweise auf interne Punktnummern und Versionsstände (Historie steht in diesem Changelog), ohne Trennkommentare; ebenso Hilfetexte und Tooltips der Oberfläche, Kommentare in config.yaml, Dockerfile und run.sh sowie die Hinweisfelder der JSON-Dateien; Logmeldungen beginnen groß. Keine Änderung am Verhalten der App.
+
 ## 0.7.3b11 (Beta) – nur App, Integration bleibt 0.7.3b7
 - **Trendpfeil anklickbar (Entitäten, Spalte States):** Ein Klick auf den Pfeil öffnet eine schmale Karte nur mit dem Chartblock der Entität, vorgewählt „Zuwachs“ und 30 Tage (umschaltbar). „Regel bearbeiten“ öffnet die volle Entitätenkarte; ein Klick auf den Rest der Zeile öffnet sie wie bisher.
 

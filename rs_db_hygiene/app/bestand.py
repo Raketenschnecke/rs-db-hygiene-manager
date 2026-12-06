@@ -1,4 +1,4 @@
-"""Bestand je Entität und Tag (Punkt 334, bestand.db unter /data) – das Gegenstück zur Zuwachs-Statistik.
+"""Bestand je Entität und Tag (bestand.db unter /data) – das Gegenstück zur Zuwachs-Statistik.
 
 Je lokalem Kalendertag, an dem eine Analyse lief, und Entität werden fünf Zahlen festgehalten (wie in zuwachs.db, aber als Stand, nicht als Zuwachs):
   states  Zeilen in states            (Analyse-Cache, entitaet.rows)
