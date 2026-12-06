@@ -213,7 +213,7 @@ def einrichtung_pruefung(recorder):
     gesetzt = recorder.get("gesetzt") or []
     maengel = []
     if not recorder.get("block"):
-        maengel.append("Abschnitt recorder: nicht gefunden (HA-Standard: alles nach 10 Tagen löschen)")
+        maengel.append("Abschnitt recorder: weder in configuration.yaml noch in Packages gefunden (HA-Standard: alles nach 10 Tagen löschen)")
     else:
         for k in ("auto_purge", "auto_repack"):
             if k not in gesetzt:
@@ -230,6 +230,9 @@ def einrichtung_pruefung(recorder):
         maengel.append(f"purge_keep_days {_tage_text(pkd)} statt mindestens {_tage_text(PKD_MIN_EINRICHTUNG)}")
     if not maengel:
         return None
+    quelle = recorder.get("quelle")
+    if quelle and quelle != "configuration.yaml":
+        maengel.insert(0, f"Gelesen aus {quelle}")
     return {"art": "einrichtung", "titel": "Recorder nicht für die App eingerichtet:", "maengel": maengel,
             "text": " · ".join(maengel) + ".",
             "hilfe": "h-faq-erstinbetrieb", "hilfe_text": "Hilfe: Erstinbetriebnahme"}

@@ -29,7 +29,9 @@ Festlegungen
   zuwachs_mb_woche  Ist: neue Zeilen je Tabelle aus zuwachs.db der letzten `zeitraum_tage` vollen Tage (ohne heute) mal
                     Bytegewicht, Ø je gemessenem Tag auf 7 Tage umgerechnet (inklusive Events der Kennung ev:). Gemessen heißt:
                     Tag liegt in der Abdeckung von states und kurz (info <quelle>_von/_bis) und nicht in deren
-                    <quelle>_luecken; andere Tage zählen nicht als 0. Ohne gemessenen Tag null mit Grund.
+                    <quelle>_luecken; andere Tage zählen nicht als 0. Ohne gemessenen Tag null mit Grund. Vergleichswert:
+                    bei 7 Tagen die Kennzahl des Vergleichsstands, sonst gleich gemessen über die `zeitraum_tage` vollen
+                    Tage vor dem Tag des Vergleichsstands.
   zuwachs_prognose_mb_woche
                     Näherung gleicher Art (Zufluss, nicht Endbestand) aus dem Probelauf: je aktiver Entität rows_24h States
                     plus Attribute, 288 5-Min- und 24 Stundenzeilen, falls die Entität Statistik hat (kurz_rows/lts_rows > 0),
@@ -115,8 +117,9 @@ MIGRIERT = ".stichtag_migriert"   # Marker im Ordner der Tagesstände: alte beri
 # Kennzahlen, die im Tagesstand landen (Abschnitt → Feld des Berichts)
 KENNZAHLEN = (("abdeckung", "entitaeten"), ("abdeckung", "eigene_regel"), ("abdeckung", "eigene_regel_pct"),
               ("abdeckung", "nur_standard"), ("drift", "tote_muster"), ("drift", "regeln_ohne_treffer"), ("drift", "verwaist"),
-              ("drift", "lts_ohne_entitaet"), ("wirkung", "db_gb"), ("wirkung", "prognose_gb"), ("wirkung", "prognose_tage"),
-              ("wirkung", "zuwachs_mb_woche"))
+              ("drift", "lts_ohne_entitaet"), ("drift", "umbenennung_verdacht_anzahl"), ("wirkung", "db_gb"),
+              ("wirkung", "prognose_gb"), ("wirkung", "prognose_tage"), ("wirkung", "zuwachs_mb_woche"),
+              ("wirkung", "zuwachs_prognose_mb_woche"))
 # Zeilen des Vergleichs: (Schlüssel, Gruppe, Text, Einheit, Richtung +1 = mehr ist besser, −1 = weniger ist besser, 0 = neutral)
 VERGLEICH_ZEILEN = (("entitaeten", "abdeckung", t_("Aktive Entitäten"), "", 0),
                     ("eigene_regel", "abdeckung", t_("Mit eigener Regel"), "", 1),
@@ -124,11 +127,13 @@ VERGLEICH_ZEILEN = (("entitaeten", "abdeckung", t_("Aktive Entitäten"), "", 0),
                     ("regeln_aktiv", "abdeckung", t_("Aktive Regeln"), "", 0),
                     ("tote_muster", "drift", t_("Tote Regelmuster"), "", -1),
                     ("regeln_ohne_treffer", "drift", t_("Regeln ohne Treffer"), "", -1),
+                    ("umbenennung_verdacht_anzahl", "drift", t_("Verdacht auf Umbenennung"), "", -1),
                     ("verwaist", "drift", t_("Entitäten nicht in HA"), "", -1),
                     ("lts_ohne_entitaet", "drift", t_("Langzeitstatistik ohne Entität"), "", -1),
-                    ("db_gb", "wirkung", t_("Datenbank"), "GB", 0),
+                    ("db_gb", "wirkung", t_("Datenbank"), "GB", -1),
                     ("prognose_gb", "wirkung", t_("Prognose"), "GB", -1),
-                    ("zuwachs_mb_woche", "wirkung", t_("Zuwachs je Woche gemessen"), "MB", -1))
+                    ("zuwachs_mb_woche", "wirkung", t_("Zuwachs je Woche gemessen"), "MB", -1),
+                    ("zuwachs_prognose_mb_woche", "wirkung", t_("Zuwachs je Woche erwartet"), "MB", -1))
 FAZIT_ABDECKUNG_PP = 1.0      # Kurzfazit nennt die Abdeckung ab so vielen Prozentpunkten Veränderung
 FAZIT_PROGNOSE_PCT = 1.0      # … die Prognose ab so viel Prozent
 FAZIT_ZUWACHS_PCT = 20.0      # … den gemessenen Zuwachs je Woche ab so viel Prozent
@@ -574,6 +579,17 @@ def _zuwachs_lesen(pfad, heute, zeitraum):
     return jetzt_r, davor_r, (byt / len(t_jetzt) * 7 if t_jetzt else None), len(t_jetzt), len(t_davor)
 
 
+def _zuwachs_vor_stand(pfad, st, zeitraum):
+    """Gemessener Zuwachs in MB je Woche aus den `zeitraum` vollen Tagen vor dem Tag des Vergleichsstands; None ohne Messung."""
+    if not pfad or not os.path.exists(pfad):
+        return None
+    try:
+        wo = _zuwachs_lesen(pfad, _tag(st["zeit"]), zeitraum)[2]
+    except (sqlite3.Error, OSError, ValueError, OverflowError):
+        return None
+    return round(wo / MB, 1) if wo is not None else None
+
+
 def _prognose_zufluss(pl):
     g = _gewichte()
     summe = 0.0
@@ -1008,7 +1024,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if k == "prognose_gb" and not prognose_gleich:
                 alt = None
             if k == "zuwachs_mb_woche" and zeitraum != KENNZAHLEN_ZEITRAUM:
-                alt = None                # Kennzahl des Stands stammt aus einem 7-Tage-Fenster, dieser Bericht rechnet anders
+                # Die Kennzahl des Stands stammt aus einem 7-Tage-Fenster; gleich langes Fenster bis zum Stand neu messen
+                alt = _zuwachs_vor_stand(e.get("zuwachs_pfad"), st, zeitraum)
             z = {"schluessel": k, "gruppe": gruppe, "text": T(text), "einheit": einheit, "alt": alt, "neu": neu, "delta": None,
                  "delta_pct": None, "wertung": None}
             if k == "eigene_regel":

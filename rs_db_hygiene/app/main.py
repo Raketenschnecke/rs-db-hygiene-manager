@@ -442,23 +442,29 @@ async def status(request):
                               "kompatibilitaet": await asyncio.to_thread(_schema_befund)})     # Chip
 
 
-_PKD = {"schl": None, "erg": None}
+_PKD = {"schl": None, "erg": None, "dateien": []}
+
+
+def _rec_stempel(cfg):
+    """mtimes aller Dateien, aus denen die Recorder-Einstellungen zuletzt gelesen wurden."""
+    return tuple(Z.mtime(p) for p in _PKD["dateien"] or [cfg])
 
 
 def pkd_pruefung():
     """purge_keep_days der configuration.yaml gegen die aktiven Regeln; neu nur bei geänderten Dateien."""
     cfg = f"{HA_CONFIG}/configuration.yaml"
-    # Bei `recorder: !include …` zählt auch die eingebundene Datei
-    schl = (Z.mtime(cfg), Z.mtime(_PKD["include"]) if _PKD.get("include") else None, Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD))
+    # Eingebundene Dateien und Paketverzeichnisse zählen mit
+    schl = (_rec_stempel(cfg), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD))
     if _PKD["schl"] != schl:
         rec = analyse.lies_recorder(cfg)
-        _PKD["include"] = rec.get("include")
+        _PKD["dateien"] = rec["dateien"]
+        schl = (_rec_stempel(cfg),) + schl[1:]     # erst jetzt sind alle gelesenen Dateien bekannt
         try:
             regel_daten = rg.lade(REGELN, VORLAGE)
         except Exception:  # noqa: BLE001 – kaputte Regeldatei meldet der Tab Regeln; die Prüfung nutzt dann nur die Option
             regel_daten = {"standard": {}, "regeln": []}
         _PKD.update(schl=schl, erg={"ha_purge_keep_days": rec["purge_keep_days"], "auto_purge": rec["auto_purge"],
-                                    "warnungen": warnungen.pkd_pruefung(rec, None, regel_daten)})   # Ohne App-Option
+                                    "recorder_quelle": rec["quelle"], "warnungen": warnungen.pkd_pruefung(rec, None, regel_daten)})   # Ohne App-Option
     return _PKD["erg"]
 
 
@@ -473,7 +479,7 @@ def _vorlauf_quittiert():
 
 def _vorlauf_schluessel():
     cfg = f"{HA_CONFIG}/configuration.yaml"
-    return (Z.mtime(CACHE), Z.mtime(REGELN), Z.mtime(cfg), Z.mtime(_PKD["include"]) if _PKD.get("include") else None,
+    return (Z.mtime(CACHE), Z.mtime(REGELN), _rec_stempel(cfg),
             Z.mtime(VORLAUF_QUITT), probelauf.heute_lokal())
 
 

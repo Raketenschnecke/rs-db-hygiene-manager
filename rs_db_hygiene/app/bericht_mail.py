@@ -341,6 +341,8 @@ class _Link(str):
 # Einzellinks nur, wo sie genauer springen als der Link der Karte – „Aktive Entitäten“ führt
 # wie die Karte in den Reiter Entitäten und bekommt keinen eigenen Link
 OHNE_EINZELLINK = {"entitaeten"}
+# Vergleichszeilen, deren Sprung-ID anders heißt als ihr Schlüssel
+ZEILEN_ZIEL = {"umbenennung_verdacht_anzahl": "umbenennung"}
 SCHRIFTART = "font-family:'Segoe UI',Arial,Helvetica,sans-serif"
 _SCHRIFT_ZELLE = re.compile(r'(<(?:td|th|div)\b[^>]*?) style="')
 
@@ -512,17 +514,18 @@ def _kennzahlen(b, s, link=None):
                           ("v", "regeln_aktiv", ""), ("h", _neu_seit(b, s), s.z(_g(b, "abdeckung", "neu_seit_stichtag")), False),
                           ("h", t("davon ohne Regel"), s.z(_g(b, "abdeckung", "neu_ohne_regel")), True, "neu_ohne_regel")],
             "drift": [("v", "tote_muster", ""), ("v", "regeln_ohne_treffer", ""),
-                      ("h", t("Verdacht auf Umbenennung"), s.z(_g(b, "drift", "umbenennung_verdacht_anzahl")), False, "umbenennung"),
+                      ("v", "umbenennung_verdacht_anzahl", ""),
                       ("v", "verwaist", ""), ("v", "lts_ohne_entitaet", ""),
                       ("h", _schreibraten_text(b, s), s.z(_g(b, "drift", "schreibrate_sprung_anzahl")), False,
                        "schreibrate_sprung" if _g(b, "drift", "schreibrate_sprung_anzahl") else None)],
             "wirkung": [("v", "db_gb", "GB"), ("v", "prognose_gb", "GB"), ("v", "zuwachs_mb_woche", "MB"),
-                        ("h", zuwachs_text[1], f"{s.z(_g(b, 'wirkung', 'zuwachs_prognose_mb_woche'), 1)} MB", False),
+                        ("v", "zuwachs_prognose_mb_woche", "MB"),
                         ("h", t("Gelöschte Zeilen"), s.z(_g(b, "wirkung", "geloescht_zeilen")), False)]}
     texte = {"entitaeten": t("Aktive Entitäten"), "eigene_regel": t("Mit eigener Regel"), "nur_standard": t("Nur Standard"),
              "tote_muster": t("Tote Regelmuster"), "regeln_ohne_treffer": t("Regeln ohne Treffer"),
              "verwaist": t("Entitäten nicht in HA"), "lts_ohne_entitaet": t("Langzeitstatistik ohne Entität"),
-             "db_gb": t("Datenbank"), "zuwachs_mb_woche": zuwachs_text[0]}
+             "db_gb": t("Datenbank"), "zuwachs_mb_woche": zuwachs_text[0], "zuwachs_prognose_mb_woche": zuwachs_text[1],
+             "umbenennung_verdacht_anzahl": t("Verdacht auf Umbenennung")}
     for gruppe, titel in GRUPPEN:
         zeilen.append(_gruppe(t(titel), sp))
         i = 0
@@ -553,12 +556,12 @@ def _kennzahlen(b, s, link=None):
                         if k == "eigene_regel" and bt.zahl_ok(r.get("delta_pp")) and r.get("delta_pp"):
                             mass = r["delta_pp"]
                         d = f'<span style="color:{farbe};font-weight:bold">{"▲ " if mass > 0 else "▼ "}{d}</span>'
-                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True), extra=_umbruch(k)), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else ZEILEN_ZIEL.get(k, k), _e(text_), pfeil=True), extra=_umbruch(k)), _td(_e(_wert(r, "alt", s)), True), _td(_e(_wert(r, "neu", s)), True),
                               _td(d, True)]
                 else:
                     if k == "regeln_aktiv":
                         continue
-                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else k, _e(text_), pfeil=True), extra=_umbruch(k)), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
+                    zellen = [_td(_a(link, None if k in OHNE_EINZELLINK else ZEILEN_ZIEL.get(k, k), _e(text_), pfeil=True), extra=_umbruch(k)), _td(_e(_wert_heute(b, gruppe, k, einheit, s)), True)]
             else:
                 text_, wert, unter = eintrag[1:4]
                 ziel = eintrag[4] if len(eintrag) > 4 else None

@@ -4,7 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
-## Entwicklung (ohne neue Version)
+## 0.7.3b13 (Beta) – nur App, Integration bleibt 0.7.3b12
+- **Recorder-Konfiguration aus Packages (Fixes #4):** Die App findet den Abschnitt `recorder:` jetzt auch in Packages (`homeassistant: packages:` inline, `name: !include datei.yaml`, `!include datei.yaml`, `!include_dir_named`, `!include_dir_merge_named`), auch wenn er dort selbst per `!include` eingebunden ist. Bisher nahm sie dann den HA-Standard an (purge_keep_days 10, auto_purge an) und meldete „Abschnitt recorder: nicht gefunden“. Die Einrichtungswarnung nennt die Datei, aus der gelesen wurde, wenn es nicht die configuration.yaml ist; Änderungen an eingebundenen Dateien und Paketverzeichnissen werden erkannt.
+- **Statusbericht, Vergleich:** Die Zeile „Datenbank“ wird wie die Prognose gewertet (kleiner ist besser: Pfeil, Farbe, fett). „Zuwachs je Woche gemessen“ hat auch bei einem anderen Vergleichszeitraum als 7 Tagen einen Vergleichswert, gemessen über gleich viele Tage bis zum Vergleichsstand. „Zuwachs je Woche erwartet“ und „Verdacht auf Umbenennung“ werden im Tagesstand gespeichert und verglichen; ältere Stände ohne diese Werte zeigen „–“.
 - **Tests:** Tests der Integration liegen jetzt im Repo (tests/) und laufen bei jedem Push in GitHub Actions (Workflow Test integration).
 - **Integration, Bronze-Stufe:** Die Integration erfüllt die Anforderungen an die Bronze-Stufe der Integration Quality Scale von Home Assistant (Einschätzung auf Basis der HA-Prüfkriterien; Nachweis je Regel in custom_components/rs_db_hygiene/quality_scale.yaml). Dazu gehören: Aktionen werden beim Start von HA registriert, Laufzeitdaten am Eintrag, Prüfung der Verbindung zur App bei der Einrichtung, erneuter Setup-Versuch bei nicht erreichbarer App, Anleitung zum Entfernen und automatische Tests der Einrichtung (vollständige Abdeckung) bei jedem Push.
 - **App, Dokumentation:** Reiter „Dokumentation“ in HA mit Kurzanleitung und allen Optionen (DOCS.md).

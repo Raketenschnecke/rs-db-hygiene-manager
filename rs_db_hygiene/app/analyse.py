@@ -195,37 +195,136 @@ def _ja(wert):
     return wert.lower() not in ("false", "no", "off", "0")
 
 
-def lies_recorder(config_pfad):
-    """Recorder-Einstellungen aus der configuration.yaml; fehlende Einträge = HA-Standard
-    (purge_keep_days 10, auto_purge und auto_repack an, db_url = SQLite home-assistant_v2.db).
+_INCLUDE = re.compile(r"^!(include|include_dir_named|include_dir_merge_named)[ \t]+['\"]?([^'\"\s#]+)['\"]?[ \t]*(?:#.*)?$")
 
-    Zusätzlich auto_repack und db_url, welche Einträge gesetzt sind („gesetzt“), ob ein Block
-    gefunden wurde („block“) und `recorder: !include datei.yaml` (Pfad in „include“, relativ zur configuration.yaml).
+
+def _lies(pfad):
+    with open(pfad, encoding="utf-8") as f:
+        return f.read()
+
+
+def _ausruecken(text):
+    """Block auf Einrückung 0 bringen, damit er wie eine eigene Datei gelesen werden kann."""
+    zeilen = text.splitlines()
+    tiefen = [len(z) - len(z.lstrip()) for z in zeilen if z.strip() and not z.lstrip().startswith("#")]
+    n = min(tiefen, default=0)
+    return "\n".join(z[n:] for z in zeilen) + "\n"
+
+
+def _schluessel(text, name):
+    """Wert eines Schlüssels der obersten Ebene: ("block", Text darunter), (Include-Art, Pfad) oder None."""
+    m = re.search(rf"^{re.escape(name)}:[ \t]*(.*)$", text, re.M)
+    if not m:
+        return None
+    wert = m.group(1).strip()
+    inc = _INCLUDE.match(wert)
+    if inc:
+        return inc.group(1), inc.group(2)
+    if wert and not wert.startswith("#"):
+        return None   # Wert in derselben Zeile ({…}, Anker) wertet die App nicht aus
+    block = re.match(r"(?:[ \t]+.*\n|[ \t]*\n|#.*\n)*", text[m.end() + 1:] + "\n")
+    return "block", block.group(0)
+
+
+def _yaml_dateien(verz, erg):
+    """*.yaml eines Include-Verzeichnisses rekursiv und sortiert, ohne versteckte Einträge und secrets.yaml."""
+    erg["dateien"].append(verz)                # neue Dateien ändern die mtime des Verzeichnisses
+    for wurzel, verzeichnisse, dateien in os.walk(verz):
+        verzeichnisse[:] = sorted(d for d in verzeichnisse if not d.startswith("."))
+        if wurzel != verz:
+            erg["dateien"].append(wurzel)
+        for name in sorted(dateien):
+            if name.endswith(".yaml") and not name.startswith(".") and name != "secrets.yaml":
+                yield os.path.join(wurzel, name)
+
+
+def _paket_liste(text, basis, pfad, erg):
+    """Pakete aus einer Zuordnung Paketname → Inhalt (inline oder `name: !include datei.yaml`)."""
+    for m in re.finditer(r"^([^\s#][^:]*):", text, re.M):
+        w = _schluessel(text, m.group(1))
+        if w is None:
+            continue
+        if w[0] == "block":
+            yield _ausruecken(w[1]), basis, pfad
+        elif w[0] == "include":
+            datei = os.path.join(basis, w[1])
+            erg["dateien"].append(datei)
+            yield _lies(datei), os.path.dirname(datei), datei
+
+
+def _pakete(text, basis, pfad, erg):
+    """Pakete aus `homeassistant: packages:` als (Text, Verzeichnis für Includes, Datei)."""
+    ha = _schluessel(text, "homeassistant")
+    if ha is None:
+        return
+    if ha[0] == "include":
+        pfad = os.path.join(basis, ha[1])
+        erg["dateien"].append(pfad)
+        text, basis = _lies(pfad), os.path.dirname(pfad)
+    elif ha[0] == "block":
+        text = _ausruecken(ha[1])
+    else:
+        return
+    p = _schluessel(text, "packages")
+    if p is None:
+        return
+    art, wert = p
+    if art == "block":
+        yield from _paket_liste(_ausruecken(wert), basis, pfad, erg)
+    elif art == "include":
+        datei = os.path.join(basis, wert)
+        erg["dateien"].append(datei)
+        yield from _paket_liste(_lies(datei), os.path.dirname(datei), datei, erg)
+    else:
+        for datei in _yaml_dateien(os.path.join(basis, wert), erg):
+            erg["dateien"].append(datei)
+            if art == "include_dir_named":
+                yield _lies(datei), os.path.dirname(datei), datei
+            else:
+                yield from _paket_liste(_lies(datei), os.path.dirname(datei), datei, erg)
+
+
+def _recorder_block(text, basis, pfad, erg):
+    """(eingerückter Inhalt, Datei) des Schlüssels recorder: auf oberster Ebene oder None."""
+    w = _schluessel(text, "recorder")
+    if w is None:
+        return None
+    if w[0] == "block":
+        return w[1], pfad
+    if w[0] != "include":
+        return None
+    datei = os.path.join(basis, w[1])
+    erg["dateien"].append(datei)
+    return re.sub(r"^", "  ", _lies(datei), flags=re.M) + "\n", datei   # wie ein eingerückter Block lesen
+
+
+def lies_recorder(config_pfad):
+    """Recorder-Einstellungen aus der configuration.yaml oder einem Paket (`homeassistant: packages:`);
+    fehlende Einträge = HA-Standard (purge_keep_days 10, auto_purge und auto_repack an, db_url = SQLite
+    home-assistant_v2.db).
+
+    Zusätzlich welche Einträge gesetzt sind („gesetzt“), ob ein Block gefunden wurde („block“), die Datei mit dem
+    Block („quelle“, relativ zum Konfigurationsordner) und alle gelesenen Dateien und Verzeichnisse („dateien“,
+    für die Erkennung von Änderungen). „include“ ist die Datei mit dem Block, wenn es nicht die configuration.yaml ist.
     """
     erg = {"purge_keep_days": 10, "auto_purge": True, "auto_repack": True, "db_url": None,
-           "gesetzt": [], "block": False, "include": None}
+           "gesetzt": [], "block": False, "include": None, "quelle": None, "dateien": [config_pfad]}
+    basis = os.path.dirname(config_pfad)
     try:
-        with open(config_pfad, encoding="utf-8") as f:
-            text = f.read()
-    except OSError:
+        text = _lies(config_pfad)
+        treffer = _recorder_block(text, basis, config_pfad, erg)
+        if treffer is None:
+            treffer = next((t for paket in _pakete(text, basis, config_pfad, erg)
+                            if (t := _recorder_block(*paket, erg)) is not None), None)
+    except (OSError, UnicodeDecodeError):
         return erg
-    inhalt = None
-    m = re.search(r"^recorder:[ \t]*!include[ \t]+(\S+)[ \t]*$", text, re.M)
-    if m:
-        pfad = os.path.join(os.path.dirname(config_pfad), m.group(1).strip("'\""))
-        erg["include"] = pfad
-        try:
-            with open(pfad, encoding="utf-8") as f:
-                inhalt = re.sub(r"^", "  ", f.read(), flags=re.M) + "\n"   # wie ein eingerückter Block lesen
-        except OSError:
-            return erg
-    else:
-        block = re.search(r"^recorder:[ \t]*(?:#.*)?\n((?:[ \t]+.*\n|\s*\n)*)", text + "\n", re.M)
-        if block:
-            inhalt = block.group(1)
-    if inhalt is None:
+    if treffer is None:
         return erg
+    inhalt, datei = treffer
     erg["block"] = True
+    erg["quelle"] = os.path.relpath(datei, basis).replace(os.sep, "/")
+    if os.path.normpath(datei) != os.path.normpath(config_pfad):
+        erg["include"] = datei
     m = re.search(r"^\s+purge_keep_days:\s*(\d+)", inhalt, re.M)
     if m:
         erg["purge_keep_days"] = int(m.group(1))
