@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## Entwicklung (ohne neue Version)
+- **Tests:** Tests der Integration liegen jetzt im Repo (tests/) und laufen bei jedem Push in GitHub Actions (Workflow Test integration).
+
 ## 0.7.3b12 (Beta) – App und Integration
 - **Integration, Aktionen:** Alle Aktionen (purge, purge_states, loeschlauf_starten, analyse_starten, attribut_analyse_starten, bericht_erstellen) sind registriert, sobald die Integration geladen ist, und bleiben beim Entladen, Neuladen oder Löschen des Eintrags bis zum nächsten HA-Neustart bestehen. Die Löschaktionen purge und purge_states arbeiten unabhängig vom Eintrag (auch während HA die Verbindung zur App neu versucht) und lesen die Schema-Freigabe bei jedem Aufruf neu – eine eigene Freigabe-Datei wirkt damit sofort. Die Aktionen der App-Brücke melden einen Fehler, wenn kein Eintrag geladen ist oder noch keine Verbindung zur App besteht.
 - **Integration, Entladen:** Schlägt das Entladen der Plattformen fehl, bleibt die Verbindung zur App bestehen und HA bekommt „fehlgeschlagen“ gemeldet; der Eintrag ist nicht mehr halb entladen.
