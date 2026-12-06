@@ -442,7 +442,7 @@ tr.summenzeile th .ges { display: block; color: var(--muted); font-size: 11px; }
 .datumfeld button { padding: 2px 5px; font-size: 12px; line-height: 1; }
 .herkunftfeld { display: grid; gap: 3px; }
 /* Punkt 487 (0.7.3b10): Trendpfeil links in der Zelle States – vorerst alle grau (Andreas 06.12.); Klassen je Stufe für spätere Farben */
-.trend { float: left; width: 16px; text-align: center; font-weight: 800; margin-right: 6px; cursor: help; color: var(--muted); }
+.trend { float: left; width: 16px; text-align: center; font-weight: 800; margin-right: 6px; cursor: pointer; color: var(--muted); }
 .art { display: inline-block; min-width: 46px; text-align: center; padding: 0 5px; margin-right: 6px; border-radius: 9px; font-size: 11px; background: var(--chip); color: var(--muted); }
 .art-geraet { background: var(--accent-weak); color: var(--accent); }
 .art-yaml { background: #e6f4ea; color: var(--ok); }
@@ -3234,10 +3234,12 @@ const TREND_OPT = [["stark_steigend", "↑", "stark steigend (ab +100 %)"], ["st
 const TREND_HILFE = "Trend der Schreibrate wie Schreibratensprung im Statusbericht: Ø Zeilen je Tag (States, Kurzzeitstatistik, Attribute) der letzten 7 Tage gegen die 7 Tage davor; jeder Schreibratensprung erscheint als ↑";
 function trendPfeil(e) {
   const o = TREND_OPT.find(x => x[0] === e.trend); if (!o) return "";
-  const tip = e.trend_pct != null
+  return `<span class="trend trend-${e.trend}" data-trend="1" title="${esc(trendText(e, o) + " – Klick: Zuwachs-Chart")}">${o[1]}</span>`;
+}
+function trendText(e, o) {
+  return e.trend_pct != null
     ? `${o[2]}: ${e.trend_pct > 0 ? "+" : ""}${zahl(e.trend_pct)} % – Ø ${zahl(Math.round(e.trend_jetzt))} Zeilen/Tag in den letzten 7 Tagen, davor ${zahl(Math.round(e.trend_davor))}`
     : o[2];
-  return `<span class="trend trend-${e.trend}" title="${esc(tip)}">${o[1]}</span>`;
 }
 const filterTyp = f => f === "trend" || f === "herkunft_art" || f === "device_class" || f === "plattform" || f === "hinweis" || f === "label" ? "auswahl" : (SPALTE[f] || [])[3];
 // Punkt 406: Auswahl „neu seit <Tag>“ aus den vorhandenen Tagesständen (jüngste zuerst); ein gewählter Tag ohne Tagesstand
@@ -3491,6 +3493,7 @@ $("#tEntRumpf").addEventListener("click", ev => {
   const sc = ev.target.closest("[data-std]");   // Punkt 274
   if (sc) return setzeFilter(sc.dataset.wart, "std", true);
   const tr = ev.target.closest("tr[data-eid]");
+  if (tr && ev.target.closest("[data-trend]")) return oeffneTrend(S.zeilen[tr.dataset.eid]);   // Punkt 488
   if (tr) oeffneEntitaet(S.zeilen[tr.dataset.eid]);
 });
 ["#fDomain", "#fRegel", "#fNeu"].forEach(s => $(s).addEventListener("change", () => { S.offset = 0; ladeEntitaeten(); }));
@@ -5209,11 +5212,7 @@ function oeffneEntitaet(e) {
   // Kurzzeit „keine“ ist dem Typ verwaist vorbehalten, deshalb hier nicht wählbar
   const zeile = (a) => wertBlock(a, eigene ? eigene[a] : null, true, kette(a), a === "langzeit" ? [] : ["keine"], true, true);   // Punkt 174: Schnellknöpfe; Punkt 262: Attribute
   const infoKopf = `<div class="mono">${esc(e.entity_id)}</div>`;
-  const info = `<details id="eZuwachs"><summary>Zeilen pro Tag (Zuwachs) / gespeicherte Werte</summary>
-      <div class="sub">${zahl(e.rows)} Zeilen seit ${datum(e.st_first_ts ?? e.first_ts)} · ${zahl(e.rows_24h)}/Tag (Ø 7 T) · state_class: ${esc(e.state_class || "–")} · device_class: ${esc(e.device_class || "–")} ·
-        Langzeit: ${e.lts_rows ? zahl(e.lts_rows) + " Zeilen seit " + datum(e.lts_first_ts) : "keine"}</div>
-      <div class="zw-modus"><button type="button" data-zm="zuwachs" title="Neue Zeilen pro Tag (Zuwachs-Statistik)">Zuwachs</button><button type="button" data-zm="werte" class="an" title="Die Werte, die die Entität heute in der Datenbank hat: je ein Graph für States, 5-Min-Statistik und Langzeit">Gespeicherte Werte</button></div>
-      <div class="zwBox"></div></details>`;
+  const info = chartBlock(e, false);
   const verwaist = e.status === "verwaist" || e.status === "verwaist_geloescht";
   const infoRegeln = `${e.herkunft ? `<div class="sub">Herkunft: ${esc(e.herkunft)}${e.herkunft_info ? " – " + esc(e.herkunft_info) : ""}</div>` : ""}
     ${verwaist ? "" : `<div class="knopfreihe" id="eRegelFuer"><span class="sub">Alternative Gruppenregeln:</span><button type="button" class="hilfeknopf" title="Alternative Vorschläge für Gruppenregeln (statt einer Regel nur für diese Einzelentität). Jeder Knopf legt eine neue Regel für alle gleichartigen Entitäten an – gleiches Namensmuster oder gleiche Geräteklasse; die Zahl in Klammern ist die Anzahl der betroffenen Entitäten (ohne Zähler). Ein Klick öffnet die Regelmaske mit dem Muster; erst „Speichern“ legt die Regel an. Eine Einzelregel dagegen entsteht über die Felder darunter." aria-label="Erläuterung: Alternative Gruppenregeln">ⓘ</button></div>`}
@@ -5248,11 +5247,23 @@ function oeffneEntitaet(e) {
       try { await speichereRegeln({ ...S.regeln, regeln }); $("#dlg").close(); } catch (x) { $("#dlgFehler").textContent = x.message; }
     }, true]]);
   if (!verwaist) regelFuer(e);
+  chartVerdrahten(e, "werte");
+}
+// Punkt 488 (0.7.3b11): Chartblock der Entitätenkarte als eigener Baustein – auch für die Chart-Karte am Trendpfeil
+function chartBlock(e, offen) {
+  return `<details id="eZuwachs"${offen ? " open" : ""}><summary>Zeilen pro Tag (Zuwachs) / gespeicherte Werte</summary>
+      <div class="sub">${zahl(e.rows)} Zeilen seit ${datum(e.st_first_ts ?? e.first_ts)} · ${zahl(e.rows_24h)}/Tag (Ø 7 T) · state_class: ${esc(e.state_class || "–")} · device_class: ${esc(e.device_class || "–")} ·
+        Langzeit: ${e.lts_rows ? zahl(e.lts_rows) + " Zeilen seit " + datum(e.lts_first_ts) : "keine"}</div>
+      <div class="zw-modus"><button type="button" data-zm="zuwachs" title="Neue Zeilen pro Tag (Zuwachs-Statistik)">Zuwachs</button><button type="button" data-zm="werte" class="an" title="Die Werte, die die Entität heute in der Datenbank hat: je ein Graph für States, 5-Min-Statistik und Langzeit">Gespeicherte Werte</button></div>
+      <div class="zwBox"></div></details>`;
+}
+function chartVerdrahten(e, modus) {
   const zw = $("#eZuwachs");   // erst beim Aufklappen laden
   const zwBox = zw.querySelector(".zwBox");
   const ohneStat = e.lts_id == null && !e.lts_rows && !e.kurz_rows && !e.state_class;
-  // jedes Öffnen der Karte beginnt mit „Gespeicherte Werte“, 30 Tage, allen Graphen
-  let zwModus = "werte"; zwTage = 30; ZW_AUS.clear(); WT_AUS.clear();
+  // jedes Öffnen beginnt mit 30 Tagen und allen Graphen; die Entitätenkarte mit „Gespeicherte Werte“, die Chart-Karte mit „Zuwachs“
+  let zwModus = modus; zwTage = 30; ZW_AUS.clear(); WT_AUS.clear();
+  zw.querySelectorAll("[data-zm]").forEach(x => x.classList.toggle("an", x.dataset.zm === zwModus));
   const zwLaden = () => zwModus === "werte" ? werteLaden(zwBox, e.entity_id) : zuwachsLaden(zwBox, e.entity_id, ohneStat);
   zw.querySelectorAll("[data-zm]").forEach(b => b.onclick = () => {   // Punkt 312: Umschalter Zuwachs / gespeicherte Werte
     zwModus = b.dataset.zm;
@@ -5260,6 +5271,17 @@ function oeffneEntitaet(e) {
     zwLaden();
   });
   zw.addEventListener("toggle", () => { if (zw.open && !zw.dataset.geladen) { zw.dataset.geladen = "1"; zwLaden(); } });
+  if (zw.open) { zw.dataset.geladen = "1"; zwLaden(); }
+}
+// Punkt 488: Klick auf den Trendpfeil – schmale Karte nur mit dem Chartblock (Zuwachs, 30 Tage); „Regel bearbeiten“ öffnet die volle Karte
+function oeffneTrend(e) {
+  if (!e) return;
+  const o = TREND_OPT.find(x => x[0] === e.trend);
+  const kopf = `<div class="mono">${esc(e.entity_id)}</div>` + (o ? `<p class="sub">${esc(trendText(e, o))}</p>` : "");
+  dialog("Schreibrate", kopf + chartBlock(e, true), [
+    ["Regel bearbeiten", () => oeffneEntitaet(e)],
+    ["Schließen", () => $("#dlg").close(), true]]);
+  chartVerdrahten(e, "zuwachs");
 }
 // Punkt 172 (0.5.4): aus einer Entität heraus eine Regel für gleichartige anlegen – gleiches Präfix, gleiche Endung, gleiche Klasse
 async function regelFuer(e) {

@@ -4006,5 +4006,8 @@
  "stark fallend (ab −50 %)": "falling sharply (−50 % or more)",
  "stark steigend (ab +100 %)": "rising sharply (+100 % or more)",
  "steigend (+20 bis +100 %)": "rising (+20 to +100 %)",
- "{x}: {x} % – Ø {x} Zeilen/Tag in den letzten 7 Tagen, davor {x}": "{x}: {x} % – avg {x} rows/day in the last 7 days, before {x}"
+ "{x}: {x} % – Ø {x} Zeilen/Tag in den letzten 7 Tagen, davor {x}": "{x}: {x} % – avg {x} rows/day in the last 7 days, before {x}",
+ "Regel bearbeiten": "Edit rule",
+ "Schreibrate": "Write rate",
+ "{x} – Klick: Zuwachs-Chart": "{x} – click: growth chart"
 }
