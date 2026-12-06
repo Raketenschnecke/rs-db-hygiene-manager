@@ -43,12 +43,16 @@ async def test_hassio_neu(hass):
 
 
 async def test_hassio_app_nicht_erreichbar(hass):
+    """Fehler cannot_connect, danach klappt die Einrichtung im zweiten Anlauf."""
     with patch(ERREICHBAR, AsyncMock(return_value=False)):
         r = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_HASSIO}, data=info(DATEN))
         r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
     assert r["type"] is FlowResultType.FORM and r["errors"] == {"base": "cannot_connect"}
     assert not hass.config_entries.async_entries(DOMAIN)
+    with patch(ERREICHBAR, AsyncMock(return_value=True)):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    assert r["type"] is FlowResultType.CREATE_ENTRY and r["data"] == DATEN
 
 
 @pytest.mark.parametrize("unique_id", [pytest.param(None, id="alt_ohne_uid"), pytest.param(DOMAIN, id="mit_uid")])
