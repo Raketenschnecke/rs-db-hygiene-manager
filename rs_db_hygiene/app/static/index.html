@@ -130,6 +130,14 @@ h1 { margin: 0; line-height: 0; flex: none; }
   background: var(--panel); border: 1px solid var(--reiter-rand); border-top: 3px solid #f5c400; }
 #btnQuittiert:hover:not(:disabled), #btnQuittiert:focus-visible { background: color-mix(in srgb, #f5c400 14%, var(--panel)); outline: none; }
 #btnQuittiert[hidden] { display: none; }
+/* Punkt 486 (0.7.3b10): statt der Zahl ein Indikator oben rechts wie bei „Analyse starten“; Indikator und Oberkante in der Farbe
+   der schwersten ausgeblendeten Warnung (gelb bzw. rot wie die Banner) */
+#btnQuittiert { position: relative; }
+#btnQuittiert::after { content: "!"; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
+  background: #f5c400; color: #1d2330; border: 2px solid var(--bg); font-size: 11px; line-height: 16px; font-weight: 800; }
+#btnQuittiert.rot { border-top-color: var(--bad); }
+#btnQuittiert.rot::after { background: var(--bad); color: #fff; }
+#btnQuittiert.rot:hover:not(:disabled), #btnQuittiert.rot:focus-visible { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
 /* Punkt 390: Sprachwahl DE/EN im Kopf */
 /* Punkt 216 (0.5.5b12): eigene Tooltip-Anzeige – „Thema:“ fett, Inhalt normal; Popover liegt auch über Dialogen */
 #tip { position: fixed; inset: auto; margin: 0; max-width: min(460px, 92vw); padding: 7px 10px; border-radius: 6px;
@@ -433,6 +441,8 @@ tr.summenzeile th .ges { display: block; color: var(--muted); font-size: 11px; }
 .datumfeld input { min-width: 0; }
 .datumfeld button { padding: 2px 5px; font-size: 12px; line-height: 1; }
 .herkunftfeld { display: grid; gap: 3px; }
+/* Punkt 487 (0.7.3b10): Trendpfeil links in der Zelle States – vorerst alle grau (Andreas 06.12.); Klassen je Stufe für spätere Farben */
+.trend { float: left; width: 16px; text-align: center; font-weight: 800; margin-right: 6px; cursor: help; color: var(--muted); }
 .art { display: inline-block; min-width: 46px; text-align: center; padding: 0 5px; margin-right: 6px; border-radius: 9px; font-size: 11px; background: var(--chip); color: var(--muted); }
 .art-geraet { background: var(--accent-weak); color: var(--accent); }
 .art-yaml { background: #e6f4ea; color: var(--ok); }
@@ -1194,7 +1204,7 @@ actions:
           <li><b>Inhalt:</b> <code>details: zahlen</code> enthält keine Entity-IDs, <code>ids</code> nennt sie. Die Links in der Mail führen über die interne Adresse von HA in die App; eine andere Adresse lässt sich in der App-Option <code>bericht_link_adresse</code> eintragen – sie steht dann im Klartext in jeder Mail.</li>
         </ul>
         <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAD“?</h3>
-        <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 14 Tage, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung) oder wenn sie von gelb auf rot springt. Der Knopf <b>NOTAD</b> (Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.</p>
+        <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 14 Tage, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung) oder wenn sie von gelb auf rot springt. Der Knopf <b>NOTAD</b> (Notice to Admin) erscheint, solange Warnungen ausgeblendet sind; seine Markierung oben rechts ist gelb oder rot wie die schwerste davon. Ein Klick blendet sie wieder ein.</p>
         <p>Bei HA-Standard zeigt der Dialog HA-Standard beim Kürzen eine Vorschau der Menge, die der nächste Löschlauf entfernt; die Warnung blendet erst „Verstanden“ aus. Kommen nach „Verstanden“ neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie, sobald ihre erste Löschung höchstens 14 Tage entfernt ist (rot ab 7 Tagen), gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert oder das Bündel rot wird.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
@@ -2111,7 +2121,8 @@ function zeigeQuittiert(vorlauf) {
   k.hidden = !q.length;
   if (!q.length) return;
   k.dataset.schluessel = q.map(w => w.schluessel).join(" ");
-  k.innerHTML = `${esc("NOTAD")}<br>(${zahl(q.length)})`;
+  k.textContent = "NOTAD";      // Punkt 486: keine Zahl mehr, Farbe nach der schwersten ausgeblendeten Warnung
+  k.classList.toggle("rot", q.some(w => w.stufe === "rot"));
   k.title = ["NOTAD: Notice to Admin", `Ausgeblendete Warnungen: ${zahl(q.length)} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.`,
              ...q.map(w => w.titel || ""), "Klick blendet sie wieder ein – danach zählen sie wieder in der Ampel."].filter(Boolean).join("\n");
 }
@@ -3100,6 +3111,10 @@ function baueKopf() {
     if (k === "entity_id") return `<th><div class="herkunftfeld"><select data-f="hinweis" title="${esc(HINWEIS_HILFE)}" aria-label="Filter Hinweis und Schutz">
       <option value="">alle Hinweise</option>${HINWEIS_OPT.map(([w, l]) => `<option value="${w}" ${S.f.hinweis === w ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
       <input data-f="${k}" value="${alt}" placeholder="${esc(ph)}" title="${esc(FILTERHILFE[typ])}" aria-label="Filter ${esc(t)}"></div></th>`;
+    // Punkt 487 (0.7.3b10): Trend der Schreibrate als Auswahl über dem Zahlenfilter der Spalte States
+    if (k === "rows") return `<th><div class="herkunftfeld"><select data-f="trend" title="${esc(TREND_HILFE)}" aria-label="Filter Trend der Schreibrate">
+      <option value="">alle Trends</option>${TREND_OPT.map(([w, z, l]) => `<option value="${w}" ${S.f.trend === w ? "selected" : ""}>${z} ${esc(l)}</option>`).join("")}</select>
+      <input data-f="${k}" value="${alt}" placeholder="${esc(ph)}" title="${esc(FILTERHILFE[typ])}" aria-label="Filter ${esc(t)}" style="text-align:right"></div></th>`;
     if (typ === "herkunft") return `<th><div class="herkunftfeld"><select data-f="herkunft_art" aria-label="Filter Art der Herkunft">
       <option value="">alle Arten</option>${Object.entries(HERKUNFT_LANG).map(([a, l]) => `<option value="${a}" ${S.f.herkunft_art === a ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
       <input data-f="herkunft" value="${esc(S.f.herkunft || "")}" placeholder="${esc(ph)}" title="${esc(FILTERHILFE.herkunft)}" aria-label="Filter Herkunft"></div></th>`;
@@ -3212,7 +3227,19 @@ function fuelleWertOptionen(opt) {
     selP.value = [...selP.options].some(o => o.value === alt) ? alt : "";
   }
 }
-const filterTyp = f => f === "herkunft_art" || f === "device_class" || f === "plattform" || f === "hinweis" || f === "label" ? "auswahl" : (SPALTE[f] || [])[3];
+// Punkt 487 (0.7.3b10): Trend der Schreibrate (States) je Entität – Ø der letzten 7 gemessenen Tage gegen die 7 davor (zuwachs.db)
+const TREND_OPT = [["stark_steigend", "↑", "stark steigend (ab +100 %)"], ["steigend", "↗", "steigend (+20 bis +100 %)"],
+  ["gleich", "→", "gleich (±20 %)"], ["fallend", "↘", "fallend (−20 bis −50 %)"], ["stark_fallend", "↓", "stark fallend (ab −50 %)"],
+  ["ohne", "·", "ohne Trend (unter 100 Zeilen je Tag oder ohne Vorwoche)"]];
+const TREND_HILFE = "Trend der Schreibrate wie Schreibratensprung im Statusbericht: Ø Zeilen je Tag (States, Kurzzeitstatistik, Attribute) der letzten 7 Tage gegen die 7 Tage davor; jeder Schreibratensprung erscheint als ↑";
+function trendPfeil(e) {
+  const o = TREND_OPT.find(x => x[0] === e.trend); if (!o) return "";
+  const tip = e.trend_pct != null
+    ? `${o[2]}: ${e.trend_pct > 0 ? "+" : ""}${zahl(e.trend_pct)} % – Ø ${zahl(Math.round(e.trend_jetzt))} Zeilen/Tag in den letzten 7 Tagen, davor ${zahl(Math.round(e.trend_davor))}`
+    : o[2];
+  return `<span class="trend trend-${e.trend}" title="${esc(tip)}">${o[1]}</span>`;
+}
+const filterTyp = f => f === "trend" || f === "herkunft_art" || f === "device_class" || f === "plattform" || f === "hinweis" || f === "label" ? "auswahl" : (SPALTE[f] || [])[3];
 // Punkt 406: Auswahl „neu seit <Tag>“ aus den vorhandenen Tagesständen (jüngste zuerst); ein gewählter Tag ohne Tagesstand
 // (z. B. aus einem älteren Mail-Link) bleibt stehen und ist als ungültig markiert
 const NEU_HILFE = "Nur neue Kurzzeitdaten seit diesem Tag: heute aktive Entitäten, deren erste Kurzzeitdaten (erster KZe) an diesem Tag oder später liegen";
@@ -3339,7 +3366,7 @@ const ZELLEN = {
   device_class: e => e.device_class ? `<td title="${esc(`device_class: ${e.device_class}\nklasse-Muster: ${e.domain}|${e.device_class}`)}">${esc(e.device_class)}</td>` : `<td class="sub">–</td>`,   // Punkt 167
   labels: labelsZelle,
   status: e => `<td class="status-${e.status}" title="Entität ${esc(STATUS_TEXT[e.status] || e.status)}">${esc(STATUS_TEXT[e.status] || e.status)}</td>`,   // Punkt 128
-  rows: e => `<td class="n">${zahl(e.rows)}</td>`,
+  rows: e => `<td class="n">${trendPfeil(e)}${zahl(e.rows)}</td>`,     // Punkt 487: Trendpfeil am linken Rand
   rows_24h: e => `<td class="n">${zahl(e.rows_24h)}</td>`,
   kz_first_ts: e => `<td title="${esc(zeitTip(e))}">${datum(e.kz_first_ts)}</td>`,
   lts_first_ts: e => `<td title="${esc(zeitTip(e))}">${datum(e.lts_first_ts)}</td>`,
@@ -3381,7 +3408,7 @@ function zeigeZeilen(zeilen) {
 }
 // Filter ausgeblendeter Spalten wirken nicht (Punkt 23)
 const unsichtbareFilter = () => Object.keys(S.f).filter(k => S.f[k] && k !== "device_id" && k !== "plattform" && k !== "liste" &&
-  !S.sichtbar.has(k === "herkunft_art" ? "herkunft" : k === "hinweis" ? "entity_id" : k === "label" ? "labels" : k));
+  !S.sichtbar.has(k === "herkunft_art" ? "herkunft" : k === "hinweis" ? "entity_id" : k === "label" ? "labels" : k === "trend" ? "rows" : k));
 function zeigeTreffer(r) {
   const bis = S.limit ? Math.min(S.offset + S.limit, r.gesamt) : r.gesamt;
   const gefiltert = r.gesamt !== r.alle, aus = unsichtbareFilter();
@@ -3390,7 +3417,7 @@ function zeigeTreffer(r) {
     (S.f.device_id ? `<span class="filterchip">Gerät: ${esc(S.geraetName || S.f.device_id)}<button id="geraetWeg" aria-label="Gerätefilter entfernen">✕</button></span>` : "") +
     (S.f.plattform ? `<span class="filterchip">Integration: ${esc(S.f.plattform)}<button id="plattformWeg" aria-label="Filter Integration entfernen">✕</button></span>` : "") +   // Punkt 205
     (S.f.liste ? `<span class="filterchip">${esc(S.listeName || "Liste")}<button id="listeWeg" aria-label="Filter Liste entfernen">✕</button></span>` : "") +
-    (aus.length ? `<span class="chip warn" title="${esc(aus.map(k => SPALTE[k === "herkunft_art" ? "herkunft" : k][1]).join(", "))}">${aus.length} Filter in ausgeblendeten Spalten wirken nicht</span>` : "");
+    (aus.length ? `<span class="chip warn" title="${esc(aus.map(k => SPALTE[k === "herkunft_art" ? "herkunft" : k === "trend" ? "rows" : k][1]).join(", "))}">${aus.length} Filter in ausgeblendeten Spalten wirken nicht</span>` : "");
   $("#trefferzeile").hidden = !$("#trefferzeile").innerHTML.trim();
   $("#seite").textContent = `${zahl(r.gesamt ? S.offset + 1 : 0)}–${zahl(bis)} von ${zahl(r.gesamt)}`;
   $("#zurueck").hidden = $("#weiter").hidden = !S.limit;

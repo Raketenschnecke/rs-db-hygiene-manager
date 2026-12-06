@@ -511,6 +511,37 @@ def _gemessen(info, quellen, von, bis):
     return {t for t in range(max(von, a), min(bis, b + 1)) if t not in weg}
 
 
+# Punkt 487 (0.7.3b10): Trend der Schreibrate (States) je Entität, 7 gemessene Tage gegen die 7 davor
+TREND_TAGE = 7
+TREND_MIN_TAG = 100            # unter dieser Rate je Tag (in beiden Zeiträumen) kein Pfeil – kleine Werte schwanken stark
+TREND_STUFEN = ("stark_steigend", "steigend", "gleich", "fallend", "stark_fallend", "ohne")
+
+
+def trend_stufe(jetzt, davor, faktor=None):
+    """Punkt 487: Stufe aus Ø Zeilen je Tag (letzte 7 Tage) und Ø der 7 Tage davor: ≥ +100 % stark steigend, > +20 % steigend,
+    ±20 % gleich, bis −50 % fallend, ≤ −50 % stark fallend; „ohne“ bei zu wenig Daten oder ohne Vorzeitraum.
+    Vorher gemessen, aber 0 Zeilen und jetzt über der Mindestrate: stark steigend. faktor = schreibrate_faktor des Berichts:
+    ab diesem Faktor immer stark steigend (auch wenn er unter 2 liegt), damit jeder Schreibratensprung als ↑ erscheint."""
+    if jetzt is None or davor is None or max(jetzt, davor) < TREND_MIN_TAG:
+        return "ohne"
+    if davor <= 0 or (faktor and jetzt / davor >= faktor):
+        return "stark_steigend"
+    p = (jetzt - davor) / davor * 100
+    return ("stark_steigend" if p >= 100 else "steigend" if p > 20 else "gleich" if p >= -20
+            else "fallend" if p > -50 else "stark_fallend")
+
+
+def states_trend(pfad, heute, tage=TREND_TAGE):
+    """Punkt 487: {entity_id: (Ø Zeilen je Tag letzte `tage` Tage, Ø der `tage` davor oder None)} – dieselbe Rechnung wie der
+    Schreibratensprung im Statusbericht (_zuwachs_lesen: States + Kurzzeitstatistik + Attribute, nur gemessene Tage, laufender
+    Tag zählt nicht). Mit trend_stufe(…, faktor) steht jede dort gemeldete Entität hier auf „stark steigend“."""
+    jetzt, davor, wo, _n, n_davor = _zuwachs_lesen(pfad, heute, tage)
+    if wo is None:
+        return {}
+    return {eid: (a, davor.get(eid, 0.0) if n_davor else None) for eid, a in jetzt.items()} | \
+        ({eid: (0.0, d) for eid, d in davor.items() if eid not in jetzt} if n_davor else {})
+
+
 def _zuwachs_lesen(pfad, heute, zeitraum):
     """(aktuell {eid: Ø Zeilen/Tag}, davor {…}, Bytes je Woche | None, Tage aktuell, Tage davor) – nur lesend, nur gemessene Tage."""
     von, vor_von = heute - zeitraum, heute - 2 * zeitraum

@@ -3924,7 +3924,7 @@
  "kein drohender Datenverlust – die geltende Regel hält mindestens so lange wie die überstimmte": "no impending data loss – the applicable rule keeps at least as long as the overridden one",
  "möglicher ungewollter Datenverlust – die geltende Regel hält kürzer als die überstimmte": "possible unintended data loss – the applicable rule keeps shorter than the overridden one",
  "▼ kürzer": "▼ shorter",
- "(Notice to Admin) zeigt in Klammern die Zahl der ausgeblendeten Warnungen und blendet sie wieder ein.": "(Notice to Admin) shows the number of hidden warnings in brackets and shows them again.",
+ "(Notice to Admin) erscheint, solange Warnungen ausgeblendet sind; seine Markierung oben rechts ist gelb oder rot wie die schwerste davon. Ein Klick blendet sie wieder ein.": "(Notice to Admin) appears while warnings are hidden; its marker at the top right is yellow or red like the most severe of them. A click shows them again.",
  "(Pflege). Die App selbst verschickt nichts; die Mail schickt Home Assistant mit der Integration und einer Automation:": "(maintenance). The app itself sends nothing; Home Assistant sends the mail using the integration and an automation:",
  "(danach löscht die App). Sind es höchstens 14 Tage, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung) oder wenn sie von gelb auf rot springt. Der Knopf": "(after which the app deletes). If it is 14 days or less, a yellow banner appears at the top, at 7 days or less a red one; the “Affected entities” button shows them in the Entities tab. “Got it” hides the warning; it then no longer counts in the status light of the status report. It reappears when the limit changes (including an extension) or when it switches from yellow to red. The button",
  "(z. B.": "(e.g.",
@@ -3996,5 +3996,15 @@
  "Was hier nicht gesetzt ist, kommt aus Regeln vom Typ „verwaist“ mit der Art deaktiviert bzw. dem Standard.": "Anything not set here comes from rules of type “orphaned” with the type disabled, or from the default.",
  ", sobald es keine 5-Min-Werte mehr gibt (die entfernt ihre Kurzzeit-Regel); bis dahin bleibt der Eintrag stehen und ein späterer Lauf räumt ihn ab. Bei Event-Typen steht „–“.": ", once there are no 5-minute values left (its short-term rule removes them); until then the entry stays and a later run removes it. For event types, “–” is shown.",
  "Statistik ohne Entität – 5-Min-Werte": "Statistics without entity – 5-minute values",
- "{x} – Statistik-Eintrag bleibt, solange es 5-Min-Werte gibt": "{x} – statistics entry stays as long as there are 5-minute values"
+ "{x} – Statistik-Eintrag bleibt, solange es 5-Min-Werte gibt": "{x} – statistics entry stays as long as there are 5-minute values",
+ "Filter Trend der Schreibrate": "Filter write rate trend",
+ "Trend der Schreibrate wie Schreibratensprung im Statusbericht: Ø Zeilen je Tag (States, Kurzzeitstatistik, Attribute) der letzten 7 Tage gegen die 7 Tage davor; jeder Schreibratensprung erscheint als ↑": "Write rate trend as in the status report's write rate jump: avg rows per day (states, short-term statistics, attributes) of the last 7 days compared with the 7 days before; every write rate jump shows as ↑",
+ "alle Trends": "all trends",
+ "fallend (−20 bis −50 %)": "falling (−20 to −50 %)",
+ "gleich (±20 %)": "steady (±20 %)",
+ "ohne Trend (unter 100 Zeilen je Tag oder ohne Vorwoche)": "no trend (below 100 rows per day or no previous week)",
+ "stark fallend (ab −50 %)": "falling sharply (−50 % or more)",
+ "stark steigend (ab +100 %)": "rising sharply (+100 % or more)",
+ "steigend (+20 bis +100 %)": "rising (+20 to +100 %)",
+ "{x}: {x} % – Ø {x} Zeilen/Tag in den letzten 7 Tagen, davor {x}": "{x}: {x} % – avg {x} rows/day in the last 7 days, before {x}"
 }

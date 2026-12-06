@@ -214,7 +214,7 @@ def baue(parameter):
         try:
             if spalte in ("entity_id", "herkunft", "labels"):
                 f = text_filter(roh)
-            elif spalte in ("herkunft_art", "device_id"):
+            elif spalte in ("herkunft_art", "device_id", "trend"):   # trend: Punkt 487
                 f = gleich_filter(roh)
             elif spalte in ("device_class", "plattform"):   # Punkt 339: Integration wie Klasse, __ohne = ohne Integration
                 f = klasse_filter(roh)

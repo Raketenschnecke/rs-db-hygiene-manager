@@ -920,6 +920,32 @@ def _mit_labels(r):
     return r
 
 
+_TREND = {"schl": None, "daten": {}}
+
+
+def _mit_trend(r):
+    """Punkt 487 (0.7.3b10): Trend der Schreibrate (wie Schreibratensprung im Statusbericht: 7 gemessene Tage gegen die 7 davor) aus zuwachs.db an jede Entität:
+    trend (Stufe), trend_pct, trend_jetzt, trend_davor (Ø Zeilen je Tag). Neu gelesen bei geänderter zuwachs.db oder neuem Tag."""
+    heute = (datetime.date.today() - datetime.date(1970, 1, 1)).days
+    schl = (Z.mtime(ZUWACHS), heute)
+    if _TREND["schl"] != schl:
+        try:
+            _TREND["daten"] = bericht.states_trend(ZUWACHS, heute) if os.path.exists(ZUWACHS) else {}
+        except Exception:  # noqa: BLE001 – der Trend ist Zusatzinformation
+            _LOG.exception("Trend der Schreibrate nicht lesbar")
+            _TREND["daten"] = {}
+        _TREND["schl"] = schl
+    faktor = bericht.schwellen_aus_optionen(optionen())["schreibrate_faktor"]
+    if r.get("_trend_schl") != (schl, faktor):
+        for e in r["entitaeten"]:
+            j, d = _TREND["daten"].get(e["entity_id"], (None, None))
+            e["trend"] = bericht.trend_stufe(j, d, faktor)
+            e["trend_pct"] = round((j - d) / d * 100) if j is not None and d else None
+            e["trend_jetzt"], e["trend_davor"] = (round(j, 1) if j is not None else None), (round(d, 1) if d is not None else None)
+        r["_trend_schl"] = (schl, faktor)
+    return r
+
+
 # Punkt 406: „mit/ohne eigene Regel“ wie im Statusbericht (bericht.abdeckung): maßgeblich ist die Kurzzeit; die Auffangregel
 # HA-Standard (seit Punkt 127 eine echte Regel mit Muster *) zählt nicht als eigene Regel. Vorher zählte jede Regel in irgendeiner
 # Spalte – mit aktivem HA-Standard hatte so jede Entität eine Regel, „ohne Regel“ blieb immer leer.
@@ -958,6 +984,7 @@ _IDLISTEN = {}
 
 def _gefiltert(r, q, fehler_ziel=None):
     _mit_labels(r)
+    _mit_trend(r)      # Punkt 487
     such = (q.get("q") or "").lower()
     liste_k = (q.get("f_liste") or "").strip()
     liste = _IDLISTEN.get(liste_k) if liste_k else None

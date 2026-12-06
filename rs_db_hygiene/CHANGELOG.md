@@ -4,6 +4,10 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b10 (Beta) – nur App, Integration bleibt 0.7.3b7
+- **Knopf NOTAD:** Statt der Zahl in Klammern zeigt eine Markierung oben rechts (wie bei „Analyse starten“) die ausgeblendeten Warnungen an. Markierung und Oberkante sind gelb oder rot wie die schwerste ausgeblendete Warnung; die Zahl steht weiter im Tooltip.
+- **Trend der Schreibrate (Entitäten, Spalte States):** Ein grauer Pfeil links in der Zelle zeigt, wie sich die Schreibrate entwickelt: Ø Zeilen je Tag (States, Kurzzeitstatistik, Attribute) der letzten 7 Tage gegen die 7 Tage davor, gerechnet wie der Schreibratensprung im Statusbericht (nur gemessene Tage, laufender Tag zählt nicht). Jede dort gemeldete Entität steht hier auf ↑. ↑ ab +100 %, ↗ über +20 %, → ±20 %, ↘ bis −50 %, ↓ ab −50 %; · ohne Trend (unter 100 Zeilen je Tag oder ohne Vorwoche). Tooltip mit Prozent und beiden Mittelwerten. Im Spaltenkopf lässt sich nach Trend filtern.
+
 ## 0.7.3b9 (Beta) – nur App, Integration bleibt 0.7.3b7
 - **„Neu seit …“ (Filter und Statusbericht):** Neu ist nur eine Entität ohne Kurzzeitdaten vor dem Stichtag (erster KZe an diesem Tag oder später). Entitäten, die zwischendurch in HA fehlten und mit ihren alten Daten zurückkamen, zählen nicht mehr als neu. Langzeitdaten spielen keine Rolle.
 
