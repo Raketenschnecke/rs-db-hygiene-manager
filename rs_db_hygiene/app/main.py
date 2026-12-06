@@ -966,6 +966,7 @@ def _gefiltert(r, q, fehler_ziel=None):
     domain, status_f, regel_f = q.get("domain"), q.get("status"), q.get("regel")
     neu_seit = (q.get("neu_seit") or "").strip()
     basis = _neu_basis(neu_seit) if neu_seit else None
+    ab_ts = bericht.tagesbeginn_ts(neu_seit) if basis is not None else None     # Punkt 485
     if neu_seit and basis is None and fehler_ziel is not None:
         fehler_ziel["neu_seit"] = "Tagesstand nicht mehr vorhanden, Filter „neu seit“ wird ignoriert"
     hinweis = q.get("hinweis") == "1"
@@ -991,6 +992,10 @@ def _gefiltert(r, q, fehler_ziel=None):
         # Punkt 483 (0.7.3b7): Tagesstände enthalten nur aktive Entitäten – „neu seit“ daher nur für heute aktive (wie der Bericht),
         # sonst erschienen alle deaktivierten und verwaisten Entitäten als neu
         if basis is not None and (e["entity_id"] in basis or e["status"] != "aktiv"):
+            continue
+        # Punkt 485 (0.7.3b9): neu nur ohne Kurzzeitdaten vor dem Stichtag (erster KZe am Stichtag oder später); die Tagesstände
+        # bleiben zusätzlich Bedingung, sonst erschiene nach jedem Löschlauf jede Entität mit kurzer Vorhaltung als neu
+        if ab_ts is not None and bericht.daten_vor(e, ab_ts):
             continue
         if regel_f == "mit" and not _eigene_regel(e):
             continue

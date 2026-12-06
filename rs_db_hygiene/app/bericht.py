@@ -374,6 +374,29 @@ def _gewichte():
 zahl_ok = bt.zahl_ok
 
 
+def tagesbeginn_ts(datum_iso):
+    """Punkt 485: Zeitstempel 0:00 Ortszeit des Tages JJJJ-MM-TT, None bei ungültiger Angabe."""
+    try:
+        return time.mktime(datetime.datetime.strptime(str(datum_iso), "%Y-%m-%d").timetuple())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _tagesbeginn_von(st):
+    """Punkt 485: 0:00 Ortszeit des Tages, an dem der Vergleichsstand st entstand."""
+    try:
+        return time.mktime(_datum(st["zeit"]).timetuple())
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def daten_vor(x, ab_ts):
+    """Punkt 485 (0.7.3b9): True, wenn die Entität vor ab_ts schon Kurzzeitdaten hatte (erster KZe = States/5-Min) – dann ist sie
+    nicht „neu“, egal ob sie in einem Tagesstand fehlte (Lücke, gelöscht und wiederhergestellt)."""
+    kz = (x or {}).get("kz_first_ts")
+    return zahl_ok(kz) and zahl_ok(ab_ts) and kz < ab_ts
+
+
 def _bekannt(st):
     """Punkt 484: IDs aller Tagesstände bis zum Vergleichsstand (von vergleich_waehlen angehängt), sonst leer."""
     b = (st or {}).get("bekannt")
@@ -671,7 +694,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         rangliste = {x["entity_id"] for x in nach_zeilen(akt)[:int(s["top_n_ohne_regel"])]}
         if st is not None and isinstance(st.get("entitaeten"), list):
             alt = {i for i in st["entitaeten"] if isinstance(i, str)} | set(_bekannt(st))     # Punkt 484
-            neu = [x for x in akt if x["entity_id"] not in alt]
+            ab_ts = _tagesbeginn_von(st)
+            neu = [x for x in akt if x["entity_id"] not in alt and not daten_vor(x, ab_ts)]     # Punkt 485
             neu_ohne = nach_zeilen(x for x in neu if not eigene(x))
             ab.update(neu_seit_stichtag=len(neu), neu_ohne_regel=len(neu_ohne), neu_ohne_regel_top=[zeile(x) for x in neu_ohne[:top_n]])
             treffer = {x["entity_id"] for x in neu_ohne} & rangliste
@@ -925,7 +949,9 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         if alt_ids is not None and pl is not None:
             jetzt_ids = {x["entity_id"] for x in akt}
             # Punkt 484: neu = in keinem Tagesstand bis zum Vergleichsstand; weggefallen bleibt gegen den Vergleichsstand selbst
-            neu_l, weg_l = sorted(jetzt_ids - alt_ids - set(_bekannt(st))), sorted(alt_ids - jetzt_ids)
+            ab_ts = _tagesbeginn_von(st)
+            vorher = {x["entity_id"] for x in akt if daten_vor(x, ab_ts)}      # Punkt 485
+            neu_l, weg_l = sorted(jetzt_ids - alt_ids - set(_bekannt(st)) - vorher), sorted(alt_ids - jetzt_ids)
             v.update(neu=len(neu_l), weggefallen=len(weg_l), neu_ohne_regel=out["abdeckung"]["neu_ohne_regel"],
                      neu_liste=neu_l, weggefallen_liste=weg_l)
             if alt_k.get("entitaeten") is None:
