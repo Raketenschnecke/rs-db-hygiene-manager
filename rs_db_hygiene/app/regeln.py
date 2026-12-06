@@ -28,7 +28,8 @@ Typ „verwaist“ (ab 0.1.6) wirkt ausschließlich auf verwaiste Entitäten. Ab
 die entity-Regeln (E: und andere mit genauer Entity-ID) – mit Vorrang; glob und klasse nur für aktive.
   Muster: Art-Wörter alle | geloescht | ohne_spur | deaktiviert (ohne Art-Wort = alle) und optional Entity-Muster (glob).
   „alle“ umfasst nur die echten Verwaisten; Deaktivierte (Punkt 186, in der Registry mit disabled_by, ohne Zustand) trifft nur das
-  Art-Wort deaktiviert. Für sie gelten glob und klasse weiter (Zähler-Schutz inklusive); die Art-Regel steht im Rang dahinter.
+  Art-Wort deaktiviert. Punkt 482 (0.7.3b7): Musterregeln (geraet, glob, klasse, herkunft, unbenutzt, vielschreiber) gelten wie bei
+  Verwaisten nur für aktive Entitäten; für Deaktivierte gelten schutz, entity (auch E:), verwaist und HA:standard.
   Nur hier ist Kurzzeit „keine“ erlaubt (sofort alles); empfohlen ist eine Frist wie 30 Tage.
 
 Typ „event“ (ab 0.3.1, Punkt 51): Vorhaltezeit je Event-Typ als Regel in der Regelliste.
@@ -481,7 +482,7 @@ def halte_vielschreiber(daten, ents, stand, pfad):
         if z.get("schwelle") != s:
             z = {}
         vorher = set(z.get("vorher") or []) if z.get("stand") == stand else set(z.get("ids") or [])
-        ids = {e["entity_id"] for e in ents if not ist_verwaist(e["status"])
+        ids = {e["entity_id"] for e in ents if e["status"] == "aktiv"          # Punkt 482: nur aktive
                and ((e["rows_24h"] or 0) >= s or (e["entity_id"] in vorher and (e["rows_24h"] or 0) >= HYSTERESE * s))}
         neu[r["id"]] = {"schwelle": s, "stand": stand, "ids": sorted(ids), "vorher": sorted(vorher)}
         HALTEN[r["id"]] = (s, frozenset(vorher))
@@ -689,10 +690,10 @@ class Aufloeser:
         zuwachs (Zeilen je Tag) und plattform (Integration) brauchen nur die Typen vielschreiber und herkunft."""
         domain = eid.split(".", 1)[0]
         zaehler = (state_class or "").startswith("total")
-        verwaist = ist_verwaist(status)       # Punkt 186: Deaktivierte bleiben für glob/klasse erreichbar
+        verwaist = status != "aktiv"          # Punkt 482 (0.7.3b7): Musterregeln nur für aktive (vorher Punkt 186: Deaktivierte erreichbar)
         ergebnis, ueberstimmt, geschuetzt = {}, {a: [] for a in WERTE}, []
         for r in self.regeln:
-            # verwaist-Regeln nur für Verwaiste; glob/klasse nur für Aktive; entity für beide (Punkt 30)
+            # verwaist-Regeln nur für Verwaiste und Deaktivierte; Musterregeln nur für Aktive; entity und schutz für alle (Punkt 30)
             if r["typ"] == "event":       # Event-Regeln wirken nie auf Entitäten
                 continue
             if r["typ"] == "verwaist" and status == "aktiv":

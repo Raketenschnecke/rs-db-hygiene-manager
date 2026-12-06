@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b7 (Beta) – App und Integration 0.7.3b7
+- **Filter „neu seit …“ (Entitäten):** Zeigt nur noch Entitäten, die heute aktiv sind und im gewählten Tagesstand fehlten, wie der Statusbericht. Bisher erschienen alle deaktivierten und verwaisten Entitäten als neu, weil Tagesstände nur aktive Entitäten enthalten.
+- **Deaktivierte Entitäten:** Musterregeln (Gerät, glob, klasse, Integration, unbenutzt, Vielschreiber) gelten für sie nicht mehr, wie schon bei verwaisten. Es greifen nur Schutz- und Entity-Regeln, Regeln vom Typ „verwaist“ mit der Art deaktiviert und HA-Standard. Achtung: Deaktivierte, die bisher über eine längere Musterregel gehalten wurden, fallen damit auf die verwaist-Regel bzw. HA-Standard zurück.
+- **Dashboard, Karte „states“:** Der Text erklärt jetzt, was die höchste `state_id` ist (fortlaufender Zähler aller je geschriebenen Zustände).
+- **Langzeit „keine“ samt Statistik-Eintrag (Integration):** Der Eintrag in `statistics_meta` wird erst entfernt, wenn es für die Statistik auch keine 5-Min-Werte mehr gibt. Bisher löschte HA dabei die 5-Min-Zeilen ungezählt und ohne Protokoll mit. Bleibt der Eintrag stehen, nennt das Löschprotokoll das; ein späterer Lauf räumt ihn ab, sobald die Kurzzeit-Regel die 5-Min-Werte entfernt hat. Beim Löschen im Reiter „Statistik ohne Entität“ löscht die App die 5-Min-Werte jetzt vorher als eigenen, gezählten Auftrag.
+
 ## 0.7.3b6 (Beta) – nur App, Integration bleibt 0.7.3b3
 - **Warnbanner nach Änderung von HA-Standard:** Der Dialog HA-Standard zeigt beim Kürzen weiter die Vorschau, blendet die Warnung aber nicht mehr aus. Nach jeder Änderung erscheint das Banner (wenn die erste Löschung höchstens 14 Tage entfernt ist), „Verstanden“ blendet es aus.
 

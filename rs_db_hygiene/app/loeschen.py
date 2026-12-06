@@ -397,22 +397,31 @@ def entitaeten_in_ha(token, registry_pfad="/homeassistant/.storage/core.entity_r
     return da | reg
 
 
-def plan_statistik(namen, zeilen, pkd, analyse_zeit, grenze_b):
+def plan_statistik(namen, zeilen, pkd, analyse_zeit, grenze_b, kurz=None):
     """Punkt 407: Plan für das Löschen ausgewählter Statistiken ohne Entität (Reiter „Statistik ohne Entität“): je statistic_id ein
-    Auftrag Langzeit „keine“ samt statistics_meta (die Integration entfernt den Eintrag mit clear_statistics, dabei auch die
-    5-Min-Zeilen). Läuft als normaler Löschlauf mit Protokoll, ohne States und ohne die übrigen Aufträge."""
+    Auftrag Langzeit „keine“ samt statistics_meta (die Integration entfernt den Eintrag mit clear_statistics). Punkt 399 (0.7.3b7):
+    vorher je statistic_id mit 5-Min-Zeilen (kurz) ein eigener, gezählter Auftrag 5-Min „alle“ – die Integration entfernt
+    statistics_meta nur noch, wenn keine 5-Min-Zeilen mehr da sind. Läuft als normaler Löschlauf mit Protokoll, ohne States
+    und ohne die übrigen Aufträge."""
     namen = sorted(set(namen))
+    kurz = kurz or {}
+    k_auftraege = [{"art": "kurz", "name": n, "regel": "Statistik ohne Entität", "status": "", "wert": "keine", "keep_days": None,
+                    "alle": True, "mit_meta": False, "meta_pruefung": True, "zeilen": int(kurz[n]), "zeilen_lauf": int(kurz[n]),
+                    "art_lauf": "vollständig", "hinweis": "Statistik ohne Entität – 5-Min-Werte"} for n in namen if int(kurz.get(n) or 0) > 0]
+    summe_k = sum(a["zeilen"] for a in k_auftraege)
     auftraege = [{"art": "lts", "name": n, "regel": "Statistik ohne Entität", "status": "", "wert": "keine", "keep_days": None,
                   "alle": True, "mit_meta": True, "zeilen": int(zeilen.get(n) or 0), "zeilen_lauf": int(zeilen.get(n) or 0),
                   "art_lauf": "vollständig", "hinweis": "Statistik ohne Entität – samt statistics_meta"} for n in namen]
-    summe_z = sum(a["zeilen"] for a in auftraege)
+    summe_l = sum(a["zeilen"] for a in auftraege)
+    summe_z = summe_l + summe_k
+    auftraege = k_auftraege + auftraege
     return {"ketten": {}, "analyse_zeit": analyse_zeit, "purge_keep_days": pkd, "grenze": 0, "grenze_b": max(int(grenze_b), summe_z + 1),
             "grenze_attr": 0, "nur_regel": None, "ausnahme": False, "manuell_statistik": True,
             "kennung": "lts-" + hashlib.sha1(json.dumps(namen).encode()).hexdigest()[:8],
             "gruppen": [], "entitaeten": [], "auftraege_b": auftraege, "wartet_untergrenze": [], "regeln": [], "stufe_b": True,
             "exakt": False, "gesperrt_meta": [], "huellen": [], "sperre_meta": [],
-            "summe": {"zeilen": summe_z, "attr_getrennt": 0, "attr_getrennt_entitaeten": 0, "zeilen_b_lauf": {"lts": summe_z},
-                      "zeilen_states": 0, "attr_zeilen": 0, "attr_bekannt": False, "zeilen_gesamt": summe_z, "zeilen_b": {"lts": summe_z},
+            "summe": {"zeilen": summe_z, "attr_getrennt": 0, "attr_getrennt_entitaeten": 0, "zeilen_b_lauf": {"lts": summe_l, "kurz": summe_k},
+                      "zeilen_states": 0, "attr_zeilen": 0, "attr_bekannt": False, "zeilen_gesamt": summe_z, "zeilen_b": {"lts": summe_l, "kurz": summe_k},
                       "zeilen_states_gesamt": 0, "laeufe": 1, "entitaeten": 0, "verschoben": 0, "uebersprungen": 0, "zu_gross": 0,
                       "ausnahmen": 0, "auftraege_b": len(auftraege), "aufrufe": 0}}
 
@@ -991,7 +1000,8 @@ class Lauf:
     def _fuehre_b_aus(self, rest, liste=None):
         """Stufe B: je Auftrag Aufrufe von rs_db_hygiene.purge, bis nichts mehr übrig ist oder die Obergrenze greift.
         liste: Aufträge (Voreinstellung b_liste; Punkt 254: attr_liste nach den States). Liefert den Rest der Obergrenze."""
-        for a in sorted(self.b_liste if liste is None else liste, key=lambda a: (a["zeilen"], a["name"])):
+        # Punkt 399 (0.7.3b7): Aufträge samt statistics_meta zuletzt – vorher laufen die 5-Min-Aufträge derselben Statistik
+        for a in sorted(self.b_liste if liste is None else liste, key=lambda a: (bool(a.get("mit_meta")), a["zeilen"], a["name"])):
             if self.abbruch:
                 raise LoeschFehler("abgebrochen")
             if a["art"] == "attr" and self._attr_alt is not None:     # Punkt 256: Integration zu alt – nicht 700-mal dasselbe versuchen
@@ -1007,7 +1017,7 @@ class Lauf:
                        "geplant": a.get("zeilen_lauf", a["zeilen"])}
             self.prot["pakete"].append(eintrag)
             grund = ""
-            if a.get("mit_meta"):
+            if a.get("mit_meta") or a.get("meta_pruefung"):
                 # Punkt 407: samt statistics_meta nur, wenn es die Entität in HA jetzt nicht gibt (Registry und Zustände live)
                 grund = self._meta_sperre(a["name"])
             elif rg.ist_verwaist(a.get("status") or ""):
@@ -1077,12 +1087,18 @@ class Lauf:
                 if antwort.get("meta_geloescht"):     # Punkt 407: Eintrag in statistics_meta entfernt (clear_statistics)
                     eintrag["meta_geloescht"] = True
                     self.prot["meta_geloescht"] = self.prot.get("meta_geloescht", 0) + 1
+                if antwort.get("meta_behalten"):      # Punkt 399: noch 5-Min-Zeilen – Eintrag bleibt, bis die Kurzzeit-Regel sie entfernt
+                    eintrag["meta_behalten"] = True
+                    self.prot["meta_behalten"] = self.prot.get("meta_behalten", 0) + 1
+                    _LOG.info("Langzeit %s: Eintrag in statistics_meta bleibt, solange es noch 5-Min-Werte gibt", a["name"])
                 if not n or not eintrag["nachher"] or self.abbruch:
                     break
             eintrag["geloescht"] = geloescht
             eintrag["je_entitaet"] = {a["name"]: {"vorher": eintrag["vorher"] or 0, "nachher": eintrag["nachher"] or 0,
                                                   **({"attr_geloescht": eintrag.get("attr_geloescht", 0)} if a["art"] == "attr" else {})}}
             eintrag["ergebnis"] = eintrag["ergebnis"] or ("fertig" if not eintrag["nachher"] else "Rest im nächsten Lauf")
+            if eintrag.get("meta_behalten"):      # Punkt 399
+                eintrag["ergebnis"] = f"{eintrag['ergebnis']} – Statistik-Eintrag bleibt, solange es 5-Min-Werte gibt"
             eintrag["dauer_s"] = round(time.time() - eintrag["beginn"], 1)
             eintrag["aufrufe"] = aufrufe
             fertig_ok = eintrag["ergebnis"] == "fertig"     # vor dem Recorder-Hinweis festhalten (Punkt 260)

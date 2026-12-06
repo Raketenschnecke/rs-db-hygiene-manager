@@ -988,7 +988,9 @@ def _gefiltert(r, q, fehler_ziel=None):
             continue
         if status_f == "deaktiviert" and e["status"] != "deaktiviert":
             continue
-        if basis is not None and e["entity_id"] in basis:
+        # Punkt 483 (0.7.3b7): Tagesstände enthalten nur aktive Entitäten – „neu seit“ daher nur für heute aktive (wie der Bericht),
+        # sonst erschienen alle deaktivierten und verwaisten Entitäten als neu
+        if basis is not None and (e["entity_id"] in basis or e["status"] != "aktiv"):
             continue
         if regel_f == "mit" and not _eigene_regel(e):
             continue
@@ -1652,7 +1654,8 @@ async def lts_loeschen(request):
         return web.json_response({"fehler": "Inzwischen wieder in HA vorhanden (bitte neu analysieren): " + ", ".join(wieder[:5])}, status=409)
     pkd = await asyncio.to_thread(_aktuelle_pkd)
     info = await asyncio.to_thread(_cache_info)
-    p = loeschen.plan_statistik(ids, {x: zeilen[x].get("rows") for x in ids}, pkd, (info or {}).get("analyse_zeit"), grenze_b)
+    p = loeschen.plan_statistik(ids, {x: zeilen[x].get("rows") for x in ids}, pkd, (info or {}).get("analyse_zeit"), grenze_b,
+                                {x: zeilen[x].get("kurz_rows") for x in ids})     # Punkt 399
     p["sperre_meta"] = sorted(sperre)
     if not await _starte_lauf(p, "manuell (Statistik ohne Entität)"):
         return web.json_response({"fehler": "Es läuft bereits ein Job"}, status=409)

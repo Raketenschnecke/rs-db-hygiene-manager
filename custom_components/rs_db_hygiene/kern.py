@@ -31,6 +31,13 @@ def _bloecke(liste, n):
         yield liste[i:i + n]
 
 
+def mit_kurzzeit(db, namen):
+    """Punkt 399: statistic_ids aus namen, die noch Zeilen in statistics_short_term haben (deren statistics_meta bleibt stehen)."""
+    bekannt = {name: i for i, name in db.query("SELECT id, statistic_id FROM statistics_meta")}
+    return sorted(n for n in set(namen) if n in bekannt and db.query(
+        f"SELECT 1 FROM statistics_short_term WHERE metadata_id = {int(bekannt[n])} LIMIT 1"))
+
+
 def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=False, alle=False):
     """Löscht Zeilen älter als grenze_ts (oder alle) für die genannten statistic_ids bzw. event_types.
 

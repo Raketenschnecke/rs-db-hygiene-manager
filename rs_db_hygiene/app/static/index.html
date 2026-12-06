@@ -915,7 +915,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
       <!-- Punkt 406: eigene Regel wie im Statusbericht – maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel -->
       <select id="fRegel" title="Maßgeblich ist die Kurzzeit (wie im Statusbericht); der HA-Standard zählt nicht als eigene Regel"><option value="">mit und ohne eigene Regel</option><option value="mit">mit eigener Regel</option><option value="ohne">ohne eigene Regel</option></select>
       <!-- Punkt 406: nur Entitäten, die im Tagesstand des gewählten Tages noch nicht aktiv waren (wie „Neu seit …“ im Statusbericht) -->
-      <select id="fNeu" title="Nur Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)"><option value="">neue und ältere</option></select>
+      <select id="fNeu" title="Nur heute aktive Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)"><option value="">neue und ältere</option></select>
       <button id="filterReset" title="alle Spalten- und Leistenfilter zurücksetzen">Filter zurücksetzen</button>
       <span style="flex:1"></span>
       <button id="breitenReset" title="alle Spaltenbreiten auf Standard; einzelne Spalte: Doppelklick auf den Griff">Spaltenbreiten zurücksetzen</button>
@@ -1055,7 +1055,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <p><b>Passive</b> Regeln werden in Löschläufen ignoriert. Mit „passive Regeln mitrechnen“ (unter dem Kachelraster) kannst du allerdings simulieren, was sie bewirken würden. Siehe auch <a class="hverweis" href="#h-faq-passiv">FAQ: Warum steht in der Löschtabelle nie „passiv“?</a></p>
         <h3 id="h-verwaist">Verwaiste Entitäten</h3>
         <p>Verwaist ist eine Entität, die Daten in der DB hat, in HA aber nicht mehr existiert, meist nach Umbenennen oder Entfernen. <b>Empfehlung:</b> Regel vom Typ <i>verwaist</i> mit <b>30 Tagen</b> statt „keine“. So lässt sich eine versehentlich umbenannte Entität noch zurückholen. Taucht eine Entität beim Löschlauf wieder auf (z. B. Wetterwarnungen), wird sie übersprungen.</p>
-        <p><b>Deaktiviert</b> ist eine Entität, die in der Registry steht, aber abgeschaltet ist und deshalb keinen Zustand mehr hat. Sie gilt nicht als verwaist: Die Art <code>alle</code> trifft sie nicht, dafür gibt es in der Regel vom Typ <i>verwaist</i> die Art <code>deaktiviert</code>. glob- und klasse-Regeln gelten für sie weiter; die Art-Regel steht im Rang dahinter. Ihre Langzeitstatistik bleibt auch bei Langzeit „keine“ mit dem Statistik-Eintrag erhalten, damit nach dem Wiedereinschalten nichts fehlt.</p>
+        <p><b>Deaktiviert</b> ist eine Entität, die in der Registry steht, aber abgeschaltet ist und deshalb keinen Zustand mehr hat. Sie gilt nicht als verwaist: Die Art <code>alle</code> trifft sie nicht, dafür gibt es in der Regel vom Typ <i>verwaist</i> die Art <code>deaktiviert</code>. Musterregeln (Gerät, glob, klasse, Integration, unbenutzt, Vielschreiber) gelten für sie nicht, nur Schutz- und Entity-Regeln, die Art-Regel und HA-Standard. Ihre Langzeitstatistik bleibt auch bei Langzeit „keine“ mit dem Statistik-Eintrag erhalten, damit nach dem Wiedereinschalten nichts fehlt.</p>
         <p><b>Status und Statistik (ab 0.7.1b20):</b> Die Spalte Status nennt verwaiste Entitäten <b>gelöscht</b> (HA führt sie noch unter den gelöschten Registry-Einträgen) oder <b>nicht mehr in HA</b> (keine Spur mehr). Hat eine Entität keine States mehr, aber noch Statistik, bleibt sie im Reiter Entitäten, solange es sie in HA gibt (auch deaktiviert); sonst steht sie im Reiter <a data-zu="lts">Statistik ohne Entität</a>. Vor dem Löschen samt <code>statistics_meta</code> (Langzeit „keine“) prüft jeder Lauf live, ob es die Entität in HA wieder gibt; Quellen des Energie-Dashboards und von Helfern sind davon ausgenommen. Am Ende jedes vollständigen Laufs entfernt er leere Statistik-Einträge (0 Zeilen) von Entitäten, die es in HA nicht mehr gibt.</p>
         <h3 id="h-regelcheck">Regelwerk-Check</h3>
         <p>Der Kasten <b>Regelwerk-Check</b> über der Tabelle im Reiter Regeln prüft das bestehende Regelwerk – das Gegenstück zu den Empfehlungen, die neue Regeln vorschlagen. Die Befunde stehen als Chips in der Spalte „Empfehlung“:</p>
@@ -1219,7 +1219,7 @@ actions:
           <li><b>nicht mehr in HA:</b> sie hat noch Daten in der DB, in HA gibt es keine Spur mehr von ihr (weder Registry noch Zustand).</li>
         </ul>
         <p>„gelöscht“ und „nicht mehr in HA“ heißen zusammen <b>nicht in HA</b> (Filter „nicht in HA (alle)“); der Regeltyp dafür heißt weiter <code>verwaist</code>. Entitäten, die es in HA gibt, stehen immer im Reiter Entitäten, auch wenn sie keine States mehr haben, sondern nur noch Statistik.</p>
-        <p>Verwaiste Entitäten landen nur über eine <code>verwaist</code>- oder E:-Regel im Plan (siehe <a class="hverweis" href="#h-verwaist">Verwaiste Entitäten</a>). Bei Langzeit „keine“ entfernt der Lauf für sie auch den Eintrag in <code>statistics_meta</code>. Bei Event-Typen steht „–“.</p>
+        <p>Verwaiste Entitäten landen nur über eine <code>verwaist</code>- oder E:-Regel im Plan (siehe <a class="hverweis" href="#h-verwaist">Verwaiste Entitäten</a>). Bei Langzeit „keine“ entfernt der Lauf für sie auch den Eintrag in <code>statistics_meta</code>, sobald es keine 5-Min-Werte mehr gibt (die entfernt ihre Kurzzeit-Regel); bis dahin bleibt der Eintrag stehen und ein späterer Lauf räumt ihn ab. Bei Event-Typen steht „–“.</p>
         <h3 id="h-faq-neustart">Was passiert, wenn Home Assistant während eines Löschlaufs neu startet?</h3>
         <p>Es geht nichts kaputt. HA löscht in kleinen Paketen, die jeweils für sich abgeschlossen werden. Ein Paket, das beim Neustart gerade in Arbeit ist, wird verworfen, und es fehlen nie halbe Daten. Nach dem Neustart setzt HA das Löschen nicht fort. Die App beendet den Lauf deshalb mit „Fehler“ (nach 10 Minuten ohne Fortschritt bzw. sofort, wenn HA nicht erreichbar ist) und startet danach eine Analyse. Der nächste Lauf erledigt den Rest.
           Startet dagegen nur die App neu (z. B. beim Update), steht der Lauf im Protokoll als „unterbrochen“; was HA bereits übernommen hatte, löscht es zu Ende. Eine Automation, die auf das Ende des Laufs wartet, wird durch einen HA-Neustart abgebrochen und meldet sich nicht mehr.</p>
@@ -1381,7 +1381,7 @@ actions:
       <ul style="margin:0; padding-left:20px">
         <li><b>gelöscht:</b> HA führt die Entität noch unter den gelöschten Einträgen der Registry. Wird ein Gerät neu angelernt, bekommt es oft wieder dieselbe entity_id und die alte Statistik läuft weiter.</li>
         <li><b>nicht mehr in HA:</b> keine Spur mehr in HA, z. B. YAML-Sensor ohne unique_id, Integration entfernt.</li>
-        <li><b>Löschen:</b> Einträge auswählen und „Ausgewählte löschen …“. Die App löscht dann alle Zeilen und den Eintrag in statistics_meta, als Löschlauf mit Protokoll. Vorher prüft sie live, ob es die Entität in HA wieder gibt. Quellen des Energie-Dashboards und von Helfern sind gesperrt; Zähler brauchen eine eigene Bestätigung. Nötig sind der Hauptschalter „Löschen freigegeben“ und die Integration.</li>
+        <li><b>Löschen:</b> Einträge auswählen und „Ausgewählte löschen …“. Die App löscht dann alle Langzeit- und 5-Min-Zeilen und danach den Eintrag in statistics_meta, als Löschlauf mit Protokoll. Vorher prüft sie live, ob es die Entität in HA wieder gibt. Quellen des Energie-Dashboards und von Helfern sind gesperrt; Zähler brauchen eine eigene Bestätigung. Nötig sind der Hauptschalter „Löschen freigegeben“ und die Integration.</li>
         <li><b>Leere Einträge</b> (0 Zeilen) entfernt jeder vollständige Löschlauf am Ende von selbst.</li>
       </ul>
     </div>
@@ -3215,7 +3215,7 @@ function fuelleWertOptionen(opt) {
 const filterTyp = f => f === "herkunft_art" || f === "device_class" || f === "plattform" || f === "hinweis" || f === "label" ? "auswahl" : (SPALTE[f] || [])[3];
 // Punkt 406: Auswahl „neu seit <Tag>“ aus den vorhandenen Tagesständen (jüngste zuerst); ein gewählter Tag ohne Tagesstand
 // (z. B. aus einem älteren Mail-Link) bleibt stehen und ist als ungültig markiert
-const NEU_HILFE = "Nur Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)";
+const NEU_HILFE = "Nur heute aktive Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)";
 function fuelleNeuSeit(daten, fehler) {
   const sel = $("#fNeu"), wert = sel.value;
   const liste = wert && !daten.includes(wert) ? [wert, ...daten] : daten;
@@ -5195,7 +5195,7 @@ function oeffneEntitaet(e) {
   const deaktiviert = e.status === "deaktiviert";   // Punkt 186: in der Registry, abgeschaltet, ohne Zustand
   const hinweisVerwaist = verwaist ? `<p class="chip warn" style="display:block">Entität verwaist – eigene Vorhaltezeiten gelten nur noch für die Altdaten.
     Was hier nicht gesetzt ist, kommt aus Regeln vom Typ „verwaist“ bzw. dem Standard.</p>` : deaktiviert ? `<p class="chip warn" style="display:block">Entität deaktiviert – eigene Vorhaltezeiten gelten für die Altdaten.
-    Was hier nicht gesetzt ist, kommt aus glob-/klasse-Regeln, Regeln vom Typ „verwaist“ mit der Art deaktiviert bzw. dem Standard.</p>` : "";
+    Was hier nicht gesetzt ist, kommt aus Regeln vom Typ „verwaist“ mit der Art deaktiviert bzw. dem Standard.</p>` : "";
   dialog(verwaist ? "Eigene Vorhaltezeiten (verwaiste Entität)" : "Eigene Vorhaltezeiten", infoKopf + hinweisVerwaist + info +
     `<details id="eRegeln" open><summary>Regeldefinitionen</summary>${infoRegeln}
     <p class="sub">Wird als Regel <span class="mono">${esc(id)}</span> gespeichert;
@@ -6567,7 +6567,7 @@ function dashKarten(s) {
   const K = [
     ["states_meta", "Entitäten-Register", "st", ["Eine Zeile je Entität, die je aufgezeichnet wurde:", domListe], `${zahl(z.states_meta)} Zeilen`],
     ["states", "Zustandshistorie", "st", `Jede Zustandsmeldung einer Entität mit Wert, drei Zeitstempeln, Vorgänger und Context. Größte Tabelle, Spanne ${dDatum(zr.states?.[0])} bis ${dDatum(zr.states?.[1])}.`
-      + (d.max_state_id ? ` Die höchste <code>state_id</code> ist ${dMio(d.max_state_id)}; die Differenz zur Zeilenzahl sind bereits gelöschte Zeilen.` : "") + planerAlt,
+      + (d.max_state_id ? ` Höchste <code>state_id</code> (fortlaufender Zähler aller je geschriebenen Zustände): ${dMio(d.max_state_id)}. Die Differenz zur Zeilenzahl sind bereits gelöschte Zeilen.` : "") + planerAlt,
       `${dMio(z.states)} Zeilen${platz("states")}`],
     ["state_attributes", "Attribut-Pool", "st", `Einzigartige Attribut-JSONs, per Hash dedupliziert. Im Schnitt teilen sich ${z.state_attributes ? zahl(Math.round(z.states / z.state_attributes)) : "–"} Zustandszeilen einen Satz.`
       + (al[0] ? ` Die Länge liegt im Mittel bei ${zahl(Math.round(al[0]))} Zeichen, maximal bei ${zahl(al[1])}.` : ""), `${zahl(z.state_attributes)} Zeilen${platz("state_attributes")}`],

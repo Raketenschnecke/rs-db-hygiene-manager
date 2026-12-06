@@ -1203,7 +1203,7 @@ def verdichte(ids, pl, nur_muster=False):
     ents = pl.get("_ent_index")
     if ents is None:
         ents = pl["_ent_index"] = {e["entity_id"]: e for e in pl.get("entitaeten", [])}
-    glob_ok = lambda e: e and not rg.ist_verwaist(e["status"]) and not (e.get("state_class") or "").startswith("total")  # noqa: E731
+    glob_ok = lambda e: e and e["status"] == "aktiv" and not (e.get("state_class") or "").startswith("total")  # noqa: E731
     wahl = {i for i in ids if glob_ok(ents.get(i))}
     ausserhalb = sorted(set(ids) - wahl)
     if len(wahl) < 2:

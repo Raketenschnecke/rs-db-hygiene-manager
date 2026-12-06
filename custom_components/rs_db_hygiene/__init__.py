@@ -126,8 +126,13 @@ class PurgeTask(RecorderTask):
         try:
             beginn = time.time()
             grenze = None if a["alle"] else (a["vor_ts"] if a.get("vor_ts") is not None else time.time() - a["keep_days"] * TAG)
+            behalten = []
             with session_scope(session=instance.get_session()) as session:
                 erg = kern.loesche(_Db(session), a["tabelle"], a["namen"], grenze, a["max_zeilen"], a["nur_zaehlen"], a["alle"])
+                if a["mit_meta"] and not a["nur_zaehlen"] and erg["rest"] == 0:
+                    # Punkt 399 (0.7.3b7): statistics_meta nur ohne 5-Min-Zeilen entfernen – clear_statistics löscht sie sonst
+                    # per ON DELETE CASCADE ungezählt mit; der Eintrag bleibt, bis die Kurzzeit-Regel sie entfernt hat
+                    behalten = kern.mit_kurzzeit(_Db(session), a["namen"])
             frei = set(erg.pop("freie_data_ids"))
             if frei:
                 # wie HAs eigener Purge: gelöschte event_data aus dem Cache nehmen, sonst zeigen neue Events darauf
@@ -138,8 +143,12 @@ class PurgeTask(RecorderTask):
                 instance.state_attributes_manager.evict_purged(frei_attr)
             if a["mit_meta"] and not a["nur_zaehlen"] and erg["rest"] == 0:
                 # Langzeit „keine“ für Verwaiste / Statistik ohne Entität: samt statistics_meta (HA-Funktion)
-                rec_statistics.clear_statistics(instance, list(a["namen"]))
-                erg["meta_geloescht"] = True
+                weg = [n for n in a["namen"] if n not in behalten]
+                if weg:
+                    rec_statistics.clear_statistics(instance, weg)
+                    erg["meta_geloescht"] = True
+                if behalten:
+                    erg["meta_behalten"] = behalten
             erg["dauer_s"] = round(time.time() - beginn, 2)
             _LOGGER.info("purge %s: %s Zeilen gelöscht, Rest %s (%s s)", a["tabelle"], erg["geloescht"], erg["rest"], erg["dauer_s"])
             self.hass.loop.call_soon_threadsafe(_setze, self.future, erg, None)
