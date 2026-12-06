@@ -334,11 +334,28 @@ def vergleich_waehlen(ordner, zeitraum_tage=7, jetzt=None, monate=None):
     vor_heute = [x for x in staende(ordner) if x[0] < heute]
     passend = [x for x in vor_heute if x[0] <= grenze]
     reihenfolge = list(reversed(passend)) + [x for x in vor_heute if x[0] > grenze]   # bevorzugt passend, sonst ältester
-    for _d, p in reihenfolge:
+    for d, p in reihenfolge:
         st = lies_stand(p)
         if st is not None and zahl_ok(st.get("zeit")):
+            bekannt = bekannte_ids(ordner, d)       # Punkt 484
+            st["bekannt"] = sorted(bekannt) if bekannt is not None else None
             return st
     return None
+
+
+def bekannte_ids(ordner, bis_datum):
+    """Punkt 484 (0.7.3b8): Vereinigung der aktiven Entity-IDs aller Tagesstände mit Datum ≤ bis_datum. „Neu“ ist nur, was in
+    keinem dieser Stände vorkommt – ein einzelner lückenhafter Stand (z. B. Integration während der Analyse nicht geladen) macht
+    bekannte Entitäten so nicht zu neuen. None, wenn kein Stand mit Entitätsliste lesbar ist."""
+    ids, gelesen = set(), False
+    for d, p in staende(ordner):
+        if d > bis_datum:
+            break
+        liste = (lies_stand(p) or {}).get("entitaeten")
+        if isinstance(liste, list):
+            ids.update(i for i in liste if isinstance(i, str))
+            gelesen = True
+    return ids if gelesen else None
 
 
 def _datum(ts):
@@ -355,6 +372,12 @@ def _gewichte():
 
 
 zahl_ok = bt.zahl_ok
+
+
+def _bekannt(st):
+    """Punkt 484: IDs aller Tagesstände bis zum Vergleichsstand (von vergleich_waehlen angehängt), sonst leer."""
+    b = (st or {}).get("bekannt")
+    return [i for i in b if isinstance(i, str)] if isinstance(b, (set, list, tuple)) else []
 
 
 def _aktive(pl):
@@ -647,7 +670,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         out["wirkung"]["top_ohne_regel"] = [zeile(x) for x in nach_zeilen(x for x in akt if not eigene(x))[:top_n]]
         rangliste = {x["entity_id"] for x in nach_zeilen(akt)[:int(s["top_n_ohne_regel"])]}
         if st is not None and isinstance(st.get("entitaeten"), list):
-            alt = {i for i in st["entitaeten"] if isinstance(i, str)}
+            alt = {i for i in st["entitaeten"] if isinstance(i, str)} | set(_bekannt(st))     # Punkt 484
             neu = [x for x in akt if x["entity_id"] not in alt]
             neu_ohne = nach_zeilen(x for x in neu if not eigene(x))
             ab.update(neu_seit_stichtag=len(neu), neu_ohne_regel=len(neu_ohne), neu_ohne_regel_top=[zeile(x) for x in neu_ohne[:top_n]])
@@ -901,7 +924,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         alt_ids = {i for i in st["entitaeten"] if isinstance(i, str)} if isinstance(st.get("entitaeten"), list) else None
         if alt_ids is not None and pl is not None:
             jetzt_ids = {x["entity_id"] for x in akt}
-            neu_l, weg_l = sorted(jetzt_ids - alt_ids), sorted(alt_ids - jetzt_ids)
+            # Punkt 484: neu = in keinem Tagesstand bis zum Vergleichsstand; weggefallen bleibt gegen den Vergleichsstand selbst
+            neu_l, weg_l = sorted(jetzt_ids - alt_ids - set(_bekannt(st))), sorted(alt_ids - jetzt_ids)
             v.update(neu=len(neu_l), weggefallen=len(weg_l), neu_ohne_regel=out["abdeckung"]["neu_ohne_regel"],
                      neu_liste=neu_l, weggefallen_liste=weg_l)
             if alt_k.get("entitaeten") is None:

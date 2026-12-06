@@ -928,7 +928,7 @@ def _eigene_regel(e):
     return bool(rid) and rid != rg.HA_STANDARD_ID
 
 
-# Punkt 406: Filter „neu seit Vergleichsstand“ – Entitäten, die im Tagesstand des Datums (bericht_staende) noch nicht aktiv waren,
+# Punkt 406/484: Filter „neu seit Vergleichsstand“ – Entitäten, die in keinem Tagesstand bis zum Datum (bericht_staende) aktiv waren,
 # wie „Neu seit …“ im Statusbericht. Die ID-Menge je Tagesstand wird zwischengespeichert (Datei und Änderungszeit als Schlüssel).
 _NEU_BASIS = {"schl": None, "ids": None}
 
@@ -939,15 +939,15 @@ def _staende_daten():
 
 
 def _neu_basis(datum_iso):
-    """Menge der aktiven Entity-IDs im Tagesstand vom datum_iso (JJJJ-MM-TT) oder None, wenn es ihn nicht (mehr) gibt."""
-    pfad = next((p for d, p in bericht.staende(BERICHT_STAENDE) if d.isoformat() == datum_iso), None)
-    if pfad is None:
+    """Punkt 484 (0.7.3b8): Vereinigung der aktiven Entity-IDs aller Tagesstände bis einschließlich datum_iso (JJJJ-MM-TT) –
+    „neu“ ist nur, was in keinem davon vorkommt. None, wenn es den Stand des Datums nicht (mehr) gibt."""
+    alle = bericht.staende(BERICHT_STAENDE)
+    ziel = next((d for d, _p in alle if d.isoformat() == datum_iso), None)
+    if ziel is None:
         return None
-    schl = (pfad, Z.mtime(pfad))
+    schl = tuple((p, Z.mtime(p)) for d, p in alle if d <= ziel)
     if _NEU_BASIS["schl"] != schl:
-        st = bericht.lies_stand(pfad)
-        liste = (st or {}).get("entitaeten")
-        _NEU_BASIS.update(schl=schl, ids={i for i in liste if isinstance(i, str)} if isinstance(liste, list) else None)
+        _NEU_BASIS.update(schl=schl, ids=bericht.bekannte_ids(BERICHT_STAENDE, ziel))
     return _NEU_BASIS["ids"]
 
 

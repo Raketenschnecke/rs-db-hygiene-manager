@@ -914,8 +914,8 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
       <select id="fDomain"><option value="">alle Domains</option></select>
       <!-- Punkt 406: eigene Regel wie im Statusbericht – maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel -->
       <select id="fRegel" title="Maßgeblich ist die Kurzzeit (wie im Statusbericht); der HA-Standard zählt nicht als eigene Regel"><option value="">mit und ohne eigene Regel</option><option value="mit">mit eigener Regel</option><option value="ohne">ohne eigene Regel</option></select>
-      <!-- Punkt 406: nur Entitäten, die im Tagesstand des gewählten Tages noch nicht aktiv waren (wie „Neu seit …“ im Statusbericht) -->
-      <select id="fNeu" title="Nur heute aktive Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)"><option value="">neue und ältere</option></select>
+      <!-- Punkt 406/484: nur Entitäten, die in keinem Tagesstand bis zum gewählten Tag aktiv waren (wie „Neu seit …“ im Statusbericht) -->
+      <select id="fNeu" title="Nur heute aktive Entitäten, die in keinem Tagesstand bis zu diesem Tag vorkommen, also seitdem hinzugekommen sind (Tagesstände legt jede Analyse an)"><option value="">neue und ältere</option></select>
       <button id="filterReset" title="alle Spalten- und Leistenfilter zurücksetzen">Filter zurücksetzen</button>
       <span style="flex:1"></span>
       <button id="breitenReset" title="alle Spaltenbreiten auf Standard; einzelne Spalte: Doppelklick auf den Griff">Spaltenbreiten zurücksetzen</button>
@@ -3215,7 +3215,7 @@ function fuelleWertOptionen(opt) {
 const filterTyp = f => f === "herkunft_art" || f === "device_class" || f === "plattform" || f === "hinweis" || f === "label" ? "auswahl" : (SPALTE[f] || [])[3];
 // Punkt 406: Auswahl „neu seit <Tag>“ aus den vorhandenen Tagesständen (jüngste zuerst); ein gewählter Tag ohne Tagesstand
 // (z. B. aus einem älteren Mail-Link) bleibt stehen und ist als ungültig markiert
-const NEU_HILFE = "Nur heute aktive Entitäten, die im Tagesstand dieses Tages noch nicht aktiv waren (Tagesstände legt jede Analyse an)";
+const NEU_HILFE = "Nur heute aktive Entitäten, die in keinem Tagesstand bis zu diesem Tag vorkommen, also seitdem hinzugekommen sind (Tagesstände legt jede Analyse an)";
 function fuelleNeuSeit(daten, fehler) {
   const sel = $("#fNeu"), wert = sel.value;
   const liste = wert && !daten.includes(wert) ? [wert, ...daten] : daten;
