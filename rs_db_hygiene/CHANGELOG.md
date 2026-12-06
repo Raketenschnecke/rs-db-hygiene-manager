@@ -6,6 +6,8 @@ Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knop
 
 ## Entwicklung (ohne neue Version)
 - **Tests:** Tests der Integration liegen jetzt im Repo (tests/) und laufen bei jedem Push in GitHub Actions (Workflow Test integration).
+- **Integration, Bronze-Stufe:** Die Integration erfüllt die Anforderungen an die Bronze-Stufe der Integration Quality Scale von Home Assistant (Einschätzung auf Basis der HA-Prüfkriterien; Nachweis je Regel in custom_components/rs_db_hygiene/quality_scale.yaml). Dazu gehören: Aktionen werden beim Start von HA registriert, Laufzeitdaten am Eintrag, Prüfung der Verbindung zur App bei der Einrichtung, erneuter Setup-Versuch bei nicht erreichbarer App, Anleitung zum Entfernen und automatische Tests der Einrichtung (vollständige Abdeckung) bei jedem Push.
+- **App, Dokumentation:** Reiter „Dokumentation“ in HA mit Kurzanleitung und allen Optionen (DOCS.md).
 
 ## 0.7.3b12 (Beta) – App und Integration
 - **Integration, Aktionen:** Alle Aktionen (purge, purge_states, loeschlauf_starten, analyse_starten, attribut_analyse_starten, bericht_erstellen) sind registriert, sobald die Integration geladen ist, und bleiben beim Entladen, Neuladen oder Löschen des Eintrags bis zum nächsten HA-Neustart bestehen. Die Löschaktionen purge und purge_states arbeiten unabhängig vom Eintrag (auch während HA die Verbindung zur App neu versucht) und lesen die Schema-Freigabe bei jedem Aufruf neu – eine eigene Freigabe-Datei wirkt damit sofort. Die Aktionen der App-Brücke melden einen Fehler, wenn kein Eintrag geladen ist oder noch keine Verbindung zur App besteht.
