@@ -154,10 +154,12 @@
     // deutsche Datumsangaben (auch in Beispielen wie „<1.9.2026“ und in Texten ohne Wörterbucheintrag) im Format des HA-Profils
     if (!BUCHSTABE.test(text)) return HAT_DATUM_DE.test(text) ? datumEN(text) : text;
     // mehrzeilige Texte (title mit Zeilenumbrüchen) zeilenweise – die Schlüssel sind einzelne Zeilen
-    const neu = text.includes("\n") ? text.split("\n").map(zeile).join("\n") : zeile(text);
+    const neu = text.includes("\n") ? text.split("\n").map(kopfZeile).join("\n") : kopfZeile(text);
     return HAT_DATUM_DE.test(neu) ? datumEN(neu) : neu;
   }
   const HAT_DATUM_DE = /\d\.\d{1,2}\.\d{2}/;
+  // Kopfzeile eines Tooltips („# Name: Wert“, fett dargestellt): das „# “ gehört nicht zum Text
+  const kopfZeile = s => { const m = /^(\s*# )(.+)$/s.exec(s); return m ? m[1] + zeile(m[2]) : zeile(s); };
 
   // Zeilen mit Zahlen: Einträge mit {n} je Zahl, z. B. „{n} Tsd. Zeilen“ → „{n}k rows“ (Zahlen in Reihenfolge eingesetzt)
   const ZAHL = /\d+(?:[.,:/\u202f\u00a0]\d+)*/g;   // auch Datum und Uhrzeit (01.12.26, 01/12/2026, 17:50) als eine Zahl

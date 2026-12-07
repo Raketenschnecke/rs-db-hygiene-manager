@@ -1221,7 +1221,7 @@ actions:
     data:
       repack: true      # ohne keep_days: HA löscht nur, was älter als purge_keep_days ist</pre>
         <p><i>d) Statusbericht per Mail</i> – siehe <a class="hverweis" href="#h-faq-bericht">FAQ: Wie bekomme ich den Statusbericht per Mail?</a></p>
-        <!-- Statusbericht und NOTAD in der Hilfe -->
+        <!-- Statusbericht und NOTAM in der Hilfe -->
         <h3 id="h-faq-bericht">Wie bekomme ich den Statusbericht per Mail?</h3>
         <p>Die App rechnet nach jeder Analyse einen Statusbericht: Ampel (grün, gelb, rot) mit Gründen, Kennzahlen mit Veränderung zum Vergleichsstand, Regelwerk-Check, Läufe und Empfehlungen. <b>Rot</b> heißt immer möglicher ungewollter Datenverlust durch das Regelwerk, alles andere ist <b>gelb</b> (Pflege). Die App selbst verschickt nichts; die Mail schickt Home Assistant mit der Integration und einer Automation:</p>
         <ul>
@@ -1230,8 +1230,8 @@ actions:
           <li><b>Sprache:</b> Bericht und Mail folgen der Systemsprache von Home Assistant (Deutsch bei de, sonst Englisch); der Parameter <code>sprache</code> (z. B. <code>de</code>, <code>en</code>) legt sie fest.</li>
           <li><b>Inhalt:</b> <code>details: zahlen</code> enthält keine Entity-IDs, <code>ids</code> nennt sie. Die Links in der Mail führen über die interne Adresse von HA in die App; eine andere Adresse lässt sich in der App-Option <code>bericht_link_adresse</code> eintragen – sie steht dann im Klartext in jeder Mail.</li>
         </ul>
-        <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAD“?</h3>
-        <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 14 Tage, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung) oder wenn sie von gelb auf rot springt. Der Knopf <b>NOTAD</b> (Notice to Admin) erscheint, solange Warnungen ausgeblendet sind; seine Markierung oben rechts ist gelb oder rot wie die schwerste davon. Ein Klick blendet sie wieder ein.</p>
+        <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAM“?</h3>
+        <p>Die App rechnet voraus, wann eine Löschgrenze zum ersten Mal Daten trifft, die heute in der Datenbank liegen: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Sind es höchstens 14 Tage, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt sie im Reiter Entitäten. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung) oder wenn sie von gelb auf rot springt. Der Knopf <b>NOTAM</b> (Notice to Ad-Min) erscheint, solange Warnungen ausgeblendet sind; seine Markierung oben rechts ist gelb oder rot wie die schwerste davon. Ein Klick blendet sie wieder ein.</p>
         <p>Bei HA-Standard zeigt der Dialog HA-Standard beim Kürzen eine Vorschau der Menge, die der nächste Löschlauf entfernt; die Warnung blendet erst „Verstanden“ aus. Kommen nach „Verstanden“ neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie, sobald ihre erste Löschung höchstens 14 Tage entfernt ist (rot ab 7 Tagen), gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert oder das Bündel rot wird.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
@@ -2139,17 +2139,17 @@ function zeigeBanner(o, pruefung, vorlauf) {
   $("#banner").hidden = !t.length;
   zeigeQuittiert(vorlauf);
 }
-// quittierte Vorlauf-Warnungen über den Knopf „NOTAD (n)“ wieder einblenden (Name NOTAD
-// = Notice to Admin, in allen Sprachen gleich). Gezählt werden nur Quittungen,
+// quittierte Vorlauf-Warnungen über den Knopf „NOTAM“ wieder einblenden (Name NOTAM
+// = Notice to Ad-Min, in allen Sprachen gleich). Gezählt werden nur Quittungen,
 // die noch gelten (Warnung in der aktuellen Liste mit quittiert = true); ändert sich die Grenze, ist die alte Quittung ohnehin wirkungslos.
 function zeigeQuittiert(vorlauf) {
   const q = (vorlauf || []).filter(w => w.quittiert), k = $("#btnQuittiert");
   k.hidden = !q.length;
   if (!q.length) return;
   k.dataset.schluessel = q.map(w => w.schluessel).join(" ");
-  k.textContent = "NOTAD";      // keine Zahl mehr, Farbe nach der schwersten ausgeblendeten Warnung
+  k.textContent = "NOTAM";      // keine Zahl mehr, Farbe nach der schwersten ausgeblendeten Warnung
   k.classList.toggle("rot", q.some(w => w.stufe === "rot"));
-  k.title = ["NOTAD: Notice to Admin", `Ausgeblendete Warnungen: ${zahl(q.length)} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.`,
+  k.title = ["NOTAM: Notice to Ad-Min", `Ausgeblendete Warnungen: ${zahl(q.length)} mit „Verstanden“ quittiert, sie zählen nicht in der Ampel des Statusberichts.`,
              ...q.map(w => w.titel || ""), "Klick blendet sie wieder ein – danach zählen sie wieder in der Ampel."].filter(Boolean).join("\n");
 }
 $("#btnQuittiert").addEventListener("click", async ev => {
@@ -7032,7 +7032,7 @@ const Vorh = (() => {
           if (!x) return;
           const b1 = v + (a1 - a0) * x / ts;
           const q = el("path", { class: "dd-seg dd-aussen" + (zoombar(c) ? " dd-zoomb" : ""), d: bogen(v, b1, RB0, RB1),
-            title: `# ${TEILE[i][0]}: ${mass === "platz" ? fmtB(x) : fmtZ(x) + " Zeilen"}\n${fmtP(x / ts)} von ${c.name}` });
+            title: `# ${TEILE[i][0]}: ${mass === "platz" ? fmtB(x) : fmtZ(x) + " Zeilen"}\nAnteil: ${fmtP(x / ts)} von ${c.name}` });
           q.dataset.k = c.id; q.style.fill = c.farbe;
           q.onclick = p.onclick; q.onmouseenter = () => hover(c); q.onmouseleave = () => hover(null);
           gSeg.appendChild(q);

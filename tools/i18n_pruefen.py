@@ -105,7 +105,8 @@ def sammle(quelle):
             if kette and not in_kette:
                 v = teile(n)
                 if v is not None:
-                    add(werte, v)
+                    # HTML in Skripten (Template mit Tags): einzelne kleine Wörter zwischen Tags sind sichtbarer Text („neu“, „umkehren“)
+                    add(werte, v, html_text=bool(re.search(r"<[a-z]", v)))
             # Mzahl(n, "Entität", "Entitäten") ergibt „5 Entitäten“ – dafür braucht es „{n} Entitäten“
             if typ == "CallExpression" and (n.get("callee") or {}).get("name") == "mzahl":
                 for a in n["arguments"][1:3]:
