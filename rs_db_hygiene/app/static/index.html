@@ -366,6 +366,33 @@ tr.filterzeile input, tr.filterzeile select { width: 100%; min-width: 70px; padd
 tr.filterzeile input.ungueltig, tr.filterzeile select.ungueltig { border-color: var(--bad); color: var(--bad); }
 tr.filterzeile .gesetzt { border-color: var(--accent); }
 #fNeu.gesetzt { border-color: var(--accent); }
+/* Mehrfachauswahl im Spaltenkopf: Knopf statt Auswahlfeld, Liste mit Häkchen; „alle außer“ violett (nicht gelb wie die Ampel) */
+:root { --aus: #7b4fc4; --aus-bg: #f1eafc; }
+@media (prefers-color-scheme: dark) { :root { --aus: #b48cf0; --aus-bg: #2a2140; } }
+tr.filterzeile select.mf-quelle { display: none; }
+button.mf { width: 100%; min-width: 70px; padding: 3px 6px; font-size: 12.5px; display: flex; align-items: center; gap: 6px; text-align: left; }
+button.mf .mf-t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.mf::after { content: "▾"; color: var(--muted); font-size: 11px; }
+tr.filterzeile .aus { border-color: var(--aus); background: var(--aus-bg); }
+button.mf.aus .mf-t::before { content: "≠ "; color: var(--aus); font-weight: 700; }
+button.mf.ungueltig { border-color: var(--bad); color: var(--bad); }
+.mf-pop { position: fixed; z-index: 50; width: 280px; max-width: 92vw; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.35); padding: 10px; font-size: 12.5px; display: grid; gap: 7px; }
+.mf-pop .mf-seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.mf-pop .mf-seg button { flex: 1; border: 0; border-radius: 0; padding: 4px 0; color: var(--muted); background: none; }
+.mf-pop .mf-seg button.an { background: var(--accent-weak); color: var(--text); font-weight: 600; }
+.mf-pop .mf-seg button.an[data-modus="aus"] { background: var(--aus-bg); color: var(--aus); }
+.mf-pop .mf-liste { max-height: 260px; overflow: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
+.mf-pop .mf-liste label { display: flex; align-items: center; gap: 7px; padding: 3px 2px; cursor: pointer; }
+.mf-pop .mf-liste label .mf-z { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mf-pop .mf-liste label[hidden] { display: none; }
+.mf-pop .mf-gruppe { color: var(--muted); font-size: 11.5px; margin: 6px 2px 2px; }
+.mf-pop input[type=checkbox] { accent-color: var(--accent); }
+.mf-pop.aus input[type=checkbox] { accent-color: var(--aus); }
+.mf-pop .mf-fuss { display: flex; gap: 6px; align-items: center; }
+.mf-pop .mf-fuss button { padding: 3px 9px; font-size: 12px; }
+.mf-pop .mf-fuss button.primaer { margin-left: auto; }
+.mf-pop .mf-hinweis { color: var(--muted); font-size: 11.5px; }
 #fNeu.ungueltig { border-color: var(--bad); color: var(--bad); }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 /* Zebramuster: abwechselnd etwas heller / dunkler als die Fläche; Hover bleibt deutlich stärker */
@@ -3013,6 +3040,9 @@ const FILTERHILFE = {
   zahl: "z. B. >1000, >=5, <10, =0, 0, 100-500, 0,5-2",
   datum: "z. B. <1.9.2026, >=8.10.2026, 8.10.2026, 1.9.2026-30.9.2026 – oder 📅 für den Kalender",
 };
+// Mehrfachauswahl und Ausschluss gelten in jedem Filterfeld der Tabelle Entitäten (spaltenfilter.mehrfach)
+const FILTER_MEHRFACH = "| trennt Alternativen (oder), ! am Anfang schließt aus (alle außer), z. B. !*battery*|*rssi*";
+for (const k of Object.keys(FILTERHILFE)) FILTERHILFE[k] += "\n" + FILTER_MEHRFACH;
 const HERKUNFT_ART = { geraet: "Gerät", integration: "UI", ui_helfer: "Helfer", yaml: "YAML", ohne_uid: "ohne ID",
                        nicht_gefunden: "fehlt", verwaist: "gelöscht" };
 // Hinweisarten wie spaltenfilter.HINWEIS_ARTEN
@@ -3143,6 +3173,7 @@ function baueKopf() {
   const gruppenzeile = `<tr class="gruppenzeile">${GRUPPEN_ID[sp[0][0]] === "stamm" ? "" : `<th class="gruppe-leer"></th>`}${gruppen}</tr>`;
   $("#tEntKopf").innerHTML = `${gruppenzeile}<tr class="titelzeile">${wahl}${titel}</tr><tr class="filterzeile"><th class="gr gr-stamm fix fix0"></th>${filter}</tr><tr class="summenzeile" title="Summe bzw. Anzahl: gefiltert, darunter gesamt"><th class="mitte gr gr-stamm fix fix0" id="wahlSummeEnt"></th>${summe}</tr>`;
   S.optionen = null;   // Auswahlwerte neu füllen
+  mfSchliessen(); zeigeMf();
   ZE.setze();
   zeigeSortierung();
 }
@@ -3225,6 +3256,7 @@ function fuelleWertOptionen(opt) {
       (opt.plattform || []).map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
     selP.value = [...selP.options].some(o => o.value === alt) ? alt : "";
   }
+  zeigeMf();
 }
 // Trend der Schreibrate (States) je Entität – Ø der letzten 7 gemessenen Tage gegen die 7 davor (zuwachs.db)
 const TREND_OPT = [["stark_steigend", "↑", "stark steigend (ab +100 %)"], ["steigend", "↗", "steigend (+20 bis +100 %)"],
@@ -3259,17 +3291,106 @@ function fuelleNeuSeit(daten, fehler) {
   sel.title = fehler ? `Ungültig, wird ignoriert: ${fehler}` : NEU_HILFE;
 }
 function zeigeFilterStatus(fehler) {
+  S.filterFehler = fehler;
   $("#tEntKopf").querySelectorAll("[data-f]").forEach(el => {
     const f = el.dataset.f, typ = filterTyp(f);
     el.classList.toggle("ungueltig", !!fehler[f]);
-    el.classList.toggle("gesetzt", !!S.f[f] && !fehler[f]);
+    el.classList.toggle("gesetzt", !!S.f[f] && !fehler[f] && !mfAus(S.f[f]));
+    el.classList.toggle("aus", !!S.f[f] && !fehler[f] && mfAus(S.f[f]));
     if (el.tagName === "INPUT") el.title = fehler[f] ? `Ungültig, wird ignoriert: ${fehler[f]}` : FILTERHILFE[typ];
   });
+  zeigeMf();
 }
+// Mehrfachauswahl der Auswahlfelder (Status, Integration, Klasse, Label, Hinweis, Trend, Art der Herkunft, Vorhaltewerte):
+// Das bisherige <select data-f> bleibt unsichtbar als Quelle der Werte und Texte, davor ein Knopf mit Liste und Häkchen.
+// Wert im Filter wie in Links: „a|b“ = a oder b, „!a|b“ = alle außer a und b (spaltenfilter.mehrfach); ein Einzelwert wie bisher.
+const MF_HILFE = "Klick: Werte wählen – mehrere Häkchen = oder; „alle außer“ blendet die gewählten aus";
+const mfAus = v => String(v || "").trim().startsWith("!");
+const mfWerte = v => { const a = String(v || "").trim().replace(/^!/, "").trim(); return a ? a.split("|").map(x => x.trim()).filter(Boolean) : []; };
+const mfOptionen = sel => [...sel.querySelectorAll("option")].filter(o => o.value).map(o => ({ w: o.value, t: o.textContent, g: o.parentElement.localName === "optgroup" ? o.parentElement.label : "" }));
+function zeigeMf() {
+  $("#tEntKopf").querySelectorAll("select[data-f]").forEach(sel => {
+    sel.classList.add("mf-quelle"); sel.tabIndex = -1;
+    let b = sel.nextElementSibling?.classList.contains("mf") ? sel.nextElementSibling : null;
+    if (!b) {
+      b = document.createElement("button"); b.type = "button"; b.className = "mf"; b.dataset.mf = sel.dataset.f;
+      b.setAttribute("aria-haspopup", "dialog"); sel.after(b);
+    }
+    const f = sel.dataset.f, v = S.f[f] || "", werte = mfWerte(v), opt = mfOptionen(sel), fehler = (S.filterFehler || {})[f];
+    const text = w => opt.find(o => o.w === w)?.t ?? w;
+    b.innerHTML = `<span class="mf-t">${werte.length ? werte.map(w => `<span>${esc(text(w))}</span>`).join(", ") : esc(sel.options[0]?.textContent || "alle")}</span>`;
+    b.classList.toggle("aus", !!werte.length && mfAus(v) && !fehler);
+    b.classList.toggle("gesetzt", !!werte.length && !mfAus(v) && !fehler);
+    b.classList.toggle("ungueltig", !!fehler);
+    b.title = fehler ? `Ungültig, wird ignoriert: ${fehler}` : [sel.title, MF_HILFE].filter(Boolean).join("\n");
+    b.setAttribute("aria-label", sel.getAttribute("aria-label") || "Filter");
+  });
+}
+function mfSchliessen() { document.querySelector(".mf-pop")?.remove(); }
+function mfOeffnen(b) {
+  const offen = document.querySelector(".mf-pop"); mfSchliessen();
+  if (offen?.dataset.mf === b.dataset.mf) return;   // zweiter Klick auf denselben Knopf schließt nur
+  const f = b.dataset.mf, sel = b.previousElementSibling, opt = mfOptionen(sel), anz = S.optionen?.anzahl?.[f] || {};
+  const v = S.f[f] || "", gewaehlt = new Set(mfWerte(v));
+  let modus = mfAus(v) ? "aus" : "nur";   // Vorgabe „nur diese“
+  // unbekannte Werte (z. B. aus einem Link, im Bestand nicht mehr vorhanden) bleiben wählbar
+  gewaehlt.forEach(w => { if (!opt.some(o => o.w === w)) opt.unshift({ w, t: w, g: "" }); });
+  let gruppe = "";
+  const liste = opt.map(o => {
+    const kopf = o.g && o.g !== gruppe ? `<div class="mf-gruppe">${esc(o.g)}</div>` : "";
+    gruppe = o.g;
+    return kopf + `<label><input type="checkbox" value="${esc(o.w)}" ${gewaehlt.has(o.w) ? "checked" : ""}><span>${esc(o.t)}</span><span class="mf-z">${anz[o.w] != null ? zahl(anz[o.w]) : ""}</span></label>`;
+  }).join("");
+  const pop = document.createElement("div");
+  pop.className = "mf-pop"; pop.dataset.mf = f; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", b.getAttribute("aria-label"));
+  pop.innerHTML = `<div class="mf-seg"><button type="button" data-modus="nur" title="Nur Entitäten mit einem der gewählten Werte zeigen">nur diese</button><button type="button" data-modus="aus" title="Alle Entitäten außer denen mit einem der gewählten Werte zeigen">alle außer</button></div>
+    ${opt.length > 8 ? `<input type="search" class="mf-suche" placeholder="Liste durchsuchen …" aria-label="Liste durchsuchen">` : ""}
+    <div class="mf-liste">${liste || `<span class="sub">keine Werte</span>`}</div>
+    <div class="mf-fuss"><button type="button" data-mf-aktion="keine" title="Alle Häkchen entfernen">keine</button><button type="button" data-mf-aktion="umkehren" title="Häkchen umkehren">umkehren</button><button type="button" class="primaer" data-mf-aktion="ok">Übernehmen</button></div>
+    <div class="mf-hinweis">Mehrere Häkchen gelten als oder. Ohne Häkchen ist der Filter aus.</div>`;
+  document.body.append(pop);
+  const zeigeModus = () => {
+    pop.classList.toggle("aus", modus === "aus");
+    pop.querySelectorAll("[data-modus]").forEach(x => { x.classList.toggle("an", x.dataset.modus === modus); x.setAttribute("aria-pressed", x.dataset.modus === modus); });
+  };
+  zeigeModus();
+  // unter dem Knopf, bei Platzmangel darüber bzw. nach links verschoben
+  const r = b.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+  pop.style.top = (r.bottom + 4 + h > innerHeight && r.top - 4 - h > 0 ? r.top - 4 - h : r.bottom + 4) + "px";
+  const kaesten = () => [...pop.querySelectorAll(".mf-liste input[type=checkbox]")];
+  pop.addEventListener("click", ev => {
+    const m = ev.target.closest("[data-modus]"); if (m) { modus = m.dataset.modus; return zeigeModus(); }
+    const a = ev.target.closest("[data-mf-aktion]")?.dataset.mfAktion; if (!a) return;
+    if (a === "keine") kaesten().forEach(c => c.checked = false);
+    if (a === "umkehren") kaesten().forEach(c => { if (!c.closest("label").hidden) c.checked = !c.checked; });
+    if (a === "ok") {
+      const w = kaesten().filter(c => c.checked).map(c => c.value);
+      mfSchliessen();
+      if (f === "device_id" || f === "herkunft_art") S.geraetName = "";
+      setzeFilter(f, w.length ? (modus === "aus" ? "!" : "") + w.join("|") : "", true);
+      b.focus();
+    }
+  });
+  pop.querySelector(".mf-suche")?.addEventListener("input", ev => {
+    const t = ev.target.value.trim().toLowerCase();
+    pop.querySelectorAll(".mf-liste label").forEach(l => l.hidden = !!t && !l.textContent.toLowerCase().includes(t));
+  });
+  pop.addEventListener("keydown", ev => {
+    if (ev.key === "Escape") { ev.stopPropagation(); mfSchliessen(); b.focus(); }
+    if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); pop.querySelector('[data-mf-aktion="ok"]').click(); }
+  });
+  (pop.querySelector(".mf-suche") || kaesten()[0] || pop.querySelector("[data-modus]")).focus();
+}
+// außerhalb klicken, Fenstergröße oder Scrollen der Tabelle schließt die Liste ohne Übernehmen
+document.addEventListener("mousedown", ev => { if (!ev.target.closest(".mf-pop, button.mf")) mfSchliessen(); });
+addEventListener("resize", mfSchliessen);
+document.addEventListener("scroll", ev => { if (!ev.target.closest?.(".mf-pop")) mfSchliessen(); }, true);
 let filterTimer;
 function setzeFilter(f, wert, sofort) {
   S.f[f] = (wert || "").trim();
   const el = $(`#tEntKopf [data-f="${f}"]`); if (el && el.value !== wert) el.value = wert;
+  zeigeMf();
   clearTimeout(filterTimer);
   filterTimer = setTimeout(() => { S.offset = 0; ladeEntitaeten(); }, sofort ? 0 : 400);
 }
@@ -3278,6 +3399,7 @@ $("#tEntKopf").addEventListener("input", ev => {
   setzeFilter(el.dataset.f, el.value, el.tagName === "SELECT");
 });
 $("#tEntKopf").addEventListener("click", ev => {
+  const mf = ev.target.closest("button.mf"); if (mf) return mfOeffnen(mf);
   const kal = ev.target.closest("[data-kalender]");
   if (kal) { const k = kal.dataset.kalender; return oeffneKalender(SPALTE[k][1], S.f[k], v => setzeFilter(k, v, true)); }
   if (ZE.klickIstZiehen(ev)) return;   // Ziehen ist kein Sortierklick
@@ -3416,7 +3538,7 @@ function zeigeTreffer(r) {
   // Anzahl in der Summenzeile, Bereich unten beim Blättern; die Zeile erscheint nur mit Gerätefilter oder Warnung
   $("#trefferzeile").innerHTML = "" +
     (S.f.device_id ? `<span class="filterchip">Gerät: ${esc(S.geraetName || S.f.device_id)}<button id="geraetWeg" aria-label="Gerätefilter entfernen">✕</button></span>` : "") +
-    (S.f.plattform ? `<span class="filterchip">Integration: ${esc(S.f.plattform)}<button id="plattformWeg" aria-label="Filter Integration entfernen">✕</button></span>` : "") +
+    (S.f.plattform ? `<span class="filterchip">Integration: ${mfAus(S.f.plattform) ? "≠ " : ""}${esc(mfWerte(S.f.plattform).join(", "))}<button id="plattformWeg" aria-label="Filter Integration entfernen">✕</button></span>` : "") +
     (S.f.liste ? `<span class="filterchip">${esc(S.listeName || "Liste")}<button id="listeWeg" aria-label="Filter Liste entfernen">✕</button></span>` : "") +
     (aus.length ? `<span class="chip warn" title="${esc(aus.map(k => SPALTE[k === "herkunft_art" ? "herkunft" : k === "trend" ? "rows" : k][1]).join(", "))}">${aus.length} Filter in ausgeblendeten Spalten wirken nicht</span>` : "");
   $("#trefferzeile").hidden = !$("#trefferzeile").innerHTML.trim();
@@ -5246,7 +5368,22 @@ function oeffneEntitaet(e) {
       try { await speichereRegeln({ ...S.regeln, regeln }); $("#dlg").close(); } catch (x) { $("#dlgFehler").textContent = x.message; }
     }, true]]);
   if (!verwaist) regelFuer(e);
+  haOeffnenKnopf(e, verwaist);
   chartVerdrahten(e, "werte");
+}
+// Knopf links in der Fußzeile: Gerät bzw. Entität in HA öffnen (neuer Tab). Absoluter Pfad ohne Rechnername – die App läuft
+// im Ingress auf derselben Adresse wie HA, so geht der Link intern wie von außen. Verwaiste Einträge haben kein Ziel mehr.
+function haOeffnenKnopf(e, verwaist) {
+  if (verwaist) return;
+  const geraet = !!e.device_id;
+  const ziel = geraet ? `/config/devices/device/${encodeURIComponent(e.device_id)}`
+    : "/?" + new URLSearchParams({ "more-info-entity-id": e.entity_id, "more-info-view": "settings" });
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "ansicht"; b.style.marginRight = "auto";
+  b.textContent = geraet ? "Gerät in HA öffnen ↗" : "Entität in HA öffnen ↗";
+  b.title = geraet ? "Geräteseite in Home Assistant in einem neuen Tab öffnen" : "Einstellungen der Entität in Home Assistant in einem neuen Tab öffnen";
+  b.onclick = () => window.open(ziel, "_blank", "noopener");
+  $("#dlgFuss").prepend(b);
 }
 // Chartblock der Entitätenkarte als eigener Baustein – auch für die Chart-Karte am Trendpfeil
 function chartBlock(e, offen) {

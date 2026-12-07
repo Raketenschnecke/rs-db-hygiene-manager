@@ -4010,5 +4010,22 @@
  "{x}: {x} % – Ø {x} Zeilen/Tag in den letzten 7 Tagen, davor {x}": "{x}: {x} % – avg {x} rows/day in the last 7 days, before {x}",
  "Regel bearbeiten": "Edit rule",
  "Schreibrate": "Write rate",
- "{x} – Klick: Zuwachs-Chart": "{x} – click: growth chart"
+ "{x} – Klick: Zuwachs-Chart": "{x} – click: growth chart",
+ "Alle Entitäten außer denen mit einem der gewählten Werte zeigen": "Show all entities except those with one of the selected values",
+ "Alle Häkchen entfernen": "Clear all checkmarks",
+ "Einstellungen der Entität in Home Assistant in einem neuen Tab öffnen": "Open the entity settings in Home Assistant in a new tab",
+ "Entität in HA öffnen ↗": "Open entity in HA ↗",
+ "Gerät in HA öffnen ↗": "Open device in HA ↗",
+ "Geräteseite in Home Assistant in einem neuen Tab öffnen": "Open the device page in Home Assistant in a new tab",
+ "Häkchen umkehren": "Invert checkmarks",
+ "Klick: Werte wählen – mehrere Häkchen = oder; „alle außer“ blendet die gewählten aus": "Click: choose values – several checkmarks = or; “all except” hides the selected ones",
+ "Liste durchsuchen": "Search list",
+ "Liste durchsuchen …": "Search list …",
+ "Mehrere Häkchen gelten als oder. Ohne Häkchen ist der Filter aus.": "Several checkmarks mean or. Without a checkmark the filter is off.",
+ "Nur Entitäten mit einem der gewählten Werte zeigen": "Show only entities with one of the selected values",
+ "alle außer": "all except",
+ "keine Werte": "no values",
+ "leerer Wert neben ! oder |": "empty value next to ! or |",
+ "nur diese": "only these",
+ "| trennt Alternativen (oder), ! am Anfang schließt aus (alle außer), z. B. !*battery*|*rssi*": "| separates alternatives (or), a leading ! excludes (all except), e.g. !*battery*|*rssi*"
 }

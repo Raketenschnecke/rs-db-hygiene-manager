@@ -14,6 +14,9 @@ Parameter f_<spalte> aus der Abfrage:
   Integration f_plattform genau (z. B. mqtt) | __ohne (ohne Registry-Eintrag)
   Label f_label genau ein Label (Entität oder Gerät) | __ohne; f_labels bleibt der Textfilter
   Hinweis f_hinweis __alle | __ohne | schutz | lz_kurz | attr_lang | kz_pkd | ueberstimmt | zaehler | sonst
+Mehrfachauswahl und Ausschluss (alle Spalten): „|“ trennt Alternativen (ODER innerhalb der Spalte), „!“ am Anfang
+schließt aus („alle außer …“), z. B. f_plattform=mqtt|zha, f_plattform=!mqtt|zha, f_entity_id=!*battery*|*rssi*.
+Ein einzelner Wert ohne | und ! wirkt wie bisher, ältere Links bleiben gültig. Zwischen den Spalten gilt UND.
 Ungültige Eingaben werden ignoriert und als Fehler je Spalte zurückgegeben.
 """
 import datetime
@@ -187,6 +190,23 @@ def label_filter(ausdruck):
     return lambda namen: a in namen
 
 
+def mehrfach(bauer, ausdruck):
+    """„a|b“ = a ODER b, „!a|b“ = weder a noch b; jeder Teil wird mit bauer(teil) wie ein Einzelwert gebaut."""
+    a = str(ausdruck).strip()
+    nicht = a.startswith("!")
+    if nicht:
+        a = a[1:].strip()
+    teile = [t.strip() for t in a.split("|")]
+    if not a or any(not t for t in teile):
+        raise FilterFehler("leerer Wert neben ! oder |")
+    tests = [bauer(t) for t in teile]
+    if nicht:
+        return lambda v: not any(f(v) for f in tests)
+    if len(tests) == 1:
+        return tests[0]
+    return lambda v: any(f(v) for f in tests)
+
+
 def _wert_der_spalte(e, spalte):
     if spalte == "label":
         return {x["name"] for x in e.get("labels_info") or []}
@@ -211,27 +231,28 @@ def baue(parameter):
         if not schluessel.startswith("f_") or not str(roh).strip():
             continue
         spalte = schluessel[2:]
+        if spalte in ("entity_id", "herkunft", "labels"):
+            bauer = text_filter
+        elif spalte in ("herkunft_art", "device_id", "trend"):   # trend
+            bauer = gleich_filter
+        elif spalte in ("device_class", "plattform"):   # Integration wie Klasse, __ohne = ohne Integration
+            bauer = klasse_filter
+        elif spalte == "status":
+            bauer = status_filter
+        elif spalte == "hinweis":
+            bauer = hinweis_filter
+        elif spalte == "label":
+            bauer = label_filter
+        elif spalte in ZAHL_SPALTEN:
+            bauer = zahl_filter
+        elif spalte in DATUM_SPALTEN:
+            bauer = datum_filter
+        elif spalte in WERT_SPALTEN:
+            bauer = wert_filter
+        else:
+            continue
         try:
-            if spalte in ("entity_id", "herkunft", "labels"):
-                f = text_filter(roh)
-            elif spalte in ("herkunft_art", "device_id", "trend"):   # trend
-                f = gleich_filter(roh)
-            elif spalte in ("device_class", "plattform"):   # Integration wie Klasse, __ohne = ohne Integration
-                f = klasse_filter(roh)
-            elif spalte == "status":
-                f = status_filter(roh)
-            elif spalte == "hinweis":
-                f = hinweis_filter(roh)
-            elif spalte == "label":
-                f = label_filter(roh)
-            elif spalte in ZAHL_SPALTEN:
-                f = zahl_filter(roh)
-            elif spalte in DATUM_SPALTEN:
-                f = datum_filter(roh)
-            elif spalte in WERT_SPALTEN:
-                f = wert_filter(roh)
-            else:
-                continue
+            f = mehrfach(bauer, roh)
         except FilterFehler as x:
             fehler[spalte] = str(x)
             continue
@@ -261,6 +282,38 @@ def optionen(entitaeten):
     out["device_class"] = sorted({e.get("device_class") for e in entitaeten if e.get("device_class")})
     out["plattform"] = sorted({e.get("plattform") for e in entitaeten if e.get("plattform")})
     out["label"] = sorted({x["name"] for e in entitaeten for x in e.get("labels_info") or []}, key=str.casefold)
+    out["anzahl"] = anzahlen(entitaeten)
+    return out
+
+
+def _werte_fuer_anzahl(e):
+    """Je Auswahlspalte die Werte, unter denen eine Entität in der Mehrfachauswahl mitzählt (wie die Filter oben)."""
+    st = e.get("status")
+    arten = hinweis_arten(e)
+    labels = {x["name"] for x in e.get("labels_info") or []}
+    out = {"status": [st] + (["verwaist"] if st == "verwaist_geloescht" else []),
+           "hinweis": sorted(arten) + (["__alle"] if arten else ["__ohne"]),
+           "label": sorted(labels) or ["__ohne"],
+           "device_class": [e.get("device_class") or "__ohne"],
+           "plattform": [e.get("plattform") or "__ohne"],
+           "herkunft_art": [e.get("herkunft_art") or ""],
+           "trend": [e.get("trend") or ""]}
+    for art in WERT_SPALTEN:
+        w = (e.get("werte") or {}).get(art)
+        if w:
+            out[art] = [f"regel:{w['regel']}" if w.get("regel") else "std", f"wert:{w.get('anzeige')}"]
+    return out
+
+
+def anzahlen(entitaeten):
+    """{spalte: {wert: Anzahl Entitäten}} über alle Entitäten – Trefferzahlen in der Mehrfachauswahl."""
+    out = {}
+    for e in entitaeten:
+        for spalte, werte in _werte_fuer_anzahl(e).items():
+            z = out.setdefault(spalte, {})
+            for w in werte:
+                if w:
+                    z[w] = z.get(w, 0) + 1
     return out
 
 
