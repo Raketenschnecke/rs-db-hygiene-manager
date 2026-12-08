@@ -951,18 +951,16 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
                               Z(w.get("anzahl") or 0), Z((w.get("anzahl_geraete") or 0) + (w.get("anzahl_integrationen") or 0)), Z(g), frist))
                 ziel_von[ziel[-1]] = "vorlauf_neu"             # Link öffnet den Dialog „Neue Entitäten“
                 continue
+            # Vorlauf-Warnungen gibt es nur vor der ersten Löschung (tage ≥ 1, warnungen.vorlauf_pruefung)
             if w.get("quelle") == "pkd":
-                text = (T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
-                          "danach löscht HA diese Daten.", Z(n), Z(g), tag) if n > 0 else
-                        T("purge_keep_days ({n} Tage, configuration.yaml) hat den ältesten Datensatz erreicht – HA löscht ältere Daten.", Z(g)))
+                text = T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
+                         "danach löscht HA diese Daten.", Z(n), Z(g), tag)
             elif w.get("wert") == "langzeit":
-                text = (T("In {n} Tag(en) löscht die App erstmals Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage, "
-                          "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag) if n > 0 else
-                        T("Die App löscht laufend Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage).", Z(g)))
+                text = T("In {n} Tag(en) löscht die App erstmals Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage, "
+                         "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag)
             else:
-                text = (T("In {n} Tag(en) löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit {n} Tage, "
-                          "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag) if n > 0 else
-                        T("Die App löscht laufend Daten nach der Regel HA:standard (Kurzzeit {n} Tage).", Z(g)))
+                text = T("In {n} Tag(en) löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit {n} Tage, "
+                         "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag)
             ziel = rot if w.get("stufe") == "rot" else gelb
             ziel.append(text)
             # Link auf die betroffenen Entitäten (wie Knopf „Betroffene Entitäten“ im Banner der App)

@@ -7,6 +7,7 @@ Gelöscht wird nie etwas Inkonsistentes, aber Daten können fehlen, die HA ander
   - Event-Regeln mit breiten Platzhaltern: treffen auch System-Events
 derivative, integration und utility_meter rechnen aus laufenden Änderungen und sind nicht betroffen.
 """
+import datetime
 import fnmatch
 import json
 import os
@@ -290,8 +291,8 @@ def pkd_pruefung(recorder, option_pkd, regel_daten, beispiele=5):
 VORLAUF_GELB_TAGE = 14
 VORLAUF_ROT_TAGE = 7
 # Eine Quittung „Quelle:Art:Grenze“ („Verstanden“ im Banner, bei HA:standard auch „Kürzen bestätigen“ im Dialog) blendet
-# die Warnung aus, bis sich die Grenze ändert (main verwirft die Quittungen von HA:standard bei jeder Änderung der Regel) oder die
-# Warnung von gelb auf rot springt: Eine Quittung von vor dem ersten roten Tag gilt für Rot nicht (quittiert_fuer()).
+# die Warnung aus, bis sich die Grenze ändert (main verwirft die Quittungen von HA:standard bei jeder Änderung der Regel) oder
+# ein Kandidat in eine Stufe kommt, in der er am Tag der Quittung noch nicht war (neu im Fenster oder gelb → rot).
 NEU_BEISPIELE = 8            # So viele Bündel im Text der Warnung „neue Entitäten“
 _NEU_ID = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
@@ -311,15 +312,58 @@ def _aelteste(werte):
     return min(werte) if werte else None
 
 
-def quittiert_fuer(quittiert, schl, rot_ab_tag):
-    """Gilt die Quittung schl für die Warnung? Ja, wenn vorhanden – außer die Warnung ist inzwischen rot und
-    wurde vor ihrem ersten roten Tag (rot_ab_tag, lokaler Kalendertag) quittiert: Gelb weggeklickt, Rot erscheint neu."""
+def quittiert_fuer(quittiert, schl, ab_tag):
+    """Gilt die Quittung schl für die Warnung? Ja, wenn vorhanden und nicht vor ab_tag (lokaler Kalendertag) gesetzt.
+    ab_tag = der Tag, ab dem die Warnung so aussieht wie heute (alle Kandidaten in ihrer heutigen Stufe), None = keine Grenze."""
     zeit = (quittiert or {}).get(schl)
     if zeit is None or isinstance(zeit, bool):
         return False
-    if rot_ab_tag is None or not isinstance(zeit, (int, float)):
+    if ab_tag is None or not isinstance(zeit, (int, float)):
         return True
-    return _lokaler_tag(float(zeit)) >= rot_ab_tag
+    return _lokaler_tag(float(zeit)) >= ab_tag
+
+
+def _stufe_ab(tage, heute):
+    """Erster Tag, an dem ein Kandidat mit Vorlauf tage in seiner heutigen Stufe war (rot ab 7, gelb ab 14 Tagen vor der Löschung)."""
+    return heute + tage - (VORLAUF_ROT_TAGE if tage <= VORLAUF_ROT_TAGE else VORLAUF_GELB_TAGE)
+
+
+def _im_fenster(tage_liste):
+    """Vorlauf der Kandidaten im Warnfenster, aufsteigend: erste Löschung in 1 bis VORLAUF_GELB_TAGE Tagen.
+    ≤ 0 = die Grenze löscht schon Daten dieser Entität bzw. dieses Event-Typs, dafür warnt die App nicht mehr."""
+    return sorted(t for t in tage_liste if isinstance(t, int) and 1 <= t <= VORLAUF_GELB_TAGE)
+
+
+def erstellt_aus_registry(pfad):
+    """{entity_id: Zeitpunkt} aus created_at der Entity-Registry; nicht lesbar → {}.
+    Einträge aus der Zeit vor created_at führt HA mit 1970-01-01 – sie gelten damit als alt."""
+    out = {}
+    eintraege = _json(pfad).get("data", {}).get("entities", [])
+    for e in eintraege if isinstance(eintraege, list) else []:
+        if not isinstance(e, dict) or not isinstance(e.get("entity_id"), str) or not isinstance(e.get("created_at"), str):
+            continue
+        try:
+            out[e["entity_id"]] = datetime.datetime.fromisoformat(e["created_at"]).timestamp()
+        except (ValueError, OverflowError, OSError):
+            continue
+    return out
+
+
+def _erster_ts(ts, erstellt_ts, alt_tag, grenze, heute):
+    """Geschätzter erster Datensatz einer Entität für die Grenze; None = die Grenze löscht ihre Daten schon.
+    ts ist der älteste Datensatz, der heute in der DB liegt. Schreibt eine Entität nur selten, rückt er nach jeder Löschung
+    vor – allein genommen erschiene sie dann immer wieder als neu. Löscht die Grenze schon (ältester Datensatz alt_tag
+    liegt mindestens grenze Tage zurück), zählt daher die Entstehung laut Registry: Wer vor alt_tag entstand, dessen
+    Daten werden schon gelöscht. Ohne Registry-Eintrag bleibt nur ts."""
+    try:
+        ts = float(ts)
+    except (TypeError, ValueError):
+        return None
+    if erstellt_ts is None or alt_tag + int(grenze) > heute:
+        return ts
+    if _lokaler_tag(erstellt_ts) < alt_tag:
+        return None
+    return min(float(erstellt_ts), ts)
 
 
 def bestaetigung(quittiert, art, grenze):
@@ -341,34 +385,37 @@ def bestaetigung(quittiert, art, grenze):
     return letzte[1] if letzte is not None and int(grenze) == letzte[0] else None
 
 
-def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
-    """Warnt, bevor eine Löschgrenze zum ersten Mal Daten trifft, die heute in der DB liegen.
+def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None, erstellt=None):
+    """Warnt, bevor eine Löschgrenze zum ersten Mal Daten einer Entität bzw. eines Event-Typs trifft.
 
     Quelle „pkd“: purge_keep_days aus der configuration.yaml – HA löscht danach States, Events und 5-Min-Statistik, bei
-    auto_purge jede Nacht (04:12), sonst bei jedem recorder.purge ohne keep_days (z. B. Repack-Automation). Ältester
-    Datensatz = ältester Tag über States, 5-Min-Statistik (aller Entitäten, auch verwaister) und Events des Probelaufs.
+    auto_purge jede Nacht (04:12), sonst bei jedem recorder.purge ohne keep_days (z. B. Repack-Automation). Erster Datensatz
+    je Entität = ältester Tag über States und 5-Min-Statistik, je Event-Typ der erste Tag des Probelaufs.
     Langzeitstatistik löscht HA nie selbst.
     Quelle „ha_standard“: die aktive Regel HA:standard – die App löscht danach. Kurzzeit nur, wenn sie kürzer als
     purge_keep_days ist (sonst löscht die App nicht, Quelle pkd greift); betroffen sind nur Entitäten und Event-Typen, deren
     wirksamer Wert aus HA:standard stammt (ohne geschützte). Langzeit getrennt, wenn HA:standard eine Langzeit-Dauer hat.
     Der App-Standard (Kurzzeit ohne Regel) löscht nie und zählt nicht.
 
-    Vorlauf = Grenze − Alter des ältesten betroffenen Tages. ≤ 0: Die Grenze ist erreicht (HA bzw. die App löscht laufend,
-    bei auto_purge aus erst beim nächsten Purge). Gelb ab VORLAUF_GELB_TAGE, rot ab VORLAUF_ROT_TAGE.
+    Kandidaten sind Entitäten bzw. Event-Typen, deren erste Löschung 1 bis VORLAUF_GELB_TAGE Tage entfernt ist. Wird für sie
+    schon gelöscht (Vorlauf ≤ 0), fallen sie heraus; ohne Kandidaten gibt es für die Grenze keine Warnung. Läuft die Löschung
+    einer Grenze schon, zählt für Entitäten die Entstehung laut Registry (erstellt, _erster_ts); Event-Typen haben keine
+    und zählen dann nicht mehr. Stufe, Vorlauf und Datum kommen vom frühesten Kandidaten: gelb ab VORLAUF_GELB_TAGE, rot ab
+    VORLAUF_ROT_TAGE.
     quittiert: {schlüssel: Zeitpunkt} – „Quelle:Art:Grenze“; quittierte Warnungen bleiben in der Liste (Feld quittiert), die
-    GUI blendet sie aus, der Bericht wertet sie nicht für die Ampel. Ändert sich die Grenze, gilt die Quittung nicht mehr, ebenso
-    wenn die Warnung nach der Quittung von gelb auf rot springt (quittiert_fuer).
-    Liefert eine Liste {art: "vorlauf", quelle, wert, stufe, tage, grenze, aeltester_tag, anzahl, schluessel, quittiert, titel,
-    text, tabelle}; leer = keine Grenze in Sicht oder kein Probelauf.
-    tabelle: Spaltenfilter und Sortierspalte für den Knopf „Betroffene Entitäten“ (Tabelle Entitäten), älteste zuerst:
-    nur Entitäten, deren erster Datensatz in den nächsten VORLAUF_GELB_TAGE die Grenze erreicht (auch für HA:standard –
-    Kurzzeit- bzw. Langzeit-Regel HA:standard plus Datum kz_first_ts bzw. lts_first_ts; purge_keep_days nur Datum kz_first_ts).
-    anzahl bleibt die Zahl aller Entitäten/Event-Typen unter der Regel (Umfang der Regel); anzahl_fenster (nur HA:standard)
-    = davon im Warnzeitraum (Kurzzeit: Entitäten und Event-Typen, Langzeit: Entitäten), im Text als „davon n in den nächsten 14 Tagen“.
+    GUI blendet sie aus, der Bericht wertet sie nicht für die Ampel. Die Quittung gilt, solange jeder Kandidat am Tag der
+    Quittung schon in seiner heutigen Stufe war; ändert sich die Grenze, gilt sie nicht mehr.
+    erstellt: {entity_id: Zeitpunkt} aus der Registry (erstellt_aus_registry), None = unbekannt.
+    Liefert eine Liste {art: "vorlauf", quelle, wert, stufe, tage, grenze, aeltester_tag, anzahl, anzahl_fenster, schluessel,
+    quittiert, titel, text, tabelle}; leer = keine erste Löschung in Sicht oder kein Probelauf.
+    anzahl = Zahl aller Entitäten/Event-Typen unter der Regel (Umfang der Regel, nur HA:standard), anzahl_fenster = Kandidaten.
+    tabelle: Spaltenfilter und Sortierspalte für den Knopf „Betroffene Entitäten“ (Tabelle Entitäten): Entitäten, deren
+    ältester Datensatz in den nächsten VORLAUF_GELB_TAGE die Grenze erreicht (Kurzzeit kz_first_ts, Langzeit lts_first_ts).
     """
     if not isinstance(pl, dict) or not pl.get("entitaeten") and not pl.get("events"):
         return []
     quittiert = quittiert if isinstance(quittiert, dict) else {}
+    erstellt = erstellt if isinstance(erstellt, dict) else {}
     jetzt = time.time() if jetzt is None else jetzt
     heute = _lokaler_tag(jetzt)
     ents = [e for e in pl.get("entitaeten") or [] if isinstance(e, dict)]
@@ -381,45 +428,49 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
         except (TypeError, ValueError, OverflowError, OSError):
             return None
 
-    def warnung(quelle, wert, grenze, aeltester, anzahl, titel_bald, text_bald, titel_da, text_da, tabelle=None, fenster=None):
-        if grenze is None or aeltester is None:
-            return
-        tage = aeltester + int(grenze) - heute
-        if tage > VORLAUF_GELB_TAGE:
-            return
+    def vorlauf_ent(e, ts, alt, grenze):
+        """Vorlauf bis zur ersten Löschung der Entität (Tage) oder None; ts = ihr ältester Datensatz in der DB."""
+        est = _erster_ts(ts, erstellt.get(e.get("entity_id")), alt, grenze, heute)
+        t = tag_von(est) if est is not None else None
+        return None if t is None else t + int(grenze) - heute
+
+    def vorlauf_events(liste, alt, grenze):
+        # Event-Typen haben keinen Entstehungszeitpunkt: Läuft die Löschung schon, ist ein neuer Typ nicht von einem seltenen zu unterscheiden
+        if alt + int(grenze) <= heute:
+            return []
+        return [v["erster_tag"] + int(grenze) - heute for v in liste if isinstance(v.get("erster_tag"), int)]
+
+    def fenster_filter(spalte, grenze):
+        return {spalte: _datum_tag(heute - int(grenze) + 1) + "-" + _datum_tag(heute - int(grenze) + VORLAUF_GELB_TAGE)}
+
+    def warnung(quelle, wert, grenze, kand, anzahl, titel, text, tabelle):
         schl = f"{quelle}:{wert}:{int(grenze)}"
-        da = tage <= 0
-        rot_ab = aeltester + int(grenze) - VORLAUF_ROT_TAGE      # erster Tag mit Vorlauf ≤ VORLAUF_ROT_TAGE
-        w = {"art": "vorlauf", "quelle": quelle, "wert": wert, "stufe": "rot" if tage <= VORLAUF_ROT_TAGE else "gelb",
-             "tage": tage, "grenze": int(grenze), "aeltester_tag": aeltester, "anzahl": anzahl, "anzahl_fenster": fenster, "schluessel": schl,
-             # Eine Quittung aus der gelben Zeit gilt nicht für Rot
-             "quittiert": quittiert_fuer(quittiert, schl, rot_ab if tage <= VORLAUF_ROT_TAGE else None),
-             "titel": titel_da if da else titel_bald, "text": text_da if da else text_bald, "tabelle": tabelle}
-        out.append(w)
+        n = kand[0]
+        out.append({"art": "vorlauf", "quelle": quelle, "wert": wert, "stufe": "rot" if n <= VORLAUF_ROT_TAGE else "gelb",
+                    "tage": n, "grenze": int(grenze), "aeltester_tag": heute + n - int(grenze), "anzahl": anzahl,
+                    "anzahl_fenster": len(kand), "schluessel": schl,
+                    "quittiert": quittiert_fuer(quittiert, schl, max(_stufe_ab(t, heute) for t in kand)),
+                    "titel": titel, "text": text, "tabelle": tabelle})
 
     # Quelle pkd: HA selbst
     pkd = int(recorder.get("purge_keep_days") or 10)
     auto = recorder.get("auto_purge", True)
-    alt_tag = _aelteste([tag_von(e.get("st_first_ts")) for e in ents] + [tag_von(e.get("kurz_first_ts")) for e in ents]
+    # Ältester Datensatz je Entität für pkd: States und 5-Min-Statistik
+    pkd_ts = [_aelteste([x for x in (e.get("st_first_ts"), e.get("kurz_first_ts")) if isinstance(x, (int, float))]) for e in ents]
+    alt_tag = _aelteste([tag_von(ts) for ts in pkd_ts]
                         + [v.get("erster_tag") for v in evs if isinstance(v.get("erster_tag"), int)])
     if alt_tag is not None:
-        n = alt_tag + pkd - heute
-        wann = ("jede Nacht um 04:12 (auto_purge ist an)" if auto
-                else "bei jedem Aufruf von recorder.purge ohne keep_days, auch beim Repack (auto_purge ist aus)")
-        da = (f"HA löscht laufend Daten älter als {_tage_text(pkd)} (purge_keep_days in der configuration.yaml) – {wann}. "
-              "Wer ältere Daten behalten will: purge_keep_days in der configuration.yaml erhöhen." if auto else
-              f"In der DB liegen Daten älter als purge_keep_days ({_tage_text(pkd)}, ältester Datensatz vom {_datum_tag(alt_tag)}). "
-              f"Der nächste Aufruf von recorder.purge ohne keep_days (auch beim Repack) löscht sie – {wann}. "
-              "Wer diese Daten behalten will: purge_keep_days in der configuration.yaml erhöhen.")
-        warnung("pkd", "kurzzeit", pkd, alt_tag, None,
-                "Löschgrenze von HA erreicht bald alte Daten:",
-                f"In {_tage_text(max(n, 1), True)} löscht HA erstmals Daten: purge_keep_days {_tage_text(pkd)} in der configuration.yaml, "
-                f"ältester Datensatz vom {_datum_tag(alt_tag)}. HA löscht dann {wann}. Wer die Daten behalten will: purge_keep_days "
-                "in der configuration.yaml erhöhen, „ha core check“ ausführen und HA neu starten.",
-                "Löschgrenze von HA erreicht:",
-                da,
-                # Entitäten, deren älteste Kurzzeitdaten in den nächsten VORLAUF_GELB_TAGE die Grenze erreichen
-                {"filter": {"kz_first_ts": "<" + _datum_tag(heute - pkd + VORLAUF_GELB_TAGE + 1)}, "sort": "kz_first_ts"})
+        kand = _im_fenster([vorlauf_ent(e, ts, alt_tag, pkd) for e, ts in zip(ents, pkd_ts)] + vorlauf_events(evs, alt_tag, pkd))
+        if kand:
+            wann = ("jede Nacht um 04:12 (auto_purge ist an)" if auto
+                    else "bei jedem Aufruf von recorder.purge ohne keep_days, auch beim Repack (auto_purge ist aus)")
+            warnung("pkd", "kurzzeit", pkd, kand, None, "Löschgrenze von HA erreicht bald alte Daten:",
+                    f"In {_tage_text(kand[0], True)} löscht HA erstmals Daten: purge_keep_days {_tage_text(pkd)} in der configuration.yaml, "
+                    f"erster betroffener Datensatz vom {_datum_tag(heute + kand[0] - pkd)}, {len(kand)} Entitäten bzw. Event-Typen "
+                    f"in den nächsten {VORLAUF_GELB_TAGE} Tagen. HA löscht dann {wann}. Wer die Daten behalten will: purge_keep_days "
+                    "in der configuration.yaml erhöhen, „ha core check“ ausführen und HA neu starten.",
+                    {"filter": fenster_filter("kz_first_ts", pkd), "sort": "kz_first_ts"})
+
 
     # Quelle ha_standard: die App nach der Regel HA:standard
     std = next((r for r in (regel_daten or {}).get("regeln", []) if isinstance(r, dict) and r.get("id") == rg.HA_STANDARD_ID), None)
@@ -429,79 +480,48 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None):
               and ((e.get("werte") or {}).get("kurzzeit") or {}).get("regel") == rg.HA_STANDARD_ID]
         ev_std = [v for v in evs if v.get("regel") == rg.HA_STANDARD_ID]
         k = rg.in_tagen(std.get("kurzzeit"))
+        alt_k = None
         if k is not None and k < pkd_pl and (kz or ev_std):
             alt_k = _aelteste([tag_von(e.get("kz_first_ts")) for e in kz]
                               + [v.get("erster_tag") for v in ev_std if isinstance(v.get("erster_tag"), int)])
-            n = (alt_k + k - heute) if alt_k is not None else None
+        if alt_k is not None:
             anz = len(kz) + len(ev_std)
-            # Davon im Warnzeitraum (erster Datensatz erreicht die Grenze in den nächsten VORLAUF_GELB_TAGE), wie der Tabellenfilter
-            tage_k = [tag_von(e.get("kz_first_ts")) for e in kz] + [v.get("erster_tag") for v in ev_std]
-            fen_k = sum(1 for t in tage_k if isinstance(t, int) and t + k - heute <= VORLAUF_GELB_TAGE)
-            if k > VORLAUF_GELB_TAGE:
-                bald = (f"In {_tage_text(max(n or 1, 1), True)} löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit "
-                        f"{rg.anzeige(std.get('kurzzeit'))}): ältester betroffener Datensatz vom {_datum_tag(alt_k or heute)}, "
-                        f"{anz} Entitäten und Event-Typen ohne eigene Regel, davon {fen_k} in den nächsten {VORLAUF_GELB_TAGE} Tagen betroffen. "
+            # Neue Entitäten nach der Bestätigung dieser Grenze meldet neuzugaenge je Gerät – hier nicht doppelt
+            bestaetigt = bestaetigung(quittiert, "kurzzeit", k)
+            tage_k = []
+            for e in kz:
+                if isinstance(bestaetigt, (int, float)) and e.get("status") == "aktiv":
+                    est = _erster_ts(e.get("kz_first_ts"), erstellt.get(e.get("entity_id")), alt_k, k, heute)
+                    if est is not None and est > float(bestaetigt):
+                        continue
+                tage_k.append(vorlauf_ent(e, e.get("kz_first_ts"), alt_k, k))
+            kand = _im_fenster(tage_k + vorlauf_events(ev_std, alt_k, k))
+            if kand:
+                warnung("ha_standard", "kurzzeit", k, kand, anz, "Regel HA:standard erreicht bald alte Daten:",
+                        f"In {_tage_text(kand[0], True)} löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit "
+                        f"{rg.anzeige(std.get('kurzzeit'))}): erster betroffener Datensatz vom {_datum_tag(heute + kand[0] - k)}, "
+                        f"{len(kand)} von {anz} Entitäten und Event-Typen ohne eigene Regel in den nächsten {VORLAUF_GELB_TAGE} Tagen. "
                         "Wer die Daten behalten will: eine eigene Regel anlegen, "
-                        "die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-                da_t = (f"Die App löscht nach der Regel HA:standard laufend Daten älter als {rg.anzeige(std.get('kurzzeit'))} "
-                        f"(Kurzzeit, {anz} Entitäten und Event-Typen ohne eigene Regel, davon {fen_k} in den nächsten {VORLAUF_GELB_TAGE} Tagen betroffen). "
-                        "Wer ältere Daten behalten will: eine eigene "
-                        "Regel anlegen, die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-            else:   # Grenze bis VORLAUF_GELB_TAGE – dann liegen immer alle im Warnzeitraum, die Zählung sagt nichts
-                bald = (f"In {_tage_text(max(n or 1, 1), True)} löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit "
-                        f"{rg.anzeige(std.get('kurzzeit'))}): ältester betroffener Datensatz vom {_datum_tag(alt_k or heute)}, "
-                        f"{anz} Entitäten und Event-Typen ohne eigene Regel. "
-                        "Wer die Daten behalten will: eine eigene Regel anlegen, "
-                        "die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-                da_t = (f"Die App löscht nach der Regel HA:standard laufend Daten älter als {rg.anzeige(std.get('kurzzeit'))} "
-                        f"(Kurzzeit, {anz} Entitäten und Event-Typen ohne eigene Regel). "
-                        "Wer ältere Daten behalten will: eine eigene "
-                        "Regel anlegen, die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-            warnung("ha_standard", "kurzzeit", k, alt_k, anz,
-                    "Regel HA:standard erreicht bald alte Daten:", bald,
-                    "Regel HA:standard löscht:", da_t,
-                    # Nur Entitäten, deren älteste Kurzzeitdaten in den nächsten VORLAUF_GELB_TAGE die Grenze erreichen
-                    {"filter": {"kurzzeit": "regel:" + rg.HA_STANDARD_ID,
-                                "kz_first_ts": "<" + _datum_tag(heute - k + VORLAUF_GELB_TAGE + 1)}, "sort": "kz_first_ts"}, fen_k)
+                        "die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.",
+                        {"filter": {"kurzzeit": "regel:" + rg.HA_STANDARD_ID, **fenster_filter("kz_first_ts", k)}, "sort": "kz_first_ts"})
         lz = rg.in_tagen(std.get("langzeit"))
         if lz is not None:
             lt = [e for e in ents if not e.get("schutz") and e.get("lts_first_ts")
                   and ((e.get("werte") or {}).get("langzeit") or {}).get("regel") == rg.HA_STANDARD_ID
                   and ((e.get("werte") or {}).get("langzeit") or {}).get("tage") is not None]
-            if lt:
-                alt_l = _aelteste([tag_von(e.get("lts_first_ts")) for e in lt])
-                n = (alt_l + lz - heute) if alt_l is not None else None
-                fen_l = sum(1 for e in lt if isinstance(tag_von(e.get("lts_first_ts")), int)
-                            and tag_von(e.get("lts_first_ts")) + lz - heute <= VORLAUF_GELB_TAGE)
-                if lz > VORLAUF_GELB_TAGE:
-                    bald = (f"In {_tage_text(max(n or 1, 1), True)} löscht die App erstmals Langzeitstatistik nach der Regel HA:standard "
-                            f"(Langzeit {rg.anzeige(std.get('langzeit'))}): ältester betroffener Datensatz vom {_datum_tag(alt_l or heute)}, "
-                            f"{len(lt)} Entitäten ohne eigene Regel, davon {fen_l} in den nächsten {VORLAUF_GELB_TAGE} Tagen betroffen. "
-                            "Wer die Daten behalten will: eine eigene Regel anlegen, "
-                            "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-                    da_t = (f"Die App löscht nach der Regel HA:standard laufend Langzeitstatistik älter als {rg.anzeige(std.get('langzeit'))} "
-                            f"({len(lt)} Entitäten ohne eigene Regel, davon {fen_l} in den nächsten {VORLAUF_GELB_TAGE} Tagen betroffen). "
-                            "Wer ältere Daten behalten will: eine eigene Regel anlegen, "
-                            "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-                else:   # Wie Kurzzeit
-                    bald = (f"In {_tage_text(max(n or 1, 1), True)} löscht die App erstmals Langzeitstatistik nach der Regel HA:standard "
-                            f"(Langzeit {rg.anzeige(std.get('langzeit'))}): ältester betroffener Datensatz vom {_datum_tag(alt_l or heute)}, "
-                            f"{len(lt)} Entitäten ohne eigene Regel. "
-                            "Wer die Daten behalten will: eine eigene Regel anlegen, "
-                            "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-                    da_t = (f"Die App löscht nach der Regel HA:standard laufend Langzeitstatistik älter als {rg.anzeige(std.get('langzeit'))} "
-                            f"({len(lt)} Entitäten ohne eigene Regel). "
-                            "Wer ältere Daten behalten will: eine eigene Regel anlegen, "
-                            "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.")
-                warnung("ha_standard", "langzeit", lz, alt_l, len(lt),
-                        "Regel HA:standard erreicht bald alte Langzeitstatistik:", bald,
-                        "Regel HA:standard löscht Langzeitstatistik:", da_t,
-                        # Nur Entitäten im Warnzeitraum (wie Kurzzeit)
-                        {"filter": {"langzeit": "regel:" + rg.HA_STANDARD_ID,
-                                    "lts_first_ts": "<" + _datum_tag(heute - lz + VORLAUF_GELB_TAGE + 1)}, "sort": "lts_first_ts"}, fen_l)
+            alt_l = _aelteste([tag_von(e.get("lts_first_ts")) for e in lt])
+            kand = _im_fenster([vorlauf_ent(e, e.get("lts_first_ts"), alt_l, lz) for e in lt]) if alt_l is not None else []
+            if kand:
+                warnung("ha_standard", "langzeit", lz, kand, len(lt), "Regel HA:standard erreicht bald alte Langzeitstatistik:",
+                        f"In {_tage_text(kand[0], True)} löscht die App erstmals Langzeitstatistik nach der Regel HA:standard "
+                        f"(Langzeit {rg.anzeige(std.get('langzeit'))}): erster betroffener Datensatz vom {_datum_tag(heute + kand[0] - lz)}, "
+                        f"{len(kand)} von {len(lt)} Entitäten ohne eigene Regel in den nächsten {VORLAUF_GELB_TAGE} Tagen. "
+                        "Wer die Daten behalten will: eine eigene Regel anlegen, "
+                        "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.",
+                        {"filter": {"langzeit": "regel:" + rg.HA_STANDARD_ID, **fenster_filter("lts_first_ts", lz)}, "sort": "lts_first_ts"})
         # Neuzugänge nach der Bestätigung der Kurzzeit-Grenze, gebündelt nach Gerät (ersatzweise Integration)
-        if k is not None and k < pkd_pl:
-            neu = neuzugaenge(kz, k, quittiert, heute, tag_von)
+        if alt_k is not None:
+            neu = neuzugaenge(kz, k, quittiert, heute, tag_von, erstellt, alt_k)
             if neu:
                 out.append(neu)
     out.sort(key=lambda w: w["tage"])
@@ -513,27 +533,34 @@ def neu_schluessel(art, ident, grenze):
     return ":".join(("ha_standard", "neu", art, ident, str(int(grenze))))
 
 
-def neuzugaenge(kz, k, quittiert, heute, tag_von):
+def neuzugaenge(kz, k, quittiert, heute, tag_von, erstellt=None, alt_k=None):
     """Entitäten, deren erster Datensatz nach der Bestätigung der Kurzzeit-Grenze k liegt und deren Kurzzeit von
     HA:standard kommt (kz: schon ohne Schutz), gebündelt nach Gerät bzw. Integration. Ohne Bestätigung None (dann meldet die
     Warnung zur Grenze selbst alle). Quittierte Bündel („Standard passt“) und verwaiste/deaktivierte Entitäten zählen nicht.
-    Nur Entitäten in Löschreichweite (erste Löschung in höchstens VORLAUF_GELB_TAGE), rot ab VORLAUF_ROT_TAGE;
-    ein „Standard passt“ aus der gelben Zeit gilt nicht für Rot.
+    Nur Entitäten vor ihrer ersten Löschung (in 1 bis VORLAUF_GELB_TAGE Tagen), rot ab VORLAUF_ROT_TAGE; ein „Standard passt“
+    aus der gelben Zeit gilt nicht für Rot. Erster Datensatz wie in vorlauf_pruefung (_erster_ts, alt_k = ältester Tag der Grenze).
     Liefert eine Warnung mit Feld buendel [{schluessel, art, id, name, anzahl, erster_tag, frist_tag}] oder None."""
     zeit = bestaetigung(quittiert, "kurzzeit", k)       # Quittung genau dieser Grenze
     if not isinstance(zeit, (int, float)):
         return None
+    erstellt = erstellt if isinstance(erstellt, dict) else {}
     stichtag = _lokaler_tag(float(zeit))
     buendel = {}
     for e in kz:
         if e.get("status") != "aktiv":
             continue
-        try:            # nach Zeitpunkt der Bestätigung, nicht nach Tag – sonst fehlen Neuzugänge vom selben Tag
-            ts = float(e.get("kz_first_ts"))
-        except (TypeError, ValueError):
-            continue
+        # nach Zeitpunkt der Bestätigung, nicht nach Tag – sonst fehlen Neuzugänge vom selben Tag
+        if alt_k is None:
+            try:
+                ts = float(e.get("kz_first_ts"))
+            except (TypeError, ValueError):
+                continue
+        else:
+            ts = _erster_ts(e.get("kz_first_ts"), erstellt.get(e.get("entity_id")), alt_k, k, heute)
+            if ts is None:
+                continue
         t = tag_von(ts)
-        if t is None or ts <= float(zeit) or t + int(k) - heute > VORLAUF_GELB_TAGE:     # Nur in Löschreichweite
+        if t is None or ts <= float(zeit) or not 1 <= t + int(k) - heute <= VORLAUF_GELB_TAGE:     # Nur vor der ersten Löschung
             continue
         if e.get("device_id") and _NEU_ID.match(str(e["device_id"])):
             art, ident = "geraet", str(e["device_id"])
@@ -566,10 +593,6 @@ def neuzugaenge(kz, k, quittiert, heute, tag_von):
             "titel": "Neue Entitäten fallen auf HA:standard:",
             "text": (f"Seit der Bestätigung am {_datum_tag(stichtag)} sind {n_ent} Entitäten aus {len(liste)} Geräten bzw. Integrationen "
                      f"neu hinzugekommen, für die die Kurzzeit von HA:standard ({_tage_text(int(k))}) gilt – erste Löschung am "
-                     f"{_datum_tag(frist)}: {wer}. Je Gerät eine Geräteregel anlegen oder „Standard passt“ wählen (Knopf „Neue Entitäten“)."
-                     if frist > heute else
-                     f"Seit der Bestätigung am {_datum_tag(stichtag)} sind {n_ent} Entitäten aus {len(liste)} Geräten bzw. Integrationen "
-                     f"neu hinzugekommen, für die die Kurzzeit von HA:standard ({_tage_text(int(k))}) gilt – die App löscht ihre Daten "
-                     f"bereits: {wer}. Je Gerät eine Geräteregel anlegen oder „Standard passt“ wählen (Knopf „Neue Entitäten“)."),
+                     f"{_datum_tag(frist)}: {wer}. Je Gerät eine Geräteregel anlegen oder „Standard passt“ wählen (Knopf „Neue Entitäten“)."),
             "tabelle": {"filter": {"kurzzeit": "regel:" + rg.HA_STANDARD_ID, "kz_first_ts": ">" + _datum_tag(stichtag)},
                         "sort": "kz_first_ts"}}

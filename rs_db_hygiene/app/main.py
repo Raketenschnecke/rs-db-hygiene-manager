@@ -488,7 +488,8 @@ def _vorlauf_rechnen(pl=False):
     if pl is False:
         pl = Z.probelauf(None, False)
     rec = analyse.lies_recorder(f"{HA_CONFIG}/configuration.yaml")
-    return warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert())
+    return warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert(),
+                                      erstellt=warnungen.erstellt_aus_registry(ENTITY_REGISTRY))
 
 
 async def vorlauf_status(warten=False):
