@@ -805,6 +805,8 @@ class Lauf:
                      "geplant_attr": (p["summe"].get("attr_zeilen") or 0) + (p["summe"].get("attr_getrennt") or 0),   # Auch die getrennten
                      # Wert der Regel je Entität bzw. Event-Typ und Datenart (Einheit nach Wahl des Users) für „K 7T/L 1J“
                      "vorhaltung": self._vorhaltung(p),
+                     # Regel zum Zeitpunkt des Laufs; die Regel kann sich später ändern oder wegfallen
+                     "regeln": self._regeln(p),
                      # Alles Fällige beim Start – Rest danach = fällig − gelöscht (je Obergrenze)
                      "faellig_states": p["summe"].get("zeilen_states_gesamt"),
                      "faellig_b": sum(v for k, v in (p["summe"].get("zeilen_b") or {}).items() if k != "attr") if p.get("stufe_b") else 0,   # Ohne Attribute
@@ -851,6 +853,18 @@ class Lauf:
             if a.get("wert"):
                 v.setdefault(a["name"], {})[a["art"]] = a["wert"]
         return v
+
+    @staticmethod
+    def _regeln(p):
+        """{Entität bzw. Event-Typ: {states|kurz|attr|lts|events: Regel-ID}} – je Datenart kann eine andere Regel gelten."""
+        r = {}
+        for c in p.get("entitaeten") or []:
+            if c.get("regel"):
+                r.setdefault(c["entity_id"], {})["states"] = c["regel"]
+        for a in p.get("auftraege_b") or []:
+            if a.get("regel"):
+                r.setdefault(a["name"], {})[a["art"]] = a["regel"]
+        return r
 
     def _grenze(self, tage):
         """Löschgrenze für keep_days tage: lokale Mitternacht (exakt) oder wie bisher jetzt − tage × 24 h."""
@@ -1177,6 +1191,8 @@ class Lauf:
         auftraege = [{"art": "lts", "name": n, "regel": "Leerer Statistik-Eintrag", "status": "", "wert": "keine", "keep_days": None,
                       "alle": True, "mit_meta": True, "zeilen": 0, "zeilen_lauf": 0, "art_lauf": "vollständig",
                       "hinweis": "leerer Statistik-Eintrag – samt statistics_meta"} for n in namen]
+        for a in auftraege:
+            self.prot["regeln"].setdefault(a["name"], {})["lts"] = a["regel"]
         self.fortschritt["pakete"] = self.fortschritt["paket"] + len(auftraege)
         # Obergrenze 1: ein leerer Eintrag braucht keine; käme bis zum Aufruf doch eine Zeile hinzu, löscht die Integration höchstens
         # diese eine und lässt den Eintrag stehen (sie entfernt statistics_meta nur bei Rest 0)

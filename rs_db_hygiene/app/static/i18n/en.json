@@ -4044,5 +4044,9 @@
  "(fortlaufender Zähler aller je geschriebenen Zustände): {x}. Die Differenz zur Zeilenzahl sind bereits gelöschte Zeilen. Die Statistik des Abfrageplaners (": "(running counter of all states ever written): {x}. The difference to the row count is rows already deleted. The query planner statistics (",
  "Ersparnis im Prognosezeitraum ({x})": "Savings in the forecast period ({x})",
  "Mehrbedarf im Prognosezeitraum ({x})": "Additional need in the forecast period ({x})",
- "zusätzliche Ersparnis im Prognosezeitraum ({x})": "additional savings in the forecast period ({x})"
+ "zusätzliche Ersparnis im Prognosezeitraum ({x})": "additional savings in the forecast period ({x})",
+ "Regel bei diesem Lauf nicht protokolliert": "Rule not recorded for this run",
+ "Regel {x} gibt es nicht mehr": "Rule {x} no longer exists",
+ "Regel {x}: Klick öffnet die Regelmaske (heutiger Stand der Regel)": "Rule {x}: click to open the rule form (current state of the rule)",
+ "Regel, nach der gelöscht wurde (Stand beim Lauf). Gelten je Datenart verschiedene Regeln: K = Kurzzeit (States, 5-Min-Statistik, Events), A = Attribute, L = Langzeit. Klick auf die Regel öffnet die Regelmaske im heutigen Stand. „–“: Regel bei diesem Lauf nicht protokolliert (Läufe früherer Versionen).": "Rule the data was deleted by (as of the run). If different rules apply per data type: K = short-term (States, 5-min statistics, Events), A = attributes, L = long-term. Clicking the rule opens the rule form in its current state. “–”: rule not recorded for this run (runs from earlier versions)."
 }

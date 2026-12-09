@@ -6276,6 +6276,24 @@ function vorhaltedauer(teile) {
   const k = teile.states || teile.kurz || teile.events, l = teile.lts;
   return [k && "K " + einzeln(k), l && "L " + einzeln(l)].filter(Boolean).join("/");
 }
+// Regel je Entität bzw. Event-Typ aus dem Protokoll. Fehlt sie (ältere Läufe), steht „–“: die heutige Regel
+// einzusetzen wäre falsch, sie kann sich seit dem Lauf geändert haben. Eine Regel für alles → ohne Kürzel, sonst K/A/L
+function laufRegel(r, eid) {
+  const m = (r.regeln || {})[eid];
+  if (!m) return { regel: "–", regelTeile: null };
+  const teile = [["K", m.states || m.kurz || m.events], ["A", m.attr], ["L", m.lts]].filter(t => t[1]);
+  if (!teile.length) return { regel: "–", regelTeile: null };
+  const regelTeile = new Set(teile.map(t => t[1])).size === 1 ? [["", teile[0][1]]] : teile;
+  return { regel: regelTeile.map(([art, id]) => (art ? art + " " : "") + id).join(" / "), regelTeile };
+}
+// Regel-Chip im Löschprotokoll: vorhandene Regel öffnet die Regelmaske (heutiger Stand), gelöschte Regel ohne Link;
+// Einträge ohne eigene Regel (Statistik ohne Entität, leerer Statistik-Eintrag, A:standard, Events) wie regelChip
+const LAUF_OHNE_REGEL = /\s|^A:standard$|^Events$/;
+function laufRegelChip(id) {
+  if (regelIdx(id) >= 0) return `<span class="chip regel regelklick" data-regel-edit="${esc(id)}" title="${esc(`Regel ${id}: Klick öffnet die Regelmaske (heutiger Stand der Regel)`)}" role="button" tabindex="0">${esc(chipText(id))}</span>`;
+  if (LAUF_OHNE_REGEL.test(id)) return regelChip(id);
+  return `<span class="chip regel" title="${esc(`Regel ${id} gibt es nicht mehr`)}" style="opacity:.6">${esc(chipText(id))}</span>`;
+}
 // wie loeschen.laeufe_noetig – je Obergrenze aufgerundet, die längere zählt
 const laeufeNoetig = (states, b, g, gb) => Math.max(states > 0 && g ? Math.ceil(states / g) : 0, b > 0 && (gb ?? g) ? Math.ceil(b / (gb ?? g)) : 0);
 function laufRest(r) {
@@ -6371,7 +6389,7 @@ $("#tLaeufe").addEventListener("click", ev => {
   }
   const zeilen = Object.entries(je).map(([eid, z]) => ({ entity_id: eid, keep: vorhaltedauer(z.teile), summe: z.states + z.kurz + z.lts + z.events + (mitAttr(r) ? z.attr || 0 : 0),
     states: z.states, kurz: z.kurz, lts: z.lts, events: z.events, attr_zeilen: z.attr, rest: z.rest, ergebnis: [...z.ergebnis].join(", "),
-    geplant: z.geplant ?? null, ueberhang: z.geplant == null ? null : Math.max(0, z.geplant - z.erledigt) }));
+    geplant: z.geplant ?? null, ueberhang: z.geplant == null ? null : Math.max(0, z.geplant - z.erledigt), ...laufRegel(r, eid) }));
   const uh = ueberhang(r);
   const uhText = uh && uh.summe ? `<div class="sperre" style="margin:6px 0"><b>Überhang ${zahl(uh.summe)}</b> (${zahl(uh.zeilen)} Zeilen, ${zahl(uh.attr)} Attributzeilen) – geplant, aber in diesem Lauf nicht gelöscht:<ul style="margin:4px 0 0 18px;padding:0">${uh.gruende.map(g => `<li>${esc(g.text)}</li>`).join("")}</ul></div>` : "";
   dialog(`Löschlauf ${zeit(r.start)} – ${I18N.t(r.status)}`,
@@ -6388,12 +6406,16 @@ $("#tLaeufe").addEventListener("click", ev => {
   T.detail = new LokaleTabelle({
     id: "#tDetail", treffer: "#trefferDetail", schluessel: "dbh_breiten_detail", einheit: "Entitäten bzw. Event-Typen", sortStd: { k: "summe", desc: true },
     // Look & Feel wie Tab Entitäten
-    gruppen: [["Stammdaten", "stamm", ["entity_id", "keep"]], ["Plan", "vorh", ["geplant", "ueberhang"]], ["Gelöscht", "loesch", ["summe", "states", "kurz", "attr_zeilen", "lts", "events"]]],
-    fix: ["entity_id"],
+    gruppen: [["Stammdaten", "stamm", ["entity_id", "regel", "keep"]], ["Plan", "vorh", ["geplant", "ueberhang"]], ["Gelöscht", "loesch", ["summe", "states", "kurz", "attr_zeilen", "lts", "events"]]],
+    fix: ["entity_id"], neueSpalten: ["regel"],
     leer: "keine Entität gesendet",
     spalten: [
       { k: "entity_id", titel: "Entität / Typ", typ: "text", fest: 1, breite: 300, wert: x => x.entity_id, zelle: x => `<span class="mono">${esc(x.entity_id)}</span>`, csv: x => x.entity_id,
         summe: (g, a) => [zahl(g.length), zahl(a.length)] },
+      { k: "regel", titel: "Regel", typ: "text", breite: 100, wert: x => x.regel, csv: x => x.regel,
+        zelle: x => x.regelTeile ? x.regelTeile.map(([art, id]) => (art ? `<span class="sub">${art}</span> ` : "") + laufRegelChip(id)).join(" ") : "–",
+        tip: x => x.regelTeile ? x.regel : "Regel bei diesem Lauf nicht protokolliert",
+        hilfe: "Regel, nach der gelöscht wurde (Stand beim Lauf). Gelten je Datenart verschiedene Regeln: K = Kurzzeit (States, 5-Min-Statistik, Events), A = Attribute, L = Langzeit. Klick auf die Regel öffnet die Regelmaske im heutigen Stand. „–“: Regel bei diesem Lauf nicht protokolliert (Läufe früherer Versionen)." },
       { k: "keep", titel: "Vorhaltedauer", typ: "text", breite: 150, wert: x => x.keep, zelle: x => esc(x.keep), csv: x => x.keep,
         hilfe: "K = Kurzzeit (gilt für States, 5-Min-Statistik und Events), A = Attribute, L = Langzeit; Einheit wie in der Regel gewählt (T Tage, W Wochen, M Monate, J Jahre), „alle“ = alles gelöscht. Läufe aus früheren Versionen zeigen Tage." },
       blockSpalte("geplant", "geplant", "Plan dieser Entität (Zeilen bzw. Attributzeilen) laut Analyse – 5-Min-Statistik, Langzeit, Events und Attribute erst ab 0.5.6b19, States erst ab 0.5.6b38 im Protokoll", 100),
