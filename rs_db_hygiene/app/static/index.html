@@ -5177,7 +5177,7 @@ async function toteDialog(nurUmbenannt = false, hinweis = [], nurRegel = "") {
       ${r.eintraege.length === r.muster_gesamt ? `<span class="chip warn" title="${nurUmbenannt ? "Alle Muster dieser Regel nennen umbenannte Entitäten – sie entfällt, wenn du alle ihre Einträge entfernst" : "Alle Muster dieser Regel sind tot – sie entfällt, wenn du alle ihre Einträge wählst"}">Regel bleibt ohne Muster</span>` : ""}</td></tr>` +
     r.eintraege.map(e => {
       flach.push({ regel: r.regel, muster: e.muster, neu: e.neu });
-      return `<tr><td><input type="checkbox" class="toteWahl" data-i="${flach.length - 1}" aria-label="${esc(e.muster)} wählen"></td>
+      return `<tr><td style="padding-left:1.5em"><input type="checkbox" class="toteWahl" data-i="${flach.length - 1}" aria-label="${esc(e.muster)} wählen"></td>
         <td class="mono" style="overflow-wrap:anywhere">${esc(e.muster)}</td>${nurUmbenannt
           ? `<td class="mono" style="overflow-wrap:anywhere">→ ${esc(e.neu)}</td>`
           : `<td class="sub">${esc(e.text)}</td>`}<td class="sub">${esc(daten(e))}</td></tr>`;

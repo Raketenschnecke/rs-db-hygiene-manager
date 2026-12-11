@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b18 (Beta) – nur App, Integration bleibt 0.7.3b12
+- **Dialoge „Tote Muster“ und „Umbenannte Entitäten“:** Die Auswahlkästchen der Einträge stehen eingerückt unter der Regelüberschrift, damit bei mehreren Regeln klar ist, zu welcher Regel ein Eintrag gehört.
+
 ## 0.7.3b17 (Beta) – nur App, Integration bleibt 0.7.3b12
 - **Löschprotokoll, Spalte „Regel“ (Punkt 495):** Die Einzelheiten eines Löschlaufs zeigen in der Gruppe Stammdaten die Regel, nach der gelöscht wurde (z. B. „R27“, „HA:standard“). Gelten je Datenart verschiedene Regeln, steht sie mit Kürzel da: „K R27 / L R30“ (K Kurzzeit, A Attribute, L Langzeit). Ein Klick auf die Regel öffnet die Regelmaske im heutigen Stand; eine inzwischen gelöschte Regel erscheint blass, ohne Link und mit Hinweis. Die Spalte lässt sich wie die übrigen Textspalten filtern (auch mit `*`) und steht im CSV-Export. Der Löschlauf schreibt die Regel je Entität bzw. Event-Typ dafür neu ins Protokoll (Feld `regeln`). Läufe früherer Versionen zeigen „–“ mit dem Hinweis „Regel bei diesem Lauf nicht protokolliert“; die heutige Regel wird dort bewusst nicht eingesetzt, weil sie sich seit dem Lauf geändert haben kann.
 
