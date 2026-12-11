@@ -4,6 +4,23 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3 – App und Integration 0.7.3
+Release mit den Betas 0.7.3b1 bis 0.7.3b19; Einzelheiten in deren Abschnitten unten. **Beide aktualisieren und Home Assistant danach neu starten** (die Integration ändert die Aktion `bericht_erstellen` und bringt einen neuen Sensor). Der Sensor Repack-Potenzial braucht App und Integration 0.7.3.
+- **Neu: Regeltyp „Gerät“.** Eine Regel erfasst alle Entitäten eines Geräts, auch solche, die später hinzukommen. Der Regelcheck schlägt die Umwandlung passender Entity-Listen vor.
+- **Neu: Repack-Potenzial.** Die Analyse misst, wie viel Platz ein Repack (VACUUM) freigäbe: freie Seiten plus Lücken in teilweise belegten Seiten. Kopfzeile im Cockpit und neuer Sensor `sensor.rs_db_hygiene_repack_potenzial`.
+- **Neu: Spalte „Regel“ im Löschprotokoll.** Jede gelöschte Entität bzw. jeder Event-Typ zeigt die Regel, nach der gelöscht wurde, mit Link zur Regelmaske; filterbar und im CSV-Export.
+- **Neu: Filter mit Mehrfachauswahl und „alle außer“** in der Entitätentabelle, Trendpfeil der Schreibrate (7 gegen 7 Tage) mit Chartkarte, Knopf „Gerät/Entität in HA öffnen“.
+- **Neu: Sprünge aus der Statusmail.** Alle Gründe der Ampel sind verlinkt und öffnen die betroffenen Entitäten im aktuellen Stand.
+- **Regelcheck:** Rot nur noch bei möglichem ungewolltem Datenverlust (bewusste Einzelregeln sind gelb). Neue Befunde: Überschneidung zweier Muster, Entity-Regeln mit derselben Entität, Liste unvollständig, Langzeit kürzer als Kurzzeit, Regel gleich HA:standard, kürzer aber kaum Volumen (neue Option `regelcheck_kaum_volumen_mb`, Vorgabe 20 MB). Umbenennungen haben dieselbe Stufe wie in der Statusmail.
+- **Warnung vor Löschgrenzen, vereinfacht:** Gelb ab 14, rot ab 7 Tagen vor der ersten Löschung, bewertet je Entität bzw. Event-Typ; nur solange deren erste Löschung bevorsteht. Kürzen von HA:standard zeigt vorher eine Vorschau. Der Knopf heißt jetzt NOTAM.
+- **Recorder-Konfiguration aus Packages** wird erkannt (`recorder:` in `homeassistant: packages:`, auch per `!include`; Fixes #4).
+- **Regeln speichern:** Gleichzeitige Änderungen in zwei Fenstern werden auf Regelebene zusammengeführt.
+- **Integration:** Bronze-Stufe der Integration Quality Scale (Einschätzung auf Basis der HA-Prüfkriterien), Tests im Repo und in GitHub Actions, Aktionen werden beim Start von HA registriert.
+- **Achtung – deaktivierte Entitäten:** Musterregeln (Gerät, glob, klasse, Integration, unbenutzt, Vielschreiber) gelten für sie nicht mehr, wie schon bei verwaisten. Es greifen nur Schutz- und Entity-Regeln, Regeln vom Typ „verwaist“ mit der Art deaktiviert und HA-Standard. Deaktivierte, die bisher über eine längere Musterregel gehalten wurden, fallen damit zurück.
+- **Achtung – Aktion `bericht_erstellen`:** Das Feld `stichtag_setzen` ist aus dem Formular entfernt (seit 0.7.0 ohne Wirkung); Automationen, die es noch setzen, laufen weiter, das Log meldet es einmal je Start. `zeitraum_tage` geht nur noch bis 30, für längere Vergleiche `vergleich_monate` verwenden; sind beide gesetzt, haben die Monate Vorrang.
+- **Neue Event-Typen:** Läuft die Löschung einer Grenze schon, meldet die App neue Event-Typen nicht mehr als neu (HA führt für sie keinen Erstellzeitpunkt).
+- Recorder-Schema 53, geprüft bis HA 2026.12.2.
+
 ## 0.7.3b19 (Beta) – App und Integration
 - **Repack-Potenzial (Punkt 496):** Die Analyse misst jetzt auch, wie viel Platz ein Repack (VACUUM) freigäbe: die ganz freien Seiten der Datenbank plus die Lücken in teilweise belegten Seiten (dbstat, Spalte `unused`). Solche Lücken entstehen beim Löschen; der Recorder füllt sie kaum wieder auf, erst ein Repack gibt sie frei. „Davon frei“ im Cockpit zählt nur die ganz freien Seiten und zeigt daher meist fast nichts, obwohl ein Repack deutlich spart.
 - **Integration, neuer Sensor `sensor.rs_db_hygiene_repack_potenzial`** (Diagnose, GB, mit Verlauf): Wert der letzten Analyse; Attribute `freie_seiten_gb`, `luecken_in_seiten_gb` und `gemessen`. Er bleibt unbekannt, bis die erste Analyse mit dieser Version gelaufen ist, und mit einer älteren App.

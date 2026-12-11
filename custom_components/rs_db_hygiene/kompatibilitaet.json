@@ -1,9 +1,9 @@
 {
   "_hinweis": "Freigegebene Recorder-Schemas. Gleiche Datei in rs_db_hygiene/app/ und custom_components/rs_db_hygiene/ (Test prüft Gleichheit). Eigene Freigabe ohne Release: Kopie als /homeassistant/rs_db_hygiene_kompatibilitaet.json.",
-  "stand": "2026-12-04",
+  "stand": "2026-12-11",
   "app": {"von": 53, "bis": 53},
   "integration": {"von": 53, "bis": 53},
   "ha_version": {"53": "2026.11"},
   "mindest_ha": "2026.10.0",
-  "notizen": {"53": "geprüft mit HA 2026.11 (Release 2026.11.3) und 2026.12 (Release 2026.12.0), jeweils SCHEMA_VERSION 53 in recorder/db_schema.py"}
+  "notizen": {"53": "geprüft mit HA 2026.11 (Release 2026.11.3) und 2026.12 (Releases 2026.12.0 und 2026.12.2), jeweils SCHEMA_VERSION 53 in recorder/db_schema.py"}
 }
