@@ -9,7 +9,7 @@ Läuft in HA in der Warteschlange des Recorders (siehe __init__.py) und ist auß
 Tabellen:
     statistics, statistics_short_term   je statistic_id (Langzeit bzw. 5-Min-Statistik)
     events                              je event_type, danach nicht mehr benutzte event_data
-    states_attribute                    (Punkt 254) States bleiben, ihr Verweis auf die Attribute wird getrennt
+    states_attribute                    States bleiben, ihr Verweis auf die Attribute wird getrennt
 Gelöscht wird paketweise (BATCH Zeilen je DELETE, Commit je Paket) bis höchstens max_zeilen.
 """
 BATCH = 5000
@@ -29,6 +29,13 @@ def _ids_text(ids):
 def _bloecke(liste, n):
     for i in range(0, len(liste), n):
         yield liste[i:i + n]
+
+
+def mit_kurzzeit(db, namen):
+    """statistic_ids aus namen, die noch Zeilen in statistics_short_term haben (deren statistics_meta bleibt stehen)."""
+    bekannt = {name: i for i, name in db.query("SELECT id, statistic_id FROM statistics_meta")}
+    return sorted(n for n in set(namen) if n in bekannt and db.query(
+        f"SELECT 1 FROM statistics_short_term WHERE metadata_id = {int(bekannt[n])} LIMIT 1"))
 
 
 def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=False, alle=False):
@@ -102,7 +109,7 @@ def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=
 
 
 def _wegfallende_attr(db, bed, par):
-    """Punkt 295: attributes_id der States unter `bed`, die kein anderer State benutzt – nur diese werden nach dem
+    """attributes_id der States unter `bed`, die kein anderer State benutzt – nur diese werden nach dem
     Abtrennen frei. Gleiche Attribute zweier Entitäten bleiben so lange, bis HAs Purge die alten States entfernt."""
     kand = sorted(a for (a,) in db.query(f"SELECT DISTINCT attributes_id FROM states WHERE {bed}", par))
     frei = []
@@ -116,11 +123,11 @@ def _wegfallende_attr(db, bed, par):
 
 
 def kuerze_attribute(db, namen, grenze_ts, max_zeilen=100_000, nur_zaehlen=False):
-    """Punkt 254: Attribute alter States abtrennen. Bei den genannten Entitäten (entity_id) wird für States mit
+    """Attribute alter States abtrennen. Bei den genannten Entitäten (entity_id) wird für States mit
     last_updated_ts < grenze_ts der Verweis states.attributes_id auf NULL gesetzt; die States (Werte, Zeiten) bleiben.
     Der jeweils neueste State jeder Entität behält seine Attribute. Danach werden die state_attributes-Zeilen gelöscht,
     die kein State mehr benutzt (wie HAs Purge).
-    Punkt 295 (0.5.6b29): abgetrennt werden nur States, deren Attributzeile danach frei wird; die übrigen alten States
+    Abgetrennt werden nur States, deren Attributzeile danach frei wird; die übrigen alten States
     behalten ihre (noch gebrauchten) Attribute.
 
     Rückgabe: {vorher, geloescht, rest, behalten, unbekannt, event_data_geloescht, freie_data_ids, attr_zeilen_geloescht, freie_attr_ids}
@@ -144,7 +151,7 @@ def kuerze_attribute(db, namen, grenze_ts, max_zeilen=100_000, nur_zaehlen=False
         bed += f" AND state_id NOT IN ({_ids_text(neueste)})"
     par = {"grenze": float(grenze_ts)}
     alle_alten = db.query(f"SELECT COUNT(*) FROM states WHERE {bed}", par)[0][0]
-    # Punkt 295: nur States abtrennen, deren Attributzeile danach frei wird. Eine Zeile, die neuere States (oder andere
+    # Nur States abtrennen, deren Attributzeile danach frei wird. Eine Zeile, die neuere States (oder andere
     # Entitäten) weiter benutzen, bliebe ohnehin – sie abzutrennen kostet nur Schreibarbeit (z. B. 213.000 States für 1 Zeile).
     frei_kand = _wegfallende_attr(db, bed, par) if alle_alten else []
     teile = [f"{bed} AND attributes_id IN ({_ids_text(t)})" for t in _bloecke(frei_kand, IN_CHUNK)]

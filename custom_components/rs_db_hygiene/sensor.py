@@ -7,7 +7,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfInformation
 
 from . import bruecke
-from .entitaet import DbhEntitaet
+from .entity import DbhEntitaet
 
 SENSOREN = {
     # schlüssel: (device_class, Einheit, state_class, Optionen, Diagnose)
@@ -17,30 +17,31 @@ SENSOREN = {
     "letzter_lauf": (SensorDeviceClass.TIMESTAMP, None, None, None, False),
     "letzter_lauf_geloescht": (None, "Zeilen", SensorStateClass.MEASUREMENT, None, False),
     "db_groesse": (SensorDeviceClass.DATA_SIZE, UnitOfInformation.GIGABYTES, SensorStateClass.MEASUREMENT, None, True),
+    "repack_potenzial": (SensorDeviceClass.DATA_SIZE, UnitOfInformation.GIGABYTES, SensorStateClass.MEASUREMENT, None, True),
     "prognose": (SensorDeviceClass.DATA_SIZE, UnitOfInformation.GIGABYTES, None, None, True),
     "analyse_stand": (SensorDeviceClass.TIMESTAMP, None, None, None, True),
     "letzte_attribut_analyse": (SensorDeviceClass.TIMESTAMP, None, None, None, True),
-    # Punkt 296 (0.5.6): installierte Version der Integration (aus manifest.json). Die Version der App liefert schon die
+    # Installierte Version der Integration (aus manifest.json). Die Version der App liefert schon die
     # Supervisor-Integration (sensor.rs_db_hygiene_manager_…_version).
     "version_integration": (None, None, None, None, True),
-    # Punkt 376 (0.6.2b1): Zähler aus dem Bericht der App (Feld bericht_zaehler im Status; ältere App → unbekannt)
+    # Zähler aus dem Bericht der App (Feld bericht_zaehler im Status; ältere App → unbekannt)
     "tote_muster": (None, "Muster", SensorStateClass.MEASUREMENT, None, False),
     "regelcheck_rot": (None, "Befunde", SensorStateClass.MEASUREMENT, None, False),
     "neu_ohne_regel": (None, "Entitäten", SensorStateClass.MEASUREMENT, None, False),
     "ampel": (SensorDeviceClass.ENUM, None, None, bruecke.AMPEL, False),
 }
 
-# Punkt 244 (0.5.6b6): Sekunden, höchstens so oft übernimmt der Sensor einen neuen Wert (der Koordinator läuft weiter alle 30 s)
+# Sekunden, höchstens so oft übernimmt der Sensor einen neuen Wert (der Koordinator läuft weiter alle 30 s)
 DROSSELUNG = {"db_groesse": 1800}
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.coordinator
     async_add_entities(DbhSensor(coordinator, k, *v) for k, v in SENSOREN.items())
 
 
 class DbhSensor(DbhEntitaet, SensorEntity):
-    PLATTFORM = "sensor"      # Punkt 417: feste ID sensor.rs_db_hygiene_<schlüssel> (vorher nur die Sensoren aus Punkt 376)
+    PLATTFORM = "sensor"      # Feste ID sensor.rs_db_hygiene_<schlüssel>
 
     def __init__(self, coordinator, schluessel, klasse, einheit, art, optionen, diagnose):
         super().__init__(coordinator, schluessel)

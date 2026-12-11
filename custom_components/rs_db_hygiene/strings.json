@@ -10,9 +10,14 @@
         "description": "The app RS DB Hygiene Manager was discovered. Set it up so that status entities, buttons and the action rs_db_hygiene.loeschlauf_starten become available for automations?"
       }
     },
+    "error": {
+      "cannot_connect": "The app did not respond with the discovered connection data. Check that the app is running, then try again."
+    },
     "abort": {
       "single_instance_allowed": "The integration is already set up.",
-      "already_configured": "The integration is already set up; connection data updated."
+      "already_configured": "The integration is already set up; connection data updated.",
+      "discovery_ungueltig": "The app sent incomplete or invalid connection data. Restart the app; if this persists, report it as an issue.",
+      "already_in_progress": "Setup is already in progress."
     }
   },
   "services": {
@@ -92,11 +97,11 @@
       "fields": {
         "zeitraum_tage": {
           "name": "Period (days)",
-          "description": "Period the report covers (1–90). Without this and without compare over months: 7 days. Not together with compare over months."
+          "description": "Period the report covers (1–30, matching the 31 daily snapshots of the app). Without this and without compare over months: 7 days. Larger values are capped at 30 with a note in the report. If compare over months is also set, it takes precedence."
         },
         "vergleich_monate": {
           "name": "Compare over months",
-          "description": "Instead of period (days): compares with the last snapshot before the start of the month n months back (1–24). Example on Dec 4 with 3: snapshot of Aug 31, period from Sep 1. Not together with period (days)."
+          "description": "Instead of period (days): compares with the last snapshot before the start of the month n months back (1–24). Example on Dec 4 with 3: snapshot of Aug 31, period from Sep 1. Takes precedence over period (days)."
         },
         "top_n": {
           "name": "Top N",
@@ -104,15 +109,11 @@
         },
         "details": {
           "name": "Details",
-          "description": "zahlen = counts only, ids = include entity IDs"
+          "description": "zahlen = counts only; ids = also entity IDs and rule IDs in the response data of the action (for your own evaluations). In both cases the mail shows no entity lists, only counts and links into the app; with ids the recommendations show their own titles."
         },
         "sprache": {
           "name": "Language",
           "description": "Language of report and mail, e.g. de or en (en-GB also possible). Empty = system language of Home Assistant; German for de, English for every other language."
-        },
-        "stichtag_setzen": {
-          "name": "Set reference date",
-          "description": "No effect since 0.7.0 (kept for existing automations)"
         }
       }
     }
@@ -146,6 +147,9 @@
       },
       "db_groesse": {
         "name": "SQLite DB size"
+      },
+      "repack_potenzial": {
+        "name": "Repack potential"
       },
       "prognose": {
         "name": "Forecast DB size (retention period)"
@@ -250,8 +254,11 @@
     "purge_states_leer": {
       "message": "RS DB Hygiene Manager: purge_states without entities prevented."
     },
-    "zeitraum_und_monate": {
-      "message": "RS DB Hygiene Manager: zeitraum_tage and vergleich_monate cannot be used together."
+    "nicht_geladen": {
+      "message": "RS DB Hygiene Manager: the integration is not loaded. Check the integration in Settings → Devices & services."
+    },
+    "app_nicht_verbunden": {
+      "message": "RS DB Hygiene Manager: no connection data of the app yet. Start the app (version 0.4.0 or later) so that it reports itself to Home Assistant."
     },
     "app_nicht_erreichbar": {
       "message": "RS DB Hygiene Manager: app not reachable ({fehler})."

@@ -1,10 +1,10 @@
-"""Datenbank-Struktur (Punkt 288): Tagesstand der Recorder-Tabellen für den Reiter Dashboard (struktur.db unter /data).
+"""Datenbank-Struktur: Tagesstand der Recorder-Tabellen für den Reiter Dashboard (struktur.db unter /data).
 
 Je lokalem Kalendertag ein Stand als JSON (der letzte Lauf des Tages gewinnt):
   zeilen       Zeilen je Tabelle – states, statistics, statistics_short_term und events aus den Tageszahlen der Analyse
                (kein zweiter Durchlauf), die übrigen per COUNT(*) (kleine Tabellen, Bruchteile einer Sekunde)
   bytes        Platz je Tabelle, getrennt nach Daten und Indizes, aus der virtuellen Tabelle dbstat (ca. 12 s bei 11 GB)
-  datei        Seitengröße, Seiten, freie Seiten
+  datei        Seitengröße, Seiten, freie Seiten, ungenutzte Bytes in belegten Seiten (dbstat unused; fehlt ohne dbstat)
   zeitraum     ältester und jüngster Zeitstempel der vier großen Tabellen (MIN/MAX über die Zeitindizes)
   details      Domains der Entitäten, häufigste Event-Typen und Einheiten, Attributlänge, Schema-Versionen, Läufe
   planer       Zeilenzahlen aus sqlite_stat1 (Statistik des Abfrageplaners) zum Vergleich mit den echten Zahlen
@@ -28,7 +28,7 @@ TABELLEN = ("states_meta", "states", "state_attributes", "event_types", "events"
 # Zeitspalte mit Index je großer Tabelle
 ZEITSPALTE = {"states": "last_updated_ts", "events": "time_fired_ts", "statistics": "start_ts", "statistics_short_term": "start_ts"}
 
-# Punkt 302: Spalten, die die Kästen im Dashboard zeigen: Tabelle -> (Primärschlüssel, [(Anzeigename, [Spalten])]); Größe je Spalte
+# Spalten, die die Kästen im Dashboard zeigen: Tabelle -> (Primärschlüssel, [(Anzeigename, [Spalten])]); Größe je Spalte
 # wird aus einer Stichprobe der jüngsten Zeilen hochgerechnet (dbstat kennt nur Tabellen und Indizes, keine Spalten)
 SPALTEN = {
     "states_meta": ("metadata_id", [("metadata_id", ["metadata_id"]), ("entity_id", ["entity_id"])]),
@@ -56,12 +56,14 @@ CREATE TABLE IF NOT EXISTS stand (tag INTEGER PRIMARY KEY, zeit REAL NOT NULL, d
 
 
 def _bytes(ha):
-    """Platz je Tabelle aus dbstat: {tabelle: {daten, indizes, index: {name: bytes}}} – Indizes ihrer Tabelle zugeordnet."""
+    """Platz je Tabelle aus dbstat: {tabelle: {daten, indizes, ungenutzt, index: {name: bytes}}} – Indizes ihrer Tabelle
+    zugeordnet; ungenutzt = Lücken in den Seiten von Tabelle und Indizes, die erst ein Repack (VACUUM) freigibt."""
     zu = {n: t for n, t in ha.execute("SELECT name, tbl_name FROM sqlite_schema WHERE type IN ('table', 'index')")}
     out = {}
-    for name, groesse in ha.execute("SELECT name, SUM(pgsize) FROM dbstat GROUP BY name"):
+    for name, groesse, ungenutzt in ha.execute("SELECT name, SUM(pgsize), SUM(unused) FROM dbstat GROUP BY name"):
         tab = zu.get(name, name)
-        e = out.setdefault(tab, {"daten": 0, "indizes": 0, "index": {}})
+        e = out.setdefault(tab, {"daten": 0, "indizes": 0, "ungenutzt": 0, "index": {}})
+        e["ungenutzt"] += ungenutzt or 0
         if name == tab:
             e["daten"] += groesse
         else:
@@ -116,7 +118,7 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
 
     zeilen: bereits bekannte Zeilenzahlen (z. B. aus der Analyse); fehlende Tabellen werden gezählt.
     extra: zusätzliche Werte für details (z. B. Zahl der Statistik-IDs mit 5-Min-Werten).
-    tag: lokaler Kalendertag, unter dem der Stand gespeichert wird (0.7.1b18: der Tag, an dem die Analyse gestartet ist –
+    tag: lokaler Kalendertag, unter dem der Stand gespeichert wird (der Tag, an dem die Analyse gestartet ist –
     die Analyse um 23:55 bleibt so beim alten Tag, auch wenn sie erst nach Mitternacht fertig wird); None = Tag beim Speichern.
     Liefert den Stand als dict."""
     start = time.time()
@@ -152,7 +154,7 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
     try:
         groessen = _bytes(ha)
     except sqlite3.Error as e:                     # dbstat fehlt in manchen SQLite-Builds – dann ohne Platz je Tabelle
-        _LOG.warning("dbstat nicht verfügbar: %s", e)
+        _LOG.warning("Dbstat nicht verfügbar: %s", e)
         groessen = {}
     t_dbstat = time.time() - t_dbstat
 
@@ -167,6 +169,8 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
     seite = ha.execute("PRAGMA page_size").fetchone()[0]
     datei = {"seite": seite, "seiten": ha.execute("PRAGMA page_count").fetchone()[0],
              "frei": ha.execute("PRAGMA freelist_count").fetchone()[0]}
+    if groessen:
+        datei["ungenutzt"] = sum(t["ungenutzt"] for t in groessen.values())
     jetzt = time.time()
     stand = {"zeit": jetzt, "zeilen": zeilen, "bytes": groessen, "spalten": spalten, "datei": datei, "zeitraum": zeitraum,
              "details": d, "planer": _planer(ha), "dauer_s": round(jetzt - start, 1), "dbstat_s": round(t_dbstat, 1), "spalten_s": round(t_spalten, 1)}
@@ -184,6 +188,39 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
         con.close()
     _LOG.info("Struktur erfasst in %.1f s (dbstat %.1f s)", stand["dauer_s"], t_dbstat)
     return stand
+
+
+_REPACK_CACHE = {}                 # (Pfad, mtime) → Antwort; nur der letzte Eintrag bleibt
+
+
+def repack_potenzial(pfad):
+    """Platz, den ein Repack (VACUUM) laut letztem Stand freigäbe: freie Seiten plus Lücken in belegten Seiten.
+    {bytes, frei_bytes, ungenutzt_bytes, zeit} oder None ohne Stand bzw. ohne Messung der Lücken (Stand älterer Version,
+    dbstat fehlte). Wird bei jedem Statusabruf der Integration gelesen, daher nach Änderungszeit der Datei zwischengespeichert."""
+    if not os.path.exists(pfad):
+        return None
+    schluessel = (pfad, os.path.getmtime(pfad))
+    if schluessel in _REPACK_CACHE:
+        return _REPACK_CACHE[schluessel]
+    try:
+        con = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True)
+        try:
+            zeile = con.execute("SELECT daten FROM stand ORDER BY tag DESC LIMIT 1").fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error as e:                     # Analyse schreibt gerade – der Status für HA darf daran nicht scheitern
+        _LOG.debug("Repack-Potenzial nicht lesbar: %s", e)
+        return next(iter(_REPACK_CACHE.values()), None)
+    erg = None
+    if zeile:
+        s = json.loads(zeile[0])
+        dt = s.get("datei") or {}
+        if dt.get("ungenutzt") is not None:
+            frei = dt["seite"] * dt["frei"]
+            erg = {"bytes": frei + dt["ungenutzt"], "frei_bytes": frei, "ungenutzt_bytes": dt["ungenutzt"], "zeit": s["zeit"]}
+    _REPACK_CACHE.clear()
+    _REPACK_CACHE[schluessel] = erg
+    return erg
 
 
 def lies(pfad):
@@ -204,10 +241,10 @@ def lies(pfad):
     return erg
 
 
-# Punkt 405: Verlauf für die Sparklines der Kacheln (Zeile Bestand) – Speicherbedarf je Kachelspalte und Tag
+# Verlauf für die Sparklines der Kacheln (Zeile Bestand) – Speicherbedarf je Kachelspalte und Tag
 # Spalte → (Tabellen, deren Platz samt Indizes zählt; Zähltabelle; Festwert Bytes je Zeile, wenn dbstat an dem Tag fehlte)
 # Gleiche Abgrenzung wie bytewerte.zeilengroessen (Events samt event_data), aber mit dem Platz des jeweiligen Tages –
-# kein Wert von heute fließt in die Vortage ein (0.7.1b17).
+# kein Wert von heute fließt in die Vortage ein.
 VERLAUF_SPALTEN = {"states": (("states",), "states", 181), "kurz": (("statistics_short_term",), "statistics_short_term", 82),
                    "attr": (("state_attributes",), "state_attributes", None), "lts": (("statistics",), "statistics", 79),
                    "events": (("events", "event_data"), "events", 145)}
@@ -228,9 +265,9 @@ def _verlauf_bytes(stand):
 
 
 def verlauf(pfad, tage=30, jetzt=None):
-    """Punkt 405: Speicherbedarf je Kachelspalte der `tage` abgeschlossenen Tage bis gestern als [{tag, bytes: {spalte: n}}],
+    """Speicherbedarf je Kachelspalte der `tage` abgeschlossenen Tage bis gestern als [{tag, bytes: {spalte: n}}],
     älteste zuerst.
-    Der laufende Tag zählt nie mit (Vorgabe Andreas 02.12.2026, 0.7.1b17): ein Tag ist erst nach seinem Ende vollständig.
+    Der laufende Tag zählt nie mit: ein Tag ist erst nach seinem Ende vollständig.
     `bis` = gestern (lokaler Kalendertag wie in erfasse). Lücken (Tage ohne Analyse) fehlen in der Liste; die Oberfläche setzt sie
     über die Tageszahl ein. [] ohne Datei."""
     tage = max(1, min(VERLAUF_MAX_TAGE, int(tage)))

@@ -38,6 +38,9 @@ configuration:
   bericht_link_adresse:
     name: "Adresse von Home Assistant für die Links im Statusbericht"
     description: "Die Statusmail verlinkt Kennzahlen und Abschnitte direkt in die passenden Reiter der App. Leer lassen: Die App nimmt die interne Adresse aus den Netzwerkeinstellungen von HA; steht diese auf „Automatisch“, die IP des Hosts mit dem Port von HA (Links funktionieren dann nur im Heimnetz). Eine externe Adresse nur bewusst eintragen, z. B. https://ha.example.org. Sie steht dann im Klartext in jeder Mail, auch auf allen Mailservern, über die die Mail läuft."
+  regelcheck_kaum_volumen_mb:
+    name: "Regelcheck: Schwelle kaum Volumen (MB)"
+    description: "Eine Regel, die kürzer hält als das, was ohne sie gälte, aber bei Wegfall weniger als so viele MB mehr in der Datenbank ließe (Dauerzustand), meldet der Regelcheck grau als „kürzer, aber kaum Volumen“. Ohne sie bleiben die Daten nur länger, es geht nichts verloren. Erlaubt sind 0 bis 100000, Vorgabe 20; 0 schaltet den Hinweis ab."
   automatik_freigegeben:
     name: Automatik freigegeben
     description: Erlaubt Löschläufe aus Home Assistant heraus (Knopf, Dienst rs_db_hygiene.loeschlauf_starten, Automation) über die Integration RS DB Hygiene. Zusätzlich muss „Löschen freigegeben“ an sein.

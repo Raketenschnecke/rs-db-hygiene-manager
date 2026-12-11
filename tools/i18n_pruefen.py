@@ -1,13 +1,13 @@
-"""Punkt 390: Prüft, ob jeder sichtbare deutsche Text der Oberfläche einen Eintrag im englischen Wörterbuch hat.
+"""Prüft, ob jeder sichtbare deutsche Text der Oberfläche einen Eintrag im englischen Wörterbuch hat.
 
 Liest rs_db_hygiene/app/static/index.html, sammelt die Texte aus dem HTML und aus den Zeichenketten der Skripte
 (Zerlegung der Skripte mit acorn, über Node: `npx acorn@8.15.0`) und vergleicht sie mit rs_db_hygiene/app/static/i18n/en.json.
-Punkt 394: dazu die Zeichenketten der Python-Module der App (Meldungen, Gründe, Hinweise, die über die API in der
+Dazu die Zeichenketten der Python-Module der App (Meldungen, Gründe, Hinweise, die über die API in der
 Oberfläche erscheinen), zerlegt mit dem Python-eigenen ast. Ausgenommen: Docstrings, Log-Aufrufe (_LOG.info usw.),
 SQL, reguläre Ausdrücke, Kopfzeilen-Namen sowie bericht.py und bericht_mail.py (Statusmail, siehe unten).
 Fehlt ein Eintrag, endet das Skript mit Code 1 und listet die Texte. Ein Text, der auf Englisch gleich bleibt, steht
 im Wörterbuch mit sich selbst als Wert.
-Punkt 400: Die Statusmail (bericht.py, bericht_mail.py) hat ein eigenes Wörterbuch rs_db_hygiene/app/bericht_en.json. Geprüft wird:
+Die Statusmail (bericht.py, bericht_mail.py) hat ein eigenes Wörterbuch rs_db_hygiene/app/bericht_en.json. Geprüft wird:
 jeder feste Text in tr(…), T(…), t(…), h(…) und t_(…) hat einen Eintrag mit denselben Platzhaltern {n}/{x}, kein Eintrag ist
 übrig, und keine Zeichenkette außerhalb dieser Aufrufe sieht nach sichtbarem Text aus (sonst wäre sie nicht übersetzt).
 
@@ -33,19 +33,19 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(WURZEL, "rs_db_hygiene", "app", "static", "index.html")
 EN = os.path.join(WURZEL, "rs_db_hygiene", "app", "static", "i18n", "en.json")
 PY = os.path.join(WURZEL, "rs_db_hygiene", "app", "*.py")
-# Punkt 392: Texte der App-Konfiguration in HA (Einstellungen → Apps → … → Konfiguration)
+# Texte der App-Konfiguration in HA (Einstellungen → Apps → … → Konfiguration)
 KONFIG = os.path.join(WURZEL, "rs_db_hygiene", "config.yaml")
 KONFIG_UE = os.path.join(WURZEL, "rs_db_hygiene", "translations", "{}.yaml")
-BERICHT_PY = ("bericht.py", "bericht_mail.py")   # Statusmail: eigenes Wörterbuch (Punkt 400)
+BERICHT_PY = ("bericht.py", "bericht_mail.py")   # Statusmail: eigenes Wörterbuch
 PY_OHNE = BERICHT_PY + ("berichttext.py",)
 BERICHT_EN = os.path.join(WURZEL, "rs_db_hygiene", "app", "bericht_en.json")
 BERICHT_TR = {"tr": 1, "T": 0, "t": 0, "h": 0, "t_": 0}   # Aufrufname → Stelle des Textes unter den Argumenten
 ACORN = shlex.split(os.environ.get("ACORN", "npx --yes acorn@8.15.0"))
 
 # Zeichenketten, die Code sind und nie als Text erscheinen (Selektoren, Parameter, Attributschnipsel)
-PLATZ = "\x01"   # Platzhalter für eingesetzte Werte (Punkt 391)
+PLATZ = "\x01"   # Platzhalter für eingesetzte Werte
 CODE = re.compile(r'^[a-z]{2}-[A-Z]{2}$|^[#&\[@]|^\.(?! )|^:(?! )|\[data-|:not\(|^[a-z]+:[a-z_]+$|="|^["\'>]|^[A-Z_]+:'
-                  # Punkt 391: CSS-Funktionen, Klassenlisten, API-Pfade, Dateinamen in zusammengesetzten Zeichenketten
+                  # CSS-Funktionen, Klassenlisten, API-Pfade, Dateinamen in zusammengesetzten Zeichenketten
                   r'|^[a-z-]+\(|^url\(|[?&][a-z_]+=|^[a-z_]+/[a-z_]|\.csv$|^; |^[a-z]+(?:-[a-z]+)* [a-z]+-')
 
 
@@ -58,12 +58,12 @@ def ist_text(t):
 
 def add(werte, v, html_text=False):
     """Nimmt die Texte aus v (HTML-Schnipsel oder Zeichenkette mit PLATZ für eingesetzte Werte) in werte auf."""
-    v = re.sub(r"\{[a-z_]+\}", PLATZ, v)     # Platzhalter wie {pkd}, die das Skript später ersetzt (Punkt 391)
+    v = re.sub(r"\{[a-z_]+\}", PLATZ, v)     # Platzhalter wie {pkd}, die das Skript später ersetzt
     # Tags samt Attributwerten in Anführungszeichen (die auch „>“ enthalten können, z. B. value=">=")
     for teil in re.split(r"<(?:[^>\"']|\"[^\"]*\"|'[^']*')*>|\n", v):
         t = re.sub(r"\s+", " ", html.unescape(teil)).strip()
         if PLATZ in t:
-            # Punkt 391: Text mit eingesetzten Werten → Eintrag mit {x} (nebeneinanderliegende Werte zählen als einer)
+            # Text mit eingesetzten Werten → Eintrag mit {x} (nebeneinanderliegende Werte zählen als einer)
             t = re.sub(f"{PLATZ}(?:\\s*{PLATZ})*", PLATZ, t)
             # feste Teile (ohne Werte): mindestens ein Wort aus zwei Buchstaben, kein Code. Ein einzelnes Stück ohne Leerzeichen
             # zählt nur als reines Wort („{x} getroffen“), nicht als Pfad, Klasse oder Feldname („api/{x}“, „dd-row{x}“, „{x}_sort“)
@@ -105,8 +105,9 @@ def sammle(quelle):
             if kette and not in_kette:
                 v = teile(n)
                 if v is not None:
-                    add(werte, v)
-            # Punkt 391: mzahl(n, "Entität", "Entitäten") ergibt „5 Entitäten“ – dafür braucht es „{n} Entitäten“
+                    # HTML in Skripten (Template mit Tags): einzelne kleine Wörter zwischen Tags sind sichtbarer Text („neu“, „umkehren“)
+                    add(werte, v, html_text=bool(re.search(r"<[a-z]", v)))
+            # Mzahl(n, "Entität", "Entitäten") ergibt „5 Entitäten“ – dafür braucht es „{n} Entitäten“
             if typ == "CallExpression" and (n.get("callee") or {}).get("name") == "mzahl":
                 for a in n["arguments"][1:3]:
                     if a.get("type") == "Literal" and isinstance(a.get("value"), str):
@@ -135,7 +136,7 @@ def sammle(quelle):
     return werte
 
 
-# Punkt 394: Python-Teil der App
+# Python-Teil der App
 LOG_AUFRUFE = {"info", "warning", "error", "debug", "exception", "critical"}
 PY_CODE = re.compile(r"^\s*(?:SELECT|INSERT|CREATE|PRAGMA|ALTER|DELETE|UPDATE|CASE|COALESCE|WITH|DROP|VACUUM|ANALYZE|WHEN|WHERE|PRIMARY KEY)\b|^--\s|^X-[A-Za-z-]+$"
                      r"|^[A-Z]+\(|^\(?SELECT\b|^\? |\\[bsdw]|^\^|\$$|^%[-(A-Za-z]|^[A-Z][A-Z0-9_]+$|^[A-Z][a-z]+(?:-[A-Z][a-z]+)+$"
@@ -195,7 +196,7 @@ def sammle_py(quelle, werte):
 
 
 def bericht_texte(quelle):
-    """Punkt 400: (feste Texte aus den Übersetzungsaufrufen, [(Zeile, Zeichenkette)] außerhalb, die wie Text aussehen)."""
+    """(feste Texte aus den Übersetzungsaufrufen, [(Zeile, Zeichenkette)] außerhalb, die wie Text aussehen)."""
     baum = ast.parse(quelle)
     texte, erlaubt = set(), set()
     for n in ast.walk(baum):
@@ -226,7 +227,7 @@ def bericht_texte(quelle):
 
 
 def bericht_pruefen():
-    """Punkt 400: Statusmail gegen bericht_en.json; gibt (Zahl der Texte, Befunde) zurück."""
+    """Statusmail gegen bericht_en.json; gibt (Zahl der Texte, Befunde) zurück."""
     texte, befunde = set(), []
     for name in BERICHT_PY:
         with open(os.path.join(os.path.dirname(PY), name), encoding="utf-8") as f:

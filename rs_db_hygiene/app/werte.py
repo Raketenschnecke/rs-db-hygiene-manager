@@ -1,4 +1,4 @@
-"""Punkt 312: gespeicherte Werte einer Entität (Chart im Entitäten-Dialog, Umschalter „Zuwachs / Werte“).
+"""Gespeicherte Werte einer Entität (Chart im Entitäten-Dialog, Umschalter „Zuwachs / Werte“).
 
 Liest strikt lesend aus der HA-Datenbank je eine Reihe für States, 5-Min-Statistik (statistics_short_term) und Langzeit
 (statistics). Die Reihen werden in der Datenbank auf höchstens `punkte` Zeitfenster verdichtet (Mittelwert je Fenster), damit

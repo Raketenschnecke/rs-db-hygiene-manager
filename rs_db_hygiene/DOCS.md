@@ -1,0 +1,61 @@
+# RS DB Hygiene Manager
+
+Retention times per entity and per event type for the Home Assistant recorder database (SQLite).
+The app analyses the database, lets you define rules, shows a forecast of what the rules would delete and runs the deletion.
+
+Full documentation, screenshots and example automations: [README on GitHub](https://github.com/Raketenschnecke/rs-db-hygiene-manager#readme).
+
+## Before you start
+
+- Recorder with **SQLite** (MariaDB, MySQL and PostgreSQL are not supported).
+- Install the **integration** “RS DB Hygiene” as well (Settings → Marketplace). The app alone can only delete states.
+  Statistics, events and deletion runs from automations need the integration. After the app has started, the integration
+  announces itself under Settings → Devices & services; confirm it there.
+- Make a backup first. Deleted rows cannot be restored without one.
+
+## First steps
+
+1. Start the app and open it from the sidebar (“DB Hygiene”).
+2. Let it analyse the database. Then review the tabs “Entitäten” (entities), “Events” and “Empfehlungen” (recommendations)
+   and create rules.
+3. Check the effect in the tab “Prognose” (forecast).
+4. Switch on **Deletion enabled** in the configuration of the app and start a deletion run in the tab “Löschen” (delete).
+
+Without the main switch **Deletion enabled** the app never deletes anything.
+
+## Configuration
+
+| Option | Meaning |
+|---|---|
+| `db_pfad` | Path of the recorder database. Opened read-only; default `/homeassistant/home-assistant_v2.db`. |
+| `loeschen_freigegeben` | **Deletion enabled** (main switch). Only when on can a deletion run start. |
+| `automatik_freigegeben` | **Automation enabled.** Allows deletion runs from Home Assistant (button, action `rs_db_hygiene.loeschlauf_starten`, automations). Needs the main switch as well. |
+| `loeschen_max_zeilen` | Maximum states rows deleted per run; the rest follows in the next run. |
+| `loeschen_max_zeilen_b` | Separate limit for 5-minute statistics, long-term statistics and events (via the integration). |
+| `loeschen_max_zeilen_attr` | Separate limit for attribute rules. |
+| `protokoll_tage` | Retention of the deletion log in days; 0 = unlimited. |
+| `zuwachs_monate` | Retention of the daily growth values in months (1–240, default 24). |
+| `prognose_jahre` | Forecast period of the “Forecast” sensor and the status report in years (0.5–20, default 1). |
+| `bericht_*` | Optional thresholds of the status report (write rate jump, growth versus forecast, ranking, dead patterns) and the address used for its links. |
+| `regelcheck_kaum_volumen_mb` | Rule check: below this volume a shorter rule is shown in grey only (default 20 MB, 0 = off). |
+
+Each option is also explained in the configuration tab of the app.
+
+## Automations and status report
+
+Example automations for the nightly deletion run, the repack and the weekly status report are in the
+[`docs/` folder on GitHub](https://github.com/Raketenschnecke/rs-db-hygiene-manager/tree/main/docs).
+
+## Security
+
+- The web interface is only reachable through Home Assistant (Ingress).
+- The Home Assistant configuration folder is mounted read-only; the app deletes only through the recorder of Home Assistant.
+
+## Removal
+
+Stop and uninstall the app under Settings → Apps. Home Assistant also removes the data folder of the app with your rules,
+so export your rules first if you want to keep them. Remove the integration under Settings → Devices & services.
+
+## Support
+
+Bug reports and questions: [GitHub issues](https://github.com/Raketenschnecke/rs-db-hygiene-manager/issues).

@@ -1,0 +1,151 @@
+# Einstufung nach der Integration Quality Scale (contributors.home-assistant.io/core/quality-scale/rules).
+# Bronze erfüllt (Einschätzung auf Basis der HA-Prüfkriterien). Silver, Gold und Platinum teilweise offen, siehe status: todo.
+# Für Custom Integrations nicht verbindlich; dient als Checkliste. Status nach jeder Änderung nachziehen.
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: |
+      Dienste werden in async_setup registriert. purge/purge_states arbeiten ohne Eintrag (die App erkennt sie an der
+      Registrierung); die Aktionen der App-Brücke melden nicht_geladen bzw. app_nicht_verbunden.
+  appropriate-polling: done
+  brands:
+    status: done
+    comment: Logos liegen im Ordner brand/ der Integration (Custom Integration, kein Brands-Repo).
+  common-modules:
+    status: done
+    comment: Basis-Entität in entity.py, Coordinator in coordinator.py.
+  config-flow-test-coverage:
+    status: done
+    comment: |
+      tests/test_config_flow.py deckt config_flow.py zu 100 % der Zeilen ab (User-Step, Discovery neu, App nicht
+      erreichbar, Eintrag aktualisieren, ungültige Daten), inkl. erfolgreichem Abschluss nach cannot_connect. Läuft bei jedem Push im Workflow Test integration.
+  config-flow: done
+  dependency-transparency:
+    status: done
+    comment: Keine externen Abhängigkeiten (requirements leer).
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: Die Integration stellt keine eigenen Bedingungen bereit.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions:
+    status: done
+    comment: README, Abschnitt Removal.
+  docs-triggers:
+    status: exempt
+    comment: Die Integration stellt keine eigenen Trigger bereit.
+  entity-event-setup:
+    status: exempt
+    comment: Entitäten abonnieren keine Events; Daten kommen ausschließlich über den Coordinator.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data:
+    status: done
+    comment: Schema-Freigabe und Coordinator in entry.runtime_data (DbhDaten); hass.data wird nicht benutzt.
+  test-before-configure:
+    status: done
+    comment: |
+      Die Bestätigung der Discovery prüft die App (GET /api/auto/status) und meldet sonst cannot_connect.
+      Der User-Step hat keine Verbindungsdaten; der Eintrag dient dann nur den Löschdiensten.
+  test-before-setup:
+    status: done
+    comment: |
+      Mit Verbindungsdaten wirft async_config_entry_first_refresh() ConfigEntryNotReady, wenn die App nicht antwortet.
+      Ohne Verbindungsdaten lädt der Eintrag bewusst ohne Brücke, damit die Löschdienste verfügbar sind.
+  unique-config-entry:
+    status: done
+    comment: |
+      Eigene Prüfung über _async_current_entries() und unique_id. Bewusst ohne single_config_entry im Manifest:
+      HA bricht damit jede Discovery ab, sobald ein Eintrag besteht, und neue Verbindungsdaten der App kämen nicht an.
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading:
+    status: done
+    comment: async_unload_entry entlädt die Plattformen und gibt deren Ergebnis zurück; die Dienste gehören zu async_setup.
+  docs-configuration-parameters:
+    status: exempt
+    comment: Kein Options-Flow vorhanden.
+  docs-installation-parameters:
+    status: exempt
+    comment: Die Einrichtung hat keine Eingabefelder; Verbindungsdaten kommen per Discovery der App.
+  entity-unavailable:
+    status: todo
+    comment: |
+      Entitäten werden bewusst erst nach FEHLER_BIS_UNVERFUEGBAR Fehlschlägen unavailable, vorher
+      bleibt der letzte Stand mit veraltet_seit stehen. Entweder umsetzen oder als Ausnahme begründen.
+  integration-owner: done
+  log-when-unavailable:
+    status: todo
+    comment: Jeder Fehlschlag bis zur Schwelle wird als Warnung geloggt; verlangt ist eine Meldung beim Verlust und eine bei Wiederkehr.
+  parallel-updates:
+    status: todo
+    comment: PARALLEL_UPDATES ist auf keiner Plattform gesetzt.
+  reauthentication-flow:
+    status: todo
+    comment: |
+      Kein Reauth-Flow. Der Schlüssel wird per Discovery der App automatisch aktualisiert;
+      Kandidat für eine begründete Ausnahme.
+  test-coverage:
+    status: todo
+    comment: Tests vorhanden, Gesamtabdeckung 38 % (gefordert über 95 % je Modul).
+
+  # Gold
+  devices: done
+  diagnostics:
+    status: todo
+    comment: diagnostics.py fehlt; Schlüssel der App dort schwärzen.
+  discovery-update-info: done
+  discovery:
+    status: done
+    comment: Hassio-Discovery der App.
+  docs-data-update:
+    status: todo
+    comment: Noch nicht geprüft.
+  docs-examples: done
+  docs-known-limitations:
+    status: todo
+    comment: Teilweise in docs/RISIKOANALYSE.md; in die Doku übernehmen.
+  docs-supported-devices:
+    status: todo
+    comment: Kompatibilität zwischen App, Integration und Recorder-Schema dokumentieren.
+  docs-supported-functions:
+    status: todo
+    comment: Liste der Entitäten und ihrer Bedeutung fehlt.
+  docs-troubleshooting:
+    status: todo
+    comment: Teilweise in docs/RISIKOANALYSE.md; in die Doku übernehmen.
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: Die Integration hat genau ein festes Dienst-Gerät.
+  entity-category:
+    status: todo
+    comment: Fünf Sensoren sind als Diagnose markiert; Buttons und Zähler-Sensoren prüfen.
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: todo
+    comment: Keine Entität ist standardmäßig deaktiviert; selten genutzte Entitäten prüfen.
+  entity-translations: done
+  exception-translations: done
+  icon-translations:
+    status: todo
+    comment: icons.json fehlt.
+  reconfiguration-flow:
+    status: todo
+    comment: Kein Reconfigure-Step.
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: Die Integration hat genau ein festes Dienst-Gerät.
+
+  # Platinum
+  async-dependency:
+    status: done
+    comment: Keine eigene Bibliothek; HTTP über aiohttp.
+  inject-websession: done
+  strict-typing:
+    status: todo
+    comment: kern.py und bruecke.py sind ungetypt, Lücken in sensor.py, button.py und __init__.py.

@@ -4,7 +4,7 @@ HA speichert keine Quelldatei. Abgeleitet wird aus
   .storage/core.entity_registry   device_id, config_entry_id, platform, unique_id, deleted_entities
   .storage/core.device_registry   Name, Hersteller, Modell, Bereich
   .storage/core.area_registry     Bereichsnamen
-  .storage/core.label_registry    Label-Namen (labels(), ab 0.4.10; Labels an Entität und Gerät)
+  .storage/core.label_registry Label-Namen (labels; Labels an Entität und Gerät)
   .storage/core.config_entries    Titel und Domain einer Integration
   .storage/<domain>               UI-Helfer (input_*, timer, counter, schedule …)
   YAML-Dateien der Konfiguration  Definition der unique_id bzw. des Schlüssels (feste Muster, keine bloße Erwähnung)
@@ -18,7 +18,7 @@ import re
 import time
 
 _LOG = logging.getLogger("herkunft")
-LOG_MAX = 10        # Punkt 372: höchstens so viele Lesefehler je Durchlauf einzeln loggen
+LOG_MAX = 10        # Höchstens so viele Lesefehler je Durchlauf einzeln loggen
 
 ARTEN = {
     "geraet": "Gerät", "integration": "Integration (UI)", "ui_helfer": "UI-Helfer", "yaml": "YAML",
@@ -44,7 +44,7 @@ def _json(pfad):
 
 
 def yaml_dateien(config, fehler=None, tiefe=3):
-    """YAML-Dateien der Konfiguration (Unterordner bis zur Tiefe `tiefe`, Vorgabe 3 wie bisher). fehler (Punkt 372, optional):
+    """YAML-Dateien der Konfiguration (Unterordner bis zur Tiefe `tiefe`, Vorgabe 3 wie bisher). fehler (optional):
     Liste, in die Lesefehler des Verzeichnisdurchlaufs eingetragen werden; ohne Angabe verhält sich die Funktion wie bisher
     (Fehler still übergangen). Ausgeschlossene (AUSGESCHLOSSEN, Punktordner) und zu tiefe Ordner werden gar nicht erst betreten,
     ein unlesbarer Ordner dort ist also kein Lesefehler."""
@@ -57,7 +57,7 @@ def yaml_dateien(config, fehler=None, tiefe=3):
     return sorted(out)
 
 
-# Punkt 372: zusätzliche Ordner für die Verwendungsprüfung (optimierung.verwendung) – Ordner → Dateiendungen. Entitäten stehen
+# Zusätzliche Ordner für die Verwendungsprüfung (optimierung.verwendung) – Ordner → Dateiendungen. Entitäten stehen
 # dort teils fest eingetragen (ESPHome-Plattform homeassistant, Blueprints, Python-Skripte, pyscript, Jinja-Makros). Fehlt ein
 # Ordner, ist das kein Fehler. custom_components bleibt ausgeschlossen. [Fachwissen, nicht geprüft: Ordnernamen der HA-Konfiguration]
 VERWENDUNG_ORDNER = {"esphome": (".yaml", ".yml"), "blueprints": (".yaml", ".yml"), "python_scripts": (".py",),
@@ -67,7 +67,7 @@ VERWENDUNG_NIE = ("secrets.yaml", "secrets.yml")     # enthält Zugangsdaten, ke
 
 
 def _melde_fehler(config, fehler, max_log=LOG_MAX):
-    """Punkt 372: Lesefehler eines Verzeichnisdurchlaufs mit Pfad relativ zum Konfigurationsordner loggen (höchstens max_log)."""
+    """Lesefehler eines Verzeichnisdurchlaufs mit Pfad relativ zum Konfigurationsordner loggen (höchstens max_log)."""
     for x in fehler[:max_log]:
         name = getattr(x, "filename", None)
         try:
@@ -80,7 +80,7 @@ def _melde_fehler(config, fehler, max_log=LOG_MAX):
 
 
 def verwendungs_dateien(config):
-    """Punkt 372: Dateien, in denen Entitäten fest eingetragen sein können – (sortierte Pfadliste, Anzahl Lesefehler des
+    """Dateien, in denen Entitäten fest eingetragen sein können – (sortierte Pfadliste, Anzahl Lesefehler des
     Verzeichnisdurchlaufs). Das sind die YAML-Dateien von yaml_dateien() (hier bis VERWENDUNG_TIEFE Unterordner-Ebenen statt 3)
     plus die Ordner aus VERWENDUNG_ORDNER. Lesefehler werden mit relativem Pfad geloggt."""
     fehler = []
@@ -221,7 +221,7 @@ LABEL_DATEIEN = ("core.label_registry", "core.entity_registry", "core.device_reg
 
 
 def labels(config):
-    """Punkt 115 (0.4.10): HA-Labels je Entität – eigene und die ihres Geräts.
+    """HA-Labels je Entität – eigene und die ihres Geräts.
 
     Liefert {entity_id: [{"name": …, "an": "entitaet" | "geraet" | "beide"}]}, nach Namen sortiert; nur Entitäten mit Label.
     Unbekannte Label-IDs (Label inzwischen gelöscht) werden übergangen."""

@@ -1,0 +1,2 @@
+# Bringt die passende Home-Assistant-Version mit (0.13.375 = HA 2026.10.4, braucht Python 3.14)
+pytest-homeassistant-custom-component==0.13.375

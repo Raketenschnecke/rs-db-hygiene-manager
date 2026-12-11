@@ -22,12 +22,12 @@ import zuwachs
 
 _LOG = logging.getLogger("analyse")
 TAG = 86400
-# Version des Cache-Aufbaus; ältere Caches werden beim Start neu analysiert (2 = mit Herkunft, ab 0.1.4; 3 = Events je Typ, ab 0.3.0;
-# 4 = exakte erste/letzte Zeitstempel von 5-Min-Statistik und Langzeit, ab 0.4.11, Punkte 118/120;
-# 5 = Tage als lokale Kalendertage statt UTC-Tage, ab 0.4.12, Punkt 121;
-# 6 = Status deaktiviert, Klasse/Einheit deaktivierter Entitäten aus der Registry, ab 0.5.5b5, Punkte 185/186;
-# 7 = Integration (platform der Registry) je Entität für den Regeltyp herkunft, ab 0.5.5b9, Punkt 196;
-# 8 = Entitäten in HA mit reiner Langzeitstatistik in entitaet, lts_ohne_entitaet nur noch nicht in HA mit Status, ab 0.7.1b20, Punkt 407)
+# Version des Cache-Aufbaus; ältere Caches werden beim Start neu analysiert (2 = mit Herkunft; 3 = Events je Typ;
+# 4 = exakte erste/letzte Zeitstempel von 5-Min-Statistik und Langzeit;
+# 5 = Tage als lokale Kalendertage statt UTC-Tage;
+# 6 = Status deaktiviert, Klasse/Einheit deaktivierter Entitäten aus der Registry;
+# 7 = Integration (platform der Registry) je Entität für den Regeltyp herkunft;
+# 8 = Entitäten in HA mit reiner Langzeitstatistik in entitaet, lts_ohne_entitaet nur noch nicht in HA mit Status)
 CACHE_VERSION = 8
 
 CACHE_SCHEMA = """
@@ -43,25 +43,25 @@ CREATE TABLE entitaet (
 CREATE TABLE st_tage (metadata_id INTEGER, tag INTEGER, n INTEGER, PRIMARY KEY (metadata_id, tag));
 CREATE TABLE lts_tage (lts_id INTEGER, tag INTEGER, n INTEGER, PRIMARY KEY (lts_id, tag));
 CREATE TABLE kurz_tage (lts_id INTEGER, tag INTEGER, n INTEGER, PRIMARY KEY (lts_id, tag));
--- Punkt 407 (0.7.1b20): nur Statistiken, deren Entität es in HA nicht mehr gibt (status verwaist_geloescht oder verwaist);
+-- Nur Statistiken, deren Entität es in HA nicht mehr gibt (status verwaist_geloescht oder verwaist);
 -- in_registry bleibt für ältere Abfragen und ist hier immer 0. has_sum = Zähler (Summe), kurz_rows = 5-Min-Zeilen.
 CREATE TABLE lts_ohne_entitaet (statistic_id TEXT PRIMARY KEY, source TEXT, rows INTEGER, in_registry INTEGER,
   status TEXT, kurz_rows INTEGER, has_sum INTEGER);
--- Events je Typ und Tag (ab 0.3.0, für Vorhaltezeiten je Event-Typ)
+-- Events je Typ und Tag (für Vorhaltezeiten je Event-Typ)
 CREATE TABLE ev_tage (event_type TEXT, tag INTEGER, n INTEGER, PRIMARY KEY (event_type, tag));
 """
 
 ATTR_SCHEMA = """
 CREATE TABLE info (schluessel TEXT PRIMARY KEY, wert TEXT);
 -- art 'erst' = Tag der ersten Verwendung (Zuwachs), 'letzt' = Tag der letzten Verwendung (löschbar ab),
--- 'frei' (Punkt 382) = wie 'letzt', aber nur Attributzeilen, die beim Abtrennen wirklich frei werden
+-- 'frei' = wie 'letzt', aber nur Attributzeilen, die beim Abtrennen wirklich frei werden
 CREATE TABLE attr_tage (metadata_id INTEGER, tag INTEGER, art TEXT, zeilen INTEGER, bytes INTEGER,
                         PRIMARY KEY (metadata_id, tag, art));
 """
 
 
 def versatz_abschnitte(von_ts, bis_ts):
-    """Punkt 121 (0.4.12): lückenlose Abschnitte [beginn, ende, versatz_s] mit gleichem UTC-Versatz der Ortszeit
+    """Lückenlose Abschnitte [beginn, ende, versatz_s] mit gleichem UTC-Versatz der Ortszeit
     (Sommer-/Winterzeit), Grenzen auf UTC-Tagesbeginn. Die Umstellung liegt nachts (1–3 Uhr) und nie an einer lokalen
     Tagesgrenze; für die Zuordnung zum Kalendertag genügt deshalb der Versatz um 12 Uhr UTC des jeweiligen Tages."""
     out = []
@@ -104,7 +104,7 @@ def oeffne_ha_db(pfad):
 
 
 def db_belegt_bytes(pfad):
-    """Punkt 356: Dateigröße ohne freie Seiten (freelist) – so groß wäre die Datei nach einem Repack. Ohne lesbare Kopfdaten die rohe Dateigröße."""
+    """Dateigröße ohne freie Seiten (freelist) – so groß wäre die Datei nach einem Repack. Ohne lesbare Kopfdaten die rohe Dateigröße."""
     groesse = os.path.getsize(pfad)
     try:
         con = oeffne_ha_db(pfad)
@@ -127,7 +127,7 @@ def lies_registry(pfad):
 
 
 def lies_registry_details(pfad):
-    """Punkte 185/186: je Entität in der Registry {deaktiviert, device_class, state_class, unit}.
+    """Je Entität in der Registry {deaktiviert, device_class, state_class, unit}.
 
     Zustandslose Entitäten (deaktivierte) haben keine Attribute; die Klasse kommt dann aus der Registry – die eigene
     Einstellung device_class vor original_device_class, die state_class aus capabilities."""
@@ -138,20 +138,20 @@ def lies_registry_details(pfad):
                             "state_class": (e.get("capabilities") or {}).get("state_class") or "",
                             "unit": e.get("unit_of_measurement") or "", "plattform": e.get("platform") or ""}
            for e in daten.get("entities", [])}
-    # Punkt 196: Integration auch für gelöschte Einträge – nur dieses Feld
+    # Integration auch für gelöschte Einträge – nur dieses Feld
     for e in daten.get("deleted_entities", []):
         out.setdefault(e["entity_id"], {"plattform": e.get("platform") or ""})
     return out
 
 
-# Punkt 188: Einheiten der device_class data_size → Bytes
+# Einheiten der device_class data_size → Bytes
 _BYTES_JE = {"B": 1, "kB": 1e3, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12, "PB": 1e15,
              "KiB": 2**10, "MiB": 2**20, "GiB": 2**30, "TiB": 2**40, "PiB": 2**50,
              "bit": 1 / 8, "kbit": 1e3 / 8, "Mbit": 1e6 / 8, "Gbit": 1e9 / 8}
 
 
 def historie_groesse(db_pfad, registry_pfad, tage=730):
-    """Punkt 188: bisherige DB-Größe aus der Langzeitstatistik des eigenen Sensors „DB-Größe“ (unique_id
+    """Bisherige DB-Größe aus der Langzeitstatistik des eigenen Sensors „DB-Größe“ (unique_id
     rs_db_hygiene_db_groesse), ein Wert je Tag (Mittel der Stundenwerte) über höchstens `tage` Tage.
 
     Liefert {entity_id, punkte: [[Tagesbeginn UTC in s, Bytes], …]} oder {entity_id, punkte: [], grund}."""
@@ -195,37 +195,136 @@ def _ja(wert):
     return wert.lower() not in ("false", "no", "off", "0")
 
 
-def lies_recorder(config_pfad):
-    """Recorder-Einstellungen aus der configuration.yaml; fehlende Einträge = HA-Standard
-    (purge_keep_days 10, auto_purge und auto_repack an, db_url = SQLite home-assistant_v2.db).
+_INCLUDE = re.compile(r"^!(include|include_dir_named|include_dir_merge_named)[ \t]+['\"]?([^'\"\s#]+)['\"]?[ \t]*(?:#.*)?$")
 
-    Punkt 133 (0.5.3): zusätzlich auto_repack und db_url, welche Einträge gesetzt sind („gesetzt“), ob ein Block
-    gefunden wurde („block“) und `recorder: !include datei.yaml` (Pfad in „include“, relativ zur configuration.yaml).
+
+def _lies(pfad):
+    with open(pfad, encoding="utf-8") as f:
+        return f.read()
+
+
+def _ausruecken(text):
+    """Block auf Einrückung 0 bringen, damit er wie eine eigene Datei gelesen werden kann."""
+    zeilen = text.splitlines()
+    tiefen = [len(z) - len(z.lstrip()) for z in zeilen if z.strip() and not z.lstrip().startswith("#")]
+    n = min(tiefen, default=0)
+    return "\n".join(z[n:] for z in zeilen) + "\n"
+
+
+def _schluessel(text, name):
+    """Wert eines Schlüssels der obersten Ebene: ("block", Text darunter), (Include-Art, Pfad) oder None."""
+    m = re.search(rf"^{re.escape(name)}:[ \t]*(.*)$", text, re.M)
+    if not m:
+        return None
+    wert = m.group(1).strip()
+    inc = _INCLUDE.match(wert)
+    if inc:
+        return inc.group(1), inc.group(2)
+    if wert and not wert.startswith("#"):
+        return None   # Wert in derselben Zeile ({…}, Anker) wertet die App nicht aus
+    block = re.match(r"(?:[ \t]+.*\n|[ \t]*\n|#.*\n)*", text[m.end() + 1:] + "\n")
+    return "block", block.group(0)
+
+
+def _yaml_dateien(verz, erg):
+    """*.yaml eines Include-Verzeichnisses rekursiv und sortiert, ohne versteckte Einträge und secrets.yaml."""
+    erg["dateien"].append(verz)                # neue Dateien ändern die mtime des Verzeichnisses
+    for wurzel, verzeichnisse, dateien in os.walk(verz):
+        verzeichnisse[:] = sorted(d for d in verzeichnisse if not d.startswith("."))
+        if wurzel != verz:
+            erg["dateien"].append(wurzel)
+        for name in sorted(dateien):
+            if name.endswith(".yaml") and not name.startswith(".") and name != "secrets.yaml":
+                yield os.path.join(wurzel, name)
+
+
+def _paket_liste(text, basis, pfad, erg):
+    """Pakete aus einer Zuordnung Paketname → Inhalt (inline oder `name: !include datei.yaml`)."""
+    for m in re.finditer(r"^([^\s#][^:]*):", text, re.M):
+        w = _schluessel(text, m.group(1))
+        if w is None:
+            continue
+        if w[0] == "block":
+            yield _ausruecken(w[1]), basis, pfad
+        elif w[0] == "include":
+            datei = os.path.join(basis, w[1])
+            erg["dateien"].append(datei)
+            yield _lies(datei), os.path.dirname(datei), datei
+
+
+def _pakete(text, basis, pfad, erg):
+    """Pakete aus `homeassistant: packages:` als (Text, Verzeichnis für Includes, Datei)."""
+    ha = _schluessel(text, "homeassistant")
+    if ha is None:
+        return
+    if ha[0] == "include":
+        pfad = os.path.join(basis, ha[1])
+        erg["dateien"].append(pfad)
+        text, basis = _lies(pfad), os.path.dirname(pfad)
+    elif ha[0] == "block":
+        text = _ausruecken(ha[1])
+    else:
+        return
+    p = _schluessel(text, "packages")
+    if p is None:
+        return
+    art, wert = p
+    if art == "block":
+        yield from _paket_liste(_ausruecken(wert), basis, pfad, erg)
+    elif art == "include":
+        datei = os.path.join(basis, wert)
+        erg["dateien"].append(datei)
+        yield from _paket_liste(_lies(datei), os.path.dirname(datei), datei, erg)
+    else:
+        for datei in _yaml_dateien(os.path.join(basis, wert), erg):
+            erg["dateien"].append(datei)
+            if art == "include_dir_named":
+                yield _lies(datei), os.path.dirname(datei), datei
+            else:
+                yield from _paket_liste(_lies(datei), os.path.dirname(datei), datei, erg)
+
+
+def _recorder_block(text, basis, pfad, erg):
+    """(eingerückter Inhalt, Datei) des Schlüssels recorder: auf oberster Ebene oder None."""
+    w = _schluessel(text, "recorder")
+    if w is None:
+        return None
+    if w[0] == "block":
+        return w[1], pfad
+    if w[0] != "include":
+        return None
+    datei = os.path.join(basis, w[1])
+    erg["dateien"].append(datei)
+    return re.sub(r"^", "  ", _lies(datei), flags=re.M) + "\n", datei   # wie ein eingerückter Block lesen
+
+
+def lies_recorder(config_pfad):
+    """Recorder-Einstellungen aus der configuration.yaml oder einem Paket (`homeassistant: packages:`);
+    fehlende Einträge = HA-Standard (purge_keep_days 10, auto_purge und auto_repack an, db_url = SQLite
+    home-assistant_v2.db).
+
+    Zusätzlich welche Einträge gesetzt sind („gesetzt“), ob ein Block gefunden wurde („block“), die Datei mit dem
+    Block („quelle“, relativ zum Konfigurationsordner) und alle gelesenen Dateien und Verzeichnisse („dateien“,
+    für die Erkennung von Änderungen). „include“ ist die Datei mit dem Block, wenn es nicht die configuration.yaml ist.
     """
     erg = {"purge_keep_days": 10, "auto_purge": True, "auto_repack": True, "db_url": None,
-           "gesetzt": [], "block": False, "include": None}
+           "gesetzt": [], "block": False, "include": None, "quelle": None, "dateien": [config_pfad]}
+    basis = os.path.dirname(config_pfad)
     try:
-        with open(config_pfad, encoding="utf-8") as f:
-            text = f.read()
-    except OSError:
+        text = _lies(config_pfad)
+        treffer = _recorder_block(text, basis, config_pfad, erg)
+        if treffer is None:
+            treffer = next((t for paket in _pakete(text, basis, config_pfad, erg)
+                            if (t := _recorder_block(*paket, erg)) is not None), None)
+    except (OSError, UnicodeDecodeError):
         return erg
-    inhalt = None
-    m = re.search(r"^recorder:[ \t]*!include[ \t]+(\S+)[ \t]*$", text, re.M)
-    if m:
-        pfad = os.path.join(os.path.dirname(config_pfad), m.group(1).strip("'\""))
-        erg["include"] = pfad
-        try:
-            with open(pfad, encoding="utf-8") as f:
-                inhalt = re.sub(r"^", "  ", f.read(), flags=re.M) + "\n"   # wie ein eingerückter Block lesen
-        except OSError:
-            return erg
-    else:
-        block = re.search(r"^recorder:[ \t]*(?:#.*)?\n((?:[ \t]+.*\n|\s*\n)*)", text + "\n", re.M)
-        if block:
-            inhalt = block.group(1)
-    if inhalt is None:
+    if treffer is None:
         return erg
+    inhalt, datei = treffer
     erg["block"] = True
+    erg["quelle"] = os.path.relpath(datei, basis).replace(os.sep, "/")
+    if os.path.normpath(datei) != os.path.normpath(config_pfad):
+        erg["include"] = datei
     m = re.search(r"^\s+purge_keep_days:\s*(\d+)", inhalt, re.M)
     if m:
         erg["purge_keep_days"] = int(m.group(1))
@@ -249,7 +348,7 @@ def _ersetze_datei(neu, ziel):
     os.replace(neu, ziel)
 
 
-# Punkt 109 (0.4.9): Fortschritt für den Herzschlag im App-Log (main._herzschlag)
+# Fortschritt für den Herzschlag im App-Log (main._herzschlag)
 FORTSCHRITT = {}
 ANALYSE_SCHRITTE = ("states_meta", "states_tage", "states_24h", "statistics", "statistics_short_term", "events", "struktur")
 
@@ -265,18 +364,18 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     """Vollanalyse von states, statistics und statistics_short_term (ohne Attribute).
 
     herkunft: Ergebnis von herkunft.ermittle() – {entity_id: {art, text, info, device_id}}.
-    reg_details: Ergebnis von lies_registry_details() (ab 0.5.5b5): Status deaktiviert und Klasse ohne Zustand.
+    reg_details: Ergebnis von lies_registry_details: Status deaktiviert und Klasse ohne Zustand.
     zuwachs_pfad: wenn gesetzt, schreibt zuwachs.fortschreiben() danach die Tageswerte in diese Datei fort (nie neu aufgebaut).
     zuwachs_monate: Speicherdauer dieser Tageswerte in Monaten (None = Vorgabe von zuwachs.py).
-    struktur_pfad: wenn gesetzt, schreibt struktur.erfasse() den Tagesstand der Tabellen dorthin (Punkt 288, gleiche Speicherdauer).
-    bestand_pfad: wenn gesetzt, hält bestand.erfasse() den Bestand je Entität dort fest (Punkt 334, gleiche Speicherdauer wie der Zuwachs).
+    struktur_pfad: wenn gesetzt, schreibt struktur.erfasse den Tagesstand der Tabellen dorthin (gleiche Speicherdauer).
+    bestand_pfad: wenn gesetzt, hält bestand.erfasse den Bestand je Entität dort fest (gleiche Speicherdauer wie der Zuwachs).
     Dauer bei 22 GB / 73 Mio. States ca. 1–2 min.
     """
     herkunft = herkunft or {}
     reg_details = reg_details or {}
     start = time.time()
     jetzt = time.time()
-    heute = lokaler_tag(jetzt)        # Punkt 121: lokaler Kalendertag (bis 0.4.11 UTC-Tag)
+    heute = lokaler_tag(jetzt)        # Lokaler Kalendertag, nicht UTC-Tag
     schritte = {}
     FORTSCHRITT.clear()
     FORTSCHRITT.update(art="analyse", nr=1, von=len(ANALYSE_SCHRITTE), schritt=ANALYSE_SCHRITTE[0])
@@ -295,7 +394,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     schritte["states_tage"] = time.time() - t
     _schritt_fertig("states_tage", 2, schritte["states_tage"])
 
-    # Punkt 192 (0.5.5b9): Zuwachs je Tag = Mittel der 7 vollen Kalendertage vor heute (fest ÷ 7, auch bei jüngeren
+    # Zuwachs je Tag = Mittel der 7 vollen Kalendertage vor heute (fest ÷ 7, auch bei jüngeren
     # Entitäten), aus den Tageszeilen statt einer eigenen Abfrage der letzten 24 h. Feldname rows_24h bleibt.
     t = time.time()
     summe7 = {}
@@ -308,8 +407,8 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
 
     t = time.time()
     lts_meta = ha.execute("SELECT id, statistic_id, source FROM statistics_meta").fetchall()
-    lts_summe = {sid for (sid,) in ha.execute("SELECT statistic_id FROM statistics_meta WHERE has_sum")}   # Punkt 407: Zähler
-    # ab 0.4.11 (Punkte 118/120) mit exaktem erstem und letztem start_ts je Tag
+    lts_summe = {sid for (sid,) in ha.execute("SELECT statistic_id FROM statistics_meta WHERE has_sum")}   # Zähler
+    # mit exaktem erstem und letztem start_ts je Tag
     lts_tage = ha.execute(
         f"SELECT metadata_id, {tag_sql('start_ts', abschnitte)}, COUNT(*), MIN(start_ts), MAX(start_ts) FROM statistics GROUP BY 1, 2").fetchall()
     schritte["statistics"] = time.time() - t
@@ -329,7 +428,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     schritte["events"] = time.time() - t
     _schritt_fertig("events", 6, schritte["events"])
 
-    # Punkt 288: Tagesstand der Tabellen für den Reiter Dashboard; die großen Zeilenzahlen kommen aus den Tageszahlen oben
+    # Tagesstand der Tabellen für den Reiter Dashboard; die großen Zeilenzahlen kommen aus den Tageszahlen oben
     t = time.time()
     if struktur_pfad:
         try:
@@ -337,7 +436,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
                              zeilen={"states": sum(r[2] for r in st_tage), "statistics": sum(r[2] for r in lts_tage),
                                      "statistics_short_term": sum(r[2] for r in kurz_tage), "events": sum(r[2] for r in ev_tage)},
                              extra={"kurz_ids": len({r[0] for r in kurz_tage}), "lts_ids": len({r[0] for r in lts_tage})},
-                             monate=zuwachs_monate, tag=heute)   # 0.7.1b18: Tag des Analysestarts
+                             monate=zuwachs_monate, tag=heute)   # Tag des Analysestarts
         except Exception:  # noqa: BLE001 – Zusatzanzeige, die Analyse soll trotzdem fertig werden
             _LOG.exception("Struktur der Datenbank konnte nicht erfasst werden")
     schritte["struktur"] = time.time() - t
@@ -355,7 +454,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     lts_id_von = {sid: lid for lid, sid, _src in lts_meta}
     lts_sum, kurz_sum = {}, {}
     lts_first, lts_last, kurz_first, kurz_last = {}, {}, {}, {}
-    for lid, tag, n, mn, mx in lts_tage:          # ab 0.4.11 exakte Zeitstempel statt Tagesbeginn
+    for lid, tag, n, mn, mx in lts_tage:          # exakte Zeitstempel statt Tagesbeginn
         lts_sum[lid] = lts_sum.get(lid, 0) + n
         lts_first[lid] = min(lts_first.get(lid, mn), mn)
         lts_last[lid] = max(lts_last.get(lid, mx), mx)
@@ -373,7 +472,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     c.executescript(CACHE_SCHEMA)
 
     def status_von(eid):
-        """Status in HA (Punkte 186/407): aktiv / deaktiviert (Registry, abgeschaltet, ohne Zustand) / verwaist_geloescht
+        """Status in HA: aktiv / deaktiviert (Registry, abgeschaltet, ohne Zustand) / verwaist_geloescht
         (nur noch unter den gelöschten Registry-Einträgen) / verwaist (keine Spur mehr in HA)."""
         if eid in registry or eid in zust:
             return "deaktiviert" if (reg_details.get(eid) or {}).get("deaktiviert") and eid not in zust else "aktiv"
@@ -385,7 +484,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
         hat_state = eid in zust
         rd = reg_details.get(eid) or {}
         status = status_von(eid)
-        a = zust.get(eid) or {"state_class": rd.get("state_class"), "device_class": rd.get("device_class"),   # Punkt 185:
+        a = zust.get(eid) or {"state_class": rd.get("state_class"), "device_class": rd.get("device_class"),
                               "unit_of_measurement": rd.get("unit")}                                         # ohne Zustand aus der Registry
         lid = lts_id_von.get(eid)
         h = herkunft.get(eid) or ({"art": "verwaist", "text": "verwaist, ohne Spur in der Registry", "info": ""}
@@ -401,7 +500,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
             kurz_first.get(lid), kurz_last.get(lid), rd.get("plattform") or "")
 
     zeilen = [zeile(mid, eid) for mid, eid in meta.items()]
-    # Punkt 407 (0.7.1b20): Statistiken (source recorder) ohne Zeile in states_meta. Gibt es die Entität in HA (Registry,
+    # Statistiken (source recorder) ohne Zeile in states_meta. Gibt es die Entität in HA (Registry,
     # aktiv oder deaktiviert, oder ein Zustand), steht sie wie jede andere im Reiter Entitäten – ohne States (metadata_id NULL),
     # nur mit 5-Min- und Langzeitstatistik. Nur was es in HA nicht mehr gibt, kommt nach lts_ohne_entitaet.
     bekannte = set(meta.values())
@@ -455,7 +554,7 @@ def attribut_analyse(db_pfad, attr_pfad):
     Nur auf Knopfdruck, nicht im Nachtlauf.
     """
     start = time.time()
-    erwartet = None                        # Punkt 109: Zuordnungen der letzten Attribut-Analyse = ungefähre Gesamtzahl
+    erwartet = None                        # Zuordnungen der letzten Attribut-Analyse = ungefähre Gesamtzahl
     try:
         c0 = sqlite3.connect(f"file:{attr_pfad}?mode=ro", uri=True)
         erwartet = int(dict(c0.execute("SELECT schluessel, wert FROM info")).get("zuordnungen") or 0) or None
@@ -466,7 +565,7 @@ def attribut_analyse(db_pfad, attr_pfad):
     FORTSCHRITT.update(art="attribute", zeilen=0, erwartet=erwartet, schritt="SQLite liest und gruppiert die States")
     _LOG.info("Attribut-Analyse gestartet%s", f" (letztes Mal {erwartet:,} Zuordnungen)".replace(",", ".") if erwartet else "")
     ha = oeffne_ha_db(db_pfad)
-    abschnitte = _abschnitte_fuer(ha, time.time())          # Punkt 121: lokale Kalendertage wie die Analyse
+    abschnitte = _abschnitte_fuer(ha, time.time())          # Lokale Kalendertage wie die Analyse
     cur = ha.execute(
         f"SELECT s.metadata_id, {tag_sql('MIN(s.last_updated_ts)', abschnitte)}, "
         f"{tag_sql('MAX(s.last_updated_ts)', abschnitte)}, LENGTH(a.shared_attrs), s.attributes_id "
@@ -474,7 +573,7 @@ def attribut_analyse(db_pfad, attr_pfad):
         "GROUP BY s.attributes_id, s.metadata_id")
     agg = {}
     anzahl = 0
-    # Punkt 382: Merker für die Art „frei“ – wie oft wird eine Attributzeile von verschiedenen Entitäten benutzt?
+    # Merker für die Art „frei“ – wie oft wird eine Attributzeile von verschiedenen Entitäten benutzt?
     nutzer, letzte = {}, []
 
     def zaehle(k, laenge):
@@ -494,8 +593,8 @@ def attribut_analyse(db_pfad, attr_pfad):
             zaehle((mid, tag, art), laenge)
         nutzer[aid] = nutzer.get(aid, 0) + 1
         letzte.append((mid, letzt, laenge, aid))
-    # Punkt 382: Das Abtrennen der Integration (kern.kuerze_attribute) lässt dem neuesten State jeder Entität seine Attribute
-    # und trennt nur ab, was danach kein State mehr benutzt (Punkt 295). „frei“ zählt deshalb nur Attributzeilen, die genau
+    # Das Abtrennen der Integration (kern.kuerze_attribute) lässt dem neuesten State jeder Entität seine Attribute
+    # und trennt nur ab, was danach kein State mehr benutzt. „frei“ zählt deshalb nur Attributzeilen, die genau
     # eine Entität benutzt und die nicht am neuesten State dieser Entität hängen. Sonst stünden Entitäten jeden Lauf mit
     # Attribut-Aufträgen im Plan, die nichts abtrennen können (z. B. selten schreibende Entitäten, geteilte Attribute).
     FORTSCHRITT.update(zeilen=anzahl, schritt="Neueste States je Entität lesen")
@@ -520,7 +619,7 @@ def attribut_analyse(db_pfad, attr_pfad):
     dauer = time.time() - start
     c.executemany("INSERT INTO info VALUES (?,?)", [
         ("analyse_zeit", str(time.time())), ("analyse_dauer_s", str(round(dauer, 1))), ("zuordnungen", str(anzahl)),
-        ("mit_frei", "1")])   # Punkt 382: Art „frei“ vorhanden
+        ("mit_frei", "1")])   # Art „frei“ vorhanden
     c.commit()
     c.close()
     _ersetze_datei(neu, attr_pfad)

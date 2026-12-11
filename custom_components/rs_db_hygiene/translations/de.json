@@ -10,9 +10,14 @@
         "description": "Die App „RS DB Hygiene Manager“ hat sich gemeldet. Einrichten, damit Status-Entitäten, Knöpfe und der Dienst rs_db_hygiene.loeschlauf_starten für Automationen verfügbar werden?"
       }
     },
+    "error": {
+      "cannot_connect": "Die App hat mit den gemeldeten Verbindungsdaten nicht geantwortet. Prüfen, ob die App läuft, und erneut versuchen."
+    },
     "abort": {
       "single_instance_allowed": "Die Integration ist bereits eingerichtet.",
-      "already_configured": "Die Integration ist bereits eingerichtet; Verbindungsdaten wurden aktualisiert."
+      "already_configured": "Die Integration ist bereits eingerichtet; Verbindungsdaten wurden aktualisiert.",
+      "discovery_ungueltig": "Die App hat unvollständige oder ungültige Verbindungsdaten gemeldet. App neu starten; bleibt es dabei, bitte als Issue melden.",
+      "already_in_progress": "Die Einrichtung läuft bereits."
     }
   },
   "services": {
@@ -92,11 +97,11 @@
       "fields": {
         "zeitraum_tage": {
           "name": "Zeitraum (Tage)",
-          "description": "Zeitraum, den der Bericht abdeckt (1–90). Ohne Angabe und ohne Vergleich über Monate: 7 Tage. Nicht zusammen mit Vergleich über Monate."
+          "description": "Zeitraum, den der Bericht abdeckt (1–30, passend zu den 31 Tagesständen der App). Ohne Angabe und ohne Vergleich über Monate: 7 Tage. Größere Werte werden auf 30 begrenzt, mit Hinweis im Bericht. Ist auch Vergleich über Monate gesetzt, hat dieser Vorrang."
         },
         "vergleich_monate": {
           "name": "Vergleich über Monate",
-          "description": "Statt Zeitraum (Tage): verglichen wird mit dem letzten Stand vor dem Monatsbeginn n Monate zurück (1–24). Beispiel am 04.12. mit 3: Stand vom 31.08., Zeitraum ab 01.09. Nicht zusammen mit Zeitraum (Tage)."
+          "description": "Statt Zeitraum (Tage): verglichen wird mit dem letzten Stand vor dem Monatsbeginn n Monate zurück (1–24). Beispiel am 04.12. mit 3: Stand vom 31.08., Zeitraum ab 01.09. Hat Vorrang vor Zeitraum (Tage)."
         },
         "top_n": {
           "name": "Top N",
@@ -104,15 +109,11 @@
         },
         "details": {
           "name": "Details",
-          "description": "zahlen = nur Anzahlen, ids = mit Entitäts-IDs"
+          "description": "zahlen = nur Anzahlen; ids = zusätzlich Entitäts-IDs und Regel-IDs in den Antwortdaten der Aktion (für eigene Auswertungen). Die Mail zeigt in beiden Fällen keine Entitätslisten, nur Anzahlen und Links in die App; bei ids stehen bei den Empfehlungen deren eigene Titel."
         },
         "sprache": {
           "name": "Sprache",
           "description": "Sprache von Bericht und Mail, z. B. de oder en (auch en-GB). Leer = Systemsprache von Home Assistant; Deutsch bei de, Englisch bei jeder anderen Sprache."
-        },
-        "stichtag_setzen": {
-          "name": "Stichtag setzen",
-          "description": "Ohne Wirkung seit 0.7.0 (bleibt für bestehende Automationen)"
         }
       }
     }
@@ -146,6 +147,9 @@
       },
       "db_groesse": {
         "name": "SQLite DB Größe"
+      },
+      "repack_potenzial": {
+        "name": "Repack-Potenzial"
       },
       "prognose": {
         "name": "Prognose DB Größe (Vorhaltezeit)"
@@ -250,8 +254,11 @@
     "purge_states_leer": {
       "message": "RS DB Hygiene Manager: purge_states ohne Entitäten verhindert."
     },
-    "zeitraum_und_monate": {
-      "message": "RS DB Hygiene Manager: zeitraum_tage und vergleich_monate nicht zusammen angeben."
+    "nicht_geladen": {
+      "message": "RS DB Hygiene Manager: Die Integration ist nicht geladen. Die Integration unter Einstellungen → Geräte & Dienste prüfen."
+    },
+    "app_nicht_verbunden": {
+      "message": "RS DB Hygiene Manager: Noch keine Verbindungsdaten der App. Die App (ab Version 0.4.0) starten, damit sie sich bei Home Assistant meldet."
     },
     "app_nicht_erreichbar": {
       "message": "RS DB Hygiene Manager: App nicht erreichbar ({fehler})."

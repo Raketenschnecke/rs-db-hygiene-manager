@@ -1,4 +1,4 @@
-"""Schnittstelle für die Integration RS DB Hygiene (Punkt 62) – Steuerung und Status aus HA heraus.
+"""Schnittstelle für die Integration RS DB Hygiene – Steuerung und Status aus HA heraus.
 
 - Zugang: nur mit Schlüssel (Kopf X-DBH-Schluessel); der Schlüssel liegt zufällig erzeugt unter /data/schluessel.txt und
   wird der Integration per Supervisor-Discovery übergeben (Dienst rs_db_hygiene, mit Host und Port).
@@ -16,7 +16,7 @@ import urllib.request
 _LOG = logging.getLogger("automatik")
 KOPF = "X-DBH-Schluessel"
 PORT = 8099
-# ab 0.4.1 (Punkt 66): Ort des Schalters nennen; ein Neustart der App ist nicht nötig (Optionen werden je Abfrage gelesen)
+# Ort des Schalters nennen; ein Neustart der App ist nicht nötig (Optionen werden je Abfrage gelesen)
 AUTOMATIK_AUS = ("Automatik aus: „Automatik freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); "
                  "wirkt nach dem Speichern sofort, ohne Neustart der App.")
 
@@ -56,7 +56,7 @@ def melde_discovery(key, versuche=10, pause=15):
         try:
             host = supervisor_api("/addons/self/info")["data"]["hostname"]
             antwort = supervisor_api("/discovery", {"service": "rs_db_hygiene", "config": {"host": host, "port": PORT, "schluessel": key}})
-            # Punkt 384: ohne die UUID der Discovery-Meldung – Nutzer stellen ihr Log ins Forum, die ID braucht dort niemand
+            # Ohne die UUID der Discovery-Meldung – Nutzer stellen ihr Log ins Forum, die ID braucht dort niemand
             _LOG.info("Discovery an HA gemeldet (Host %s, Port %s)%s", host, PORT, "" if (antwort.get("data") or {}).get("uuid") else " – ohne Bestätigung")
             return True
         except Exception as e:  # noqa: BLE001 – HA evtl. noch nicht bereit, erneut versuchen
@@ -65,17 +65,18 @@ def melde_discovery(key, versuche=10, pause=15):
     return False
 
 
-def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optionen, laeufe, attr_info=None, prognose_tage=None, bericht_zaehler=None):
+def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optionen, laeufe, attr_info=None, prognose_tage=None, bericht_zaehler=None,
+           repack=None):
     """Kompakter Zustand für die Entitäten der Integration."""
     automatik = bool(optionen.get("automatik_freigegeben"))
-    # ab 0.4.3 (Punkt 83): ohne Sperre wegen alter Analyse – ein Lauf aus HA analysiert in dem Fall vorher selbst
+    # ohne Sperre wegen alter Analyse – ein Lauf aus HA analysiert in dem Fall vorher selbst
     sperren = list(p.get("sperren_auto", p.get("sperren")) or []) if p else ["Noch keine Analyse vorhanden."]
     if not automatik:
         sperren.insert(0, AUTOMATIK_AUS)
     nichts = bool(p) and not p["gruppen"] and not (p.get("summe") or {}).get("auftraege_b")
     if job:
         art = job.get("art")
-        if art == "beide":      # Punkt 90: Knopf der Web-GUI – Zustand nach dem laufenden Schritt
+        if art == "beide":      # Knopf der Web-GUI – Zustand nach dem laufenden Schritt
             art = job.get("schritt") or "analyse"
         zustand = {"loeschen": "loeschlauf", "analyse": "analyse", "attribute": "attribut_analyse"}.get(art, "analyse")
     elif letzter_fehler:
@@ -89,7 +90,7 @@ def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optio
     f = (job or {}).get("fortschritt") or {}
     ziel = max(f.get("geplant") or 0, f.get("gezaehlt") or 0)
     su = (p or {}).get("summe") or {}
-    zb = su.get("zeilen_b_lauf") or su.get("zeilen_b") or {}     # Punkt 75: nur, was dieser Lauf löscht
+    zb = su.get("zeilen_b_lauf") or su.get("zeilen_b") or {}     # Nur, was dieser Lauf löscht
     ll = laeufe[0] if laeufe else None
     return {
         "zustand": zustand, "sperren": sperren, "fehler": letzter_fehler, "laeuft": bool(job), "job": (job or {}).get("art"),
@@ -104,9 +105,10 @@ def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optio
         "analyse_zeit": float(analyse_info["analyse_zeit"]) if analyse_info.get("analyse_zeit") else None,
         "attribut_analyse_zeit": float(attr_info["analyse_zeit"]) if (attr_info or {}).get("analyse_zeit") else None,
         "db_bytes": db_bytes, "prognose_bytes": prognose_bytes,
-        "prognose_tage": prognose_tage,       # Punkt 81, ab 0.6.2b1 (303): Zeitraum der Prognose = Option prognose_jahre
+        "prognose_tage": prognose_tage,       # Zeitraum der Prognose = Option prognose_jahre
         "analyse_veraltet": (p or {}).get("analyse_veraltet") or None,
         "automatik_freigegeben": automatik, "loeschen_freigegeben": bool(optionen.get("loeschen_freigegeben")),
         "stufe_b": (p or {}).get("stufe_b"),
-        "bericht_zaehler": bericht_zaehler,       # Punkt 376: Zähler des Statusberichts (aus dem Zwischenspeicher, nie frisch gerechnet)
+        "bericht_zaehler": bericht_zaehler,       # Zähler des Statusberichts (aus dem Zwischenspeicher, nie frisch gerechnet)
+        "repack_potenzial": repack,       # struktur.repack_potenzial – gemessen bei der letzten Analyse
     }
