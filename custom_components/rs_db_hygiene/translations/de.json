@@ -148,6 +148,9 @@
       "db_groesse": {
         "name": "SQLite DB Größe"
       },
+      "repack_potenzial": {
+        "name": "Repack-Potenzial"
+      },
       "prognose": {
         "name": "Prognose DB Größe (Vorhaltezeit)"
       },

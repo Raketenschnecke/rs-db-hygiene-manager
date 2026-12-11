@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.3b19 (Beta) – App und Integration
+- **Repack-Potenzial (Punkt 496):** Die Analyse misst jetzt auch, wie viel Platz ein Repack (VACUUM) freigäbe: die ganz freien Seiten der Datenbank plus die Lücken in teilweise belegten Seiten (dbstat, Spalte `unused`). Solche Lücken entstehen beim Löschen; der Recorder füllt sie kaum wieder auf, erst ein Repack gibt sie frei. „Davon frei“ im Cockpit zählt nur die ganz freien Seiten und zeigt daher meist fast nichts, obwohl ein Repack deutlich spart.
+- **Integration, neuer Sensor `sensor.rs_db_hygiene_repack_potenzial`** (Diagnose, GB, mit Verlauf): Wert der letzten Analyse; Attribute `freie_seiten_gb`, `luecken_in_seiten_gb` und `gemessen`. Er bleibt unbekannt, bis die erste Analyse mit dieser Version gelaufen ist, und mit einer älteren App.
+- **Cockpit:** Die Kopfzeile zeigt zusätzlich „Repack-Potenzial“.
+
 ## 0.7.3b18 (Beta) – nur App, Integration bleibt 0.7.3b12
 - **Dialoge „Tote Muster“ und „Umbenannte Entitäten“:** Die Auswahlkästchen der Einträge stehen eingerückt unter der Regelüberschrift, damit bei mehreren Regeln klar ist, zu welcher Regel ein Eintrag gehört.
 

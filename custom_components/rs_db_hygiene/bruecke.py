@@ -16,6 +16,7 @@ def werte(d):
     ll = d.get("letzter_lauf") or {}
     bz = d.get("bericht_zaehler") or {}     # Fehlt bei älterer App → Sensoren unbekannt
     ampel = bz.get("ampel")
+    rp = d.get("repack_potenzial") or {}    # Fehlt bei älterer App oder vor der ersten Analyse mit Messung → unbekannt
     return {
         # verständliche Namen der Schalter; „sperren“ bleibt (wird in Automationen benutzt)
         "status": (d.get("zustand"), {"sperren": d.get("sperren") or [], "fehler": d.get("fehler"), "job": d.get("job"),
@@ -34,6 +35,10 @@ def werte(d):
         # Zeitraum der Prognose als Attribut; er folgt purge_keep_days (bis 20 Jahre)
         "prognose": (round(d["prognose_bytes"] / 1e9, 1) if d.get("prognose_bytes") else None,
                      {"tage": d.get("prognose_tage"), "jahre": round(d["prognose_tage"] / 365, 1) if d.get("prognose_tage") else None}),
+        # freie Seiten plus Lücken in belegten Seiten, gemessen bei der letzten Analyse
+        "repack_potenzial": (round(rp["bytes"] / 1e9, 2) if rp else None,
+                             {"freie_seiten_gb": round(rp["frei_bytes"] / 1e9, 2), "luecken_in_seiten_gb": round(rp["ungenutzt_bytes"] / 1e9, 2),
+                              "gemessen": _ts(rp["zeit"])} if rp else {}),
         "analyse_stand": (_ts(d.get("analyse_zeit")), {}),
         "letzte_attribut_analyse": (_ts(d.get("attribut_analyse_zeit")), {}),
         "tote_muster": (bz.get("tote_muster"), {}),

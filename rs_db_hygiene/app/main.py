@@ -1937,8 +1937,9 @@ async def auto_status(request):
     await _bericht_zaehler_async()
     laeufe = await asyncio.to_thread(loeschen.protokolle, LAEUFE, 1, Z.lauf.start if Z.lauf else None)
     uhr("Löschprotokoll")
+    repack = await asyncio.to_thread(struktur.repack_potenzial, STRUKTUR)
     st = automatik.status(p, Z.job, Z.letzter_fehler, info, db_bytes, (p or {}).get("prognose_bytes"),
-                          optionen(), laeufe, _info(ATTR), (p or {}).get("prognose_tage"), _bericht_zaehler())
+                          optionen(), laeufe, _info(ATTR), (p or {}).get("prognose_tage"), _bericht_zaehler(), repack)
     st["stand_alter_s"] = round(time.time() - _AUTO["zeit"], 1) if _AUTO["zeit"] else None
     return web.json_response(st)
 

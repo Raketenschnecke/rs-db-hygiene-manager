@@ -6856,6 +6856,7 @@ async function ladeDash() {
   $("#dashKopf").innerHTML = `
       <span>Stand <b>${I18N.zeit(new Date(s.zeit * 1000), { dateStyle: "medium", timeStyle: "short" })}</b></span>
       <span>Datei <b>${gb(datei)}</b>, davon frei <b>${gb(frei)}</b></span>
+      ${dt.ungenutzt != null ? `<span>Repack-Potenzial <b>${gb(frei + dt.ungenutzt)}</b></span>` : ""}
       <span>Zustände <b>${dMio(z.states)}</b></span>
       <span>Entitäten <b>${zahl(z.states_meta)}</b></span>`;
   $("#dpBez").innerHTML = `

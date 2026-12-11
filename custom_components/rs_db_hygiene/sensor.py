@@ -17,6 +17,7 @@ SENSOREN = {
     "letzter_lauf": (SensorDeviceClass.TIMESTAMP, None, None, None, False),
     "letzter_lauf_geloescht": (None, "Zeilen", SensorStateClass.MEASUREMENT, None, False),
     "db_groesse": (SensorDeviceClass.DATA_SIZE, UnitOfInformation.GIGABYTES, SensorStateClass.MEASUREMENT, None, True),
+    "repack_potenzial": (SensorDeviceClass.DATA_SIZE, UnitOfInformation.GIGABYTES, SensorStateClass.MEASUREMENT, None, True),
     "prognose": (SensorDeviceClass.DATA_SIZE, UnitOfInformation.GIGABYTES, None, None, True),
     "analyse_stand": (SensorDeviceClass.TIMESTAMP, None, None, None, True),
     "letzte_attribut_analyse": (SensorDeviceClass.TIMESTAMP, None, None, None, True),

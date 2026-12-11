@@ -65,7 +65,8 @@ def melde_discovery(key, versuche=10, pause=15):
     return False
 
 
-def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optionen, laeufe, attr_info=None, prognose_tage=None, bericht_zaehler=None):
+def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optionen, laeufe, attr_info=None, prognose_tage=None, bericht_zaehler=None,
+           repack=None):
     """Kompakter Zustand für die Entitäten der Integration."""
     automatik = bool(optionen.get("automatik_freigegeben"))
     # ohne Sperre wegen alter Analyse – ein Lauf aus HA analysiert in dem Fall vorher selbst
@@ -109,4 +110,5 @@ def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optio
         "automatik_freigegeben": automatik, "loeschen_freigegeben": bool(optionen.get("loeschen_freigegeben")),
         "stufe_b": (p or {}).get("stufe_b"),
         "bericht_zaehler": bericht_zaehler,       # Zähler des Statusberichts (aus dem Zwischenspeicher, nie frisch gerechnet)
+        "repack_potenzial": repack,       # struktur.repack_potenzial – gemessen bei der letzten Analyse
     }
