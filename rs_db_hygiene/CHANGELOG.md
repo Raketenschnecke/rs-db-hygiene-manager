@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4b1 (Beta) – nur App, Integration bleibt 0.7.3
+- **Löschvorwarnung verständlicher (Punkt 497):** Banner und Statusbericht nennen jetzt, wie viele neue Entitäten als Nächstes erstmals gelöscht werden und seit wann sie in HA sind, z. B. „Morgen erste Löschung für 3 neue Entität(en) (seit 15.11.2026 in HA), insgesamt 6 in den nächsten 14 Tagen“. Bisher stand dort täglich „In 1 Tag(en) löscht die App erstmals Daten nach der Regel HA:standard“ mit wanderndem Datum; das wirkte wie ein Fehler, obwohl jeden Tag andere neue Entitäten an der Reihe sind. Gilt für Kurzzeit und Langzeit von HA:standard; die Warnung zu purge_keep_days bleibt unverändert.
+- **Veraltete App-Optionen (Punkt 499):** Beim Start entfernt die App außer `analyse_uhrzeit` jetzt auch `purge_keep_days`, `sprache`, `bericht_regelcheck_rot` und `bericht_abdeckung_gelb_pct` aus der gespeicherten Konfiguration. Der Supervisor meldete sie sonst bei jeder Abfrage als unbekannte Option. Eine gestoppte App räumt erst beim nächsten Start auf.
+- **Zeitphasen in den Charts der Kacheln (Punkt 498):** „Zuwachs-Prognose der DB“, „Daten gesamt – Zuwachs pro Tag“ und „Events – Zuwachs pro Tag“ zeigen hinterlegte Phasen: vor der App (grau), mit App (blau), Prognose (schraffiert, nur im Prognose-Chart), dazu eine Zeitleiste über dem Diagramm und am Einsatzbeginn eine Linie mit Schild „App seit …“. Einsatzbeginn ist der erste beendete Löschlauf; ohne Löschlauf gibt es keine Phase „mit App“. Der Zuwachs-Chart einer einzelnen Entität bleibt ohne Phasen.
+
 ## 0.7.3 – App und Integration 0.7.3
 Release mit den Betas 0.7.3b1 bis 0.7.3b19; Einzelheiten in deren Abschnitten unten. **Beide aktualisieren und Home Assistant danach neu starten** (die Integration ändert die Aktion `bericht_erstellen` und bringt einen neuen Sensor). Der Sensor Repack-Potenzial braucht App und Integration 0.7.3.
 - **Neu: Regeltyp „Gerät“.** Eine Regel erfasst alle Entitäten eines Geräts, auch solche, die später hinzukommen. Der Regelcheck schlägt die Umwandlung passender Entity-Listen vor.

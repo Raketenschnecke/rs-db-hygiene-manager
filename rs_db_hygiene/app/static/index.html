@@ -208,6 +208,20 @@ main { padding: 0 20px 24px; }
 .vl .linie.prog { stroke-linecap: butt; }   /* Prognosen gestrichelt (Muster je Breite im Inline-Stil) */
 .vl .heute { stroke: var(--muted); stroke-width: 1; }
 .vl-leg > button.prog { border-left-style: dashed; }
+/* Zeitphasen der Kachel-Charts: vor der App grau, mit App blau, Prognose schraffiert; Zeitleiste darüber */
+.vl, .zw { --ph-vor: color-mix(in srgb, var(--muted) 12%, transparent); --ph-mit: color-mix(in srgb, #2f7fd1 12%, transparent);
+  --ph-blau: #2f7fd1; --ph-lv: #8a919c; --ph-lz: #b8c0ca; --ph-schr: color-mix(in srgb, var(--muted) 30%, transparent); }
+@media (prefers-color-scheme: dark) { .vl, .zw { --ph-blau: #5aa2ee; --ph-lv: #5d6470; --ph-lz: #464d58;
+  --ph-mit: color-mix(in srgb, #5aa2ee 16%, transparent); } }
+.ph-vor { fill: var(--ph-vor); } .ph-mit { fill: var(--ph-mit); } .ph-schr { stroke: var(--ph-schr); stroke-width: 1; }
+.ph-lv { fill: var(--ph-lv); } .ph-lm { fill: var(--ph-blau); } .ph-lz { fill: var(--ph-lz); }
+.vl text.ph-lt { fill: #fff; font-size: 11px; font-weight: 600; }
+.ph-ein { stroke: var(--ph-blau); stroke-width: 1.5; }
+.ph-schild rect { fill: var(--ph-blau); } .vl .ph-schild text { fill: #fff; font-size: 11px; font-weight: 600; }
+.ph-leg { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--muted); }
+.ph-leg i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+.ph-leg .ph-svor { background: var(--ph-vor); } .ph-leg .ph-smit { background: var(--ph-mit); }
+.ph-leg .ph-szuk { background: repeating-linear-gradient(45deg, var(--ph-schr) 0 1px, transparent 1px 5px); }
 .vl svg { width: 100%; height: auto; display: block; font-variant-numeric: tabular-nums; }
 .vl .achse { stroke: var(--line); } .vl .gitter { stroke: var(--line); stroke-dasharray: 2 3; }
 .vl text { fill: var(--muted); font-size: 11px; }
@@ -2615,8 +2629,53 @@ function vlAchse(r) {
 }
 const vlTagDatum = (st, tag, jahr4) => I18N.datum(new Date(st.analyse_zeit * 1000 + tag * 864e5), { day: "2-digit", month: "2-digit", year: jahr4 ? "numeric" : "2-digit" });
 
+// Zeitphasen der drei Kachel-Charts (vor der App, mit App, Prognose). Einsatzbeginn = erster Löschlauf (einsatz_seit der API).
+// o: { id (eindeutig je Chart, für das Schraffurmuster), xa/xe = Zeichenfläche links/rechts, O = Oberkante, u = Unterkante,
+//      xEin = x des Einsatzbeginns (null: kein Lauf; ≤ xa: begann vor dem sichtbaren Bereich), xHeute = Beginn der Prognose (null: ohne Zukunft),
+//      vor = [Datum von, Datum bis] der Phase vor der App, seit = Datum Einsatzbeginn, prog = Text der Prognosedauer }
+const PH_LEISTE = 24;      // Platz der Zeitleiste über der Zeichenfläche
+const phDatum = ts => I18N.datum(new Date(ts * 1000), { day: "2-digit", month: "2-digit", year: "2-digit" });
+function phasen(o) {
+  const h = o.xHeute ?? o.xe, ein = o.xEin == null ? null : Math.max(o.xa, Math.min(h, o.xEin));
+  const b = ein ?? h;      // Ende der Phase vor der App
+  const seg = [];
+  if (b - o.xa > 0.5) seg.push({ k: "vor", a: o.xa, e: b, lang: `vor der App · ${o.vor[0]} – ${o.vor[1]}`, kurz: "vor der App" });
+  if (ein != null && h - ein > 0.5) seg.push({ k: "mit", a: ein, e: h, lang: "mit App", kurz: "" });
+  if (o.xHeute != null && o.xe - o.xHeute > 0.5) seg.push({ k: "zuk", a: o.xHeute, e: o.xe, lang: `Prognose · ${o.prog}`, kurz: "Prognose" });
+  const yl = o.O - PH_LEISTE + 3;
+  let hinten = `<defs><pattern id="${o.id}Schr" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line class="ph-schr" x1="0" y1="0" x2="0" y2="8"/></pattern></defs>`, vorn = "";
+  for (const s of seg) {
+    const w = s.e - s.a;
+    hinten += `<rect ${s.k === "zuk" ? `fill="url(#${o.id}Schr)"` : `class="ph-${s.k}"`} x="${s.a}" y="${o.O}" width="${w}" height="${o.u - o.O}"/>
+      <rect class="${{ vor: "ph-lv", mit: "ph-lm", zuk: "ph-lz" }[s.k]}" x="${s.a + 1}" y="${yl}" width="${Math.max(1, w - 2)}" height="17" rx="4"/>`;
+    const txt = [s.lang, s.kurz].find(t => t && t.length * 6.3 + 14 <= w);    // passt die Beschriftung nicht, bleibt das Segment leer
+    if (txt) hinten += `<text class="ph-lt" x="${s.a + w / 2}" y="${yl + 12.5}" text-anchor="middle">${esc(txt)}</text>`;
+  }
+  // Schild am Einsatzbeginn: links der Linie unten; reicht der Platz nicht, rechts davon
+  if (ein != null && o.xEin > o.xa && o.xEin <= h) {
+    const links = `App seit ${o.seit} ▸`, rechts = `◂ App seit ${o.seit}`, bw = links.length * 6.3 + 18, rechtsHin = ein - o.xa < bw + 6;
+    const bx = rechtsHin ? ein + 6 : ein - bw - 6, by = o.u - 34;
+    vorn += `<line class="ph-ein" x1="${ein}" x2="${ein}" y1="${o.O}" y2="${o.u}"/>
+      <g class="ph-schild"><rect x="${bx}" y="${by}" width="${bw}" height="19" rx="9.5"/>
+      <text x="${bx + bw / 2}" y="${by + 13.5}" text-anchor="middle">${esc(rechtsHin ? rechts : links)}</text></g>`;
+  }
+  const leg = seg.map(s => `<span><i class="ph-s${s.k}"></i>${s.k === "vor" ? "vor der App" : s.k === "mit" ? `mit App (seit ${esc(o.seitLang)})` : "Prognose"}</span>`).join("");
+  return { hinten, vorn, leg: seg.length ? `<div class="ph-leg">${leg}</div>` : "" };
+}
+
+// Zeitphasen für Charts mit Tageswerten (Index-Achse, nur Vergangenheit): Grenze zwischen dem letzten Tag vor und dem ersten Tag mit App
+function phasenTage(id, tage, ein, x, o) {
+  const n = tage.length, d = ein ? new Date(ein * 1000) : null;
+  const iso = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null;
+  const iE = iso ? tage.findIndex(t => t.datum >= iso) : -1;
+  const xEin = iE < 0 ? null : iE === 0 ? o.xa : (x(iE - 1) + x(iE)) / 2;
+  return phasen({ id, ...o, xEin, xHeute: null, vor: [zwDatum(tage[0].datum), zwDatum(tage[iE > 0 ? iE - 1 : n - 1].datum)],
+    seit: ein ? phDatum(ein) : "", seitLang: d ? I18N.datum(d) : "" });
+}
+
 function verlaufHtml(r) {
-  const st = r.stand, t = r.tage, n = t.length - 1, { W, H, L, R, O, U } = VL_MASS;
+  const st = r.stand, t = r.tage, n = t.length - 1, { W, H, L, R, U } = VL_MASS, O = VL_MASS.O + PH_LEISTE;
   const sicht = VL_LINIEN.filter(([k]) => !VL_AUS.has(k));
   const { h, von, x: xt } = vlAchse(r), alleH = vlHist(r);
   const max = Math.max(...sicht.flatMap(([k]) => r.werte[k]), ...h.map(p => p[1]));
@@ -2624,7 +2683,11 @@ function verlaufHtml(r) {
   const schritt = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500].map(v => v * 1e9).find(v => max / v <= 6) || 1e12;
   const oben = Math.ceil(max / schritt) * schritt || schritt;
   const x = i => xt(t[i]), y = v => O + (H - O - U) * (1 - v / oben);
-  let svg = "";
+  const ein = r.einsatz_seit, tagEin = ein ? (ein - st.analyse_zeit) / 86400 : null;
+  const ph = phasen({ id: "vl", xa: L, xe: W - R, O, u: H - U, xEin: ein ? xt(tagEin) : null, xHeute: xt(0),
+    vor: [vlTagDatum(st, von), ein ? phDatum(ein - 86400) : vlTagDatum(st, 0)], seit: ein ? phDatum(ein) : "",
+    seitLang: ein ? vlTagDatum(st, tagEin, true) : "", prog: jahreText(zielJahre()) });
+  let svg = ph.hinten;
   for (let v = 0; v <= oben + 1; v += schritt) {
     svg += `<line class="${v ? "gitter" : "achse"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>
       <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${I18N.zahl((v / 1e9))} GB</text>`;
@@ -2643,7 +2706,7 @@ function verlaufHtml(r) {
       points="${r.werte[k].map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
   }
   if (h.length) svg += `<polyline class="linie" style="stroke: var(--vl-hist); stroke-width: 2.4" points="${h.map(([tag, v]) => `${xt(tag).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
-  svg += `<line class="kreuz" id="vlKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
+  svg += ph.vorn + `<line class="kreuz" id="vlKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
   const gleich = (a, b) => r.werte[a].every((v, i) => Math.abs(v - r.werte[b][i]) < 1e6);
   const vlName = (k, name) => k === "aktiv" && st.mit_passiven ? "eigene Regeln (aktiv + passiv, Haken gesetzt)" : name;
   const leg = VL_LINIEN.slice().reverse().map(([k, name, erl]) => {
@@ -2668,6 +2731,7 @@ Klick: Linie ein-/ausblenden">Bestand<b>${gb(st.db_bytes)}</b>
       ${alleH.length ? "" : `<br>Kein bisheriger Verlauf: ${esc(hg.grund || "keine Daten")}.`}</p>
     <div style="position:relative"><svg id="vlSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Prognose-Verlauf der DB-Größe">${svg}</svg>
       <div class="vl-tip" id="vlTip" hidden></div></div>
+    ${ph.leg}
     <div class="vl-leg">${legH}${leg}</div>
     <p class="sub">Rechnung: Vom heutigen Bestand bleibt je Monat, was nach der wirksamen Vorhaltezeit noch nicht fällig ist (Überfälliges fällt im ersten Monat weg);
       dazu kommt der Zufluss aus der Schreibrate (Mittel der letzten 7 vollen Tage). Grau rechnet fest mit HA-Standard 10 Tage (Grundeinstellung von HA).
@@ -2721,18 +2785,21 @@ async function zuwachsLaden(box, eid, ohneStat) {
   try { r = await api(eid ? "zuwachs?entity=" + encodeURIComponent(eid) : "zuwachs"); }   // ohne Entität: Summe aller Entitäten
   catch (e) { box.innerHTML = `<p class="sub">${esc(/keine Zuwachs/i.test(e.message) ? "Noch keine Zuwachs-Statistik – sie entsteht mit der nächsten Analyse." : e.message)}</p>`; return; }
   if (ohneStat) r = { ...r, ohneStat, tage: r.tage.map(t => ({ ...t, kurz: null, lts: null })) };   // ohne Statistik sind 0-Werte keine Messung
-  zuwachsZeichnen(box, r);
+  // Zeitphasen nur im Chart der Kachel (Summe aller Entitäten): je Entität sagt der Einsatzbeginn der App wenig, dort zählt ihre Regel
+  zuwachsZeichnen(box, eid ? r : { ...r, phasen: true });
 }
 
 function zuwachsZeichnen(box, r) {
-  const alle = r.tage, tage = zwTage ? alle.slice(-zwTage) : alle, { W, H, L, R, O, U } = ZW_MASS;
+  const alle = r.tage, tage = zwTage ? alle.slice(-zwTage) : alle, { W, L, R, U } = ZW_MASS;
+  const H = ZW_MASS.H + (r.phasen ? PH_LEISTE : 0), O = ZW_MASS.O + (r.phasen ? PH_LEISTE : 0);
   if (!tage.length) { box.innerHTML = `<p class="sub">Noch keine abgeschlossenen Tage erfasst – ab der nächsten Analyse.</p>`; return; }
   const da = ZW_QUELLEN.filter(([k]) => tage.some(t => t[k] != null)), sicht = da.filter(([k]) => !ZW_AUS.has(k));
   const max = Math.max(1, ...sicht.flatMap(([k]) => tage.map(t => t[k] ?? 0)));
   const schritt = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8, 2e8, 5e8, 1e9].find(v => max / v <= 4) || 1e10;   // auch Summen über alle Entitäten (Millionen)
   const oben = Math.ceil(max / schritt) * schritt, n = tage.length;
   const x = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : .5), y = v => O + (H - O - U) * (1 - v / oben);
-  let svg = "";
+  const ph = r.phasen ? phasenTage("zw", tage, r.einsatz_seit, x, { xa: L, xe: W - R, O, u: H - U }) : { hinten: "", vorn: "", leg: "" };
+  let svg = ph.hinten;
   for (let v = 0; v <= oben; v += schritt) {
     svg += `<line class="${v ? "gitter" : "achse"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${zwAchse(v)}</text>`;
   }
@@ -2744,7 +2811,7 @@ function zuwachsZeichnen(box, r) {
     tage.forEach((t, i) => t[k] == null ? ende() : teil.push(`${x(i).toFixed(1)},${y(t[k]).toFixed(1)}`));
     ende();
   }
-  svg += `<line class="kreuz" id="zwKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
+  svg += ph.vorn + `<line class="kreuz" id="zwKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
   const leg = ZW_QUELLEN.map(([k, name]) => {
     const hat = da.some(([j]) => j === k);
     return `<button type="button" data-zw="${k}" class="${ZW_AUS.has(k) || !hat ? "aus" : ""}" style="--c: var(--zw-${k})" ${hat ? "" : "disabled"}
@@ -2754,7 +2821,7 @@ function zuwachsZeichnen(box, r) {
   box.innerHTML = `<div class="vl zw">${hinweis}
     <div class="zw-bereich">${ZW_BEREICHE.map(([t, name]) => `<button type="button" data-zwb="${t}" class="${t === zwTage ? "an" : ""}">${name}</button>`).join("")}</div>
     <div style="position:relative"><svg id="zwSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Neue Zeilen pro Tag">${svg}</svg><div class="vl-tip" id="zwTip" hidden></div></div>
-    <div class="vl-leg">${leg}</div>
+    ${ph.leg}<div class="vl-leg">${leg}</div>
     </div>`;
   box.querySelectorAll("[data-zwb]").forEach(b => b.onclick = () => { zwTage = +b.dataset.zwb; zuwachsZeichnen(box, r); });
   box.querySelectorAll("[data-zw]").forEach(b => b.onclick = () => {
@@ -2881,12 +2948,13 @@ async function zeigeEventZuwachs() {
     <div id="evZw"><p class="sub">Wird geladen …</p></div>`, [["Schließen", () => $("#dlg").close(), true]]);
   $("#dlg").classList.add("breit");
   const box = $("#evZw");
-  try { evZeichnen(box, await api("zuwachs/events")); }
+  try { evZeichnen(box, { ...await api("zuwachs/events"), phasen: true }); }   // Zeitphasen nur im Chart der Kachel
   catch (e) { box.innerHTML = `<p class="sub">${esc(/keine Zuwachs/i.test(e.message) ? "Noch keine Zuwachs-Statistik – sie entsteht mit der nächsten Analyse." : e.message)}</p>`; }
 }
 
 function evZeichnen(box, r) {
-  const { W, H, L, R, O, U } = EV_MASS, alle = r.tage;
+  const { W, L, R, U } = EV_MASS, alle = r.tage;
+  const H = EV_MASS.H + (r.phasen ? PH_LEISTE : 0), O = EV_MASS.O + (r.phasen ? PH_LEISTE : 0);
   if (!alle.length) { box.innerHTML = `<p class="sub">Noch keine Event-Zuwächse erfasst – sie entstehen mit der nächsten Analyse (Events gibt es erst, wenn die Datenbank welche hält).</p>`; return; }
   // Zeitraum: die letzten zwTage Tage (gemeinsam mit dem Entitäten-Chart gemerkt)
   const von = zwTage ? Math.max(0, alle.length - zwTage) : 0, tage = alle.slice(von), n = tage.length;
@@ -2900,7 +2968,8 @@ function evZeichnen(box, r) {
   const schritt = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8].find(v => max / v <= 4) || 1e9;
   const oben = Math.ceil(max / schritt) * schritt;
   const x = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : .5), y = v => O + (H - O - U) * (1 - v / oben);
-  let svg = "";
+  const ph = r.phasen ? phasenTage("ev", tage, r.einsatz_seit, x, { xa: L, xe: W - R, O, u: H - U }) : { hinten: "", vorn: "", leg: "" };
+  let svg = ph.hinten;
   for (let v = 0; v <= oben; v += schritt)
     svg += `<line class="${v ? "gitter" : "achse"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${zwAchse(v)}</text>`;
   const jede = Math.max(1, Math.ceil(n / 7));
@@ -2911,13 +2980,14 @@ function evZeichnen(box, r) {
     q.w.forEach((v, i) => v == null ? ende() : teil.push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`));
     ende();
   }
-  svg += `<line class="kreuz" id="evKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
+  svg += ph.vorn + `<line class="kreuz" id="evKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
   const leg = reihen.map(q => `<button type="button" data-evk="${esc(q.k)}" class="${EV_AUS.has(q.k) ? "aus" : ""}" style="--c: ${q.farbe}" title="Klick: Linie ein-/ausblenden">${esc(q.name)}</button>`).join("");
   box.innerHTML = `<div class="vl zw">
     <div class="zw-bereich">${ZW_BEREICHE.map(([t, name]) => `<button type="button" data-zwb="${t}" class="${t === zwTage ? "an" : ""}">${name}</button>`).join("")}</div>
     ${typen.length > 1 ? `<div class="zw-bereich"><span class="sub">Einzelne Event-Typen dazu:</span>${EV_MODI.map(([k, name]) =>
       `<button type="button" data-evm="${k}" class="${k === evModus ? "an" : ""}" title="${k === evModus ? "Klick: wieder ausblenden" : `Verläufe ${k === "alle" ? "aller" : "der " + name.replace("Top ", "") + " größten"} Event-Typen zur Summe dazuschalten`}">${name}${k === "alle" ? ` (${zahl(typen.length)})` : ""}</button>`).join("")}</div>` : ""}
     <div style="position:relative"><svg id="evSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Neue Event-Zeilen pro Tag">${svg}</svg><div class="vl-tip" id="evTip" hidden></div></div>
+    ${ph.leg}
     <div class="vl-leg ev" style="max-height:110px;overflow:auto">${leg}</div></div>`;
   box.querySelectorAll("[data-zwb]").forEach(b => b.onclick = () => { zwTage = +b.dataset.zwb; evZeichnen(box, r); });
   box.querySelectorAll("[data-evm]").forEach(b => b.onclick = () => { evModus = evModus === b.dataset.evm ? "" : b.dataset.evm; EV_AUS.clear(); evZeichnen(box, r); });

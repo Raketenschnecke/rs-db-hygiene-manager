@@ -100,6 +100,7 @@ ART_NEU = t_("Neue Regel")
 
 VORGABEN = {"schreibrate_faktor": 3.0, "zuwachs_prognose_pct": 120,
             "top_n_ohne_regel": 10, "tote_muster_rot": 1}
+VORLAUF_TAGE = 14             # Warnfenster der Vorlauf-Warnungen (warnungen.VORLAUF_GELB_TAGE)
 MIN_ZEILEN_TAG = 100          # Schreibratensprung zählt erst ab so vielen Zeilen je Tag im aktuellen Zeitraum
 NACHT_ENDE_STUNDE = 6         # ab dieser Uhrzeit zählt der heutige Tag als Nacht, in der ein Lauf hätte stattfinden müssen
 MB = 10 ** 6          # wie Sensor und Oberfläche (dezimal)
@@ -935,7 +936,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if not isinstance(w, dict) or not zahl_ok(w.get("tage")) or not zahl_ok(w.get("grenze")):
                 continue
             liste.append({k: w.get(k) for k in ("quelle", "wert", "stufe", "tage", "grenze", "aeltester_tag", "anzahl", "quittiert",
-                                                "anzahl_geraete", "anzahl_integrationen")})
+                                                "anzahl_geraete", "anzahl_integrationen", "anzahl_fenster", "anzahl_erster_tag")})
             n, g = int(w["tage"]), int(w["grenze"])
             tag = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])))
                    if zahl_ok(w.get("aeltester_tag")) else "–")
@@ -955,12 +956,26 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if w.get("quelle") == "pkd":
                 text = T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
                          "danach löscht HA diese Daten.", Z(n), Z(g), tag)
-            elif w.get("wert") == "langzeit":
-                text = T("In {n} Tag(en) löscht die App erstmals Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage, "
-                         "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag)
             else:
-                text = T("In {n} Tag(en) löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit {n} Tage, "
-                         "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag)
+                # Die Kandidaten wechseln täglich (neue Entitäten aus der Registry): Anzahl und Herkunftsdatum statt
+                # „erstmals nach der Regel“, sonst wirkt der gleichbleibende Vorlauf von 1 Tag wie ein Fehler
+                seit = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])), "kurz")
+                        if zahl_ok(w.get("aeltester_tag")) else "–")
+                x = Z(w["anzahl_erster_tag"]) if zahl_ok(w.get("anzahl_erster_tag")) else "–"
+                ges = Z(w["anzahl_fenster"]) if zahl_ok(w.get("anzahl_fenster")) else "–"
+                lz = w.get("wert") == "langzeit"
+                if n == 1 and lz:
+                    text = T("Morgen erste Löschung der Langzeitstatistik für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} in den "
+                             "nächsten {n} Tagen (HA:standard, Langzeit {n} Tage).", x, seit, ges, Z(VORLAUF_TAGE), Z(g))
+                elif n == 1:
+                    text = T("Morgen erste Löschung für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} in den nächsten {n} Tagen "
+                             "(HA:standard, Kurzzeit {n} Tage).", x, seit, ges, Z(VORLAUF_TAGE), Z(g))
+                elif lz:
+                    text = T("In {n} Tagen erste Löschung der Langzeitstatistik für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} "
+                             "in den nächsten {n} Tagen (HA:standard, Langzeit {n} Tage).", Z(n), x, seit, ges, Z(VORLAUF_TAGE), Z(g))
+                else:
+                    text = T("In {n} Tagen erste Löschung für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} in den nächsten "
+                             "{n} Tagen (HA:standard, Kurzzeit {n} Tage).", Z(n), x, seit, ges, Z(VORLAUF_TAGE), Z(g))
             ziel = rot if w.get("stufe") == "rot" else gelb
             ziel.append(text)
             # Link auf die betroffenen Entitäten (wie Knopf „Betroffene Entitäten“ im Banner der App)

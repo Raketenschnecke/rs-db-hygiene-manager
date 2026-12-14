@@ -1392,6 +1392,18 @@ def aufraeumen(ordner, summe_pfad, tage, laufend=None):
     return weg
 
 
+def einsatz_seit(summe_pfad):
+    """Start des ersten beendeten Löschlaufs (Zeitstempel) = Beginn des Einsatzes der App; None ohne Lauf.
+    Die Liste "laeufe" der Monatssumme kürzt aufraeumen() nie, anders als die Einzelprotokolle."""
+    try:
+        with open(summe_pfad, encoding="utf-8") as f:
+            laeufe = json.load(f).get("laeufe")
+    except (OSError, ValueError, AttributeError):
+        return None
+    starts = [x for x in laeufe or [] if isinstance(x, (int, float)) and not isinstance(x, bool)]
+    return min(starts) if starts else None
+
+
 def summe_liste(summe_pfad):
     """Monatssumme als Zeilen (Entität, Monat, Zeilen, Läufe) für die Tabelle."""
     try:
