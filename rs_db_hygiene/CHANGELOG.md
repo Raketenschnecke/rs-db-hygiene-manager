@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4b7 (Beta) – nur App, Integration bleibt 0.7.3
+- **rs-aura: Status in der Regeltabelle (Punkt 513):** „aktiv“ und „passiv“ sehen aus wie die Chips in der Entitätentabelle, mit Schrift in Kupfer für aktiv und in Grau für passiv. Ein Klick schaltet weiter um.
+
 ## 0.7.4b6 (Beta) – nur App, Integration bleibt 0.7.3
 - **rs-aura dunkel heller (Punkt 512):** Das dunkle Design ist heller und neutral grau, im Ton der dunklen HA-Oberfläche. Abwechselnde Tabellenzeilen und Chips heben sich deutlich ab, die Graustufen der Diagramme sind angepasst. Das helle Design bleibt unverändert.
 

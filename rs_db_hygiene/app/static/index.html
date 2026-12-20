@@ -910,7 +910,7 @@ html.rs-aura {
   --erhaben: -6px -6px 14px var(--a-licht), 7px 8px 16px var(--a-schatten), inset 0 1px 0 var(--a-kante);
   --erhaben-klein: -2px -2px 5px var(--a-licht), 3px 3px 6px var(--a-schatten), inset 0 1px 0 var(--a-kante);
   --vertieft: inset 3px 3px 7px var(--a-innen), inset -3px -3px 7px var(--a-licht);
-  --gewoelbt: linear-gradient(145deg, var(--a-hoch), var(--a-tief)); --chip-gewoelbt: var(--gewoelbt);
+  --gewoelbt: linear-gradient(145deg, var(--a-hoch), var(--a-tief)); --chip-gewoelbt: var(--gewoelbt); --chip-kupfer: var(--accent);
   accent-color: var(--muted);
 }
 @media (prefers-color-scheme: dark) {
@@ -922,7 +922,7 @@ html.rs-aura {
     --zf-ist: #919191; --zf-loesch: #565656; --zf-prog: #747474; --zf-ana: #a0a0a0; --zf-ana-fg: var(--text);
     --zf-stamm: #686868; --zf-vorh: #565656;
     /* Chips in Tabellen heller als die Kacheln, sonst gehen sie in den Zeilen unter */
-    --chip-gewoelbt: linear-gradient(145deg, #4e5055, #404247);
+    --chip-gewoelbt: linear-gradient(145deg, #4e5055, #404247); --chip-kupfer: #f5a88e;
     /* dunkel: feine Lichtkante statt Lichtschatten, damit die Kacheln sich vom Grund abheben */
     --erhaben: 0 0 0 1px var(--a-kante), 7px 8px 16px var(--a-schatten), inset 0 1px 0 var(--a-kante);
     --erhaben-klein: 0 0 0 1px #ffffff0f, 3px 3px 6px var(--a-schatten);
@@ -995,6 +995,10 @@ html.rs-aura .tabs button.an, html.rs-aura .tabs button.an[class*="rf-"], html.r
 html.rs-aura .filterchip, html.rs-aura .ana-chip, html.rs-aura .chip { border: 0; background: var(--gewoelbt); color: var(--muted); box-shadow: var(--erhaben-klein); }
 html.rs-aura td .chip, html.rs-aura th .chip { background: var(--chip-gewoelbt); color: var(--text); }
 html.rs-aura td .chip:is(.bad, .warn, .ok, .tot) { background: var(--gewoelbt); }   /* dunklerer Grund, sonst ist die Signalfarbe im dunklen Design schlecht lesbar */
+/* Regelstatus: Knopf im Aussehen der Chips, aktiv in Kupfer, passiv in Grau */
+html.rs-aura .tabelle button.schalter { padding: 1px 8px; border-radius: 9px; font-size: 11px; background: var(--chip-gewoelbt); box-shadow: var(--erhaben-klein); color: var(--muted); }
+html.rs-aura .tabelle button.schalter.an { color: var(--chip-kupfer); }
+html.rs-aura .tabelle button.schalter:hover:not(:disabled), html.rs-aura .tabelle button.schalter:focus-visible { box-shadow: var(--erhaben-klein), 0 0 0 1px currentColor; }
 html.rs-aura td .chip.label-geraet:not(:hover) { background: transparent; box-shadow: none; border: 1px dashed var(--muted); }   /* Label nur am Gerät */
 html.rs-aura .chip.bad { color: var(--bad); }
 html.rs-aura .chip.warn { color: var(--warn); }
