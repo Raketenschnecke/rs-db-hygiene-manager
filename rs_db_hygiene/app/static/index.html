@@ -966,6 +966,18 @@ html.rs-aura .banner.grau { --sig: var(--muted); color: var(--muted); }
 html.rs-aura .banner.offline { background: color-mix(in srgb, var(--bad) 14%, var(--a-grund)); }
 html.rs-aura .banner::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--sig); }
 html.rs-aura .banner > b:first-child { color: var(--sig); }
+/* Laufanzeige und Leiste der Mehrfachauswahl: erhaben und neutral, nur ein fehlgeschlagener Lauf trägt Rot */
+html.rs-aura .lauf, html.rs-aura .massen { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
+html.rs-aura .lauf.fehlerbox { position: relative; padding-left: 22px; }
+html.rs-aura .lauf.fehlerbox::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--bad); }
+html.rs-aura .lauf.fehlerbox b { color: var(--bad); }
+html.rs-aura .lauf .balken { background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura .lauf .balken > i { background: var(--zf-ana); }
+html.rs-aura .spinner { border-color: var(--zf-ana); border-right-color: transparent; }
+/* Überfahren in Tabellen und Listen grau, gewählte Umschalter vertieft mit Kupfer-Schrift */
+html.rs-aura .tabelle tbody tr.klick:hover td, html.rs-aura .tabelle tbody tr.klick:hover td.gr, html.rs-aura .kwahl .kwahl-liste label:hover, html.rs-aura .autoliste div.an, html.rs-aura .autoliste div:hover { background: var(--reiter-hover); }
+html.rs-aura button.dd-sg[aria-pressed="true"], html.rs-aura .schnell button.an, html.rs-aura .mf-pop .mf-seg button.an { background: var(--a-grund); box-shadow: var(--vertieft); color: var(--accent); }
+html.rs-aura .hilfe-rang { background: var(--chip); color: var(--text); }
 html.rs-aura .hinweisbox { padding: 12px 16px; border: 0; border-radius: 14px; background: var(--a-grund); box-shadow: var(--vertieft); }
 html.rs-aura #regelCheck { box-shadow: var(--vertieft), 0 8px 0 var(--bg); }
 html.rs-aura .hilfeknopf, html.rs-aura button.mf, html.rs-aura .tabelle button { box-shadow: none; }
@@ -976,12 +988,16 @@ html.rs-aura .tabs { box-shadow: var(--vertieft); background: var(--a-grund); bo
 html.rs-aura .tabs button, html.rs-aura .tabs button[class*="rf-"] { border: 0; border-radius: 11px; background: transparent; box-shadow: none; padding: 7px 14px; font-size: 15px; color: var(--muted); }
 html.rs-aura .tabs button:hover { background: var(--reiter-hover); }
 html.rs-aura .tabs button.an, html.rs-aura .tabs button.an[class*="rf-"], html.rs-aura .tabs button.an.rf-ana { background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
-/* Chips außerhalb von Tabellen schwebend, in Tabellen flach und grau; Warn-Chips (verwaist, nicht gefunden) bleiben gelb */
+/* Chips erhaben, in Tabellen mit normaler Schriftfarbe; Warn-Chips (verwaist, nicht gefunden) bleiben gelb */
 html.rs-aura .filterchip, html.rs-aura .ana-chip, html.rs-aura .chip { border: 0; background: var(--gewoelbt); color: var(--muted); box-shadow: var(--erhaben-klein); }
-html.rs-aura td .chip, html.rs-aura th .chip { background: var(--chip); box-shadow: none; }
+html.rs-aura td .chip, html.rs-aura th .chip { color: var(--text); }
+html.rs-aura td .chip.label-geraet:not(:hover) { background: transparent; box-shadow: none; border: 1px dashed var(--muted); }   /* Label nur am Gerät */
 html.rs-aura .chip.bad { color: var(--bad); }
+html.rs-aura .chip.warn { color: var(--warn); }
+html.rs-aura .chip.ok { color: var(--ok); }
+html.rs-aura .chip.tot { color: var(--tot); }
 html.rs-aura .chip.rklick:hover, html.rs-aura .chip.regelklick:hover, html.rs-aura .chip.regelklick:focus-visible, html.rs-aura .chip[data-label]:hover, html.rs-aura .art[data-herkunft-art]:hover { background: var(--accent-weak); color: var(--accent); }
-html.rs-aura .art-geraet, html.rs-aura .art-yaml { background: var(--chip); color: var(--muted); }
+html.rs-aura .art:not(.art-verwaist):not(.art-nicht_gefunden) { background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
 /* Dialoge, Abschnitte, Charts */
 html.rs-aura dialog { border: 0; border-radius: 20px; background: var(--a-grund); box-shadow: 0 30px 60px #0005, var(--erhaben); }
 html.rs-aura h2, html.rs-aura h3 { letter-spacing: 1.2px; font-weight: 500; }
@@ -1011,7 +1027,6 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
   html.rs-aura .zw { --zw-states: #dfe2e5; --zw-kurz: #8a9097; --zw-lts: #c8ccd0; --zw-attr: #6a7077; --zw-events: #b0b5bb;
     --ev-0:#dfe2e5; --ev-1:#8a9097; --ev-2:#c8ccd0; --ev-3:#6a7077; --ev-4:#b0b5bb; --ev-5:#5a6067; --ev-6:#d2d5d9; --ev-7:#7a8087; --ev-8:#bdc1c6; --ev-9:#646a71; --ev-10:#a2a7ad; --ev-11:#50565d; }
   html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #eef0f2; stroke: #0000008c; }
-  html.rs-aura .art-yaml { background: var(--chip); }
 }
 /* ===== Ende rs-aura */
 </style>
