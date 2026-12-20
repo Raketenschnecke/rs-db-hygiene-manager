@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RS DB Hygiene Manager</title>
 <!-- Design aus der App-Option „design“ (zuletzt gemerkt) vor dem ersten Zeichnen setzen, damit nichts umspringt -->
-<script>try { if (localStorage.getItem("dbh_design") === "rs-aura") document.documentElement.classList.add("rs-aura"); } catch (e) { /* ohne Speicher klassisch */ }</script>
+<script>try { if (localStorage.getItem("dbh_design") === "rs-aura") document.documentElement.classList.add("rs-aura"); } catch (e) { /* ohne Speicher rs-classic */ }</script>
 <!-- Sprache der Oberfläche (übersetzt bei Englisch die sichtbaren Texte) -->
 <script src="i18n.js"></script>
 <style>
@@ -207,7 +207,7 @@ main { padding: 0 20px 24px; }
 /* Rot gehört dem bisherigen Verlauf; „ohne Regeln“ wird violett */
 .vl { --vl-hist: #c62828; --vl-ohne: #8e5bc4; --vl-ha: #8a919c; --vl-aktiv: #d4a72c; --vl-alle: #3f9a5c; display: grid; gap: 10px; }
 @media (prefers-color-scheme: dark) { .vl { --vl-hist: #ef5350; --vl-ohne: #a985e0; --vl-ha: #8b93a0; --vl-aktiv: #d9b13a; --vl-alle: #4fb873; } }
-.vl .linie.prog { stroke-linecap: butt; }   /* Prognosen gestrichelt (Muster je Breite im Inline-Stil) */
+.vl .linie.prog { stroke-linecap: butt; }   /* Strichart je Linie in VL_LINIEN */
 .vl .heute { stroke: var(--muted); stroke-width: 1; }
 .vl-leg > button.prog { border-left-style: dashed; }
 /* Zeitphasen der Kachel-Charts: vor der App grau, mit App blau, Prognose schraffiert; Zeitleiste darüber */
@@ -238,7 +238,7 @@ main { padding: 0 20px 24px; }
 .vl-leg .sub { font-size: 11.5px; }
 .vl-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
   font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.vl-tip i { display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+.vl svg.vl-strich { display: inline-block; width: 40px; height: 6px; margin-right: 6px; vertical-align: middle; }
 /* Zuwachs-Chart (Zeilen pro Tag je Entität) im Entitäten-Dialog; Rahmen und Achsen wie .vl */
 .zw { --zw-states: #2f7fd1; --zw-kurz: #d4a72c; --zw-lts: #3f9a5c; --zw-attr: #8e5bc4; --zw-events: #d9622b;
   --ev-0: #2f7fd1; --ev-1: #3f9a5c; --ev-2: #8e5bc4; --ev-3: #c9a227; --ev-4: #c2188a; --ev-5: #17a2b8; --ev-6: #7a8290; --ev-7: #e0529c; --ev-8: #6c8e23; --ev-9: #b5651d; --ev-10: #3949ab; --ev-11: #c62828; margin-top: 8px; }
@@ -542,6 +542,8 @@ td.geraetklick:hover { text-decoration: underline; }
 dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); width: min(828px, 96vw); padding: 0; }
 dialog::backdrop { background: rgba(0,0,0,.35); }
 .dlg-kopf { padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+/* Schließen-Knopf quadratisch, auch wenn der Titel umbricht */
+.dlg-kopf > button { flex: none; align-self: flex-start; width: 34px; height: 34px; padding: 0; line-height: 1; }
 #dlgTitel, #kalTitel, #frageTitel { font-size: 28px; line-height: 1.2; }   /* Titeltext doppelt so groß (14 → 28 px), Leistenhöhe wächst nur mit */
 .dlg-inhalt { padding: 12px 16px; display: grid; gap: 10px; max-height: 70vh; overflow: auto; overflow-x: hidden; overflow-wrap: anywhere; }
 .dlg-inhalt p { margin: 0; }
@@ -909,7 +911,7 @@ html.rs-aura {
   --erhaben-klein: -2px -2px 5px var(--a-licht), 3px 3px 6px var(--a-schatten), inset 0 1px 0 var(--a-kante);
   --vertieft: inset 3px 3px 7px var(--a-innen), inset -3px -3px 7px var(--a-licht);
   --gewoelbt: linear-gradient(145deg, var(--a-hoch), var(--a-tief));
-  accent-color: var(--accent);
+  accent-color: var(--muted);
 }
 @media (prefers-color-scheme: dark) {
   html.rs-aura {
@@ -928,6 +930,8 @@ html.rs-aura body { background: var(--a-grund); font-family: system-ui, -apple-s
 html.rs-aura .kennung, html.rs-aura .kennung.beta { border: 0; border-radius: 999px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--muted); font-weight: 500; padding: 1px 9px; }
 html.rs-aura header button, html.rs-aura #btnAnalyse { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
 html.rs-aura #btnAnalyse:hover:not(:disabled), html.rs-aura #btnAnalyse:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura #btnQuittiert { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
+html.rs-aura #btnQuittiert:hover:not(:disabled), html.rs-aura #btnQuittiert:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
 /* Kachelraster ohne Farbmarkierungen */
 html.rs-aura .raster { gap: 14px; }
 html.rs-aura .kachel { background: var(--gewoelbt); border: 0; border-radius: 16px; box-shadow: var(--erhaben); }
@@ -940,7 +944,30 @@ html.rs-aura button { border: 0; border-radius: 11px; background: var(--gewoelbt
 html.rs-aura input:not([type=checkbox]):not([type=radio]), html.rs-aura select, html.rs-aura textarea { border: 0; border-radius: 10px; background: var(--a-grund); box-shadow: var(--vertieft); }
 html.rs-aura button.ansicht { background: var(--gewoelbt); border: 0; color: var(--muted); font-weight: 500; }
 html.rs-aura button.ansicht.an { background: var(--a-grund); color: var(--accent); box-shadow: var(--vertieft); }
-html.rs-aura button.primaer { background: var(--accent); color: #fff; }
+/* Häkchen und Auswahlpunkte: leer vertieft, gewählt erhaben mit neutralem Zeichen */
+html.rs-aura input[type=checkbox], html.rs-aura input[type=radio] { appearance: none; flex: none; display: inline-grid; place-content: center; width: 17px; height: 17px; margin: 0 2px 0 0; padding: 0;
+  vertical-align: middle; border: 0; border-radius: 5px; background: var(--a-grund); box-shadow: inset 2px 2px 4px var(--a-innen), inset -1px -1px 3px var(--a-licht), 0 0 0 1px var(--reiter-rand); color: var(--text); cursor: pointer; }
+html.rs-aura input[type=checkbox].wahl { margin: 0; }
+html.rs-aura input[type=radio] { border-radius: 50%; }
+html.rs-aura input[type=checkbox]:checked, html.rs-aura input[type=checkbox]:indeterminate, html.rs-aura input[type=radio]:checked { background: var(--gewoelbt); box-shadow: var(--erhaben-klein), 0 0 0 1px var(--reiter-rand); }
+html.rs-aura input[type=checkbox]:checked::before { content: ""; width: 4px; height: 9px; margin-top: -2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+html.rs-aura input[type=checkbox]:indeterminate::before { content: ""; width: 9px; height: 2px; margin: 0; border: 0; background: currentColor; transform: none; }
+html.rs-aura input[type=radio]:checked::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+html.rs-aura input[type=checkbox]:focus-visible, html.rs-aura input[type=radio]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.rs-aura input[type=checkbox]:disabled, html.rs-aura input[type=radio]:disabled { opacity: .5; cursor: default; }
+html.rs-aura .mf-pop.aus input[type=checkbox] { color: var(--aus); }
+html.rs-aura button.primaer { color: var(--accent); font-weight: 600; }
+html.rs-aura button.primaer.laeuft::before { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
+html.rs-aura button.gefahr { color: var(--bad); font-weight: 600; }
+/* Warnbanner erhaben mit Streifen und Titel in der Signalfarbe, Hinweisboxen vertieft ohne Farbe */
+html.rs-aura .banner { --sig: var(--warn); position: relative; padding: 10px 14px 10px 22px; border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
+html.rs-aura .banner.rot, html.rs-aura .banner.offline { --sig: var(--bad); }
+html.rs-aura .banner.grau { --sig: var(--muted); color: var(--muted); }
+html.rs-aura .banner.offline { background: color-mix(in srgb, var(--bad) 14%, var(--a-grund)); }
+html.rs-aura .banner::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--sig); }
+html.rs-aura .banner > b:first-child { color: var(--sig); }
+html.rs-aura .hinweisbox { padding: 12px 16px; border: 0; border-radius: 14px; background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura #regelCheck { box-shadow: var(--vertieft), 0 8px 0 var(--bg); }
 html.rs-aura .hilfeknopf, html.rs-aura button.mf, html.rs-aura .tabelle button { box-shadow: none; }
 html.rs-aura .hilfeknopf { background: none; }
 html.rs-aura button.mf { background: var(--a-grund); box-shadow: var(--vertieft); }   /* Filter-Auswahl in der Tabelle = Eingabe */
@@ -953,6 +980,7 @@ html.rs-aura .tabs button.an, html.rs-aura .tabs button.an[class*="rf-"], html.r
 html.rs-aura .filterchip, html.rs-aura .ana-chip, html.rs-aura .chip { border: 0; background: var(--gewoelbt); color: var(--muted); box-shadow: var(--erhaben-klein); }
 html.rs-aura td .chip, html.rs-aura th .chip { background: var(--chip); box-shadow: none; }
 html.rs-aura .chip.bad { color: var(--bad); }
+html.rs-aura .chip.rklick:hover, html.rs-aura .chip.regelklick:hover, html.rs-aura .chip.regelklick:focus-visible, html.rs-aura .chip[data-label]:hover, html.rs-aura .art[data-herkunft-art]:hover { background: var(--accent-weak); color: var(--accent); }
 html.rs-aura .art-geraet, html.rs-aura .art-yaml { background: var(--chip); color: var(--muted); }
 /* Dialoge, Abschnitte, Charts */
 html.rs-aura dialog { border: 0; border-radius: 20px; background: var(--a-grund); box-shadow: 0 30px 60px #0005, var(--erhaben); }
@@ -962,7 +990,10 @@ html.rs-aura .dd-box { border: 0; border-left: 3px solid var(--c); border-radius
 html.rs-aura .dd-sw { outline: 1px solid var(--line); }   /* Legendenkästchen auch bei sehr hellen/dunklen Grautönen sichtbar */
 html.rs-aura .dash figure, html.rs-aura .dash .d-karte { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); }
 /* Chart-Paletten in Graustufen (hell angehoben, dunkel abgesenkt); Linien etwas kräftiger als Flächen */
-html.rs-aura .dd { --dd-s1:#8d939a; --dd-s2:#c3c7cb; --dd-s3:#a3a8ae; --dd-s4:#d3d6d9; --dd-s5:#7c8289; --dd-s6:#b4b8bd; --dd-s7:#dfe1e3; --dd-s8:#989da3; --dd-grau:#e6e8ea; }
+html.rs-aura .dd { --dd-s1:#8d939a; --dd-s2:#c3c7cb; --dd-s3:#a3a8ae; --dd-s4:#cbcfd3; --dd-s5:#7c8289; --dd-s6:#b4b8bd; --dd-s7:#d4d7da; --dd-s8:#989da3; --dd-grau:#d0d4d9; --dd-kante:#b4b9c0; }
+/* Kante trennt helle Segmente vom Grund; die Musterflächen des Außenrings bleiben ohne */
+html.rs-aura path.dd-seg:not(.dd-muster) { stroke: var(--dd-kante); stroke-width: 1; }
+html.rs-aura .dd-ring { filter: drop-shadow(3px 4px 4px #21314959); }
 html.rs-aura .dz { --dd-ev: #8d939a; }
 html.rs-aura .dash { --d-st: #3d434a; --d-ev: #6b7178; --d-lt: #8d939a; --d-adm: #a9aeb4; }
 html.rs-aura .vl { --vl-hist: #3d434a; --vl-ohne: #6b7178; --vl-ha: #a9aeb4; --vl-aktiv: #8d939a; --vl-alle: #555b62; }
@@ -971,11 +1002,12 @@ html.rs-aura .zw { --zw-states: #3d434a; --zw-kurz: #8d939a; --zw-lts: #555b62; 
   --ev-0:#3d434a; --ev-1:#8d939a; --ev-2:#555b62; --ev-3:#a9aeb4; --ev-4:#6b7178; --ev-5:#bcc0c5; --ev-6:#4a5057; --ev-7:#9aa0a6; --ev-8:#60666d; --ev-9:#b0b5ba; --ev-10:#73797f; --ev-11:#c8cbcf; }
 html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; stroke: #ffffff99; }
 @media (prefers-color-scheme: dark) {
-  html.rs-aura .dd { --dd-s1:#5d636b; --dd-s2:#353a41; --dd-s3:#4f555c; --dd-s4:#2b3036; --dd-s5:#6b7179; --dd-s6:#41464d; --dd-s7:#262a30; --dd-s8:#575d64; --dd-grau:#22262b; --dd-hl:#ffffff14; }
+  html.rs-aura .dd { --dd-s1:#5d636b; --dd-s2:#353a41; --dd-s3:#4f555c; --dd-s4:#32373e; --dd-s5:#6b7179; --dd-s6:#41464d; --dd-s7:#2d3239; --dd-s8:#575d64; --dd-grau:#30353c; --dd-kante:#4b525b; --dd-hl:#ffffff14; }
+  html.rs-aura .dd-ring { filter: none; }
   html.rs-aura .dz { --dd-ev: #8a9097; }
   html.rs-aura .dash { --d-st: #dfe2e5; --d-ev: #b0b5bb; --d-lt: #8a9097; --d-adm: #6a7077; }
   html.rs-aura .vl { --vl-hist: #dfe2e5; --vl-ohne: #b0b5bb; --vl-ha: #6a7077; --vl-aktiv: #8a9097; --vl-alle: #c8ccd0; }
-  html.rs-aura .vl, html.rs-aura .zw { --ph-blau: #b0b5bb; --ph-mit: color-mix(in srgb, var(--muted) 10%, transparent); }
+  html.rs-aura .vl, html.rs-aura .zw { --ph-blau: #6f757c; --ph-mit: color-mix(in srgb, var(--muted) 10%, transparent); }
   html.rs-aura .zw { --zw-states: #dfe2e5; --zw-kurz: #8a9097; --zw-lts: #c8ccd0; --zw-attr: #6a7077; --zw-events: #b0b5bb;
     --ev-0:#dfe2e5; --ev-1:#8a9097; --ev-2:#c8ccd0; --ev-3:#6a7077; --ev-4:#b0b5bb; --ev-5:#5a6067; --ev-6:#d2d5d9; --ev-7:#7a8087; --ev-8:#bdc1c6; --ev-9:#646a71; --ev-10:#a2a7ad; --ev-11:#50565d; }
   html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #eef0f2; stroke: #0000008c; }
@@ -1216,7 +1248,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <table>
           <thead><tr><th>Reiter</th><th>Wofür</th></tr></thead>
           <tbody>
-            <tr><td><b>Entitäten</b></td><td>alle Entitäten mit Zeilen, Zuwachs, wirksamen Vorhaltezeiten und Löschmenge; Filter, Mehrfachauswahl („Regel aus Auswahl anlegen“, „Regel erweitern …“, „Aus Regel entfernen …“, „Schutz aus Auswahl anlegen“, CSV). Die Spalte <b>Labels</b> zeigt die HA-Labels der Entität und ihres Geräts; Klick auf ein Label filtert danach, dann „alle gefilterten auswählen“ und eine Regel anlegen. Die Spalten sind in vier Gruppen geordnet (Stammdaten, Vorhaltezeiten, Aktuell, Löschmenge sofort), jede Gruppe in eigener Farbe – Aktuell rot wie die Kachelzeile Bestand, Löschmenge sofort gelb wie die gleichnamige Kachelzeile oben. Die Spaltenköpfe sind zweizeilig: oben der Titel, darunter Zusatz bzw. Einheit. Die Spalte <b>Entitäts-Status</b> (aktiv/verwaist) zeigt den Zustand der Entität in HA. In den Spalten Kurzzeit und Langzeit öffnet ein Klick auf den Regel-Chip (z. B. „R32“) die Maske dieser Regel; nach einer Regel filtern geht über das Auswahlfeld der Filterzeile. Die Spalte „Entität“ bleibt beim Scrollen nach rechts stehen.</td></tr>
+            <tr><td><b>Entitäten</b></td><td>alle Entitäten mit Zeilen, Zuwachs, wirksamen Vorhaltezeiten und Löschmenge; Filter, Mehrfachauswahl („Regel aus Auswahl anlegen“, „Regel erweitern …“, „Aus Regel entfernen …“, „Schutz aus Auswahl anlegen“, CSV). Die Spalte <b>Labels</b> zeigt die HA-Labels der Entität und ihres Geräts; Klick auf ein Label filtert danach, dann „alle gefilterten auswählen“ und eine Regel anlegen. Die Spalten sind in vier Gruppen geordnet (Stammdaten, Vorhaltezeiten, Aktuell, Löschmenge sofort), jede Gruppe im Tabellenkopf abgesetzt. Die Spaltenköpfe sind zweizeilig: oben der Titel, darunter Zusatz bzw. Einheit. Die Spalte <b>Entitäts-Status</b> (aktiv/verwaist) zeigt den Zustand der Entität in HA. In den Spalten Kurzzeit und Langzeit öffnet ein Klick auf den Regel-Chip (z. B. „R32“) die Maske dieser Regel; nach einer Regel filtern geht über das Auswahlfeld der Filterzeile. Die Spalte „Entität“ bleibt beim Scrollen nach rechts stehen.</td></tr>
             <tr><td><b>Events</b></td><td>je Event-Typ Menge, Zuwachs und Vorhaltezeit; Klick legt eine Event-Regel an</td></tr>
             <tr><td><b>Statistik ohne Entität</b></td><td>Statistiken, deren Entität es in HA nicht mehr gibt (gelöscht oder keine Spur mehr); auswählen und endgültig löschen, Quellen des Energie-Dashboards und von Helfern gesperrt</td></tr>
             <tr><td><b>Empfehlungen</b></td><td>Regelvorschläge aus der letzten Analyse: gleichartige Entitäten als ein Muster, als eine Klasse oder als eine Regel je Integration, Vielschreiber, große Attribute, nirgends verwendete (außer Automationen und Skripten) und deaktivierte Entitäten, Uhrzeit-Sensoren, verwaiste ohne Regel, Event-Typen ohne Event-Regel – je mit Treffern, Löschmenge sofort und Ersparnis. Passt eine klasse- oder integration-Regel nicht (zu viele der Entitäten werden verwendet oder die Regel würde etwas verlängern), empfiehlt die App stattdessen eine dynamische Regel vom Typ <b>unbenutzt</b>, die auch künftige Entitäten erfasst (<a class="hverweis" href="#h-unbenutzt">Beschreibung</a>); bestehende statische Sammelregeln gelten weiter und können danach entfernt werden. Solange diese dynamische Regel empfohlen wird oder besteht, schlagen die Empfehlungen keine Einzelregeln und Bündel mehr vor, deren einziger Grund „nirgends verwendet“ ist (Vorschläge mit weiterem Grund wie Vielschreiber oder große Attribute bleiben). „Übernehmen …“ öffnet die Regelmaske ausgefüllt und passiv; „In R… aufnehmen“ trägt den Vorschlag in eine bestehende Regel gleichen Typs ein, statt eine neue anzulegen; „passiv: R…“ zeigt eine vorhandene passive Regel, die die Daten schon abdeckt. Der Kasten <b>Wer schreibt am meisten?</b> zeigt die größten Schreiber mit ihrem Anteil am Zuwachs und hilft, die Schwelle einer Vielschreiber-Regel zu bestimmen. Nie für Zähler, geschützte Entitäten oder Quellen von Energie-Dashboard und Helfern. Die Langzeit rühren die Empfehlungen nur in einer eigenen Art an: Die Empfehlung <b>Langzeit</b> ist eine Sammelregel mit 1 Jahr Langzeit für alle nirgends verwendeten Entitäten (ohne Kurzzeit). Die Spalte „Wirkt auf“ zeigt, ob ein Vorschlag die Kurzzeit, die Langzeit oder beide setzt; „Treffer“ lassen sich nicht summieren, weil dieselbe Entität in mehreren Vorschlägen stehen kann.</td></tr>
@@ -2214,11 +2246,11 @@ async function ladeStatus() {
 // dazu die Prüfung von purge_keep_days (configuration.yaml kleiner als App-Option oder als aktive Regeln)
 // je Hinweis ein eigenes Banner; Titel fett, Rest normal. [titel, text, tooltip]
 const PKD_TIP = "Die configuration.yaml liest die App beim Start und bei jeder Änderung der Datei. HA selbst übernimmt einen neuen Wert erst beim nächsten Neustart – ob HA schon damit läuft, ist hier nicht erkennbar.";
-// Design aus der App-Option „design“ (klassisch | rs-aura); gemerkt, damit der nächste Aufruf ohne Umspringen startet
+// Design aus der App-Option „design“ (rs-classic | rs-aura); gemerkt, damit der nächste Aufruf ohne Umspringen startet
 function setzeDesign(d) {
   const aura = d === "rs-aura";
   document.documentElement.classList.toggle("rs-aura", aura);
-  speicher.schreib("dbh_design", aura ? "rs-aura" : "klassisch");
+  speicher.schreib("dbh_design", aura ? "rs-aura" : "rs-classic");
 }
 // Kennung neben der Überschrift – Beta auffällig, stabile App mit Version
 function zeigeKennung(a) {
@@ -2662,12 +2694,13 @@ async function ladeKacheln() {
 }
 // Prognose-Verlauf als Popup an den drei Kacheln der Spalte DB-Größe
 // [Schlüssel, Name, Erläuterung]; Zeichenreihenfolge = Reihenfolge hier (Grün zuletzt, liegt oben)
-// [Schlüssel, Name, Erläuterung, Linienbreite]
-const VL_LINIEN = [["ohne", "ohne Regeln", "nichts gekürzt außer purge_keep_days, Langzeit unbegrenzt", 1],
-  ["ha", "nur HA-Standard", "Regel HA:standard: alles 10 Tage, Langzeit unbegrenzt", 1],
+// [Schlüssel, Name, Erläuterung, Linienbreite, Strichart]; die Strichart unterscheidet die Linien auch ohne Farbe
+const VL_LINIEN = [["ohne", "ohne Regeln", "nichts gekürzt außer purge_keep_days, Langzeit unbegrenzt", 1.4, "16 5"],
+  ["ha", "nur HA-Standard", "Regel HA:standard: alles 10 Tage, Langzeit unbegrenzt", 1.6, "2 4"],
   // eigene Regeln mit HA:standard in der eingestellten Kurzzeit (Gelb nur, wenn aktiv oder mit Haken)
-  ["aktiv", "eigene Regeln (aktiv)", "die aktiven Regeln, HA-Standard mit seiner eingestellten Kurzzeit, wenn er aktiv ist; mit Haken „passive Regeln mitrechnen“ auch die passiven. Was keine Regel hat, bleibt purge_keep_days.", 1],
-  ["alle", "eigene Regeln (aktiv + passiv)", "alle Regeln, auch die passiven und HA-Standard mit seiner eingestellten Kurzzeit.", 1]];
+  ["aktiv", "eigene Regeln (aktiv)", "die aktiven Regeln, HA-Standard mit seiner eingestellten Kurzzeit, wenn er aktiv ist; mit Haken „passive Regeln mitrechnen“ auch die passiven. Was keine Regel hat, bleibt purge_keep_days.", 1.4, "7 4"],
+  ["alle", "eigene Regeln (aktiv + passiv)", "alle Regeln, auch die passiven und HA-Standard mit seiner eingestellten Kurzzeit.", 1.4, "12 4 2 4"]];
+const vlStrich = (farbe, breite, strich) => `<svg class="vl-strich" viewBox="0 0 40 6" aria-hidden="true"><line x1="0" x2="40" y1="3" y2="3" style="stroke: var(--vl-${farbe}); stroke-width: ${breite}${strich ? `; stroke-dasharray: ${strich}` : ""}"/></svg>`;
 const VL_AUS = new Set();   // per Klick auf die Legende ausgeblendete Linien (Achse skaliert neu)
 const VL_MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 const VL_H0 = 380, VL_H_MIN = 200;   // Höhe des Diagramms: Vorgabe und Untergrenze
@@ -2804,32 +2837,32 @@ function verlaufHtml(r) {
       <text x="${px}" y="${H - U + 18}" text-anchor="middle">${i ? verlaufDatum(st, tag) : I18N.t("heute")}</text>`;
   }
   if (von < 0) svg += `<line class="heute" x1="${xt(0)}" x2="${xt(0)}" y1="${O}" y2="${H - U}"/>`;
-  for (const [k, , , breite] of sicht) {   // Prognosen gestrichelt
-    svg += `<polyline class="linie prog" style="stroke: var(--vl-${k}); stroke-width: ${breite}; stroke-dasharray: ${Math.max(8, breite * 2.5)} ${Math.max(5, breite * 1.2)}"
+  for (const [k, , , breite, strich] of sicht) {
+    svg += `<polyline class="linie prog" style="stroke: var(--vl-${k}); stroke-width: ${breite}; stroke-dasharray: ${strich}"
       points="${r.werte[k].map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
   }
   if (h.length) svg += `<polyline class="linie" style="stroke: var(--vl-hist); stroke-width: 2.4" points="${h.map(([tag, v]) => `${xt(tag).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
   svg += ph.vorn + `<line class="kreuz" id="vlKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
   const gleich = (a, b) => r.werte[a].every((v, i) => Math.abs(v - r.werte[b][i]) < 1e6);
   const vlName = (k, name) => k === "aktiv" && st.mit_passiven ? "eigene Regeln (aktiv + passiv, Haken gesetzt)" : name;
-  const leg = VL_LINIEN.slice().reverse().map(([k, name, erl]) => {
+  const leg = VL_LINIEN.slice().reverse().map(([k, name, erl, breite, strich]) => {
     name = vlName(k, name);
     const ende = r.werte[k][n], diff = ende - st.db_bytes;
     const wie = VL_LINIEN.filter(([j]) => j !== k && gleich(j, k)).map(([j, nm]) => vlName(j, nm));
     return `<button type="button" data-vl="${k}" class="prog${VL_AUS.has(k) ? " aus" : ""}" style="--c: var(--vl-${k})"
       title="${esc(erl)}
-Klick: Linie ein-/ausblenden">${esc(name)}<b>${gb(ende)}</b>
+Klick: Linie ein-/ausblenden">${vlStrich(k, breite, strich)}${esc(name)}<b>${gb(ende)}</b>
       <span class="sub">${diff >= 0 ? "+" : "−"}${gb(Math.abs(diff))} gegenüber heute${wie.length ? ` · deckungsgleich mit ${esc(wie.join(", "))}` : ""}</span></button>`;
   }).join("");
   // Legende der bisherigen DB-Größe (Startwert vor bis zu 2 Jahren, Zuwachs bis heute)
   const hg = r.historie || {}, legH = alleH.length
     ? `<button type="button" data-vl="hist" class="${VL_AUS.has("hist") ? "aus" : ""}" style="--c: var(--vl-hist)"
       title="Tagesmittel der Langzeitstatistik von ${esc(hg.entity_id)} (Sensor der Integration), höchstens 2 Jahre zurück.
-Klick: Linie ein-/ausblenden">Bestand<b>${gb(st.db_bytes)}</b>
+Klick: Linie ein-/ausblenden">${vlStrich("hist", 2.4)}<span>Bestand</span><b>${gb(st.db_bytes)}</b>
       <span class="sub">seit ${vlTagDatum(st, alleH[0][0], true)}</span></button>` : "";
   return `<div class="vl">
     <p class="sub">Erwartete Dateigröße (nach Verdichten/Repack) je Monat über ${esc(jahreText(zielJahre()))}, Start = Datei heute ohne freie Seiten (wie nach einem Repack) ${gb(st.db_bytes)}
-      (gestrichelt)${alleH.length ? `; davor in Rot die bisherige Größe laut Sensor ${esc(hg.entity_id)} (durchgezogen, höchstens 2 Jahre)` : ""}.
+      (gestrichelt)${alleH.length ? `; davor die bisherige Größe laut Sensor ${esc(hg.entity_id)} (durchgezogen, höchstens 2 Jahre)` : ""}.
       Maus über das Diagramm: Werte je Tag bzw. Monat. Klick auf eine Legende blendet die Linie aus oder ein.
       ${alleH.length ? "" : `<br>Kein bisheriger Verlauf: ${esc(hg.grund || "keine Daten")}.`}</p>
     <div style="position:relative"><svg id="vlSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Prognose-Verlauf der DB-Größe">${svg}</svg>
@@ -2837,8 +2870,8 @@ Klick: Linie ein-/ausblenden">Bestand<b>${gb(st.db_bytes)}</b>
     ${ph.leg}
     <div class="vl-leg">${legH}${leg}</div>
     <p class="sub">Rechnung: Vom heutigen Bestand bleibt je Monat, was nach der wirksamen Vorhaltezeit noch nicht fällig ist (Überfälliges fällt im ersten Monat weg);
-      dazu kommt der Zufluss aus der Schreibrate (Mittel der letzten 7 vollen Tage). Grau rechnet fest mit HA-Standard 10 Tage (Grundeinstellung von HA).
-      Gelb und Grün rechnen mit HA-Standard in der eingestellten Kurzzeit (${esc(wertAnzeige(st.ha_kurzzeit || "10d"))}) und Langzeit (${esc(wertAnzeige(st.ha_langzeit || "unbegrenzt"))}) – Grün immer, Gelb nur, wenn die Regel aktiv ist
+      dazu kommt der Zufluss aus der Schreibrate (Mittel der letzten 7 vollen Tage). „nur HA-Standard“ rechnet fest mit 10 Tagen (Grundeinstellung von HA).
+      Die Linien „eigene Regeln“ rechnen mit HA-Standard in der eingestellten Kurzzeit (${esc(wertAnzeige(st.ha_kurzzeit || "10d"))}) und Langzeit (${esc(wertAnzeige(st.ha_langzeit || "unbegrenzt"))}) – „aktiv + passiv“ immer, „aktiv“ nur, wenn die Regel aktiv ist
       (${st.ha_aktiv ? "ist sie" : "ist sie nicht"}${!st.ha_aktiv && st.mit_passiven ? ", Haken „passive Regeln mitrechnen“ gesetzt" : ""}); ohne HA-Standard bleibt, was keine Regel hat, purge_keep_days (${zahl(st.purge_keep_days)} Tage).
       ${st.rest_bytes >= 0 ? `${gb(st.rest_bytes)} der Datei ordnet die Analyse keiner Zeile zu (andere Tabellen, freier Platz) – als fester Betrag angenommen.`
         : `Die Zeilenschätzung liegt ${gb(-st.rest_bytes)} über der Datei; der Verlauf ist um diesen festen Betrag korrigiert.`} Anders als die Kachel „Prognose“ (eingeschwungener Zustand) startet
@@ -2857,9 +2890,9 @@ function verlaufHover(r) {
     const p = punkte.reduce((a, b) => Math.abs(b.tag - ziel) < Math.abs(a.tag - ziel) ? b : a), px = x(p.tag);
     kreuz.setAttribute("x1", px); kreuz.setAttribute("x2", px); kreuz.setAttribute("visibility", "visible");
     tip.innerHTML = p.i == null
-      ? `<b>${vlTagDatum(r.stand, p.tag)}</b><br><i style="--c: var(--vl-hist)"></i>bisher: <b>${gb(p.hist)}</b>`
+      ? `<b>${vlTagDatum(r.stand, p.tag)}</b><br>${vlStrich("hist", 2.4)}bisher: <b>${gb(p.hist)}</b>`
       : `<b>${p.i ? `${verlaufDatum(r.stand, t[p.i])} (Monat ${p.i})` : I18N.t("heute")}</b><br>` + VL_LINIEN.filter(([k]) => !VL_AUS.has(k)).reverse()
-        .map(([k, name]) => `<i style="--c: var(--vl-${k})"></i>${esc(k === "aktiv" && r.stand.mit_passiven ? "eigene Regeln (aktiv + passiv)" : name)}: <b>${gb(r.werte[k][p.i])}</b>`).join("<br>");
+        .map(([k, name, , breite, strich]) => `${vlStrich(k, breite, strich)}${esc(k === "aktiv" && r.stand.mit_passiven ? "eigene Regeln (aktiv + passiv)" : name)}: <b>${gb(r.werte[k][p.i])}</b>`).join("<br>");
     tip.hidden = false;
     const links = px * box.width / W;
     tip.style.top = "8px";
@@ -7186,7 +7219,7 @@ const Vorh = (() => {
   let svg, gSeg, gLbl, gMitte;
   function geruest() {
     const chart = $("#vhChart"); chart.replaceChildren();
-    svg = el("svg", { viewBox: "0 0 600 600", role: "img" }); gSeg = el("g"); gLbl = el("g"); gMitte = el("g");
+    svg = el("svg", { viewBox: "0 0 600 600", role: "img" }); gSeg = el("g", { class: "dd-ring" }); gLbl = el("g"); gMitte = el("g");
     const hit = el("circle", { cx: C, cy: C, r: RI - 4, fill: "transparent" });
     hit.onclick = () => { if (pfad.length) { pfad = pfad.slice(0, -1); render(); } };
     svg.insertAdjacentHTML("afterbegin", MUSTER);
@@ -7446,7 +7479,7 @@ const Donut = (() => {
   function geruest() {
     const chart = $("#ddChart"); chart.replaceChildren();
     svg = el("svg", { viewBox: "0 0 600 600", role: "img" });
-    gSeg = el("g"); gLbl = el("g"); gMitte = el("g");
+    gSeg = el("g", { class: "dd-ring" }); gLbl = el("g"); gMitte = el("g");
     hit = el("circle", { cx: C, cy: C, r: R0 - 4, fill: "transparent" });
     hit.onclick = () => { if (pfad.length) zoomZurueck(pfad.length - 1); };
     svg.append(gSeg, gLbl, hit, gMitte); chart.appendChild(svg);
