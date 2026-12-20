@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4b2 (Beta) – nur App, Integration bleibt 0.7.3
+- **Donut im Cockpit > Datenmenge bei niedrigem Fenster abgeschnitten (#6):** Die Größenanpassung setzte die Breite am Donut der Prognose statt am Donut des Cockpits. Der Kreis passt sich jetzt wieder der Fensterhöhe an. Danke an tom1h für Analyse und Lösungsvorschlag.
+
 ## 0.7.4b1 (Beta) – nur App, Integration bleibt 0.7.3
 - **Löschvorwarnung verständlicher (Punkt 497):** Banner und Statusbericht nennen jetzt, wie viele neue Entitäten als Nächstes erstmals gelöscht werden und seit wann sie in HA sind, z. B. „Morgen erste Löschung für 3 neue Entität(en) (seit 15.11.2026 in HA), insgesamt 6 in den nächsten 14 Tagen“. Bisher stand dort täglich „In 1 Tag(en) löscht die App erstmals Daten nach der Regel HA:standard“ mit wanderndem Datum; das wirkte wie ein Fehler, obwohl jeden Tag andere neue Entitäten an der Reihe sind. Gilt für Kurzzeit und Langzeit von HA:standard; die Warnung zu purge_keep_days bleibt unverändert.
 - **Veraltete App-Optionen (Punkt 499):** Beim Start entfernt die App außer `analyse_uhrzeit` jetzt auch `purge_keep_days`, `sprache`, `bericht_regelcheck_rot` und `bericht_abdeckung_gelb_pct` aus der gespeicherten Konfiguration. Der Supervisor meldete sie sonst bei jeder Abfrage als unbekannte Option. Eine gestoppte App räumt erst beim nächsten Start auf.

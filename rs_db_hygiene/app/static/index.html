@@ -6886,7 +6886,7 @@ function dashPasseDonut() {
   const p = $("#dpDonut"); if (p.hidden || p.offsetParent === null) return;
   const haupt = p.querySelector(".dd-haupt"), pfad = $("#ddPfad");
   const d = Math.max(200, Math.min(haupt.clientHeight - pfad.offsetHeight - 6, haupt.clientWidth * 0.6));
-  $(".dd-links").style.width = d + "px"; $("#ddChart").style.height = d + "px";
+  p.querySelector(".dd-links").style.width = d + "px"; $("#ddChart").style.height = d + "px";
   dashPasseText($("#ddLegende"));
 }
 function dashPasse() { dashPasseDonut(); Zeit.passe(); ["dpPlatz", "dpTab"].forEach(i => dashPasseText($("#" + i))); }
