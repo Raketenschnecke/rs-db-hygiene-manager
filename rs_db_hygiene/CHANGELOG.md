@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4b6 (Beta) – nur App, Integration bleibt 0.7.3
+- **rs-aura dunkel heller (Punkt 512):** Das dunkle Design ist heller und neutral grau, im Ton der dunklen HA-Oberfläche. Abwechselnde Tabellenzeilen und Chips heben sich deutlich ab, die Graustufen der Diagramme sind angepasst. Das helle Design bleibt unverändert.
+
 ## 0.7.4b5 (Beta) – nur App, Integration bleibt 0.7.3
 - **rs-aura: Laufanzeige und übrige Kupferflächen (Punkt 510):** „Analyse läuft“ und „Löschlauf läuft“ sowie die Leiste der Mehrfachauswahl sind erhaben und grau statt kupferfarben; nur ein fehlgeschlagener Lauf trägt Rot. Beim Überfahren werden Tabellenzeilen und Listen grau, gewählte Umschalter sind vertieft mit Schrift in Kupfer.
 - **rs-aura: Chips in Tabellen (Punkt 511):** Chips sind auch in Tabellen erhaben und haben normale Schriftfarbe. Labels, die nur am Gerät hängen, haben wieder einen gestrichelten Rand. Status-Chips tragen ihre Signalfarbe in der Schrift (gelb, grün, magenta); bisher war dort nur Rot farbig.
