@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4b9 (Beta) – nur App, Integration bleibt 0.7.3
+- **Unnötige Rechenzeit im Browser behoben (Punkt 515):** Nach dem Öffnen des Reiters Analyse maß die Seite die Höhe der Filterleiste bei jedem Bildaufbau neu, auch in den anderen Reitern. Jetzt misst sie nur noch, wenn sich die Höhe ändert.
+
 ## 0.7.4b8 (Beta) – nur App, Integration bleibt 0.7.3
 - **Doppelter Code entfernt (Punkt 514):** Die Diagramme im Cockpit und in der Prognose nutzen gemeinsame Hilfsfunktionen, ebenso Statusbericht, Zeitverlauf, Empfehlungen und Warnungen. Darstellung und Berechnung bleiben gleich.
 - **Englische Oberfläche:** Im Reiter Löschen sind die Angaben „n Aufrufe“ und „n Aufträge“ jetzt übersetzt.

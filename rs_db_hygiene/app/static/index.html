@@ -8214,9 +8214,11 @@ async function ladeAna() {
 }
 // Höhe von Leiste und Banner für die klebende Anordnung (Leiste ragt mit −10 px Rand nach oben, Banner hat 8 px Abstand nach unten)
 const anaKlebRO = new ResizeObserver(() => anaKleb());
+let anaKlebZiele = [];
 function anaKleb() {
   const l = document.querySelector("#anaInhalt .ana-leiste"), b = document.querySelector("#anaInhalt .ana-balken"); if (!l || !b) return;
-  anaKlebRO.disconnect(); anaKlebRO.observe(l); anaKlebRO.observe(b);
+  // observe() löst den Beobachter sofort aus: nur für neu gezeichnete Elemente anmelden, sonst ruft er sich bei jedem Bildaufbau selbst auf
+  if (anaKlebZiele[0] !== l || anaKlebZiele[1] !== b) { anaKlebZiele = [l, b]; anaKlebRO.disconnect(); anaKlebZiele.forEach(e => anaKlebRO.observe(e)); }
   const w = document.documentElement.style, hl = l.offsetHeight + "px", hb = b.offsetHeight + 8 + "px";
   if (w.getPropertyValue("--ana-leiste-h") !== hl) w.setProperty("--ana-leiste-h", hl);
   if (w.getPropertyValue("--ana-balken-h") !== hb) w.setProperty("--ana-balken-h", hb);
