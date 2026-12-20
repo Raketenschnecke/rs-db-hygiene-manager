@@ -789,7 +789,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         treffer = {r.get("regel"): r.get("entitaeten") or 0 for r in pl.get("regeln") or [] if isinstance(r, dict)}
         out["drift"]["regeln_ohne_treffer"] = sum(
             1 for r in regeldaten.get("regeln", []) if isinstance(r, dict) and r.get("aktiv")
-            and r.get("typ") not in ("ha_standard", "event") and not treffer.get(r.get("id")))
+            and r.get("typ") not in ("ha_standard", "event", *rg.WECHSELNDE_TYPEN) and not treffer.get(r.get("id")))
 
     def umbenennung():
         # Quelle ist die Eingabe umbenannt (alle Tagesstände, wie die App) statt des Vergleichsstands allein

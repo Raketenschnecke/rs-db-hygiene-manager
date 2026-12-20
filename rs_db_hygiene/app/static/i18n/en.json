@@ -884,7 +884,7 @@
  "HA-Standard: {n} Tage · Langzeit unbegrenzt": "HA default: {n} days · long-term unlimited",
  "HACS → ⋮ → Benutzerdefinierte Repositories →": "HACS → ⋮ → Custom repositories →",
  "HAs Purge für Entitäten (rs_db_hygiene.purge_states, bis lokale Mitternacht)": "HA's purge for entities (rs_db_hygiene.purge_states, up to local midnight)",
- "Hinweis, z. B. ein totes Muster, eine meist überstimmte Regel, eine Regel mit genau den Werten von HA:standard, eine Liste, die genau alle Entitäten von Geräten nennt („in Geräteregel umwandeln“), Regeln desselben Geräts mit gleichen Werten, oder eine Regel, die kürzer hält, aber kaum Platz spart (Mehrmenge bei Wegfall unter der App-Option „Regelcheck: Schwelle kaum Volumen“, Vorgabe 20 MB).": "Note, e.g. a dead pattern, a mostly overridden rule, a rule with exactly the values of HA:standard, a list that names exactly all entities of devices (“convert to device rule”), rules of the same device with the same values, or a rule that keeps data shorter but saves hardly any space (extra volume if removed below the app option “Rule check: threshold little volume”, default 20 MB).",
+ "Hinweis, z. B. ein totes Muster, eine Regel ohne Treffer, eine meist überstimmte Regel, eine Regel mit genau den Werten von HA:standard, eine Liste, die genau alle Entitäten von Geräten nennt („in Geräteregel umwandeln“), Regeln desselben Geräts mit gleichen Werten, oder eine Regel, die kürzer hält, aber kaum Platz spart (Mehrmenge bei Wegfall unter der App-Option „Regelcheck: Schwelle kaum Volumen“, Vorgabe 20 MB).": "Note, e.g. a dead pattern, a rule without matches, a mostly overridden rule, a rule with exactly the values of HA:standard, a list that names exactly all entities of devices (“convert to device rule”), rules of the same device with the same values, or a rule that keeps data shorter but saves hardly any space (extra volume if removed below the app option “Rule check: threshold little volume”, default 20 MB).",
  "HTTP": "HTTP",
  "Hauptschalter aus": "Main switch off",
  "Hauptschalter „Löschen freigegeben“ (App-Konfiguration). Für Läufe aus HA (Knopf, Dienst, Automation) zusätzlich „Automatik freigegeben“.": "Main switch “Deletion enabled” (app configuration). For runs from HA (button, service, automation) also “Automation enabled”.",
@@ -4060,5 +4060,11 @@
  "mit App": "with app",
  "mit App (seit {x})": "with app (since {x})",
  "vor der App": "before the app",
- "vor der App · {x} – {x}": "before the app · {x} – {x}"
+ "vor der App · {x} – {x}": "before the app · {x} – {x}",
+ "ohne Treffer": "no matches",
+ "Regel {x}: ohne Treffer": "Rule {x}: no matches",
+ "Kein Event-Typ der letzten Analyse passt zu ihren Mustern.": "No event type from the last analysis matches its patterns.",
+ "Keine Entität der letzten Analyse passt zu ihren Mustern.": "No entity from the last analysis matches its patterns.",
+ "Ihre Muster passen nur auf Zähler ({x}) – die sind vor Musterregeln geschützt.": "Its patterns only match counters ({x}) – those are protected from pattern rules.",
+ "Typische Ursachen: Integration oder Gerät entfernt, Tippfehler im Muster. Steht die Regel vorsorglich da, „Bewusst so“ wählen.": "Typical causes: integration or device removed, typo in the pattern. If the rule is there as a precaution, choose “Intentional”."
 }

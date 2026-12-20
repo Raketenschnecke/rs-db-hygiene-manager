@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.4b2"
+version: "0.7.4b3"
 slug: rs_db_hygiene
 stage: experimental
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
@@ -35,6 +35,7 @@ options:
   protokoll_tage: 365
   zuwachs_monate: 24
   automatik_freigegeben: false
+  design: klassisch
 schema:
   db_pfad: str
   # Hauptschalter: ohne ihn ruft die App keinen Löschdienst auf
@@ -67,3 +68,5 @@ schema:
   regelcheck_kaum_volumen_mb: int(0,100000)?
   # Läufe aus HA heraus (Knopf, Dienst, Automation) zulassen – zusätzlich zum Hauptschalter
   automatik_freigegeben: bool
+  # Aussehen der Oberfläche: klassisch oder rs-aura (ruhiges Soft-UI in Graustufen); hell/dunkel folgt dem System. Optional (?) wie jede neue Option
+  design: list(klassisch|rs-aura)?

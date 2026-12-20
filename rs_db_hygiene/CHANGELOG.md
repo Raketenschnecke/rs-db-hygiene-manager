@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4b3 (Beta) – nur App, Integration bleibt 0.7.3
+- **Neues Design „rs-aura“ (Punkt 503):** Wählbar über die neue App-Option `design` (`klassisch` oder `rs-aura`, Vorgabe klassisch). rs-aura ist ein ruhiges Soft-UI in Graustufen: Kacheln und Knöpfe erhaben, Eingaben und Auswahllisten vertieft, ein Akzent in Kupfer nur für „gewählt“. Farbmarkierungen an Kacheln, Reitern und Tabellen sind grau, Diagramme in Graustufen; Ampelfarben und die gelben Warn-Chips (verwaist, nicht gefunden) bleiben. Hell oder dunkel folgt wie bisher dem System. Keine Schriften oder anderen Dateien aus dem Internet. Die Änderung der Option wirkt beim nächsten Neuladen der Seite. Das Design ist angelehnt an [Aura domu](https://github.com/krystianokris/aura-domu) von krystianokris (MIT-Lizenz).
+- **Cockpit (Punkt 502):** Mehr Abstand zwischen der Leiste der Unterreiter und dem Inhalt darunter, in beiden Designs.
+- **„Alle auswählen“ (Punkt 504):** Das Kästchen steht in allen Tabellen in der Summenzeile statt in der Kopfzeile, direkt über den Kästchen der Zeilen.
+- **Regelwerk-Check: neuer Hinweis „ohne Treffer“ (Punkt 500):** Aktive Regeln, die keine Entität bzw. keinen Event-Typ treffen, bekommen in der Regeltabelle einen grauen Chip mit Begründung und dem Vorschlag, die Regel zu entfernen. Ausgenommen sind HA:standard, Regeln mit toten oder umbenannten Entity-IDs (eigene Befunde) und die Typen vielschreiber, unbenutzt und verwaist, deren Treffer mit jeder Analyse wechseln. Auch der Statusbericht zählt diese drei Typen nicht mehr unter „Regeln ohne Treffer“.
+- **Intern:** Die Größenanpassung der beiden Donuts (Cockpit und Prognose) läuft über eine gemeinsame Funktion, die nur im eigenen Abschnitt sucht. Ein Fehler wie in #6 kann so nicht mehr entstehen.
+
 ## 0.7.4b2 (Beta) – nur App, Integration bleibt 0.7.3
 - **Donut im Cockpit > Datenmenge bei niedrigem Fenster abgeschnitten (#6):** Die Größenanpassung setzte die Breite am Donut der Prognose statt am Donut des Cockpits. Der Kreis passt sich jetzt wieder der Fensterhöhe an. Danke an tom1h für Analyse und Lösungsvorschlag.
 

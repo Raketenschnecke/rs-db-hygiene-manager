@@ -44,3 +44,6 @@ configuration:
   automatik_freigegeben:
     name: Automatik freigegeben
     description: Erlaubt Löschläufe aus Home Assistant heraus (Knopf, Dienst rs_db_hygiene.loeschlauf_starten, Automation) über die Integration RS DB Hygiene. Zusätzlich muss „Löschen freigegeben“ an sein.
+  design:
+    name: Design der Oberfläche
+    description: "„klassisch“ ist das bisherige Aussehen. „rs-aura“ ist ein ruhiges Soft-UI in Graustufen mit weichen Schatten und einem Akzent in Kupfer, angelehnt an Aura domu (krystianokris, MIT). Hell oder dunkel folgt in beiden Designs der Einstellung von System bzw. Browser. Die App übernimmt die Änderung beim nächsten Neuladen der Seite."
