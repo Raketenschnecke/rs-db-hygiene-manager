@@ -16,30 +16,75 @@ The repository consists of two parts that share one version number:
 
 > **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
 
+Quality: the integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
+
 Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite, 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
 
 Languages: the app, the status report and the integration are available in German and English. The app follows the language of your Home Assistant user profile, the status report the system language of Home Assistant (or the field `sprache`).
 
-Design: the app option `design` switches between `rs-classic` (default) and `rs-aura`, a calm soft UI in shades of grey inspired by [Aura domu](https://github.com/krystianokris/aura-domu) (MIT). Light or dark follows the system.
+Design: two themes, `rs-classic` (default) and the new `rs-aura`, each in light and dark. See [Themes](#themes).
 
 ## Screenshots
 
-Click an image to open it in full size. The version shown is noted under each image.
+Click an image to open it in full size. The version shown is noted under each image. These images show the theme `rs-classic`; the same views in the new theme are under [Themes](#themes).
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png" alt="Cockpit with tiles and data volume by integration, device and entity"></a><br><sub>Cockpit: current data with daily trend lines, deletable now and forecast per table; data volume by integration, device and entity (0.7.1)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png" alt="Cockpit with tiles and data volume by integration, device and entity"></a><br><sub>Cockpit: current data with daily trend lines, deletable now and forecast per table; data volume by integration, device and entity (0.7.4)</sub></td>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png" alt="Recommendations with the heavy writers and suggested rules"></a><br><sub>Recommendations: “Who writes the most?” and suggested rules (0.7.1)</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png" alt="Events tab with retention times and breakdown per event type"></a><br><sub>Events tab: retention times, growth and current rows per event type (0.7.1)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png" alt="Rules tab with rule-set check, retention times, hits and recommendations"></a><br><sub>Rules with rules check (dead patterns, maintenance hints), retention times, hits and recommendations (0.7.1)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png" alt="Rules tab with rule-set check, retention times, hits and recommendations"></a><br><sub>Rules with rules check (dead patterns, maintenance hints), retention times, hits and recommendations (0.7.4)</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule: effect, savings and current rows (0.7.1)</sub></td>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png" alt="Growth forecast of the database (2 years) with the previous size and the forecasts with and without rules, with the start of the Hygiene Manager highlighted"></a><br><sub>Growth forecast (2 years, 0.7.1). The highlighted area marks the RS DB Hygiene Manager in action since its first deletion run on 10 Oct 2026: the database dropped from about 22 GB to 4 GB</sub></td>
   </tr>
 </table>
+
+## Themes
+
+New in 0.7.4: **`rs-aura`**, a calm soft UI in shades of grey with a single accent colour, inspired by [Aura domu](https://github.com/krystianokris/aura-domu) (MIT). The previous look is called `rs-classic` and remains the default.
+
+To switch, open Settings → Apps → RS DB Hygiene Manager → Configuration, set the option `design` to `rs-aura` and restart the app. Light or dark follows the system setting of your device in both themes.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/01-cockpit.png" alt="Cockpit in the theme rs-aura, light"></a><br><sub>rs-aura light (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/01-cockpit.png" alt="Cockpit in the theme rs-aura, dark"></a><br><sub>rs-aura dark (0.7.4)</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary>More views in rs-aura, light and dark</summary>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/02-recommendations.png" alt="Recommendations in rs-aura, light"></a><br><sub>Recommendations, light (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/02-recommendations.png" alt="Recommendations in rs-aura, dark"></a><br><sub>Recommendations, dark (0.7.4)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/03-events.png" alt="Events in rs-aura, light"></a><br><sub>Events, light (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/03-events.png" alt="Events in rs-aura, dark"></a><br><sub>Events, dark (0.7.4)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/04-rules-check.png" alt="Rules with rule check in rs-aura, light"></a><br><sub>Rules with rule check, light (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/04-rules-check.png" alt="Rules with rule check in rs-aura, dark"></a><br><sub>Rules with rule check, dark (0.7.4)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/05-forecast-per-rule.png" alt="Forecast per rule in rs-aura, light"></a><br><sub>Forecast per rule, light (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/05-forecast-per-rule.png" alt="Forecast per rule in rs-aura, dark"></a><br><sub>Forecast per rule, dark (0.7.4)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/06-growth-forecast-active.png" alt="Growth forecast (2 years) in rs-aura, light"></a><br><sub>Growth forecast (2 years), light (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/06-growth-forecast-active.png" alt="Growth forecast (2 years) in rs-aura, dark"></a><br><sub>Growth forecast (2 years), dark (0.7.4)</sub></td>
+  </tr>
+</table>
+
+</details>
+
+All images: [`rs-aura-light`](docs/screenshots/rs-aura-light), [`rs-aura-dark`](docs/screenshots/rs-aura-dark).
 
 ## Installation
 
