@@ -9,7 +9,6 @@ derivative, integration und utility_meter rechnen aus laufenden Änderungen und 
 """
 import datetime
 import fnmatch
-import json
 import os
 import re
 import time
@@ -28,14 +27,6 @@ SYSTEM_EVENTS = ("homeassistant_", "component_loaded", "core_config_updated", "s
 _CACHE = {"zeit": 0, "kontext": None}
 
 
-def _json(pfad):
-    try:
-        with open(pfad, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
 def energie_quellen(config):
     """Alle statistic_ids, die das Energie-Dashboard nutzt (.storage/energy, Felder stat_*)."""
     ids = set()
@@ -50,7 +41,7 @@ def energie_quellen(config):
         elif isinstance(o, list):
             for x in o:
                 sammle(x)
-    sammle(_json(os.path.join(config, ".storage", "energy")).get("data", {}))
+    sammle(herkunft.json_lesen(os.path.join(config, ".storage", "energy")).get("data", {}))
     return ids
 
 
@@ -61,7 +52,7 @@ _YAML_QUELLE = re.compile(r"^\s*(?:entity_id|source):\s*['\"]?([a-z0-9_]+\.[a-z0
 def helfer_quellen(config):
     """{entity_id: [„history_stats (UI: Name)“ bzw. „statistics (sensors.yaml)“, …]} – UI-Helfer und YAML."""
     out = {}
-    for e in _json(os.path.join(config, ".storage", "core.config_entries")).get("data", {}).get("entries", []):
+    for e in herkunft.json_lesen(os.path.join(config, ".storage", "core.config_entries")).get("data", {}).get("entries", []):
         if e.get("domain") in HELFER_PLATTFORMEN:
             o = e.get("options") or {}
             for q in (o.get("entity_id"), o.get("source")):
@@ -351,7 +342,7 @@ def erstellt_aus_registry(pfad):
     """{entity_id: Zeitpunkt} aus created_at der Entity-Registry; nicht lesbar → {}.
     Einträge aus der Zeit vor created_at führt HA mit 1970-01-01 – sie gelten damit als alt."""
     out = {}
-    eintraege = _json(pfad).get("data", {}).get("entities", [])
+    eintraege = herkunft.json_lesen(pfad).get("data", {}).get("entities", [])
     for e in eintraege if isinstance(eintraege, list) else []:
         if not isinstance(e, dict) or not isinstance(e.get("entity_id"), str) or not isinstance(e.get("created_at"), str):
             continue

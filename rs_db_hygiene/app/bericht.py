@@ -3,7 +3,7 @@
 Herkunft: Statusbericht. Vergleich über Tagesstände statt Stichtag-Flag.
 Kennzahlen und Regel-IDs im Tagesstand, Block „vergleich“ (Veränderung zum Vergleichsstand). Die Anbindung (Endpunkt, Datenbeschaffung, Mailversand) liegt in main.py;
 dieses Modul bekommt ein Eingabe-Dict `e` und liefert ein Ergebnis-Dict. Es fragt nie die Recorder-Datenbank ab und öffnet
-zuwachs.db ausschließlich lesend (mode=ro). Nur Standardbibliothek plus die App-Module probelauf, regeln und tote.
+zuwachs.db ausschließlich lesend (mode=ro). Nur Standardbibliothek plus die App-Module berichttext, bytewerte, regeln, tote und zuwachs.
 baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Felder null und ampel_gruende nennt den Grund.
 
 Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werden null, der Grund steht in ampel_gruende):
@@ -24,7 +24,7 @@ Festlegungen
   Eigene Regel      Der wirksame Kurzzeit-Wert einer aktiven Entität stammt aus einer Regel (werte.kurzzeit.regel gesetzt), die
                     weder den App-Standard (keine Regel-ID) noch die Regel HA-Standard (Typ ha_standard, ID HA:standard) ist.
                     Verwaiste und deaktivierte Entitäten zählen für die Abdeckung nicht.
-  Bytegewichte      wie verlauf._gewichte (bytewerte.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
+  Bytegewichte      wie bytewerte.gewichte (bytewerte.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
                     1 MB = 10⁶ Byte, 1 GB = 10⁹ Byte (dezimal, wie Sensor und Oberfläche der App).
   zuwachs_mb_woche  Ist: neue Zeilen je Tabelle aus zuwachs.db der letzten `zeitraum_tage` vollen Tage (ohne heute) mal
                     Bytegewicht, Ø je gemessenem Tag auf 7 Tage umgerechnet (inklusive Events der Kennung ev:). Gemessen heißt:
@@ -83,6 +83,7 @@ import berichttext as bt
 import bytewerte
 import regeln as rg
 import tote as tote_modul
+import zuwachs
 
 # Empfehlungstexte je Vorschlagsart (optimierung.vorschlaege, Feld art) – feste Texte, daher auch bei details=zahlen ohne IDs
 # Texte mit t_ markiert, übersetzt erst beim Einsetzen (berichttext.tr)
@@ -372,11 +373,6 @@ def _tag(ts):
     return (_datum(ts) - datetime.date(1970, 1, 1)).days
 
 
-def _gewichte():
-    return {"states": bytewerte.B_STATE, "kurz": bytewerte.B_KURZ, "lts": bytewerte.B_LTS,
-            "attr": bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR, "events": bytewerte.B_EVENT}
-
-
 zahl_ok = bt.zahl_ok
 
 
@@ -499,13 +495,6 @@ def stichtag_neu(e, jetzt=None, b=None):
                 "kennzahlen": None}
 
 
-def _luecken(info, quelle):
-    try:
-        return {t for von, bis in json.loads(info.get(f"{quelle}_luecken") or "[]") for t in range(int(von), int(bis) + 1)}
-    except (ValueError, TypeError):
-        return set()
-
-
 def _gemessen(info, quellen, von, bis):
     """Tage in [von, bis), die in der Abdeckung aller `quellen` liegen und in keiner ihrer Lücken."""
     try:
@@ -513,7 +502,7 @@ def _gemessen(info, quellen, von, bis):
         b = min(int(info[f"{q}_bis"]) for q in quellen)
     except (KeyError, ValueError, TypeError):
         return set()
-    weg = set().union(*(_luecken(info, q) for q in quellen))
+    weg = set().union(*(zuwachs.luecken_tage(info, q) for q in quellen))
     return {t for t in range(max(von, a), min(bis, b + 1)) if t not in weg}
 
 
@@ -563,7 +552,7 @@ def _zuwachs_lesen(pfad, heute, zeitraum):
     t_jetzt = _gemessen(info, ("states", "kurz"), von, heute)
     t_davor = _gemessen(info, ("states", "kurz"), vor_von, von)
     t_attr = _gemessen(info, ("attr",), vor_von, heute)
-    g = _gewichte()
+    g = bytewerte.gewichte()
     summe, byt = {}, 0.0
     for eid, tag, s, k, lt, a, evn in zeilen:
         aktuell = tag >= von
@@ -592,7 +581,7 @@ def _zuwachs_vor_stand(pfad, st, zeitraum):
 
 
 def _prognose_zufluss(pl):
-    g = _gewichte()
+    g = bytewerte.gewichte()
     summe = 0.0
     for x in _aktive(pl):
         r = x.get("rows_24h") or 0

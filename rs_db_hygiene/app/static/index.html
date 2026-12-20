@@ -4042,12 +4042,7 @@ T.probe = new LokaleTabelle({
     { k: "pz_kurz", titel: "5-Min (Zeilen)", hilfe: "Prognostizierte 5-Min-Zeilen der Entitäten, deren Kurzzeit aus dieser Regel stammt, mit angewandter Regel (288 je Tag und Entität mit Statistik)",
       typ: "zahl", n: 1, breite: 120, wert: r => r.pz_kurz || 0, zelle: r => zahl(Math.round(r.pz_kurz || 0)), csv: r => Math.round(r.pz_kurz || 0), summe: anzahlSumme(r => Math.round(r.pz_kurz || 0)) },
     { k: "pz_faktor", titel: "States : 5-Min", hilfe: "Verhältnis der Anzahl Zeilen States zur Anzahl 5-Min nach Anwendung der Regel (kleinere Seite = 1). „14 : 1“ = 14 States je 5-Min-Zeile, „1 : 3“ = 3 5-Min-Zeilen je State",
-      typ: "zahl", n: 1, breite: 120, wert: r => r.pz_states ? r.pz_kurz / r.pz_states : (r.pz_kurz ? 1e12 : 0),      zelle: r => {
-        if (!r.pz_states) return r.pz_kurz ? "nur 5-Min" : "–";
-        if (!r.pz_kurz) return "nur States";
-        const q = r.pz_kurz / r.pz_states, z = v => I18N.zahl(v, { maximumFractionDigits: v < 10 ? 1 : 0 });
-        return q < 1 ? z(1 / q) + " : 1" : "1 : " + z(q);
-      },
+      typ: "zahl", n: 1, breite: 120, wert: r => r.pz_states ? r.pz_kurz / r.pz_states : (r.pz_kurz ? 1e12 : 0),      zelle: r => verhaeltnis(r.pz_states, r.pz_kurz),
       csv: r => r.pz_states ? +(r.pz_kurz / r.pz_states).toFixed(2) : "" },
   ],
 });
@@ -6676,22 +6671,21 @@ async function ladeLoeschen() {
         `<option value="${esc(r.regel)}">${esc(r.regel)} ${esc(p.regel_namen[r.regel] || (r.regel === "Events" ? "je Typ" : ""))} – ${zahl(r.zeilen_gesamt)} Zeilen${r.entitaeten ? `, ${zahl(r.entitaeten)} Ent.` : ""}</option>`).join("");
     }
     const su = p.summe, gruppen = p.gruppen.map(g => `${zahl(g.entitaeten.length)} × ${g.keep_days}T`).join(", ");
-    const mz = (n, eins, viele) => `${zahl(n)} ${n === 1 ? eins : viele}`;
     // was dieser Lauf nicht anfasst
     const na = p.nicht_ausgefuehrt || {};
     const nicht = (p.stufe_b ? [] : ["5-Min-Statistik, Langzeit und Events – Integration RS DB Hygiene nicht aktiv"]).join(" · ");
     // Stufe B: Aufträge an rs_db_hygiene.purge
     // je Tabelle nur, was dieser Lauf löscht (zeilen_b_lauf); zeilen_b enthält auch „nächster Lauf“
     const zb = su.zeilen_b_lauf || su.zeilen_b || {}, bAnz = (p.auftraege_b || []).length;
-    const bText = bAnz ? `<div class="sub">Integration RS DB Hygiene (rs_db_hygiene.purge): ${mz(su.auftraege_b || 0, "Auftrag", "Aufträge")} von ${zahl(bAnz)} in diesem Lauf
+    const bText = bAnz ? `<div class="sub">Integration RS DB Hygiene (rs_db_hygiene.purge): ${mzahl(su.auftraege_b || 0, "Auftrag", "Aufträge")} von ${zahl(bAnz)} in diesem Lauf
       ${p.stufe_b ? "" : `<span class="chip warn" title="${esc(INTEGRATION_FEHLT)}">Integration RS DB Hygiene nicht aktiv – wird übersprungen</span>`}</div>` : "";
     // nur Teile nennen, die etwas löschen; leerer Plan = „nichts zu löschen“
     const teile = [];
-    if (su.zeilen_states) teile.push(`States ${zahl(su.zeilen_states)} von ${mz(su.entitaeten, "Entität", "Entitäten")} in ${mz(su.aufrufe, "Aufruf", "Aufrufen")} von ${p.exakt ? "rs_db_hygiene.purge_states" : "recorder.purge_entities"}${gruppen ? ` (${gruppen})` : ""}`);
+    if (su.zeilen_states) teile.push(`States ${zahl(su.zeilen_states)} von ${mzahl(su.entitaeten, "Entität", "Entitäten")} in ${mzahl(su.aufrufe, "Aufruf", "Aufrufen")} von ${p.exakt ? "rs_db_hygiene.purge_states" : "recorder.purge_entities"}${gruppen ? ` (${gruppen})` : ""}`);
     if (p.stufe_b) for (const [art, name] of [["kurz", "5-Min-Statistik"], ["lts", "Langzeit"], ["events", "Events"]]) if (zb[art]) teile.push(`${name} ${zahl(zb[art])}`);
     const attrText = su.zeilen_states && su.attr_bekannt && su.attr_zeilen ? `; mit den States fallen ca. ${zahl(su.attr_zeilen)} Attributzeilen weg` : "";
     // Attribute, die von den States getrennt werden (Attribut-Wert kürzer als die Kurzzeit) – kein Löschen, die States bleiben
-    if (p.stufe_b && su.attr_getrennt) teile.push(`Attribute ${zahl(su.attr_getrennt)} Zeilen von ${mz(su.attr_getrennt_entitaeten, "Entität", "Entitäten")} (die States bleiben; abgetrennt werden nur States, deren Attributzeile danach frei wird)`);
+    if (p.stufe_b && su.attr_getrennt) teile.push(`Attribute ${zahl(su.attr_getrennt)} Zeilen von ${mzahl(su.attr_getrennt_entitaeten, "Entität", "Entitäten")} (die States bleiben; abgetrennt werden nur States, deren Attributzeile danach frei wird)`);
     const laufText = (su.zeilen || (p.stufe_b && su.attr_getrennt)) && teile.length ? `ca. ${zahl(su.zeilen + (p.stufe_b ? su.attr_getrennt || 0 : 0))} Zeilen – ${teile.join(" · ")}${attrText}.` : "nichts zu löschen.";
     // wie viele Läufe der Rückstand ungefähr braucht (je Obergrenze aufgerundet)
     const restLaeufe = su.laeufe > 1 ? ` Bei der Obergrenze von ${obergrenzeText(p)} sind das <b title="Schätzung: je Obergrenze aufgerundet; täglich kommen neue Zeilen dazu, und Entitäten, die nicht mehr ganz in einen Lauf passen, warten auf den nächsten">≈ ${mzahl(su.laeufe, "Lauf", "Läufe")}</b> (dieser und ${zahl(su.laeufe - 1)} weitere).` : "";
@@ -6722,8 +6716,8 @@ async function ladeLoeschen() {
           : p.stufe_b ? `<span class="chip warn" title="Die geladene Integration RS DB Hygiene kennt purge_states noch nicht (ab 0.4.5; nach dem Update ist ein HA-Neustart nötig). Bis dahin gilt „jetzt minus keep_days“.">Grenze: jetzt − keep_days</span>` : ""}</div>
       <div><b>Dieser Lauf:</b> ${laufText}${restText}${su.verschoben ? ` <span class="chip warn">${zahl(su.verschoben)} Entitäten folgen im nächsten Lauf</span>` : ""}</div>
       ${(p.wartet_untergrenze || []).map(w => p.exakt
-        ? `<div class="sub" title="Kurzzeit „keine“: gelöscht wird alles vor heute 0:00. Die Zeilen von heute folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mz(w.entitaeten, "Entität", "Entitäten")} sind von heute – folgen ab morgen.</div>`
-        : `<div class="sub" title="Kurzzeit „keine“: Der Löschlauf löscht frühestens ab 1 Tag (keep_days 1). Jüngere Zeilen folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mz(w.entitaeten, "Entität", "Entitäten")} sind jünger als 1 Tag – folgen im nächsten Lauf (Untergrenze 1 Tag).</div>`).join("")}
+        ? `<div class="sub" title="Kurzzeit „keine“: gelöscht wird alles vor heute 0:00. Die Zeilen von heute folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mzahl(w.entitaeten, "Entität", "Entitäten")} sind von heute – folgen ab morgen.</div>`
+        : `<div class="sub" title="Kurzzeit „keine“: Der Löschlauf löscht frühestens ab 1 Tag (keep_days 1). Jüngere Zeilen folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mzahl(w.entitaeten, "Entität", "Entitäten")} sind jünger als 1 Tag – folgen im nächsten Lauf (Untergrenze 1 Tag).</div>`).join("")}
       ${bText}
       ${nicht ? `<div class="stufeb" style="font-size:12px"><b>Nicht in diesem Lauf:</b> ${nicht}</div>` : ""}
       <div class="sub"><b>Was gelöscht wird:</b> nur nach aktiven Regeln und nur, was älter ist als deren Vorhaltezeit.
@@ -6822,17 +6816,16 @@ async function starteLoeschen() {
   // nur nennen, was wirklich gelöscht wird; Knopf „Starten“
   const zb = p.summe.zeilen_b_lauf || p.summe.zeilen_b || {}, b = p.stufe_b ? (p.auftraege_b || []).filter(a => !["nächster Lauf", "übersprungen"].includes(a.art_lauf)) : [];
   const teile = [];
-  const mz = (n, eins, viele) => `${zahl(n)} ${n === 1 ? eins : viele}`;   // Einzahl/Mehrzahl
-  if (p.summe.zeilen_states) teile.push(`• States: ca. ${zahl(p.summe.zeilen_states)} Zeilen von ${mz(p.summe.entitaeten, "Entität", "Entitäten")} (${mz(p.summe.aufrufe, "Aufruf", "Aufrufe")} ${p.exakt ? "rs_db_hygiene.purge_states bis lokale Mitternacht" : "recorder.purge_entities"}, keep_days ${p.gruppen.map(g => g.keep_days).join(", ")})`);
+  if (p.summe.zeilen_states) teile.push(`• States: ca. ${zahl(p.summe.zeilen_states)} Zeilen von ${mzahl(p.summe.entitaeten, "Entität", "Entitäten")} (${mzahl(p.summe.aufrufe, "Aufruf", "Aufrufe")} ${p.exakt ? "rs_db_hygiene.purge_states bis lokale Mitternacht" : "recorder.purge_entities"}, keep_days ${p.gruppen.map(g => g.keep_days).join(", ")})`);
   if (p.summe.zeilen_states && p.summe.attr_bekannt && p.summe.attr_zeilen) {
     const n = p.entitaeten.filter(c => c.keep_days && c.attr_zeilen).length;
-    teile.push(`• Attributzeilen: ca. ${zahl(p.summe.attr_zeilen)} aus ${mz(n, "Entität", "Entitäten")} (werden mit den States gelöscht)`);
+    teile.push(`• Attributzeilen: ca. ${zahl(p.summe.attr_zeilen)} aus ${mzahl(n, "Entität", "Entitäten")} (werden mit den States gelöscht)`);
   }
   for (const [art, name] of [["kurz", "5-Min-Statistik"], ["lts", "Langzeit"], ["events", "Events"]]) {
     const l = b.filter(a => a.art === art);
-    if (l.length && zb[art]) teile.push(`• ${name}: ca. ${zahl(l.reduce((s, a) => s + (a.zeilen_lauf ?? a.zeilen), 0))} Zeilen in ${mz(l.length, "Auftrag", "Aufträgen")} (${l.slice(0, 3).map(a => a.name).join(", ")}${l.length > 3 ? " …" : ""})`);
+    if (l.length && zb[art]) teile.push(`• ${name}: ca. ${zahl(l.reduce((s, a) => s + (a.zeilen_lauf ?? a.zeilen), 0))} Zeilen in ${mzahl(l.length, "Auftrag", "Aufträgen")} (${l.slice(0, 3).map(a => a.name).join(", ")}${l.length > 3 ? " …" : ""})`);
   }
-  if (p.stufe_b && p.summe.attr_getrennt) teile.push(`• Attribute: ca. ${zahl(p.summe.attr_getrennt)} Attributzeilen von ${mz(p.summe.attr_getrennt_entitaeten, "Entität", "Entitäten")} werden gelöscht – die States bleiben erhalten; ihre Attribute verlieren nur die States, deren Attributzeile danach frei wird (rs_db_hygiene.purge, Tabelle states_attribute)`);
+  if (p.stufe_b && p.summe.attr_getrennt) teile.push(`• Attribute: ca. ${zahl(p.summe.attr_getrennt)} Attributzeilen von ${mzahl(p.summe.attr_getrennt_entitaeten, "Entität", "Entitäten")} werden gelöscht – die States bleiben erhalten; ihre Attribute verlieren nur die States, deren Attributzeile danach frei wird (rs_db_hygiene.purge, Tabelle states_attribute)`);
   const text = `Umfang: ${umfang}\nGelöscht werden ca. ${zahl(p.summe.zeilen + (p.stufe_b ? p.summe.attr_getrennt || 0 : 0))} Zeilen:\n${teile.join("\n")}\n\n` +
     `Das lässt sich nicht rückgängig machen. Vor jedem Paket wird nachgezählt; gelöscht werden höchstens ${obergrenzeText(p)}` +
     (p.summe.ausnahmen ? ` – außer bei ${zahl(p.summe.ausnahmen)} Entitäten mit bestätigter Ausnahme (je ihr ältester Tag)` : "") + "." +
@@ -6857,7 +6850,6 @@ const D_ZWEIG = { st: "var(--d-st)", ev: "var(--d-ev)", lt: "var(--d-lt)", adm: 
 const D_TAB_ZWEIG = { states_meta: "st", states: "st", state_attributes: "st", event_types: "ev", events: "ev", event_data: "ev",
   statistics_meta: "lt", statistics: "lt", statistics_short_term: "lt" };
 const dMio = n => n == null ? "–" : n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: n >= 1e8 ? 0 : n >= 1e7 ? 1 : 2 }) + " Mio" : zahl(n);
-const dDatum = ts => ts ? I18N.datum(new Date(ts * 1000)) : "–";
 const dProz = (a, b) => b ? I18N.zahl((100 * a / b), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " %" : "–";
 const dDelta = (neu, alt, fmt) => {
   if (alt == null || neu == null || neu === alt) return "";
@@ -6981,7 +6973,7 @@ function dashGroessen(g) {
   const b = v => `${zahl(Math.round(v))} B`;
   const liste = [teil("B_STATE", "States", b), teil("B_KURZ", "5-Min", b), teil("B_LTS", "Langzeit", b), teil("B_EVENT", "Events", b),
     teil("B_ATTR_FAKTOR", "Attribute", v => "×" + I18N.zahl(Number(v), { maximumFractionDigits: 2 }))].join(" · ");
-  const quelle = g.quelle === "gemessen" ? `gemessen am ${dDatum(g.zeit)}${fest.size ? "; mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist" : ""}`
+  const quelle = g.quelle === "gemessen" ? `gemessen am ${datum(g.zeit)}${fest.size ? "; mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist" : ""}`
     : "Festwerte vom 10.10.2026 – noch keine Messung";
   return `<p class="d-sub" title="${esc("Größe je Zeile: Platz der Tabelle samt Indizes ÷ Zeilen. Events: events und event_data je Event-Zeile. Attribute: Faktor Platz samt Index ÷ Nutzdaten (JSON-Länge), angewandt auf die Bytes der Attribut-Analyse.")}">Prognose, Löschmenge und Empfehlungen rechnen mit diesen Größen je Zeile (samt Indizes): ${liste} – ${quelle}.</p>`;
 }
@@ -7002,21 +6994,21 @@ function dashKarten(s) {
   const schema = (d.schema || []).map(([v, t]) => [`Version ${esc(String(v))}`, `${esc(String(t).slice(5, 7))}/${esc(String(t).slice(0, 4))}`]);
   const K = [
     ["states_meta", "Entitäten-Register", "st", ["Eine Zeile je Entität, die je aufgezeichnet wurde:", domListe], `${zahl(z.states_meta)} Zeilen`],
-    ["states", "Zustandshistorie", "st", `Jede Zustandsmeldung einer Entität mit Wert, drei Zeitstempeln, Vorgänger und Context. Größte Tabelle, Spanne ${dDatum(zr.states?.[0])} bis ${dDatum(zr.states?.[1])}.`
+    ["states", "Zustandshistorie", "st", `Jede Zustandsmeldung einer Entität mit Wert, drei Zeitstempeln, Vorgänger und Context. Größte Tabelle, Spanne ${datum(zr.states?.[0])} bis ${datum(zr.states?.[1])}.`
       + (d.max_state_id ? ` Höchste <code>state_id</code> (fortlaufender Zähler aller je geschriebenen Zustände): ${dMio(d.max_state_id)}. Die Differenz zur Zeilenzahl sind bereits gelöschte Zeilen.` : "") + planerAlt,
       `${dMio(z.states)} Zeilen${platz("states")}`],
     ["state_attributes", "Attribut-Pool", "st", `Einzigartige Attribut-JSONs, per Hash dedupliziert. Im Schnitt teilen sich ${z.state_attributes ? zahl(Math.round(z.states / z.state_attributes)) : "–"} Zustandszeilen einen Satz.`
       + (al[0] ? ` Die Länge liegt im Mittel bei ${zahl(Math.round(al[0]))} Zeichen, maximal bei ${zahl(al[1])}.` : ""), `${zahl(z.state_attributes)} Zeilen${platz("state_attributes")}`],
-    ["events / event_types", "Event-Bus", "ev", [`Service-Aufrufe, Automationsauslöser, Registry-Änderungen, Start und Stopp von HA, eigene Events. Spanne ${dDatum(zr.events?.[0])} bis ${dDatum(zr.events?.[1])}.`,
+    ["events / event_types", "Event-Bus", "ev", [`Service-Aufrufe, Automationsauslöser, Registry-Änderungen, Start und Stopp von HA, eigene Events. Spanne ${datum(zr.events?.[0])} bis ${datum(zr.events?.[1])}.`,
       ...(evListe ? ["Häufigste Typen:", evListe] : [])], `${dMio(z.events)} Zeilen · ${zahl(z.event_types)} Typen${platz("events")}`],
     ["event_data", "Event-Nutzlast", "ev", "JSON-Inhalt der Events, dedupliziert. Bei Service-Aufrufen mit Domain, Service und Daten.", `${zahl(z.event_data)} Zeilen${platz("event_data")}`],
     ["statistics_meta", "Statistik-Register", "lt", ["Welche Entitäten Langzeitstatistik haben, mit Einheit und Art:",
       liste([["mit Summe (Zähler)", zahl(d.mit_sum)], ["mit Mittelwert", z.statistics_meta != null && d.mit_sum != null ? zahl(z.statistics_meta - d.mit_sum) : "die übrigen"]]),
       "Quelle:", liste((d.quellen || []).map(([q, n]) => [`<code>${esc(q)}</code>`, zahl(n)])),
       "Häufigste Einheiten:", liste((d.einheiten || []).map(([e, n]) => [esc(e || "ohne"), zahl(n)]))], `${zahl(z.statistics_meta)} Zeilen`],
-    ["statistics", "Langzeitstatistik", "lt", `Stündliche Kennwerte${d.lts_ids ? ` für ${zahl(d.lts_ids)} Statistik-IDs` : ""}, unabhängig von der Vorhaltezeit der States. Reicht bis ${dDatum(zr.statistics?.[0])} zurück. Grundlage des Energie-Dashboards.`,
+    ["statistics", "Langzeitstatistik", "lt", `Stündliche Kennwerte${d.lts_ids ? ` für ${zahl(d.lts_ids)} Statistik-IDs` : ""}, unabhängig von der Vorhaltezeit der States. Reicht bis ${datum(zr.statistics?.[0])} zurück. Grundlage des Energie-Dashboards.`,
       `${dMio(z.statistics)} Zeilen${platz("statistics")}`],
-    ["statistics_short_term", "Kurzzeitstatistik", "lt", `Fünf-Minuten-Kennwerte${d.kurz_ids ? ` für ${zahl(d.kurz_ids)} Statistik-IDs` : ""}, ab ${dDatum(zr.statistics_short_term?.[0])}. HA verdichtet sie zu Stundenwerten.`,
+    ["statistics_short_term", "Kurzzeitstatistik", "lt", `Fünf-Minuten-Kennwerte${d.kurz_ids ? ` für ${zahl(d.kurz_ids)} Statistik-IDs` : ""}, ab ${datum(zr.statistics_short_term?.[0])}. HA verdichtet sie zu Stundenwerten.`,
       `${dMio(z.statistics_short_term)} Zeilen${platz("statistics_short_term")}`],
     ["recorder_runs, statistics_runs", "Laufprotokolle", "adm", `Start und Ende jeder Aufzeichnung (${zahl(z.recorder_runs)} Läufe, ${zahl(d.recorder_unsauber)} davon unsauber beendet) und jeder 5-Minuten-Statistikberechnung.`,
       `${zahl(z.recorder_runs)} und ${zahl(z.statistics_runs)} Zeilen`],
@@ -7108,7 +7100,7 @@ async function ladeDash() {
       </figure>`;
   $("#dpPlatz").innerHTML = `
       <h2>Wo der Platz liegt</h2>
-      <p class="d-sub">Größe je Tabelle, getrennt nach Nutzdaten (kräftig) und zugehörigen Indizes (blass), gemessen mit <code>dbstat</code>. Belegt sind ${gb(belegt)}; der Rest der Datei sind freie Seiten (${gb(frei)}).${v ? ` Veränderung gegenüber dem Stand vom ${dDatum(v.zeit)}.` : ""} Überfahren zeigt die einzelnen Indizes.</p>
+      <p class="d-sub">Größe je Tabelle, getrennt nach Nutzdaten (kräftig) und zugehörigen Indizes (blass), gemessen mit <code>dbstat</code>. Belegt sind ${gb(belegt)}; der Rest der Datei sind freie Seiten (${gb(frei)}).${v ? ` Veränderung gegenüber dem Stand vom ${datum(v.zeit)}.` : ""} Überfahren zeigt die einzelnen Indizes.</p>
       <div class="d-balken">${dashPlatz(s, v)}</div>
       ${dashGroessen(r.zeilengroessen)}`;
   $("#dpTab").innerHTML = `
@@ -7116,6 +7108,53 @@ async function ladeDash() {
       <div class="d-karten">${dashKarten(s)}</div>`;
   dashPasse();
 }
+
+// Gemeinsame Hilfen der Diagramme Vorh, Donut und Zeit: Formate, Farbtöne, Baum-Navigation und SVG-Teile
+const DD = (() => {
+  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
+  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
+  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
+  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
+  const kurz = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+  // Töne einer Grundfarbe (positiv = mit Weiß, negativ = mit Schwarz gemischt); der Ton folgt dem Namen
+  const TON = [0, -26, 24, -12, 38, -38, 12];
+  const mischen = (c, p) => p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`;
+  const ton = (c, id) => mischen(c, TON[hash(id) % TON.length]);
+  const zoombar = k => k.kinder && k.kinder.length > 0;
+  function kette(k) { const l = []; for (let x = k; x && x.id !== "root"; x = x.up) l.unshift(x); return l; }
+  // Pfad nach einem Wechsel von Vorhaltezeit, Sicht oder Daten neu auflösen; was es nicht mehr gibt, fällt weg
+  function loesePfad(ids, wurzel, sichtbar, wert) {
+    ids = ids.filter((id, i) => !id.startsWith("g:") || i === ids.length - 1);   // Sammelgruppen sind abgeleitet; nur als letzter Eintrag (man hat in die Gruppe gezoomt) zählen sie
+    let cur = wurzel; const ahn = [wert(wurzel)], erg = [];
+    for (const id of ids) {
+      let f = null;
+      for (const kreis of [...ahn].reverse()) {
+        const liste = sichtbar(cur, kreis); f = liste.find(c => c.id === id);
+        if (!f) {   // inzwischen in einer Sammelgruppe (z. B. „Übrige Integrationen“): der Pfad führt dann über die Gruppe
+          const g = liste.find(c => c.art === "gruppe" && c.kinder.some(k => k.id === id));
+          if (g) { erg.push(g); cur = g; ahn.push(wert(g)); f = g.kinder.find(k => k.id === id); }
+        }
+        if (f) break;
+      }
+      if (!f) break;
+      erg.push(f); cur = f; ahn.push(wert(f));
+    }
+    return erg;
+  }
+
+  const SVGNS = "http://www.w3.org/2000/svg", C = 300, GAP = 0.004;   // C = Mittelpunkt der Donuts (viewBox 600 × 600)
+  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const pol = (r, a) => [C + r * Math.sin(a), C - r * Math.cos(a)];
+  function bogen(a0, a1, ri, ra) {
+    if (a1 - a0 < 1e-4 || ra - ri < 0.5) return "";
+    const g = Math.min(GAP, (a1 - a0) / 4); a0 += g; a1 -= g;
+    const gr = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = pol(ra, a0), [x1, y1] = pol(ra, a1), [x2, y2] = pol(ri, a1), [x3, y3] = pol(ri, a0);
+    return `M${x0} ${y0}A${ra} ${ra} 0 ${gr} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${gr} 0 ${x3} ${y3}Z`;
+  }
+  const mt = (y, s, size, w, cls) => { const e = el("text", { x: C, y, "text-anchor": "middle" }); e.style.fontSize = size + "px"; e.style.fontWeight = w; if (cls) e.setAttribute("class", cls); e.textContent = s; e.style.pointerEvents = "none"; return e; };
+  return { waehle, fmtZ, fmtB, fmtP, kurz, TON, mischen, ton, zoombar, kette, loesePfad, C, el, pol, bogen, mt };
+})();
 
 // Prognose › Vorhaltung
 // Donut der Kurzzeit-Prognose (States, 5-Min, Attribute) nach wirksamer Vorhaltedauer → Regel → Integration → Entität, mit Zoom wie im Cockpit.
@@ -7128,25 +7167,18 @@ function probeZeige(sub) {
   if (sub === "vorh") { Vorh.laden(false); requestAnimationFrame(() => Vorh.passe()); }
 }
 const Vorh = (() => {
+  const { waehle, fmtZ, fmtB, fmtP, kurz, ton, zoombar, kette, loesePfad, C, el, pol, bogen, mt } = DD;
   const MASS = { platz: ["Platz", 7], zeilen: ["Zeilen", 4] };
   const EBENEN = { dri: ["Dauer › Regel › Integration", ["dauer", "regel", "int"]], ri: ["Regel › Integration", ["regel", "int"]], di: ["Dauer › Integration", ["dauer", "int"]] };
   const MIN_SEG = 0.012, TOP_ENT = 40;
-  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
   let mass = waehle("dbh_vh_mass", Object.keys(MASS), "platz"), ebenen = waehle("dbh_vh_ebenen", Object.keys(EBENEN), "dri");
   const aussen = true;   // Außenring (Aufteilung nach Tabelle) ist immer an
   let D = null, wurzel = null, pfad = [], fokusKette = [], aktuell = null, geladenFuer = null;
 
-  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
-  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
-  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
   const fmtW = (n, m) => m === "platz" ? fmtB(n) : fmtZ(n) + " Zeilen";
   const faktor = k => k.m[1] ? "×" + I18N.zahl((k.m[2] / k.m[1]), { maximumFractionDigits: k.m[2] / k.m[1] < 1 ? 2 : k.m[2] / k.m[1] < 10 ? 1 : 0 }) : (k.m[2] ? "nur 5-Min" : "–");   // 5-Min-Zeilen je State
   const zmass = m => m[1] + m[2] + m[3];   // Zeilen: States + 5-Min + Attribute
   const wert = k => mass === "platz" ? k.m[0] : zmass(k.m);
-  const kurz = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
-  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  const TON = [0, -26, 24, -12, 38, -38, 12];
-  const ton = (c, id) => { const p = TON[hash(id) % TON.length]; return p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`; };
   const tageTxt = t => t === 0 ? "keine Kurzzeit (heute 0:00)" : t === 1 ? "1 Tag" : I18N.zahl(t) + " Tage";
   // Eintrag einer Entität: [id, Integration, Tage, Regel, States, 5-Min, Attribute, Platz]
   const emess = e => [e[7], e[4], e[5], e[6], Math.max(0, e[5] - e[4]), e[8], e[9], e[10]];   // Platz, States, 5-Min, Attribute (Zeilen), Überhang, dann Platz je Tabelle (States, 5-Min, Attribute)
@@ -7203,26 +7235,9 @@ const Vorh = (() => {
     }
     return gross;
   }
-  const zoombar = k => k.kinder && k.kinder.length > 0;
-  function kette(k) { const l = []; for (let x = k; x && x.id !== "root"; x = x.up) l.unshift(x); return l; }
-  function loesePfad(ids) {
-    let cur = wurzel; const ahn = [wert(wurzel)], erg = [];
-    ids = ids.filter((id, i) => !id.startsWith("g:") || i === ids.length - 1);
-    for (const id of ids) {
-      let f = null;
-      for (const kreis of [...ahn].reverse()) {
-        const liste = sichtbar(cur, kreis); f = liste.find(c => c.id === id);
-        if (!f) { const g = liste.find(c => c.art === "gruppe" && c.kinder.some(k => k.id === id)); if (g) { erg.push(g); cur = g; ahn.push(wert(g)); f = g.kinder.find(k => k.id === id); } }
-        if (f) break;
-      }
-      if (!f) break;
-      erg.push(f); cur = f; ahn.push(wert(f));
-    }
-    return erg;
-  }
   const fokus = () => fokusKette.length ? fokusKette[fokusKette.length - 1] : wurzel;
 
-  const SVGNS = "http://www.w3.org/2000/svg", C = 300, RI = 105, GAP = 0.004, RA_AUSSEN = 208, RA_VOLL = 265, RB0 = 214, RB1 = 265;
+  const RI = 105, RA_AUSSEN = 208, RA_VOLL = 265, RB0 = 214, RB1 = 265;
   const ra = () => aussen ? RA_AUSSEN : RA_VOLL;
   // Außenring: Aufteilung des Segments nach Tabelle – Grundfarbe des inneren Segments, nur durch ein dezentes Muster unterschieden (States Schrägstriche, 5-Min Punkte, Attribute Raster)
   const TEILE = [["States", "vhP0"], ["5-Min", "vhP1"], ["Attribute", "vhP2"]];
@@ -7231,14 +7246,6 @@ const Vorh = (() => {
     <pattern id="vhP1" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.2" fill="#000" fill-opacity=".24"/></pattern>
     <pattern id="vhP2" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 .5H7M.5 0V7" stroke="#000" stroke-opacity=".17" stroke-width="1" fill="none"/></pattern></defs>`;
   const teile = k => mass === "platz" ? [k.m[5], k.m[6], k.m[7]] : [k.m[1], k.m[2], k.m[3]];
-  const pol = (r, a) => [C + r * Math.sin(a), C - r * Math.cos(a)];
-  function bogen(a0, a1, ri, ra) {
-    if (a1 - a0 < 1e-4) return "";
-    const g = Math.min(GAP, (a1 - a0) / 4); a0 += g; a1 -= g;
-    const gr = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = pol(ra, a0), [x1, y1] = pol(ra, a1), [x2, y2] = pol(ri, a1), [x3, y3] = pol(ri, a0);
-    return `M${x0} ${y0}A${ra} ${ra} 0 ${gr} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${gr} 0 ${x3} ${y3}Z`;
-  }
-  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   let svg, gSeg, gLbl, gMitte;
   function geruest() {
     const chart = $("#vhChart"); chart.replaceChildren();
@@ -7248,7 +7255,6 @@ const Vorh = (() => {
     svg.insertAdjacentHTML("afterbegin", MUSTER);
     svg.append(gSeg, gLbl, hit, gMitte); chart.appendChild(svg);
   }
-  const mt = (y, s, size, w, cls) => { const e = el("text", { x: C, y, "text-anchor": "middle" }); e.style.fontSize = size + "px"; e.style.fontWeight = w; if (cls) e.setAttribute("class", cls); e.textContent = s; e.style.pointerEvents = "none"; return e; };
   const zeigeMitte = (l1, l2, l3, l4) => gMitte.replaceChildren(mt(C - 26, l1, 14, 600), mt(C, l2, 22, 600), mt(C + 20, l3, 12, 400, "dd-mt"), mt(C + 38, l4 || "", 11, 400, "dd-mt"));
   const tip = (k, F) => [`# ${k.name}: ${fmtW(wert(k), mass)}`, k.detail ? kurz(k.detail, 400) : "", `Platz ${fmtB(k.m[0])} · States ${fmtZ(k.m[1])} · 5-Min ${fmtZ(k.m[2])} Zeilen · 5-Min je State: ${faktor(k)}`,
     `Anteil: ${fmtP(wert(k) / wert(wurzel))} gesamt, ${fmtP(wert(k) / wert(F))} von ${F.name}`, zoombar(k) ? "Klick: hineinzoomen" : ""].filter(Boolean).join("\n");
@@ -7320,7 +7326,7 @@ const Vorh = (() => {
   function passe() { passeDonut($("#vhAbschnitt"), $("#vhPfad"), $("#vhChart")); }
   function render() {
     if (!D) return;
-    fokusKette = loesePfad(pfad); pfad = fokusKette.map(x => x.id);
+    fokusKette = loesePfad(pfad, wurzel, sichtbar, wert); pfad = fokusKette.map(x => x.id);
     const F = fokus(), r1 = sichtbar(F, wert(F));
     aktuell = { F, r1 };
     zeichnePfad(); zeichne(r1, F); zeichneLegende(r1, F); passe(); standard();
@@ -7381,29 +7387,20 @@ const Vorh = (() => {
 // Zoombarer Donut Integration → Gerät → Entität (Klick zoomt hinein, Mitte/Pfad zurück). Daten: GET api/verursacher/baum (Analyse-Cache),
 // je Vorhaltezeit (Alle/Kurzzeit/Langzeit) und Sicht (Zuwachs je Tag/Bestand). Alles in einer Funktion, damit keine Namen der App überschrieben werden.
 const Donut = (() => {
+  const { waehle, fmtZ, fmtB, fmtP, kurz, ton, zoombar, kette, loesePfad, C, el, pol, bogen, mt } = DD;
   const VZ = { alle: "Alle Daten", kurz: "Kurzzeit (States, 5-Min, Attribute)", lang: "Langzeit (Stundenstatistik)" };
   const SICHTEN = { z: "Zuwachs je Tag", b: "Bestand" };
   const MIN_SEG = 0.012;      // Segmente unter 1,2 % des Kreises → „weitere …“ (Klick darauf zoomt hinein)
   const TOP_ENT = 30;
   const DAUER = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 480;
   const NAME_OHNE = k => k === "-" ? "(ohne Integration)" : k;
-  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
   let vz = waehle("dbh_dash_vz", ["alle", "kurz", "lang"], "alle"), sicht = waehle("dbh_dash_sicht", ["z", "b"], "z"), pfad = [];
   let D = null, wurzel = null, fokusKette = [], aktuell = null, geladenFuer = null;
 
   // Formate
-  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
-  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB"
-    : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
-  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
   const einheit = () => sicht === "z" ? "Zeilen/Tag" : "Zeilen";
   const platz = k => fmtB(sicht === "z" ? k.zb : k.bb) + (sicht === "z" ? "/Tag" : "");
   const wertTxt = k => fmtZ(k.wert) + " " + einheit();
-  const kurz = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
-  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  // Geräte und Entitäten: Töne der Farbe des Elternknotens (positiv = mit Weiß, negativ = mit Schwarz gemischt); der Ton folgt dem Namen
-  const TON = [0, -26, 24, -12, 38, -38, 12];
-  const ton = (c, id) => { const p = TON[hash(id) % TON.length]; return p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`; };
 
   // Baum für die gewählte Vorhaltezeit und Sicht
   function baue() {
@@ -7447,39 +7444,10 @@ const Donut = (() => {
     }
     return gross;
   }
-  const zoombar = k => k.kinder && k.kinder.length > 0;
-  function kette(k) { const l = []; for (let x = k; x && x.id !== "root"; x = x.up) l.unshift(x); return l; }
-  // Pfad nach einem Wechsel von Vorhaltezeit, Sicht oder Daten neu auflösen; was es nicht mehr gibt, fällt weg
-  function loesePfad(ids) {
-    ids = ids.filter((id, i) => !id.startsWith("g:") || i === ids.length - 1);   // Sammelgruppen sind abgeleitet; nur als letzter Eintrag (man hat in die Gruppe gezoomt) zählen sie
-    let cur = wurzel; const ahn = [wurzel.wert], erg = [];
-    for (const id of ids) {
-      let f = null;
-      for (const kreis of [...ahn].reverse()) {
-        const liste = sichtbar(cur, kreis); f = liste.find(c => c.id === id);
-        if (!f) {   // inzwischen in einer Sammelgruppe (z. B. „Übrige Integrationen“): der Pfad führt dann über die Gruppe
-          const g = liste.find(c => c.art === "gruppe" && c.kinder.some(k => k.id === id));
-          if (g) { erg.push(g); cur = g; ahn.push(g.wert); f = g.kinder.find(k => k.id === id); }
-        }
-        if (f) break;
-      }
-      if (!f) break;
-      erg.push(f); cur = f; ahn.push(f.wert);
-    }
-    return erg;
-  }
   const fokus = () => fokusKette.length ? fokusKette[fokusKette.length - 1] : wurzel;
 
   // Geometrie
-  const SVGNS = "http://www.w3.org/2000/svg", C = 300, R0 = 105, R1 = 172, R2 = 180, R3 = 268, REND = 252, GAP = 0.004;
-  const pol = (r, a) => [C + r * Math.sin(a), C - r * Math.cos(a)];
-  function bogen(a0, a1, ri, ra) {
-    if (a1 - a0 < 1e-4 || ra - ri < 0.5) return "";
-    const g = Math.min(GAP, (a1 - a0) / 4); a0 += g; a1 -= g;
-    const gr = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = pol(ra, a0), [x1, y1] = pol(ra, a1), [x2, y2] = pol(ri, a1), [x3, y3] = pol(ri, a0);
-    return `M${x0} ${y0}A${ra} ${ra} 0 ${gr} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${gr} 0 ${x3} ${y3}Z`;
-  }
-  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const R0 = 105, R1 = 172, R2 = 180, R3 = 268, REND = 252;
 
   // Ziele der Ansicht: zwei Ebenen unterhalb des Fokus (Innen- und Außenring); ohne Enkel füllt der Innenring beide Ringe
   function ziele() {
@@ -7508,7 +7476,6 @@ const Donut = (() => {
     svg.append(gSeg, gLbl, hit, gMitte); chart.appendChild(svg);
     segs = new Map();
   }
-  const mt = (y, s, size, w, cls) => { const e = el("text", { x: C, y, "text-anchor": "middle" }); e.style.fontSize = size + "px"; e.style.fontWeight = w; if (cls) e.setAttribute("class", cls); e.textContent = s; e.style.pointerEvents = "none"; return e; };
   const zeigeMitte = (l1, l2, l3, l4, hinweis) => gMitte.replaceChildren(mt(C - 30, l1, 14, 600), mt(C - 4, l2, 21, 600), mt(C + 16, l3, 12, 400, "dd-mt"), mt(C + 32, l4 || "", 12, 400, "dd-mt"), mt(C + 54, hinweis || "", 11, 400, "dd-mt"));
   const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   const mix = (a, b, t) => a + (b - a) * t;
@@ -7630,7 +7597,7 @@ const Donut = (() => {
   // Gesamtablauf
   function render() {
     if (!D) return;
-    fokusKette = loesePfad(pfad); pfad = fokusKette.map(x => x.id);
+    fokusKette = loesePfad(pfad, wurzel, sichtbar, k => k.wert); pfad = fokusKette.map(x => x.id);
     aktuell = ziele();
     svg.setAttribute("aria-label", `Donut: ${SICHTEN[sicht]} (${VZ[vz]}), ${aktuell.F.name}`);
     hit.style.cursor = pfad.length ? "pointer" : "default"; hit.setAttribute("title", pfad.length ? "Eine Ebene zurück" : "");
@@ -7677,13 +7644,13 @@ const Donut = (() => {
 // Zeitraum nach Integration → Gerät → Entität auf; ein Klick darauf filtert die Balken (die Balken zeigen dann die Geräte bzw. Entitäten).
 // Daten: GET api/verlauf (Tageswerte der Zuwachs-Statistik, Zuordnung aus der Analyse). Alles in einer Funktion, damit keine Namen der App überschrieben werden.
 const Zeit = (() => {
+  const { waehle, fmtZ, fmtB, TON, mischen, ton, el } = DD;
   const VZ = { alle: "Alle (States, 5-Min, Attribute, Stundenstatistik, Events)", kurz: "Kurzzeit (States, 5-Min, Attribute)", lang: "Langzeit (Stundenstatistik)" };
   const MASS = { zeilen: "Zeilen", platz: "Platz (geschätzt)" };
   const GRP = { kategorie: "nach Integration", tabelle: "nach DB-Tabelle" };
   const NAECHSTE = { jahr: "monat", monat: "woche", woche: "tag" };
   const MIN_WOCHEN = 12, TAGE_UMFELD = 28;   // Wochenansicht zeigt mindestens 12 Wochen, die Tagesansicht aus einer Woche 4 Wochen (Umfeld)
   const TAB_FARBE = { states: "var(--dd-s1)", kurz: "var(--dd-s3)", lts: "var(--dd-s7)", attr: "var(--dd-s4)", events: "var(--dd-ev)" };
-  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
   let vz = waehle("dbh_zeit_vz", Object.keys(VZ), "alle"), mass = waehle("dbh_zeit_mass", Object.keys(MASS), "zeilen"), grp = waehle("dbh_zeit_grp", Object.keys(GRP), "kategorie");
   let ansichten = [{ aufl: null, von: null, bis: null, label: "Gesamtzeitraum" }];   // gezoomte Zeiträume; die letzte ist die aktuelle
   let plat = null, geraet = null, sel = null, D = null, nr = 0;
@@ -7691,15 +7658,9 @@ const Zeit = (() => {
   let sicht = "zuwachs";   // dieselbe Ansicht zeigt den Zuwachs (Summe je Zeitraum) oder den Bestand (Stand am Ende des Zeitraums)
   const bestandSicht = () => sicht === "bestand";
 
-  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
-  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
   const fmtW = v => mass === "platz" ? fmtB(v) : fmtZ(v);
   const fmtP = p => I18N.zahl(p, { maximumFractionDigits: 1 }) + " %";
   const dt = iso => new Date(iso + "T12:00:00");
-  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  const TON = [0, -26, 24, -12, 38, -38, 12];
-  const mischen = (c, p) => p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`;
-  const ton = (c, id) => mischen(c, TON[hash(id) % TON.length]);
   const GRAU = "var(--dd-grau)";
   // Farben der Serien: Integrationen mit festem Platz behalten ihre Farbe aus dem Donut, die übrigen bekommen freie Plätze der Palette; Geräte und Entitäten
   // sind Töne der Farbe ihrer Integration (nach Reihenfolge verteilt, damit keine zwei Serien gleich aussehen)
@@ -7761,8 +7722,6 @@ const Zeit = (() => {
   const nice = m => { const e = Math.pow(10, Math.floor(Math.log10(m))), f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
 
   // Diagramm
-  const SVGNS = "http://www.w3.org/2000/svg";
-  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   function zeichne() {
     const box = $("#dzChart");
     if (!D || !D.buckets || !D.buckets.length || box.offsetParent === null) return;
@@ -8034,7 +7993,6 @@ const A = { vz: ["alle", "kurz", "lang"].includes(speicher.lies("dbh_ana_daten",
 const OHNE_SCHL = "-";
 const anaB = b => b == null ? "–" : gbmb(b);
 const anaDat = iso => iso ? I18N.datum(new Date(iso + "T00:00:00")) : "";
-const anaTs = ts => ts ? I18N.datum(new Date(ts * 1000)) : "–";
 const anaTag = d => { const x = new Date(); x.setDate(x.getDate() - d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 function anaParam() {
   const p = par();
@@ -8147,9 +8105,9 @@ function anaTabelle(d) {
     erst: kk ? "Erste noch vorhandene Zeile in States oder 5-Min-Statistik (das frühere von beiden) – durch die Vorhaltezeit begrenzt, sagt wenig über das Alter" : "Erste Langzeitstatistik (Stundenstatistik) der Entität; ohne Langzeitstatistik unbekannt – dieser Wert ist auch der Filter „Erstauftreten“", attr: "Wirksame Vorhaltezeit der Attribute und ihre Regel (nach dieser Frist werden die Attribute von den States getrennt)", lang: "Wirksame Vorhaltezeit der Langzeit (Stundenstatistik) und ihre Regel",
     last: zk ? "Wirksame Vorhaltezeit der Kurzzeit (States, 5-Min) und ihre Regel" : "Anzahl geschützter Entitäten (Schutz vor dem Löschen)" };
     const zelleAnteil = a => `<td class="anteil"><div class="ana-anteil"><span class="ana-bar"><i style="width:${Math.min(100, Math.max(a, 0.3))}%"></i></span><b>${I18N.zahl(a, { maximumFractionDigits: 1 })} %</b></div></td>`;
-  const erstTxt = (k, a = "erst", b = "juengst", u = "unbekannt") => k[a] ? (anaTs(k[a]) + (k[b] && anaTs(k[b]) !== anaTs(k[a]) ? ` – ${anaTs(k[b])}` : "")) + (k[u] ? ` <span class="fein">+ ${zahl(k[u])} unbekannt</span>` : "") : `<span class="fein">unbekannt</span>`;
+  const erstTxt = (k, a = "erst", b = "juengst", u = "unbekannt") => k[a] ? (datum(k[a]) + (k[b] && datum(k[b]) !== datum(k[a]) ? ` – ${datum(k[b])}` : "")) + (k[u] ? ` <span class="fein">+ ${zahl(k[u])} unbekannt</span>` : "") : `<span class="fein">unbekannt</span>`;
   const zeilen = anaSortiert(d).map(k => zk
-    ? `<tr data-e="${esc(k.entity_id)}" title="Klick: diese Entität im Tab Entitäten öffnen"><td><code>${esc(k.entity_id)}</code>${k.geschuetzt ? " 🔒" : ""} <span class="ana-oeffne" aria-hidden="true">↗</span></td><td>${esc(STATUS_TEXT[k.status] || k.status)}</td><td>${zahl(k.zuwachs)}</td><td>${zahl(k.bestand)}</td>${zelleAnteil(k.anteil)}<td>${anaB(k.zuwachs_bytes)}</td><td>${anaB(k.bestand_bytes)}</td><td>${(kk ? k.kurz_first_ts : k.lts_first_ts) ? anaTs(kk ? k.kurz_first_ts : k.lts_first_ts) : `<span class="fein">unbekannt</span>`}</td><td>${esc(k.kurzzeit)}${k.regel ? ` <span class="fein">${esc(k.regel)}</span>` : ""}</td><td>${esc(k.attribute)}${k.regel_a ? ` <span class="fein">${esc(k.regel_a)}</span>` : ""}</td><td>${esc(k.langzeit)}${k.regel_l ? ` <span class="fein">${esc(k.regel_l)}</span>` : ""}</td></tr>`
+    ? `<tr data-e="${esc(k.entity_id)}" title="Klick: diese Entität im Tab Entitäten öffnen"><td><code>${esc(k.entity_id)}</code>${k.geschuetzt ? " 🔒" : ""} <span class="ana-oeffne" aria-hidden="true">↗</span></td><td>${esc(STATUS_TEXT[k.status] || k.status)}</td><td>${zahl(k.zuwachs)}</td><td>${zahl(k.bestand)}</td>${zelleAnteil(k.anteil)}<td>${anaB(k.zuwachs_bytes)}</td><td>${anaB(k.bestand_bytes)}</td><td>${(kk ? k.kurz_first_ts : k.lts_first_ts) ? datum(kk ? k.kurz_first_ts : k.lts_first_ts) : `<span class="fein">unbekannt</span>`}</td><td>${esc(k.kurzzeit)}${k.regel ? ` <span class="fein">${esc(k.regel)}</span>` : ""}</td><td>${esc(k.attribute)}${k.regel_a ? ` <span class="fein">${esc(k.regel_a)}</span>` : ""}</td><td>${esc(k.langzeit)}${k.regel_l ? ` <span class="fein">${esc(k.regel_l)}</span>` : ""}</td></tr>`
     : `<tr data-k="${esc(k.schluessel)}" title="Klick: ${d.ebene === "plattform" ? "Geräte dieser Integration" : "Entitäten dieses Geräts"} anzeigen"><td>${esc(k.name)} <span class="ana-ab" aria-hidden="true">↓</span></td><td>${zahl(k.entitaeten)}</td><td>${zahl(k.zuwachs)}</td><td>${zahl(k.bestand)}</td>${zelleAnteil(k.anteil)}<td>${anaB(k.zuwachs_bytes)}</td><td>${anaB(k.bestand_bytes)}</td><td>${kk ? erstTxt(k, "erst_k", "juengst_k", "unbekannt_k") : erstTxt(k)}</td><td>${zahl(k.geschuetzt)} <span class="fein">von ${zahl(k.entitaeten)}</span></td></tr>`).join("");
   const gcls = (i, g) => `gr gr-ana${i > 0 && sp[i - 1][2] !== g ? " gstart" : ""}`;
   const gruppenzeile = GRUPPEN.map((g, gi) => { const n = sp.filter(s => s[2] === gi).length, i0 = sp.findIndex(s => s[2] === gi); return `<th class="gruppe gr gr-ana${i0 > 0 ? " gstart" : ""}" colspan="${n}">${esc(g)}</th>`; }).join("");
@@ -8222,7 +8180,7 @@ async function ladeAna() {
       <span style="width:12px"></span><label title="Nur Entitäten, deren erste Langzeitstatistik in diesem Zeitraum liegt. „Datum …“ öffnet den Kalender (ab, vor, zwischen)">Erstauftreten: <select id="anaErst">
         <option value="">alle</option><option value="7">seit 7 Tagen</option><option value="30">seit 30 Tagen</option><option value="90">seit 90 Tagen</option><option value="365">seit 1 Jahr</option>
         <option value="datum">Datum …</option><option value="unbekannt">ohne Statistik (unbekannt)</option></select></label>
-      ${d.statistik_ab ? `<span class="sub" title="Die Langzeitstatistik reicht in dieser Datenbank so weit zurück; davor gibt es kein Erstauftreten">Statistik seit ${anaTs(d.statistik_ab)}</span>` : ""}
+      ${d.statistik_ab ? `<span class="sub" title="Die Langzeitstatistik reicht in dieser Datenbank so weit zurück; davor gibt es kein Erstauftreten">Statistik seit ${datum(d.statistik_ab)}</span>` : ""}
       ${chips.map(c => `<span class="ana-chip">${esc(c)}<button data-koh-weg aria-label="Filter aufheben" title="Filter aufheben">✕</button></span>`).join("")}
       <span style="flex:1"></span><button id="anaBreitenReset" title="alle Spaltenbreiten der Tabelle auf Standard; einzelne Spalte: Doppelklick auf den Griff">Spaltenbreiten zurücksetzen</button>
     </div>

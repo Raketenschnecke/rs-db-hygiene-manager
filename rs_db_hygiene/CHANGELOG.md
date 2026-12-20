@@ -4,6 +4,10 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4b8 (Beta) – nur App, Integration bleibt 0.7.3
+- **Doppelter Code entfernt (Punkt 514):** Die Diagramme im Cockpit und in der Prognose nutzen gemeinsame Hilfsfunktionen, ebenso Statusbericht, Zeitverlauf, Empfehlungen und Warnungen. Darstellung und Berechnung bleiben gleich.
+- **Englische Oberfläche:** Im Reiter Löschen sind die Angaben „n Aufrufe“ und „n Aufträge“ jetzt übersetzt.
+
 ## 0.7.4b7 (Beta) – nur App, Integration bleibt 0.7.3
 - **rs-aura: Status in der Regeltabelle (Punkt 513):** „aktiv“ und „passiv“ sehen aus wie die Chips in der Entitätentabelle, mit Schrift in Kupfer für aktiv und in Grau für passiv. Ein Klick schaltet weiter um.
 
