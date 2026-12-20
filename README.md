@@ -20,6 +20,8 @@ Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs th
 
 Languages: the app, the status report and the integration are available in German and English. The app follows the language of your Home Assistant user profile, the status report the system language of Home Assistant (or the field `sprache`).
 
+Design: the app option `design` switches between `rs-classic` (default) and `rs-aura`, a calm soft UI in shades of grey inspired by [Aura domu](https://github.com/krystianokris/aura-domu) (MIT). Light or dark follows the system.
+
 ## Screenshots
 
 Click an image to open it in full size. The version shown is noted under each image.
@@ -130,6 +132,21 @@ From version 0.6.2 the app can summarise how well your rules still work while en
 - Sensors for alarms: `sensor.rs_db_hygiene_tote_muster`, `sensor.rs_db_hygiene_regelcheck_rot`, `sensor.rs_db_hygiene_neu_ohne_regel`, `sensor.rs_db_hygiene_ampel`.
 - Example YAML: [`docs/example_automation_status_report.yaml`](docs/example_automation_status_report.yaml) – every Sunday at 05:30, after the deletion run (00:30) and the repack (04:00); replace the placeholder `notify.recipient` with the notify entity of your SMTP integration. Remove the weekday condition for a daily report. Thresholds are optional app options `bericht_*`.
 - Privacy: the content of the mail reaches your mail provider. The mail never lists entities: it shows counts and links into the app (internal Home Assistant address). `details: ids` adds entity and rule IDs to the response data of the action (for your own automations) and shows the recommendations with their own titles in the mail, which may name entities. The default `details: zahlen` contains no entity IDs or rule patterns.
+
+## Actions
+
+The integration provides these actions. All of them require an administrator; automations can call them as usual.
+
+| Action | What it does |
+|---|---|
+| `rs_db_hygiene.loeschlauf_starten` | Starts a deletion run in the app with all active rules, or only with the rule given in `regel`. Needs “Deletion enabled” and “Automation enabled” in the app configuration. |
+| `rs_db_hygiene.analyse_starten` | Starts the analysis in the app (read-only). |
+| `rs_db_hygiene.attribut_analyse_starten` | Starts the attribute analysis in the app (read-only, about 5–10 minutes). |
+| `rs_db_hygiene.bericht_erstellen` | Returns the status report as response data, see [Status report](#status-report-weekly-mail). |
+| `rs_db_hygiene.purge` | Deletes rows of the 5-minute statistics, the long-term statistics or events for the names given in `namen`. Called by the app during a deletion run. |
+| `rs_db_hygiene.purge_states` | Deletes the states of the given entities before an exact point in time (`vor_ts`). Called by the app during a deletion run. |
+
+> **Caution:** `purge` and `purge_states` delete immediately and permanently, without the rules, limits and locks of the app. Calling them yourself is not needed for normal use; with `purge`, `nur_zaehlen: true` only counts the rows.
 
 ## Updates
 

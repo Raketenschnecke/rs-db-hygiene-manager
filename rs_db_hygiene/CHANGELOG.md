@@ -4,6 +4,18 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.4 – App und Integration 0.7.4
+Release mit den Betas 0.7.4b1 bis 0.7.4b9; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer und die Angabe der geprüften HA-Version; nach ihrem Update Home Assistant neu starten.
+- **Neu: Design „rs-aura“.** Wählbar über die App-Option `design` (`rs-classic` oder `rs-aura`, Vorgabe `rs-classic`): ruhiges Soft-UI in Graustufen mit einem Akzent in Kupfer, hell oder dunkel nach dem System. Die Änderung wirkt beim nächsten Neuladen der Seite. Angelehnt an [Aura domu](https://github.com/krystianokris/aura-domu) von krystianokris (MIT-Lizenz).
+- **Neu: Zeitphasen in den Charts der Kacheln.** Vor der App, mit App und Prognose sind hinterlegt, der Einsatzbeginn ist markiert. In der Zuwachs-Prognose hat jede Linie eine eigene Strichart.
+- **Neu: Regelcheck „ohne Treffer“.** Aktive Regeln, die nichts treffen, bekommen einen grauen Chip mit Begründung.
+- **Löschvorwarnung verständlicher:** Banner und Statusbericht nennen Anzahl und Herkunftsdatum der Entitäten, die als Nächstes erstmals gelöscht werden.
+- **Behoben: abgeschnittener Donut** im Cockpit bei niedrigem Fenster (Fixes #6). Danke an tom1h für Analyse und Lösungsvorschlag.
+- **Behoben: unnötige Rechenzeit im Browser.** Nach dem Öffnen des Reiters Analyse maß die Seite bei jedem Bildaufbau die Höhe der Filterleiste neu, auch in den anderen Reitern.
+- **Bedienung:** „Alle auswählen“ steht in der Summenzeile, mehr Abstand unter den Unterreitern im Cockpit, Schließen-Knopf der Dialoge bleibt quadratisch, fehlende englische Texte im Reiter Löschen ergänzt.
+- **Aufgeräumt:** Veraltete App-Optionen entfernt die App beim Start selbst, doppelter Code ist zusammengeführt. Die README beschreibt alle Aktionen der Integration.
+- Recorder-Schema 53, geprüft bis HA 2026.12.3.
+
 ## 0.7.4b9 (Beta) – nur App, Integration bleibt 0.7.3
 - **Unnötige Rechenzeit im Browser behoben (Punkt 515):** Nach dem Öffnen des Reiters Analyse maß die Seite die Höhe der Filterleiste bei jedem Bildaufbau neu, auch in den anderen Reitern. Jetzt misst sie nur noch, wenn sich die Höhe ändert.
 
