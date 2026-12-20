@@ -28,6 +28,12 @@ MESSUNG = {"quelle": "fest", "zeit": None, "werte": dict(VORGABE), "fest": []}
 _MESS_MTIME = [None]
 
 
+def gewichte():
+    """Bytes je Zeile (inkl. Indizes) je Tabelle – zur Laufzeit, damit gemessene Zeilengrößen (messwerte_setzen) gelten."""
+    return {"states": B_STATE, "kurz": B_KURZ, "lts": B_LTS,
+            "attr": B_ATTR_FALLBACK * B_ATTR_FAKTOR, "events": B_EVENT}
+
+
 def zeilengroessen(stand):
     """Größen je Zeile aus einem Stand von struktur.db: {name: wert}, nur plausible Messwerte (siehe GRENZEN, MIN_ZEILEN)."""
     b, z, d = stand.get("bytes") or {}, stand.get("zeilen") or {}, stand.get("details") or {}

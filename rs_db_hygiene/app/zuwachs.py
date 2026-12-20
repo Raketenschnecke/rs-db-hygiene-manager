@@ -109,7 +109,7 @@ def info_lesen(con):
     return dict(con.execute("SELECT schluessel, wert FROM info"))
 
 
-def _luecken(info, quelle):
+def luecken_tage(info, quelle):
     """Tage ohne Messung innerhalb der Abdeckung (nach einem Nachtrag aus einer alten Datenbank) als Menge."""
     try:
         return {t for von, bis in json.loads(info.get(f"{quelle}_luecken") or "[]") for t in range(int(von), int(bis) + 1)}
@@ -251,7 +251,7 @@ def lies_events(zuwachs_pfad, von=None, bis=None, muster=None):
         if muster is not None:      # Gleiche Prüfung wie regeln.event_regel (genauer Name oder fnmatch, groß/klein genau)
             je_typ = {t: d for t, d in je_typ.items() if any(m == t or fnmatch.fnmatchcase(t, m) for m in muster)}
         tage = list(range(von, bis + 1))
-        luecken = _luecken(info, "events")       # Dort None statt 0
+        luecken = luecken_tage(info, "events")       # Dort None statt 0
         typen = sorted(({"event_type": t, "summe": sum(d.values()), "werte": [None if tag in luecken else d.get(tag, 0) for tag in tage]}
                         for t, d in je_typ.items()), key=lambda x: (-x["summe"], x["event_type"]))
         summen = [None if tag in luecken else sum(t["werte"][i] for t in typen) for i, tag in enumerate(tage)]
@@ -290,7 +290,7 @@ def lies(zuwachs_pfad, entity_id=None, von=None, bis=None):
             summen = ", ".join(f"SUM({q})" for q in vorhanden)
             zeilen = con.execute(f"SELECT tag, {summen} FROM tage WHERE tag BETWEEN ? AND ? GROUP BY tag", (von, bis)).fetchall()
         je_tag = {z[0]: dict(zip(vorhanden, z[1:])) for z in zeilen}
-        luecken = {q: _luecken(info, q) for q in QUELLEN}
+        luecken = {q: luecken_tage(info, q) for q in QUELLEN}
         tage = []
         for tag in range(von, bis + 1):
             werte = je_tag.get(tag, {})

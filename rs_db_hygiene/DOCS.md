@@ -38,6 +38,7 @@ Without the main switch **Deletion enabled** the app never deletes anything.
 | `prognose_jahre` | Forecast period of the “Forecast” sensor and the status report in years (0.5–20, default 1). |
 | `bericht_*` | Optional thresholds of the status report (write rate jump, growth versus forecast, ranking, dead patterns) and the address used for its links. |
 | `regelcheck_kaum_volumen_mb` | Rule check: below this volume a shorter rule is shown in grey only (default 20 MB, 0 = off). |
+| `design` | Look of the interface: `rs-classic` (default) or `rs-aura`, a calm soft UI in shades of grey. Light or dark follows the system. The design rs-aura is inspired by [Aura domu](https://github.com/krystianokris/aura-domu) by krystianokris (MIT license). |
 
 Each option is also explained in the configuration tab of the app.
 

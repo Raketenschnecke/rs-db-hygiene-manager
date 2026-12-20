@@ -9,7 +9,6 @@ derivative, integration und utility_meter rechnen aus laufenden Änderungen und 
 """
 import datetime
 import fnmatch
-import json
 import os
 import re
 import time
@@ -28,14 +27,6 @@ SYSTEM_EVENTS = ("homeassistant_", "component_loaded", "core_config_updated", "s
 _CACHE = {"zeit": 0, "kontext": None}
 
 
-def _json(pfad):
-    try:
-        with open(pfad, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
 def energie_quellen(config):
     """Alle statistic_ids, die das Energie-Dashboard nutzt (.storage/energy, Felder stat_*)."""
     ids = set()
@@ -50,7 +41,7 @@ def energie_quellen(config):
         elif isinstance(o, list):
             for x in o:
                 sammle(x)
-    sammle(_json(os.path.join(config, ".storage", "energy")).get("data", {}))
+    sammle(herkunft.json_lesen(os.path.join(config, ".storage", "energy")).get("data", {}))
     return ids
 
 
@@ -61,7 +52,7 @@ _YAML_QUELLE = re.compile(r"^\s*(?:entity_id|source):\s*['\"]?([a-z0-9_]+\.[a-z0
 def helfer_quellen(config):
     """{entity_id: [„history_stats (UI: Name)“ bzw. „statistics (sensors.yaml)“, …]} – UI-Helfer und YAML."""
     out = {}
-    for e in _json(os.path.join(config, ".storage", "core.config_entries")).get("data", {}).get("entries", []):
+    for e in herkunft.json_lesen(os.path.join(config, ".storage", "core.config_entries")).get("data", {}).get("entries", []):
         if e.get("domain") in HELFER_PLATTFORMEN:
             o = e.get("options") or {}
             for q in (o.get("entity_id"), o.get("source")):
@@ -328,6 +319,19 @@ def _stufe_ab(tage, heute):
     return heute + tage - (VORLAUF_ROT_TAGE if tage <= VORLAUF_ROT_TAGE else VORLAUF_GELB_TAGE)
 
 
+def _erste_loeschung(kand, erster_tag, langzeit=False):
+    """Erster Satz der Vorlauf-Warnung zu HA:standard: wie viele Entitäten als Nächstes erstmals gelöscht werden und seit wann
+    sie Daten haben. Die Kandidaten wechseln täglich (jeden Tag andere Neuzugänge), daher Anzahl und Datum statt „erstmals
+    nach der Regel“ – sonst wirkt der gleichbleibende Vorlauf wie ein Fehler."""
+    x, seit = kand.count(kand[0]), _datum_tag(erster_tag)
+    if kand[0] == 1:
+        return (f"Morgen erste Löschung der Langzeitstatistik für {x} neue Entität(en) (seit {seit} in HA)." if langzeit
+                else f"Morgen erste Löschung für {x} neue Entität(en) (seit {seit} in HA).")
+    t = _tage_text(kand[0], True)
+    return (f"In {t} erste Löschung der Langzeitstatistik für {x} neue Entität(en) (seit {seit} in HA)." if langzeit
+            else f"In {t} erste Löschung für {x} neue Entität(en) (seit {seit} in HA).")
+
+
 def _im_fenster(tage_liste):
     """Vorlauf der Kandidaten im Warnfenster, aufsteigend: erste Löschung in 1 bis VORLAUF_GELB_TAGE Tagen.
     ≤ 0 = die Grenze löscht schon Daten dieser Entität bzw. dieses Event-Typs, dafür warnt die App nicht mehr."""
@@ -338,7 +342,7 @@ def erstellt_aus_registry(pfad):
     """{entity_id: Zeitpunkt} aus created_at der Entity-Registry; nicht lesbar → {}.
     Einträge aus der Zeit vor created_at führt HA mit 1970-01-01 – sie gelten damit als alt."""
     out = {}
-    eintraege = _json(pfad).get("data", {}).get("entities", [])
+    eintraege = herkunft.json_lesen(pfad).get("data", {}).get("entities", [])
     for e in eintraege if isinstance(eintraege, list) else []:
         if not isinstance(e, dict) or not isinstance(e.get("entity_id"), str) or not isinstance(e.get("created_at"), str):
             continue
@@ -406,9 +410,10 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None, erst
     GUI blendet sie aus, der Bericht wertet sie nicht für die Ampel. Die Quittung gilt, solange jeder Kandidat am Tag der
     Quittung schon in seiner heutigen Stufe war; ändert sich die Grenze, gilt sie nicht mehr.
     erstellt: {entity_id: Zeitpunkt} aus der Registry (erstellt_aus_registry), None = unbekannt.
-    Liefert eine Liste {art: "vorlauf", quelle, wert, stufe, tage, grenze, aeltester_tag, anzahl, anzahl_fenster, schluessel,
+    Liefert eine Liste {art: "vorlauf", quelle, wert, stufe, tage, grenze, aeltester_tag, anzahl, anzahl_fenster, anzahl_erster_tag, schluessel,
     quittiert, titel, text, tabelle}; leer = keine erste Löschung in Sicht oder kein Probelauf.
-    anzahl = Zahl aller Entitäten/Event-Typen unter der Regel (Umfang der Regel, nur HA:standard), anzahl_fenster = Kandidaten.
+    anzahl = Zahl aller Entitäten/Event-Typen unter der Regel (Umfang der Regel, nur HA:standard), anzahl_fenster = Kandidaten,
+    anzahl_erster_tag = Kandidaten mit dem kürzesten Vorlauf (ihre erste Löschung steht als Nächstes an).
     tabelle: Spaltenfilter und Sortierspalte für den Knopf „Betroffene Entitäten“ (Tabelle Entitäten): Entitäten, deren
     ältester Datensatz in den nächsten VORLAUF_GELB_TAGE die Grenze erreicht (Kurzzeit kz_first_ts, Langzeit lts_first_ts).
     """
@@ -448,7 +453,7 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None, erst
         n = kand[0]
         out.append({"art": "vorlauf", "quelle": quelle, "wert": wert, "stufe": "rot" if n <= VORLAUF_ROT_TAGE else "gelb",
                     "tage": n, "grenze": int(grenze), "aeltester_tag": heute + n - int(grenze), "anzahl": anzahl,
-                    "anzahl_fenster": len(kand), "schluessel": schl,
+                    "anzahl_fenster": len(kand), "anzahl_erster_tag": kand.count(n), "schluessel": schl,
                     "quittiert": quittiert_fuer(quittiert, schl, max(_stufe_ab(t, heute) for t in kand)),
                     "titel": titel, "text": text, "tabelle": tabelle})
 
@@ -498,9 +503,9 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None, erst
             kand = _im_fenster(tage_k + vorlauf_events(ev_std, alt_k, k))
             if kand:
                 warnung("ha_standard", "kurzzeit", k, kand, anz, "Regel HA:standard erreicht bald alte Daten:",
-                        f"In {_tage_text(kand[0], True)} löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit "
-                        f"{rg.anzeige(std.get('kurzzeit'))}): erster betroffener Datensatz vom {_datum_tag(heute + kand[0] - k)}, "
-                        f"{len(kand)} von {anz} Entitäten und Event-Typen ohne eigene Regel in den nächsten {VORLAUF_GELB_TAGE} Tagen. "
+                        _erste_loeschung(kand, heute + kand[0] - k)
+                        + f" Insgesamt {len(kand)} von {anz} Entitäten und Event-Typen ohne eigene Regel (HA:standard, Kurzzeit "
+                        f"{rg.anzeige(std.get('kurzzeit'))}) in den nächsten {VORLAUF_GELB_TAGE} Tagen. "
                         "Wer die Daten behalten will: eine eigene Regel anlegen, "
                         "die Kurzzeit von HA:standard verlängern oder HA:standard deaktivieren.",
                         {"filter": {"kurzzeit": "regel:" + rg.HA_STANDARD_ID, **fenster_filter("kz_first_ts", k)}, "sort": "kz_first_ts"})
@@ -513,9 +518,9 @@ def vorlauf_pruefung(recorder, pl, regel_daten, quittiert=None, jetzt=None, erst
             kand = _im_fenster([vorlauf_ent(e, e.get("lts_first_ts"), alt_l, lz) for e in lt]) if alt_l is not None else []
             if kand:
                 warnung("ha_standard", "langzeit", lz, kand, len(lt), "Regel HA:standard erreicht bald alte Langzeitstatistik:",
-                        f"In {_tage_text(kand[0], True)} löscht die App erstmals Langzeitstatistik nach der Regel HA:standard "
-                        f"(Langzeit {rg.anzeige(std.get('langzeit'))}): erster betroffener Datensatz vom {_datum_tag(heute + kand[0] - lz)}, "
-                        f"{len(kand)} von {len(lt)} Entitäten ohne eigene Regel in den nächsten {VORLAUF_GELB_TAGE} Tagen. "
+                        _erste_loeschung(kand, heute + kand[0] - lz, True)
+                        + f" Insgesamt {len(kand)} von {len(lt)} Entitäten ohne eigene Regel (HA:standard, Langzeit "
+                        f"{rg.anzeige(std.get('langzeit'))}) in den nächsten {VORLAUF_GELB_TAGE} Tagen. "
                         "Wer die Daten behalten will: eine eigene Regel anlegen, "
                         "die Langzeit von HA:standard verlängern oder HA:standard deaktivieren.",
                         {"filter": {"langzeit": "regel:" + rg.HA_STANDARD_ID, **fenster_filter("lts_first_ts", lz)}, "sort": "lts_first_ts"})

@@ -44,3 +44,6 @@ configuration:
   automatik_freigegeben:
     name: Automation enabled
     description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on.
+  design:
+    name: Interface design
+    description: "“rs-classic” is the previous look. “rs-aura” is a calm soft UI in shades of grey with soft shadows and a copper accent, inspired by Aura domu (krystianokris, MIT). Light or dark follows the system or browser setting in both designs. The app applies a change the next time the page is reloaded."

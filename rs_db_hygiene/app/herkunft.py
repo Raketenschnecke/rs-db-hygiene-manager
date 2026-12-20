@@ -35,12 +35,17 @@ _ID = re.compile(r"""^\s*(?:-\s*)?id:\s*["']?([^"'\s#]+)""")
 _SCHLUESSEL = re.compile(r"^( *)([A-Za-z0-9_]+):\s*(?:#.*)?$")
 
 
-def _json(pfad):
+def json_lesen(pfad):
+    """Inhalt einer JSON-Datei, {} wenn sie fehlt oder nicht lesbar ist."""
     try:
         with open(pfad, encoding="utf-8") as f:
-            return json.load(f).get("data", {})
+            return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+def _json(pfad):
+    return json_lesen(pfad).get("data", {})
 
 
 def yaml_dateien(config, fehler=None, tiefe=3):

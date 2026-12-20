@@ -3,7 +3,7 @@
 Herkunft: Statusbericht. Vergleich über Tagesstände statt Stichtag-Flag.
 Kennzahlen und Regel-IDs im Tagesstand, Block „vergleich“ (Veränderung zum Vergleichsstand). Die Anbindung (Endpunkt, Datenbeschaffung, Mailversand) liegt in main.py;
 dieses Modul bekommt ein Eingabe-Dict `e` und liefert ein Ergebnis-Dict. Es fragt nie die Recorder-Datenbank ab und öffnet
-zuwachs.db ausschließlich lesend (mode=ro). Nur Standardbibliothek plus die App-Module probelauf, regeln und tote.
+zuwachs.db ausschließlich lesend (mode=ro). Nur Standardbibliothek plus die App-Module berichttext, bytewerte, regeln, tote und zuwachs.
 baue() wirft nie: Jeder Teilblock ist abgesichert, bei Fehlern bleiben seine Felder null und ampel_gruende nennt den Grund.
 
 Eingabe `e` (jeder Eintrag darf fehlen oder None sein – betroffene Felder werden null, der Grund steht in ampel_gruende):
@@ -24,7 +24,7 @@ Festlegungen
   Eigene Regel      Der wirksame Kurzzeit-Wert einer aktiven Entität stammt aus einer Regel (werte.kurzzeit.regel gesetzt), die
                     weder den App-Standard (keine Regel-ID) noch die Regel HA-Standard (Typ ha_standard, ID HA:standard) ist.
                     Verwaiste und deaktivierte Entitäten zählen für die Abdeckung nicht.
-  Bytegewichte      wie verlauf._gewichte (bytewerte.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
+  Bytegewichte      wie bytewerte.gewichte (bytewerte.B_STATE, B_KURZ, B_LTS, B_EVENT, B_ATTR_FALLBACK * B_ATTR_FAKTOR je Zeile);
                     1 MB = 10⁶ Byte, 1 GB = 10⁹ Byte (dezimal, wie Sensor und Oberfläche der App).
   zuwachs_mb_woche  Ist: neue Zeilen je Tabelle aus zuwachs.db der letzten `zeitraum_tage` vollen Tage (ohne heute) mal
                     Bytegewicht, Ø je gemessenem Tag auf 7 Tage umgerechnet (inklusive Events der Kennung ev:). Gemessen heißt:
@@ -83,6 +83,7 @@ import berichttext as bt
 import bytewerte
 import regeln as rg
 import tote as tote_modul
+import zuwachs
 
 # Empfehlungstexte je Vorschlagsart (optimierung.vorschlaege, Feld art) – feste Texte, daher auch bei details=zahlen ohne IDs
 # Texte mit t_ markiert, übersetzt erst beim Einsetzen (berichttext.tr)
@@ -100,6 +101,7 @@ ART_NEU = t_("Neue Regel")
 
 VORGABEN = {"schreibrate_faktor": 3.0, "zuwachs_prognose_pct": 120,
             "top_n_ohne_regel": 10, "tote_muster_rot": 1}
+VORLAUF_TAGE = 14             # Warnfenster der Vorlauf-Warnungen (warnungen.VORLAUF_GELB_TAGE)
 MIN_ZEILEN_TAG = 100          # Schreibratensprung zählt erst ab so vielen Zeilen je Tag im aktuellen Zeitraum
 NACHT_ENDE_STUNDE = 6         # ab dieser Uhrzeit zählt der heutige Tag als Nacht, in der ein Lauf hätte stattfinden müssen
 MB = 10 ** 6          # wie Sensor und Oberfläche (dezimal)
@@ -371,11 +373,6 @@ def _tag(ts):
     return (_datum(ts) - datetime.date(1970, 1, 1)).days
 
 
-def _gewichte():
-    return {"states": bytewerte.B_STATE, "kurz": bytewerte.B_KURZ, "lts": bytewerte.B_LTS,
-            "attr": bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR, "events": bytewerte.B_EVENT}
-
-
 zahl_ok = bt.zahl_ok
 
 
@@ -498,13 +495,6 @@ def stichtag_neu(e, jetzt=None, b=None):
                 "kennzahlen": None}
 
 
-def _luecken(info, quelle):
-    try:
-        return {t for von, bis in json.loads(info.get(f"{quelle}_luecken") or "[]") for t in range(int(von), int(bis) + 1)}
-    except (ValueError, TypeError):
-        return set()
-
-
 def _gemessen(info, quellen, von, bis):
     """Tage in [von, bis), die in der Abdeckung aller `quellen` liegen und in keiner ihrer Lücken."""
     try:
@@ -512,7 +502,7 @@ def _gemessen(info, quellen, von, bis):
         b = min(int(info[f"{q}_bis"]) for q in quellen)
     except (KeyError, ValueError, TypeError):
         return set()
-    weg = set().union(*(_luecken(info, q) for q in quellen))
+    weg = set().union(*(zuwachs.luecken_tage(info, q) for q in quellen))
     return {t for t in range(max(von, a), min(bis, b + 1)) if t not in weg}
 
 
@@ -562,7 +552,7 @@ def _zuwachs_lesen(pfad, heute, zeitraum):
     t_jetzt = _gemessen(info, ("states", "kurz"), von, heute)
     t_davor = _gemessen(info, ("states", "kurz"), vor_von, von)
     t_attr = _gemessen(info, ("attr",), vor_von, heute)
-    g = _gewichte()
+    g = bytewerte.gewichte()
     summe, byt = {}, 0.0
     for eid, tag, s, k, lt, a, evn in zeilen:
         aktuell = tag >= von
@@ -591,7 +581,7 @@ def _zuwachs_vor_stand(pfad, st, zeitraum):
 
 
 def _prognose_zufluss(pl):
-    g = _gewichte()
+    g = bytewerte.gewichte()
     summe = 0.0
     for x in _aktive(pl):
         r = x.get("rows_24h") or 0
@@ -788,7 +778,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         treffer = {r.get("regel"): r.get("entitaeten") or 0 for r in pl.get("regeln") or [] if isinstance(r, dict)}
         out["drift"]["regeln_ohne_treffer"] = sum(
             1 for r in regeldaten.get("regeln", []) if isinstance(r, dict) and r.get("aktiv")
-            and r.get("typ") not in ("ha_standard", "event") and not treffer.get(r.get("id")))
+            and r.get("typ") not in ("ha_standard", "event", *rg.WECHSELNDE_TYPEN) and not treffer.get(r.get("id")))
 
     def umbenennung():
         # Quelle ist die Eingabe umbenannt (alle Tagesstände, wie die App) statt des Vergleichsstands allein
@@ -935,7 +925,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if not isinstance(w, dict) or not zahl_ok(w.get("tage")) or not zahl_ok(w.get("grenze")):
                 continue
             liste.append({k: w.get(k) for k in ("quelle", "wert", "stufe", "tage", "grenze", "aeltester_tag", "anzahl", "quittiert",
-                                                "anzahl_geraete", "anzahl_integrationen")})
+                                                "anzahl_geraete", "anzahl_integrationen", "anzahl_fenster", "anzahl_erster_tag")})
             n, g = int(w["tage"]), int(w["grenze"])
             tag = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])))
                    if zahl_ok(w.get("aeltester_tag")) else "–")
@@ -955,12 +945,26 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             if w.get("quelle") == "pkd":
                 text = T("In {n} Tag(en) erreicht purge_keep_days ({n} Tage, configuration.yaml) den ältesten Datensatz vom {x} – "
                          "danach löscht HA diese Daten.", Z(n), Z(g), tag)
-            elif w.get("wert") == "langzeit":
-                text = T("In {n} Tag(en) löscht die App erstmals Langzeitstatistik nach der Regel HA:standard (Langzeit {n} Tage, "
-                         "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag)
             else:
-                text = T("In {n} Tag(en) löscht die App erstmals Daten nach der Regel HA:standard (Kurzzeit {n} Tage, "
-                         "ältester betroffener Datensatz vom {x}).", Z(n), Z(g), tag)
+                # Die Kandidaten wechseln täglich (neue Entitäten aus der Registry): Anzahl und Herkunftsdatum statt
+                # „erstmals nach der Regel“, sonst wirkt der gleichbleibende Vorlauf von 1 Tag wie ein Fehler
+                seit = (bt.datum(sp, datetime.date(1970, 1, 1) + datetime.timedelta(days=int(w["aeltester_tag"])), "kurz")
+                        if zahl_ok(w.get("aeltester_tag")) else "–")
+                x = Z(w["anzahl_erster_tag"]) if zahl_ok(w.get("anzahl_erster_tag")) else "–"
+                ges = Z(w["anzahl_fenster"]) if zahl_ok(w.get("anzahl_fenster")) else "–"
+                lz = w.get("wert") == "langzeit"
+                if n == 1 and lz:
+                    text = T("Morgen erste Löschung der Langzeitstatistik für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} in den "
+                             "nächsten {n} Tagen (HA:standard, Langzeit {n} Tage).", x, seit, ges, Z(VORLAUF_TAGE), Z(g))
+                elif n == 1:
+                    text = T("Morgen erste Löschung für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} in den nächsten {n} Tagen "
+                             "(HA:standard, Kurzzeit {n} Tage).", x, seit, ges, Z(VORLAUF_TAGE), Z(g))
+                elif lz:
+                    text = T("In {n} Tagen erste Löschung der Langzeitstatistik für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} "
+                             "in den nächsten {n} Tagen (HA:standard, Langzeit {n} Tage).", Z(n), x, seit, ges, Z(VORLAUF_TAGE), Z(g))
+                else:
+                    text = T("In {n} Tagen erste Löschung für {x} neue Entität(en) (seit {x} in HA), insgesamt {x} in den nächsten "
+                             "{n} Tagen (HA:standard, Kurzzeit {n} Tage).", Z(n), x, seit, ges, Z(VORLAUF_TAGE), Z(g))
             ziel = rot if w.get("stufe") == "rot" else gelb
             ziel.append(text)
             # Link auf die betroffenen Entitäten (wie Knopf „Betroffene Entitäten“ im Banner der App)

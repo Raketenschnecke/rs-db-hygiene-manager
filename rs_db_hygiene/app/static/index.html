@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RS DB Hygiene Manager</title>
+<!-- Design aus der App-Option „design“ (zuletzt gemerkt) vor dem ersten Zeichnen setzen, damit nichts umspringt -->
+<script>try { if (localStorage.getItem("dbh_design") === "rs-aura") document.documentElement.classList.add("rs-aura"); } catch (e) { /* ohne Speicher rs-classic */ }</script>
 <!-- Sprache der Oberfläche (übersetzt bei Englisch die sichtbaren Texte) -->
 <script src="i18n.js"></script>
 <style>
@@ -205,9 +207,23 @@ main { padding: 0 20px 24px; }
 /* Rot gehört dem bisherigen Verlauf; „ohne Regeln“ wird violett */
 .vl { --vl-hist: #c62828; --vl-ohne: #8e5bc4; --vl-ha: #8a919c; --vl-aktiv: #d4a72c; --vl-alle: #3f9a5c; display: grid; gap: 10px; }
 @media (prefers-color-scheme: dark) { .vl { --vl-hist: #ef5350; --vl-ohne: #a985e0; --vl-ha: #8b93a0; --vl-aktiv: #d9b13a; --vl-alle: #4fb873; } }
-.vl .linie.prog { stroke-linecap: butt; }   /* Prognosen gestrichelt (Muster je Breite im Inline-Stil) */
+.vl .linie.prog { stroke-linecap: butt; }   /* Strichart je Linie in VL_LINIEN */
 .vl .heute { stroke: var(--muted); stroke-width: 1; }
 .vl-leg > button.prog { border-left-style: dashed; }
+/* Zeitphasen der Kachel-Charts: vor der App grau, mit App blau, Prognose schraffiert; Zeitleiste darüber */
+.vl, .zw { --ph-vor: color-mix(in srgb, var(--muted) 12%, transparent); --ph-mit: color-mix(in srgb, #2f7fd1 12%, transparent);
+  --ph-blau: #2f7fd1; --ph-lv: #8a919c; --ph-lz: #b8c0ca; --ph-schr: color-mix(in srgb, var(--muted) 30%, transparent); }
+@media (prefers-color-scheme: dark) { .vl, .zw { --ph-blau: #5aa2ee; --ph-lv: #5d6470; --ph-lz: #464d58;
+  --ph-mit: color-mix(in srgb, #5aa2ee 16%, transparent); } }
+.ph-vor { fill: var(--ph-vor); } .ph-mit { fill: var(--ph-mit); } .ph-schr { stroke: var(--ph-schr); stroke-width: 1; }
+.ph-lv { fill: var(--ph-lv); } .ph-lm { fill: var(--ph-blau); } .ph-lz { fill: var(--ph-lz); }
+.vl text.ph-lt { fill: #fff; font-size: 11px; font-weight: 600; }
+.ph-ein { stroke: var(--ph-blau); stroke-width: 1.5; }
+.ph-schild rect { fill: var(--ph-blau); } .vl .ph-schild text { fill: #fff; font-size: 11px; font-weight: 600; }
+.ph-leg { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--muted); }
+.ph-leg i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+.ph-leg .ph-svor { background: var(--ph-vor); } .ph-leg .ph-smit { background: var(--ph-mit); }
+.ph-leg .ph-szuk { background: repeating-linear-gradient(45deg, var(--ph-schr) 0 1px, transparent 1px 5px); }
 .vl svg { width: 100%; height: auto; display: block; font-variant-numeric: tabular-nums; }
 .vl .achse { stroke: var(--line); } .vl .gitter { stroke: var(--line); stroke-dasharray: 2 3; }
 .vl text { fill: var(--muted); font-size: 11px; }
@@ -222,7 +238,7 @@ main { padding: 0 20px 24px; }
 .vl-leg .sub { font-size: 11.5px; }
 .vl-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
   font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.vl-tip i { display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+.vl svg.vl-strich { display: inline-block; width: 40px; height: 6px; margin-right: 6px; vertical-align: middle; }
 /* Zuwachs-Chart (Zeilen pro Tag je Entität) im Entitäten-Dialog; Rahmen und Achsen wie .vl */
 .zw { --zw-states: #2f7fd1; --zw-kurz: #d4a72c; --zw-lts: #3f9a5c; --zw-attr: #8e5bc4; --zw-events: #d9622b;
   --ev-0: #2f7fd1; --ev-1: #3f9a5c; --ev-2: #8e5bc4; --ev-3: #c9a227; --ev-4: #c2188a; --ev-5: #17a2b8; --ev-6: #7a8290; --ev-7: #e0529c; --ev-8: #6c8e23; --ev-9: #b5651d; --ev-10: #3949ab; --ev-11: #c62828; margin-top: 8px; }
@@ -464,6 +480,7 @@ table.gruppiert th.gstart, table.gruppiert td.gstart { border-left: 1px solid co
 tr.summenzeile th { font-weight: 400; padding: 3px 9px 5px; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; vertical-align: top; overflow: hidden; text-overflow: ellipsis; }
 tr.summenzeile th b { font-weight: 600; }
 tr.summenzeile th .ges { display: block; color: var(--muted); font-size: 11px; }
+tr.summenzeile th .ts-wert { display: block; }   /* Anzahl ausgewählter Zeilen unter dem „Alle auswählen“-Kästchen (Punkt 504) */
 .datumfeld { display: flex; gap: 3px; }
 .datumfeld input { min-width: 0; }
 .datumfeld button { padding: 2px 5px; font-size: 12px; line-height: 1; }
@@ -525,6 +542,8 @@ td.geraetklick:hover { text-decoration: underline; }
 dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); width: min(828px, 96vw); padding: 0; }
 dialog::backdrop { background: rgba(0,0,0,.35); }
 .dlg-kopf { padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+/* Schließen-Knopf quadratisch, auch wenn der Titel umbricht */
+.dlg-kopf > button { flex: none; align-self: flex-start; width: 34px; height: 34px; padding: 0; line-height: 1; }
 #dlgTitel, #kalTitel, #frageTitel { font-size: 28px; line-height: 1.2; }   /* Titeltext doppelt so groß (14 → 28 px), Leistenhöhe wächst nur mit */
 .dlg-inhalt { padding: 12px 16px; display: grid; gap: 10px; max-height: 70vh; overflow: auto; overflow-x: hidden; overflow-wrap: anywhere; }
 .dlg-inhalt p { margin: 0; }
@@ -801,6 +820,7 @@ path.dd-muster { stroke: none; pointer-events: none; }
 #tab-dash { height: calc(100vh - var(--kleb-h) - 26px); min-height: 460px; display: flex; flex-direction: column; gap: 8px; }
 #tab-dash[hidden] { display: none; }
 .dsub-bar { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; flex: none; }
+#tab-dash > .dsub-bar { margin-bottom: 12px; }   /* Abstand zu den seitenspezifischen Elementen wie im Prognose-Reiter (8 + 12 = 20 px) */
 .dsub-bar .gr { display: flex; gap: 6px; }
 .dsub-bar .d-kopf { margin-left: auto; font-size: 12.5px; justify-content: flex-end; }
 .dsub-pane { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
@@ -876,6 +896,147 @@ path.dd-muster { stroke: none; pointer-events: none; }
 table.ana-t.fest { table-layout: fixed; width: auto; }
 table.ana-t.fest td { overflow: hidden; text-overflow: ellipsis; }
 table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14px; overflow: hidden; }
+/* ===== Design „rs-aura“ (Punkt 503, App-Option design) – ruhiges Soft-UI in Graustufen, ein Akzent (Kupfer) für „gewählt“.
+   Wirkt nur mit der Klasse rs-aura am <html>; hell/dunkel folgt weiter dem System. Ampelfarben (--bad/--warn/--ok) bleiben.
+   Zwei Höhen: Kacheln, Dialoge, Kopfknöpfe deutlich erhaben (--erhaben), kleine Bedienelemente nur leicht (--erhaben-klein).
+   Eingaben und Auswahllisten liegen vertieft (--vertieft), damit sie sich von Knöpfen unterscheiden. Keine Webfonts. */
+html.rs-aura {
+  --a-grund: #e8ebef; --a-hoch: #f6f8fa; --a-tief: #e2e6eb; --a-licht: #ffffffd9; --a-schatten: #21314935; --a-innen: #26384e24; --a-kante: #ffffffb2;
+  --bg: var(--a-grund); --panel: var(--a-grund); --text: #20252a; --muted: #59636b; --line: #d3d9e0;
+  --accent: #9d4935; --accent-weak: #f3e2da; --chip: #dfe3e8; --zeile-hell: #eceff2; --zeile-dunkel: #e5e9ed;
+  --reiter: transparent; --reiter-hover: #dde2e8; --reiter-rand: #c9cfd6;
+  --zf-ist: #767c83; --zf-loesch: #b0b5ba; --zf-prog: #9a9fa5; --zf-ana: #5f656c; --zf-ana-fg: var(--text);
+  --zf-stamm: #8d939a; --zf-vorh: #a8adb3;
+  --erhaben: -6px -6px 14px var(--a-licht), 7px 8px 16px var(--a-schatten), inset 0 1px 0 var(--a-kante);
+  --erhaben-klein: -2px -2px 5px var(--a-licht), 3px 3px 6px var(--a-schatten), inset 0 1px 0 var(--a-kante);
+  --vertieft: inset 3px 3px 7px var(--a-innen), inset -3px -3px 7px var(--a-licht);
+  --gewoelbt: linear-gradient(145deg, var(--a-hoch), var(--a-tief)); --chip-gewoelbt: var(--gewoelbt); --chip-kupfer: var(--accent);
+  accent-color: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  html.rs-aura {
+    /* neutrales Grau im Ton der dunklen HA-Oberfläche */
+    --a-grund: #222325; --a-hoch: #37393d; --a-tief: #292a2d; --a-licht: #ffffff0c; --a-schatten: #0007; --a-innen: #0006; --a-kante: #ffffff22;
+    --text: #eeeff0; --muted: #b9bcbf; --line: #404247; --accent: #e68768; --accent-weak: #42291f; --chip: #3e4045;
+    --zeile-hell: #2c2d31; --zeile-dunkel: #222326; --reiter-hover: #2e3034; --reiter-rand: #4a4c51;
+    --zf-ist: #919191; --zf-loesch: #565656; --zf-prog: #747474; --zf-ana: #a0a0a0; --zf-ana-fg: var(--text);
+    --zf-stamm: #686868; --zf-vorh: #565656;
+    /* Chips in Tabellen heller als die Kacheln, sonst gehen sie in den Zeilen unter */
+    --chip-gewoelbt: linear-gradient(145deg, #4e5055, #404247); --chip-kupfer: #f5a88e;
+    /* dunkel: feine Lichtkante statt Lichtschatten, damit die Kacheln sich vom Grund abheben */
+    --erhaben: 0 0 0 1px var(--a-kante), 7px 8px 16px var(--a-schatten), inset 0 1px 0 var(--a-kante);
+    --erhaben-klein: 0 0 0 1px #ffffff0f, 3px 3px 6px var(--a-schatten);
+  }
+}
+html.rs-aura body { background: var(--a-grund); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* Kopf: Logo, Versions-Chip, Kopfknöpfe */
+html.rs-aura .kennung, html.rs-aura .kennung.beta { border: 0; border-radius: 999px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--muted); font-weight: 500; padding: 1px 9px; }
+html.rs-aura header button, html.rs-aura #btnAnalyse { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
+html.rs-aura #btnAnalyse:hover:not(:disabled), html.rs-aura #btnAnalyse:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura #btnQuittiert { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
+html.rs-aura #btnQuittiert:hover:not(:disabled), html.rs-aura #btnQuittiert:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
+/* Kachelraster ohne Farbmarkierungen */
+html.rs-aura .raster { gap: 14px; }
+html.rs-aura .kachel { background: var(--gewoelbt); border: 0; border-radius: 16px; box-shadow: var(--erhaben); }
+html.rs-aura .raster .kachel { border: 0; padding: 10px 12px; }
+html.rs-aura .raster .kachel .z { font-weight: 300; letter-spacing: -.3px; }
+html.rs-aura .raster .zkopf { border: 0; border-radius: 14px; background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura .raster .rkopf { letter-spacing: 1.2px; font-weight: 500; font-size: 11px; }
+/* Bedienelemente: Knöpfe leicht erhaben, Eingaben und Auswahllisten vertieft, ⓘ flach */
+html.rs-aura button { border: 0; border-radius: 11px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); }
+html.rs-aura input:not([type=checkbox]):not([type=radio]), html.rs-aura select, html.rs-aura textarea { border: 0; border-radius: 10px; background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura button.ansicht { background: var(--gewoelbt); border: 0; color: var(--muted); font-weight: 500; }
+html.rs-aura button.ansicht.an { background: var(--a-grund); color: var(--accent); box-shadow: var(--vertieft); }
+/* Häkchen und Auswahlpunkte: leer vertieft, gewählt erhaben mit neutralem Zeichen */
+html.rs-aura input[type=checkbox], html.rs-aura input[type=radio] { appearance: none; flex: none; display: inline-grid; place-content: center; width: 17px; height: 17px; margin: 0 2px 0 0; padding: 0;
+  vertical-align: middle; border: 0; border-radius: 5px; background: var(--a-grund); box-shadow: inset 2px 2px 4px var(--a-innen), inset -1px -1px 3px var(--a-licht), 0 0 0 1px var(--reiter-rand); color: var(--text); cursor: pointer; }
+html.rs-aura input[type=checkbox].wahl { margin: 0; }
+html.rs-aura input[type=radio] { border-radius: 50%; }
+html.rs-aura input[type=checkbox]:checked, html.rs-aura input[type=checkbox]:indeterminate, html.rs-aura input[type=radio]:checked { background: var(--gewoelbt); box-shadow: var(--erhaben-klein), 0 0 0 1px var(--reiter-rand); }
+html.rs-aura input[type=checkbox]:checked::before { content: ""; width: 4px; height: 9px; margin-top: -2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+html.rs-aura input[type=checkbox]:indeterminate::before { content: ""; width: 9px; height: 2px; margin: 0; border: 0; background: currentColor; transform: none; }
+html.rs-aura input[type=radio]:checked::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+html.rs-aura input[type=checkbox]:focus-visible, html.rs-aura input[type=radio]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.rs-aura input[type=checkbox]:disabled, html.rs-aura input[type=radio]:disabled { opacity: .5; cursor: default; }
+html.rs-aura .mf-pop.aus input[type=checkbox] { color: var(--aus); }
+html.rs-aura button.primaer { color: var(--accent); font-weight: 600; }
+html.rs-aura button.primaer.laeuft::before { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
+html.rs-aura button.gefahr { color: var(--bad); font-weight: 600; }
+/* Warnbanner erhaben mit Streifen und Titel in der Signalfarbe, Hinweisboxen vertieft ohne Farbe */
+html.rs-aura .banner { --sig: var(--warn); position: relative; padding: 10px 14px 10px 22px; border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
+html.rs-aura .banner.rot, html.rs-aura .banner.offline { --sig: var(--bad); }
+html.rs-aura .banner.grau { --sig: var(--muted); color: var(--muted); }
+html.rs-aura .banner.offline { background: color-mix(in srgb, var(--bad) 14%, var(--a-grund)); }
+html.rs-aura .banner::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--sig); }
+html.rs-aura .banner > b:first-child { color: var(--sig); }
+/* Laufanzeige und Leiste der Mehrfachauswahl: erhaben und neutral, nur ein fehlgeschlagener Lauf trägt Rot */
+html.rs-aura .lauf, html.rs-aura .massen { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
+html.rs-aura .lauf.fehlerbox { position: relative; padding-left: 22px; }
+html.rs-aura .lauf.fehlerbox::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--bad); }
+html.rs-aura .lauf.fehlerbox b { color: var(--bad); }
+html.rs-aura .lauf .balken { background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura .lauf .balken > i { background: var(--zf-ana); }
+html.rs-aura .spinner { border-color: var(--zf-ana); border-right-color: transparent; }
+/* Überfahren in Tabellen und Listen grau, gewählte Umschalter vertieft mit Kupfer-Schrift */
+html.rs-aura .tabelle tbody tr.klick:hover td, html.rs-aura .tabelle tbody tr.klick:hover td.gr, html.rs-aura .kwahl .kwahl-liste label:hover, html.rs-aura .autoliste div.an, html.rs-aura .autoliste div:hover { background: var(--reiter-hover); }
+html.rs-aura button.dd-sg[aria-pressed="true"], html.rs-aura .schnell button.an, html.rs-aura .mf-pop .mf-seg button.an { background: var(--a-grund); box-shadow: var(--vertieft); color: var(--accent); }
+html.rs-aura .hilfe-rang { background: var(--chip); color: var(--text); }
+html.rs-aura .hinweisbox { padding: 12px 16px; border: 0; border-radius: 14px; background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura #regelCheck { box-shadow: var(--vertieft), 0 8px 0 var(--bg); }
+html.rs-aura .hilfeknopf, html.rs-aura button.mf, html.rs-aura .tabelle button { box-shadow: none; }
+html.rs-aura .hilfeknopf { background: none; }
+html.rs-aura button.mf { background: var(--a-grund); box-shadow: var(--vertieft); }   /* Filter-Auswahl in der Tabelle = Eingabe */
+/* Reiter als Segmentleiste, ohne Farbmarkierung */
+html.rs-aura .tabs { box-shadow: var(--vertieft); background: var(--a-grund); border-radius: 16px; padding: 6px; gap: 6px; align-items: center; }
+html.rs-aura .tabs button, html.rs-aura .tabs button[class*="rf-"] { border: 0; border-radius: 11px; background: transparent; box-shadow: none; padding: 7px 14px; font-size: 15px; color: var(--muted); }
+html.rs-aura .tabs button:hover { background: var(--reiter-hover); }
+html.rs-aura .tabs button.an, html.rs-aura .tabs button.an[class*="rf-"], html.rs-aura .tabs button.an.rf-ana { background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
+/* Chips erhaben, in Tabellen mit normaler Schriftfarbe; Warn-Chips (verwaist, nicht gefunden) bleiben gelb */
+html.rs-aura .filterchip, html.rs-aura .ana-chip, html.rs-aura .chip { border: 0; background: var(--gewoelbt); color: var(--muted); box-shadow: var(--erhaben-klein); }
+html.rs-aura td .chip, html.rs-aura th .chip { background: var(--chip-gewoelbt); color: var(--text); }
+html.rs-aura td .chip:is(.bad, .warn, .ok, .tot) { background: var(--gewoelbt); }   /* dunklerer Grund, sonst ist die Signalfarbe im dunklen Design schlecht lesbar */
+/* Regelstatus: Knopf im Aussehen der Chips, aktiv in Kupfer, passiv in Grau */
+html.rs-aura .tabelle button.schalter { padding: 1px 8px; border-radius: 9px; font-size: 11px; background: var(--chip-gewoelbt); box-shadow: var(--erhaben-klein); color: var(--muted); }
+html.rs-aura .tabelle button.schalter.an { color: var(--chip-kupfer); }
+html.rs-aura .tabelle button.schalter:hover:not(:disabled), html.rs-aura .tabelle button.schalter:focus-visible { box-shadow: var(--erhaben-klein), 0 0 0 1px currentColor; }
+html.rs-aura td .chip.label-geraet:not(:hover) { background: transparent; box-shadow: none; border: 1px dashed var(--muted); }   /* Label nur am Gerät */
+html.rs-aura .chip.bad { color: var(--bad); }
+html.rs-aura .chip.warn { color: var(--warn); }
+html.rs-aura .chip.ok { color: var(--ok); }
+html.rs-aura .chip.tot { color: var(--tot); }
+html.rs-aura .chip.rklick:hover, html.rs-aura .chip.regelklick:hover, html.rs-aura .chip.regelklick:focus-visible, html.rs-aura .chip[data-label]:hover, html.rs-aura .art[data-herkunft-art]:hover { background: var(--accent-weak); color: var(--accent); }
+html.rs-aura .art:not(.art-verwaist):not(.art-nicht_gefunden) { background: var(--chip-gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
+/* Dialoge, Abschnitte, Charts */
+html.rs-aura dialog { border: 0; border-radius: 20px; background: var(--a-grund); box-shadow: 0 30px 60px #0005, var(--erhaben); }
+html.rs-aura h2, html.rs-aura h3 { letter-spacing: 1.2px; font-weight: 500; }
+html.rs-aura th { background: var(--a-grund); }
+html.rs-aura .dd-box { border: 0; border-left: 3px solid var(--c); border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); }   /* linke Kante = Legende zum Chart */
+html.rs-aura .dd-sw { outline: 1px solid var(--line); }   /* Legendenkästchen auch bei sehr hellen/dunklen Grautönen sichtbar */
+html.rs-aura .dash figure, html.rs-aura .dash .d-karte { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); }
+/* Chart-Paletten in Graustufen (hell angehoben, dunkel abgesenkt); Linien etwas kräftiger als Flächen */
+html.rs-aura .dd { --dd-s1:#8d939a; --dd-s2:#c3c7cb; --dd-s3:#a3a8ae; --dd-s4:#cbcfd3; --dd-s5:#7c8289; --dd-s6:#b4b8bd; --dd-s7:#d4d7da; --dd-s8:#989da3; --dd-grau:#d0d4d9; --dd-kante:#b4b9c0; }
+/* Kante trennt helle Segmente vom Grund; die Musterflächen des Außenrings bleiben ohne */
+html.rs-aura path.dd-seg:not(.dd-muster) { stroke: var(--dd-kante); stroke-width: 1; }
+html.rs-aura .dd-ring { filter: drop-shadow(3px 4px 4px #21314959); }
+html.rs-aura .dz { --dd-ev: #8d939a; }
+html.rs-aura .dash { --d-st: #3d434a; --d-ev: #6b7178; --d-lt: #8d939a; --d-adm: #a9aeb4; }
+html.rs-aura .vl { --vl-hist: #3d434a; --vl-ohne: #6b7178; --vl-ha: #a9aeb4; --vl-aktiv: #8d939a; --vl-alle: #555b62; }
+html.rs-aura .vl, html.rs-aura .zw { --ph-mit: color-mix(in srgb, var(--muted) 8%, transparent); --ph-blau: #6b7178; }
+html.rs-aura .zw { --zw-states: #3d434a; --zw-kurz: #8d939a; --zw-lts: #555b62; --zw-attr: #a9aeb4; --zw-events: #6b7178;
+  --ev-0:#3d434a; --ev-1:#8d939a; --ev-2:#555b62; --ev-3:#a9aeb4; --ev-4:#6b7178; --ev-5:#bcc0c5; --ev-6:#4a5057; --ev-7:#9aa0a6; --ev-8:#60666d; --ev-9:#b0b5ba; --ev-10:#73797f; --ev-11:#c8cbcf; }
+html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; stroke: #ffffff99; }
+@media (prefers-color-scheme: dark) {
+  html.rs-aura .dd { --dd-s1:#6e6e6e; --dd-s2:#494b4e; --dd-s3:#5f5f5f; --dd-s4:#45474a; --dd-s5:#7c7c7c; --dd-s6:#515151; --dd-s7:#414346; --dd-s8:#686868; --dd-grau:#434548; --dd-kante:#626468; --dd-hl:#ffffff14; }
+  html.rs-aura .dd-ring { filter: none; }
+  html.rs-aura .dz { --dd-ev: #8a9097; }
+  html.rs-aura .dash { --d-st: #dfe2e5; --d-ev: #b0b5bb; --d-lt: #8a9097; --d-adm: #767c83; }
+  html.rs-aura .vl { --vl-hist: #dfe2e5; --vl-ohne: #b0b5bb; --vl-ha: #767c83; --vl-aktiv: #8a9097; --vl-alle: #c8ccd0; }
+  html.rs-aura .vl, html.rs-aura .zw { --ph-blau: #7a8087; --ph-mit: color-mix(in srgb, var(--muted) 10%, transparent); }
+  html.rs-aura .zw { --zw-states: #dfe2e5; --zw-kurz: #8a9097; --zw-lts: #c8ccd0; --zw-attr: #767c83; --zw-events: #b0b5bb;
+    --ev-0:#dfe2e5; --ev-1:#8a9097; --ev-2:#c8ccd0; --ev-3:#747a81; --ev-4:#b0b5bb; --ev-5:#646a71; --ev-6:#d2d5d9; --ev-7:#7a8087; --ev-8:#bdc1c6; --ev-9:#6c7279; --ev-10:#a2a7ad; --ev-11:#5c6269; }
+  html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #eef0f2; stroke: #0000008c; }
+}
+/* ===== Ende rs-aura */
 </style>
 </head>
 <body>
@@ -1099,7 +1260,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <ul>
           <li><b>rot:</b> möglicher ungewollter Datenverlust: Eine Regel ist ganz oder teilweise unwirksam, und die Regel, die stattdessen gilt, hält bei mindestens einer Entität einen Wert kürzer. Ausgenommen sind bewusste Einzelentscheidungen (entity-, Geräte-, Schutz- und E:-Regeln) und dynamische überstimmte Regeln (vielschreiber, unbenutzt) – das ist gelb. Rot ist auch eine „Überschneidung“ (zwei Regeln desselben Typs treffen teilweise dieselben Entitäten, die vordere hält dort kürzer) und eine umbenannte Entität, die unter der neuen ID kürzer gehalten wird als unter dem alten Namen in der Regel;</li>
           <li><b>gelb:</b> Pflegeaufforderung ohne drohenden Datenverlust, z. B. eine unwirksame Regel, deren Ersatz mindestens so lange hält, ein Muster doppelt, eine Überschneidung, bei der die vordere Regel länger hält, eine Regel mit Langzeit kürzer als Kurzzeit, eine umbenannte Entität ohne kürzere Vorhaltung, oder eine Entity-Liste, der eine neue Entität desselben Geräts (bzw. derselben Domain) fehlt („Liste unvollständig“). Gleich lange Werte in einer Überschneidung meldet der Check nicht – sie haben keine Folgen;</li>
-          <li><b>grau:</b> Hinweis, z. B. ein totes Muster, eine meist überstimmte Regel, eine Regel mit genau den Werten von HA:standard, eine Liste, die genau alle Entitäten von Geräten nennt („in Geräteregel umwandeln“), Regeln desselben Geräts mit gleichen Werten, oder eine Regel, die kürzer hält, aber kaum Platz spart (Mehrmenge bei Wegfall unter der App-Option „Regelcheck: Schwelle kaum Volumen“, Vorgabe 20 MB).</li>
+          <li><b>grau:</b> Hinweis, z. B. ein totes Muster, eine Regel ohne Treffer, eine meist überstimmte Regel, eine Regel mit genau den Werten von HA:standard, eine Liste, die genau alle Entitäten von Geräten nennt („in Geräteregel umwandeln“), Regeln desselben Geräts mit gleichen Werten, oder eine Regel, die kürzer hält, aber kaum Platz spart (Mehrmenge bei Wegfall unter der App-Option „Regelcheck: Schwelle kaum Volumen“, Vorgabe 20 MB).</li>
         </ul>
         <p><b>Grundsatz der Farben</b> (Regelwerk-Check und Ampel des Statusberichts): Rot heißt immer, dass das Regelwerk möglicherweise ungewollt Daten durch den Manager löschen lässt. Alles andere ist gelb: eine Aufforderung zur Pflege, ohne drohenden Datenverlust.</p>
         <p><b>Tote Muster:</b> Wird eine Entität gelöscht oder umbenannt, bleibt ihre ID in den Regeln stehen. Der Check prüft alle Muster, die eine einzelne Entität nennen (Typ entity, E:-Regeln, glob und schutz ohne Platzhalter), live gegen die Registry und die Zustände in HA; nur deaktivierte Entitäten gelten als lebendig. Der Knopf <b>Tote Muster …</b> im Kasten listet die toten Einträge über alle Regeln – mit Befund (in der Registry gelöscht oder nirgends bekannt) und den Daten, die noch in der DB liegen; dort lassen sie sich auswählen und entfernen. Entitäten, die in HA nur umbenannt wurden, zeigt der eigene Knopf <b>Umbenannte Entitäten …</b> mit alter und neuer ID. Umbenennungen erkennt die App über die Registry-Einträge der gespeicherten Tagesstände (bis 31 Tage zurück); der Link „Verdacht auf Umbenennung“ im Statusbericht öffnet diesen Dialog. Mit „Ausgewählte ersetzen“ stellt die App gewählte Einträge in der Regel auf die neue ID um; entfernen lassen sie sich dort ebenfalls. Bleibt einer Regel kein Muster, entfällt sie. Die Regeln werden vorher gesichert, an HA und den Daten ändert sich nichts.</p>
@@ -1110,7 +1271,7 @@ table.ana-t.fest thead tr.titelzeile th { position: relative; padding-right: 14p
         <table>
           <thead><tr><th>Reiter</th><th>Wofür</th></tr></thead>
           <tbody>
-            <tr><td><b>Entitäten</b></td><td>alle Entitäten mit Zeilen, Zuwachs, wirksamen Vorhaltezeiten und Löschmenge; Filter, Mehrfachauswahl („Regel aus Auswahl anlegen“, „Regel erweitern …“, „Aus Regel entfernen …“, „Schutz aus Auswahl anlegen“, CSV). Die Spalte <b>Labels</b> zeigt die HA-Labels der Entität und ihres Geräts; Klick auf ein Label filtert danach, dann „alle gefilterten auswählen“ und eine Regel anlegen. Die Spalten sind in vier Gruppen geordnet (Stammdaten, Vorhaltezeiten, Aktuell, Löschmenge sofort), jede Gruppe in eigener Farbe – Aktuell rot wie die Kachelzeile Bestand, Löschmenge sofort gelb wie die gleichnamige Kachelzeile oben. Die Spaltenköpfe sind zweizeilig: oben der Titel, darunter Zusatz bzw. Einheit. Die Spalte <b>Entitäts-Status</b> (aktiv/verwaist) zeigt den Zustand der Entität in HA. In den Spalten Kurzzeit und Langzeit öffnet ein Klick auf den Regel-Chip (z. B. „R32“) die Maske dieser Regel; nach einer Regel filtern geht über das Auswahlfeld der Filterzeile. Die Spalte „Entität“ bleibt beim Scrollen nach rechts stehen.</td></tr>
+            <tr><td><b>Entitäten</b></td><td>alle Entitäten mit Zeilen, Zuwachs, wirksamen Vorhaltezeiten und Löschmenge; Filter, Mehrfachauswahl („Regel aus Auswahl anlegen“, „Regel erweitern …“, „Aus Regel entfernen …“, „Schutz aus Auswahl anlegen“, CSV). Die Spalte <b>Labels</b> zeigt die HA-Labels der Entität und ihres Geräts; Klick auf ein Label filtert danach, dann „alle gefilterten auswählen“ und eine Regel anlegen. Die Spalten sind in vier Gruppen geordnet (Stammdaten, Vorhaltezeiten, Aktuell, Löschmenge sofort), jede Gruppe im Tabellenkopf abgesetzt. Die Spaltenköpfe sind zweizeilig: oben der Titel, darunter Zusatz bzw. Einheit. Die Spalte <b>Entitäts-Status</b> (aktiv/verwaist) zeigt den Zustand der Entität in HA. In den Spalten Kurzzeit und Langzeit öffnet ein Klick auf den Regel-Chip (z. B. „R32“) die Maske dieser Regel; nach einer Regel filtern geht über das Auswahlfeld der Filterzeile. Die Spalte „Entität“ bleibt beim Scrollen nach rechts stehen.</td></tr>
             <tr><td><b>Events</b></td><td>je Event-Typ Menge, Zuwachs und Vorhaltezeit; Klick legt eine Event-Regel an</td></tr>
             <tr><td><b>Statistik ohne Entität</b></td><td>Statistiken, deren Entität es in HA nicht mehr gibt (gelöscht oder keine Spur mehr); auswählen und endgültig löschen, Quellen des Energie-Dashboards und von Helfern gesperrt</td></tr>
             <tr><td><b>Empfehlungen</b></td><td>Regelvorschläge aus der letzten Analyse: gleichartige Entitäten als ein Muster, als eine Klasse oder als eine Regel je Integration, Vielschreiber, große Attribute, nirgends verwendete (außer Automationen und Skripten) und deaktivierte Entitäten, Uhrzeit-Sensoren, verwaiste ohne Regel, Event-Typen ohne Event-Regel – je mit Treffern, Löschmenge sofort und Ersparnis. Passt eine klasse- oder integration-Regel nicht (zu viele der Entitäten werden verwendet oder die Regel würde etwas verlängern), empfiehlt die App stattdessen eine dynamische Regel vom Typ <b>unbenutzt</b>, die auch künftige Entitäten erfasst (<a class="hverweis" href="#h-unbenutzt">Beschreibung</a>); bestehende statische Sammelregeln gelten weiter und können danach entfernt werden. Solange diese dynamische Regel empfohlen wird oder besteht, schlagen die Empfehlungen keine Einzelregeln und Bündel mehr vor, deren einziger Grund „nirgends verwendet“ ist (Vorschläge mit weiterem Grund wie Vielschreiber oder große Attribute bleiben). „Übernehmen …“ öffnet die Regelmaske ausgefüllt und passiv; „In R… aufnehmen“ trägt den Vorschlag in eine bestehende Regel gleichen Typs ein, statt eine neue anzulegen; „passiv: R…“ zeigt eine vorhandene passive Regel, die die Daten schon abdeckt. Der Kasten <b>Wer schreibt am meisten?</b> zeigt die größten Schreiber mit ihrem Anteil am Zuwachs und hilft, die Schwelle einer Vielschreiber-Regel zu bestimmen. Nie für Zähler, geschützte Entitäten oder Quellen von Energie-Dashboard und Helfern. Die Langzeit rühren die Empfehlungen nur in einer eigenen Art an: Die Empfehlung <b>Langzeit</b> ist eine Sammelregel mit 1 Jahr Langzeit für alle nirgends verwendeten Entitäten (ohne Kurzzeit). Die Spalte „Wirkt auf“ zeigt, ob ein Vorschlag die Kurzzeit, die Langzeit oder beide setzt; „Treffer“ lassen sich nicht summieren, weil dieselbe Entität in mehreren Vorschlägen stehen kann.</td></tr>
@@ -1953,7 +2114,7 @@ class LokaleTabelle {
   baueKopf() {
     const sp = this.zeigbar(), gk = this.klassen(sp);
     // zweizeiliger Kopf nur in gruppierten Tabellen; eigene Köpfe (Auswahl-Kästchen) bleiben
-    const kopf = s => s.kopf ? s.kopf + '<span class="pfeil"></span>' : this.gruppen ? kopfZweizeilig(s.titel) : kopfText(s.titel) + '<span class="pfeil"></span>';
+    const kopf = s => s.kopf ? (s.k === "wahl" ? "" : s.kopf + '<span class="pfeil"></span>') : this.gruppen ? kopfZweizeilig(s.titel) : kopfText(s.titel) + '<span class="pfeil"></span>';
     const titel = sp.map((s, i) => `<th class="${s.n ? "n" : ""}${s.mitte ? " mitte" : ""}${gk[i]}" ${s.typ !== "keine" || s.sortierbar ? `data-sort="${s.k}"` : ""}
       title="${esc(s.hilfe ? `${s.titel}: ${s.hilfe}` : s.titel)}${s.typ !== "keine" || s.sortierbar ? SORT_TIP : ""}">${kopf(s)}${griff(s.k)}</th>`).join("");
     const filterRoh = sp.map(s => {
@@ -1968,7 +2129,9 @@ class LokaleTabelle {
     // auch hier: Auswahlfelder oben, Textfelder unten
     const ebene = h => h.startsWith("<th><select") ? " fz-auswahl" : h === "<th></th>" ? "" : " fz-text";
     const filter = filterRoh.map((h, i) => this.gruppen ? mitKlasse(h, (gk[i] + ebene(h)).trim()) : h).join("");
-    const summe = sp.map((s, i) => `<th class="${s.n ? "n" : ""}${gk[i]}" data-ts="${s.k}"></th>`).join("");
+    // „Alle auswählen“ sitzt in der Summenzeile, darunter die Anzahl der ausgewählten Zeilen (Punkt 504)
+    const summe = sp.map((s, i) => s.k === "wahl" && s.kopf ? `<th class="mitte${gk[i]}" data-ts="${s.k}">${s.kopf}<span class="ts-wert"></span></th>`
+      : `<th class="${s.n ? "n" : ""}${gk[i]}" data-ts="${s.k}"></th>`).join("");
     this.el.innerHTML = `<colgroup>${sp.map(s => `<col data-k="${s.k}">`).join("")}</colgroup>
       <thead>${this.gruppen ? this.gruppenzeile(sp, gk) : ""}<tr class="titelzeile">${titel}</tr><tr class="filterzeile">${filter}</tr><tr class="summenzeile" title="Summe bzw. Anzahl: gefiltert, darunter gesamt">${summe}</tr></thead><tbody></tbody>`;
     this.z.setze();
@@ -2016,6 +2179,8 @@ class LokaleTabelle {
     this.el.querySelectorAll("[data-ts]").forEach(th => {
       const s = this.spalte(th.dataset.ts);
       const [oben, unten, tip] = s.summe ? s.summe(l, this.zeilen) : ["", ""];
+      const wert = th.querySelector(".ts-wert");   // Zelle mit dem „Alle auswählen“-Kästchen: nur die Zahl ersetzen
+      if (wert) { wert.innerHTML = oben === "" ? "" : `<b>${oben}</b>`; return; }
       if (!this.gruppen) { th.innerHTML = oben === "" ? "" : `<b>${oben}</b><span class="ges">gesamt ${unten}</span>`; return; }
       // im gemeinsamen Baustein: ein Wert, „(gesamt)“ nur bei Filter, Erklärung im Tooltip
       const oe = s.einheit ? String : ohneEinheit;   // Spalten mit wechselnder Einheit (MB/GB) behalten sie
@@ -2088,6 +2253,7 @@ async function ladeStatus() {
     regelnAbgleichen(s);
     setzeVerbindung(true);
     zeigeKennung(s.app);
+    setzeDesign(s.optionen?.design);
     // Warnung im Banner, wenn etwas zu purge_keep_days nicht passt
     $("#stand").textContent = "";
     // aktuelle Werte in der Hilfe
@@ -2103,6 +2269,12 @@ async function ladeStatus() {
 // dazu die Prüfung von purge_keep_days (configuration.yaml kleiner als App-Option oder als aktive Regeln)
 // je Hinweis ein eigenes Banner; Titel fett, Rest normal. [titel, text, tooltip]
 const PKD_TIP = "Die configuration.yaml liest die App beim Start und bei jeder Änderung der Datei. HA selbst übernimmt einen neuen Wert erst beim nächsten Neustart – ob HA schon damit läuft, ist hier nicht erkennbar.";
+// Design aus der App-Option „design“ (rs-classic | rs-aura); gemerkt, damit der nächste Aufruf ohne Umspringen startet
+function setzeDesign(d) {
+  const aura = d === "rs-aura";
+  document.documentElement.classList.toggle("rs-aura", aura);
+  speicher.schreib("dbh_design", aura ? "rs-aura" : "rs-classic");
+}
 // Kennung neben der Überschrift – Beta auffällig, stabile App mit Version
 function zeigeKennung(a) {
   const el = $("#kennung"); if (!el || !a?.version) return;
@@ -2545,12 +2717,13 @@ async function ladeKacheln() {
 }
 // Prognose-Verlauf als Popup an den drei Kacheln der Spalte DB-Größe
 // [Schlüssel, Name, Erläuterung]; Zeichenreihenfolge = Reihenfolge hier (Grün zuletzt, liegt oben)
-// [Schlüssel, Name, Erläuterung, Linienbreite]
-const VL_LINIEN = [["ohne", "ohne Regeln", "nichts gekürzt außer purge_keep_days, Langzeit unbegrenzt", 1],
-  ["ha", "nur HA-Standard", "Regel HA:standard: alles 10 Tage, Langzeit unbegrenzt", 1],
+// [Schlüssel, Name, Erläuterung, Linienbreite, Strichart]; die Strichart unterscheidet die Linien auch ohne Farbe
+const VL_LINIEN = [["ohne", "ohne Regeln", "nichts gekürzt außer purge_keep_days, Langzeit unbegrenzt", 1.4, "16 5"],
+  ["ha", "nur HA-Standard", "Regel HA:standard: alles 10 Tage, Langzeit unbegrenzt", 1.6, "2 4"],
   // eigene Regeln mit HA:standard in der eingestellten Kurzzeit (Gelb nur, wenn aktiv oder mit Haken)
-  ["aktiv", "eigene Regeln (aktiv)", "die aktiven Regeln, HA-Standard mit seiner eingestellten Kurzzeit, wenn er aktiv ist; mit Haken „passive Regeln mitrechnen“ auch die passiven. Was keine Regel hat, bleibt purge_keep_days.", 1],
-  ["alle", "eigene Regeln (aktiv + passiv)", "alle Regeln, auch die passiven und HA-Standard mit seiner eingestellten Kurzzeit.", 1]];
+  ["aktiv", "eigene Regeln (aktiv)", "die aktiven Regeln, HA-Standard mit seiner eingestellten Kurzzeit, wenn er aktiv ist; mit Haken „passive Regeln mitrechnen“ auch die passiven. Was keine Regel hat, bleibt purge_keep_days.", 1.4, "7 4"],
+  ["alle", "eigene Regeln (aktiv + passiv)", "alle Regeln, auch die passiven und HA-Standard mit seiner eingestellten Kurzzeit.", 1.4, "12 4 2 4"]];
+const vlStrich = (farbe, breite, strich) => `<svg class="vl-strich" viewBox="0 0 40 6" aria-hidden="true"><line x1="0" x2="40" y1="3" y2="3" style="stroke: var(--vl-${farbe}); stroke-width: ${breite}${strich ? `; stroke-dasharray: ${strich}` : ""}"/></svg>`;
 const VL_AUS = new Set();   // per Klick auf die Legende ausgeblendete Linien (Achse skaliert neu)
 const VL_MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 const VL_H0 = 380, VL_H_MIN = 200;   // Höhe des Diagramms: Vorgabe und Untergrenze
@@ -2615,8 +2788,53 @@ function vlAchse(r) {
 }
 const vlTagDatum = (st, tag, jahr4) => I18N.datum(new Date(st.analyse_zeit * 1000 + tag * 864e5), { day: "2-digit", month: "2-digit", year: jahr4 ? "numeric" : "2-digit" });
 
+// Zeitphasen der drei Kachel-Charts (vor der App, mit App, Prognose). Einsatzbeginn = erster Löschlauf (einsatz_seit der API).
+// o: { id (eindeutig je Chart, für das Schraffurmuster), xa/xe = Zeichenfläche links/rechts, O = Oberkante, u = Unterkante,
+//      xEin = x des Einsatzbeginns (null: kein Lauf; ≤ xa: begann vor dem sichtbaren Bereich), xHeute = Beginn der Prognose (null: ohne Zukunft),
+//      vor = [Datum von, Datum bis] der Phase vor der App, seit = Datum Einsatzbeginn, prog = Text der Prognosedauer }
+const PH_LEISTE = 24;      // Platz der Zeitleiste über der Zeichenfläche
+const phDatum = ts => I18N.datum(new Date(ts * 1000), { day: "2-digit", month: "2-digit", year: "2-digit" });
+function phasen(o) {
+  const h = o.xHeute ?? o.xe, ein = o.xEin == null ? null : Math.max(o.xa, Math.min(h, o.xEin));
+  const b = ein ?? h;      // Ende der Phase vor der App
+  const seg = [];
+  if (b - o.xa > 0.5) seg.push({ k: "vor", a: o.xa, e: b, lang: `vor der App · ${o.vor[0]} – ${o.vor[1]}`, kurz: "vor der App" });
+  if (ein != null && h - ein > 0.5) seg.push({ k: "mit", a: ein, e: h, lang: "mit App", kurz: "" });
+  if (o.xHeute != null && o.xe - o.xHeute > 0.5) seg.push({ k: "zuk", a: o.xHeute, e: o.xe, lang: `Prognose · ${o.prog}`, kurz: "Prognose" });
+  const yl = o.O - PH_LEISTE + 3;
+  let hinten = `<defs><pattern id="${o.id}Schr" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line class="ph-schr" x1="0" y1="0" x2="0" y2="8"/></pattern></defs>`, vorn = "";
+  for (const s of seg) {
+    const w = s.e - s.a;
+    hinten += `<rect ${s.k === "zuk" ? `fill="url(#${o.id}Schr)"` : `class="ph-${s.k}"`} x="${s.a}" y="${o.O}" width="${w}" height="${o.u - o.O}"/>
+      <rect class="${{ vor: "ph-lv", mit: "ph-lm", zuk: "ph-lz" }[s.k]}" x="${s.a + 1}" y="${yl}" width="${Math.max(1, w - 2)}" height="17" rx="4"/>`;
+    const txt = [s.lang, s.kurz].find(t => t && t.length * 6.3 + 14 <= w);    // passt die Beschriftung nicht, bleibt das Segment leer
+    if (txt) hinten += `<text class="ph-lt" x="${s.a + w / 2}" y="${yl + 12.5}" text-anchor="middle">${esc(txt)}</text>`;
+  }
+  // Schild am Einsatzbeginn: links der Linie unten; reicht der Platz nicht, rechts davon
+  if (ein != null && o.xEin > o.xa && o.xEin <= h) {
+    const links = `App seit ${o.seit} ▸`, rechts = `◂ App seit ${o.seit}`, bw = links.length * 6.3 + 18, rechtsHin = ein - o.xa < bw + 6;
+    const bx = rechtsHin ? ein + 6 : ein - bw - 6, by = o.u - 34;
+    vorn += `<line class="ph-ein" x1="${ein}" x2="${ein}" y1="${o.O}" y2="${o.u}"/>
+      <g class="ph-schild"><rect x="${bx}" y="${by}" width="${bw}" height="19" rx="9.5"/>
+      <text x="${bx + bw / 2}" y="${by + 13.5}" text-anchor="middle">${esc(rechtsHin ? rechts : links)}</text></g>`;
+  }
+  const leg = seg.map(s => `<span><i class="ph-s${s.k}"></i>${s.k === "vor" ? "vor der App" : s.k === "mit" ? `mit App (seit ${esc(o.seitLang)})` : "Prognose"}</span>`).join("");
+  return { hinten, vorn, leg: seg.length ? `<div class="ph-leg">${leg}</div>` : "" };
+}
+
+// Zeitphasen für Charts mit Tageswerten (Index-Achse, nur Vergangenheit): Grenze zwischen dem letzten Tag vor und dem ersten Tag mit App
+function phasenTage(id, tage, ein, x, o) {
+  const n = tage.length, d = ein ? new Date(ein * 1000) : null;
+  const iso = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null;
+  const iE = iso ? tage.findIndex(t => t.datum >= iso) : -1;
+  const xEin = iE < 0 ? null : iE === 0 ? o.xa : (x(iE - 1) + x(iE)) / 2;
+  return phasen({ id, ...o, xEin, xHeute: null, vor: [zwDatum(tage[0].datum), zwDatum(tage[iE > 0 ? iE - 1 : n - 1].datum)],
+    seit: ein ? phDatum(ein) : "", seitLang: d ? I18N.datum(d) : "" });
+}
+
 function verlaufHtml(r) {
-  const st = r.stand, t = r.tage, n = t.length - 1, { W, H, L, R, O, U } = VL_MASS;
+  const st = r.stand, t = r.tage, n = t.length - 1, { W, H, L, R, U } = VL_MASS, O = VL_MASS.O + PH_LEISTE;
   const sicht = VL_LINIEN.filter(([k]) => !VL_AUS.has(k));
   const { h, von, x: xt } = vlAchse(r), alleH = vlHist(r);
   const max = Math.max(...sicht.flatMap(([k]) => r.werte[k]), ...h.map(p => p[1]));
@@ -2624,7 +2842,11 @@ function verlaufHtml(r) {
   const schritt = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500].map(v => v * 1e9).find(v => max / v <= 6) || 1e12;
   const oben = Math.ceil(max / schritt) * schritt || schritt;
   const x = i => xt(t[i]), y = v => O + (H - O - U) * (1 - v / oben);
-  let svg = "";
+  const ein = r.einsatz_seit, tagEin = ein ? (ein - st.analyse_zeit) / 86400 : null;
+  const ph = phasen({ id: "vl", xa: L, xe: W - R, O, u: H - U, xEin: ein ? xt(tagEin) : null, xHeute: xt(0),
+    vor: [vlTagDatum(st, von), ein ? phDatum(ein - 86400) : vlTagDatum(st, 0)], seit: ein ? phDatum(ein) : "",
+    seitLang: ein ? vlTagDatum(st, tagEin, true) : "", prog: jahreText(zielJahre()) });
+  let svg = ph.hinten;
   for (let v = 0; v <= oben + 1; v += schritt) {
     svg += `<line class="${v ? "gitter" : "achse"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>
       <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${I18N.zahl((v / 1e9))} GB</text>`;
@@ -2638,40 +2860,41 @@ function verlaufHtml(r) {
       <text x="${px}" y="${H - U + 18}" text-anchor="middle">${i ? verlaufDatum(st, tag) : I18N.t("heute")}</text>`;
   }
   if (von < 0) svg += `<line class="heute" x1="${xt(0)}" x2="${xt(0)}" y1="${O}" y2="${H - U}"/>`;
-  for (const [k, , , breite] of sicht) {   // Prognosen gestrichelt
-    svg += `<polyline class="linie prog" style="stroke: var(--vl-${k}); stroke-width: ${breite}; stroke-dasharray: ${Math.max(8, breite * 2.5)} ${Math.max(5, breite * 1.2)}"
+  for (const [k, , , breite, strich] of sicht) {
+    svg += `<polyline class="linie prog" style="stroke: var(--vl-${k}); stroke-width: ${breite}; stroke-dasharray: ${strich}"
       points="${r.werte[k].map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
   }
   if (h.length) svg += `<polyline class="linie" style="stroke: var(--vl-hist); stroke-width: 2.4" points="${h.map(([tag, v]) => `${xt(tag).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
-  svg += `<line class="kreuz" id="vlKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
+  svg += ph.vorn + `<line class="kreuz" id="vlKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
   const gleich = (a, b) => r.werte[a].every((v, i) => Math.abs(v - r.werte[b][i]) < 1e6);
   const vlName = (k, name) => k === "aktiv" && st.mit_passiven ? "eigene Regeln (aktiv + passiv, Haken gesetzt)" : name;
-  const leg = VL_LINIEN.slice().reverse().map(([k, name, erl]) => {
+  const leg = VL_LINIEN.slice().reverse().map(([k, name, erl, breite, strich]) => {
     name = vlName(k, name);
     const ende = r.werte[k][n], diff = ende - st.db_bytes;
     const wie = VL_LINIEN.filter(([j]) => j !== k && gleich(j, k)).map(([j, nm]) => vlName(j, nm));
     return `<button type="button" data-vl="${k}" class="prog${VL_AUS.has(k) ? " aus" : ""}" style="--c: var(--vl-${k})"
       title="${esc(erl)}
-Klick: Linie ein-/ausblenden">${esc(name)}<b>${gb(ende)}</b>
+Klick: Linie ein-/ausblenden">${vlStrich(k, breite, strich)}${esc(name)}<b>${gb(ende)}</b>
       <span class="sub">${diff >= 0 ? "+" : "−"}${gb(Math.abs(diff))} gegenüber heute${wie.length ? ` · deckungsgleich mit ${esc(wie.join(", "))}` : ""}</span></button>`;
   }).join("");
   // Legende der bisherigen DB-Größe (Startwert vor bis zu 2 Jahren, Zuwachs bis heute)
   const hg = r.historie || {}, legH = alleH.length
     ? `<button type="button" data-vl="hist" class="${VL_AUS.has("hist") ? "aus" : ""}" style="--c: var(--vl-hist)"
       title="Tagesmittel der Langzeitstatistik von ${esc(hg.entity_id)} (Sensor der Integration), höchstens 2 Jahre zurück.
-Klick: Linie ein-/ausblenden">Bestand<b>${gb(st.db_bytes)}</b>
+Klick: Linie ein-/ausblenden">${vlStrich("hist", 2.4)}<span>Bestand</span><b>${gb(st.db_bytes)}</b>
       <span class="sub">seit ${vlTagDatum(st, alleH[0][0], true)}</span></button>` : "";
   return `<div class="vl">
     <p class="sub">Erwartete Dateigröße (nach Verdichten/Repack) je Monat über ${esc(jahreText(zielJahre()))}, Start = Datei heute ohne freie Seiten (wie nach einem Repack) ${gb(st.db_bytes)}
-      (gestrichelt)${alleH.length ? `; davor in Rot die bisherige Größe laut Sensor ${esc(hg.entity_id)} (durchgezogen, höchstens 2 Jahre)` : ""}.
+      (gestrichelt)${alleH.length ? `; davor die bisherige Größe laut Sensor ${esc(hg.entity_id)} (durchgezogen, höchstens 2 Jahre)` : ""}.
       Maus über das Diagramm: Werte je Tag bzw. Monat. Klick auf eine Legende blendet die Linie aus oder ein.
       ${alleH.length ? "" : `<br>Kein bisheriger Verlauf: ${esc(hg.grund || "keine Daten")}.`}</p>
     <div style="position:relative"><svg id="vlSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Prognose-Verlauf der DB-Größe">${svg}</svg>
       <div class="vl-tip" id="vlTip" hidden></div></div>
+    ${ph.leg}
     <div class="vl-leg">${legH}${leg}</div>
     <p class="sub">Rechnung: Vom heutigen Bestand bleibt je Monat, was nach der wirksamen Vorhaltezeit noch nicht fällig ist (Überfälliges fällt im ersten Monat weg);
-      dazu kommt der Zufluss aus der Schreibrate (Mittel der letzten 7 vollen Tage). Grau rechnet fest mit HA-Standard 10 Tage (Grundeinstellung von HA).
-      Gelb und Grün rechnen mit HA-Standard in der eingestellten Kurzzeit (${esc(wertAnzeige(st.ha_kurzzeit || "10d"))}) und Langzeit (${esc(wertAnzeige(st.ha_langzeit || "unbegrenzt"))}) – Grün immer, Gelb nur, wenn die Regel aktiv ist
+      dazu kommt der Zufluss aus der Schreibrate (Mittel der letzten 7 vollen Tage). „nur HA-Standard“ rechnet fest mit 10 Tagen (Grundeinstellung von HA).
+      Die Linien „eigene Regeln“ rechnen mit HA-Standard in der eingestellten Kurzzeit (${esc(wertAnzeige(st.ha_kurzzeit || "10d"))}) und Langzeit (${esc(wertAnzeige(st.ha_langzeit || "unbegrenzt"))}) – „aktiv + passiv“ immer, „aktiv“ nur, wenn die Regel aktiv ist
       (${st.ha_aktiv ? "ist sie" : "ist sie nicht"}${!st.ha_aktiv && st.mit_passiven ? ", Haken „passive Regeln mitrechnen“ gesetzt" : ""}); ohne HA-Standard bleibt, was keine Regel hat, purge_keep_days (${zahl(st.purge_keep_days)} Tage).
       ${st.rest_bytes >= 0 ? `${gb(st.rest_bytes)} der Datei ordnet die Analyse keiner Zeile zu (andere Tabellen, freier Platz) – als fester Betrag angenommen.`
         : `Die Zeilenschätzung liegt ${gb(-st.rest_bytes)} über der Datei; der Verlauf ist um diesen festen Betrag korrigiert.`} Anders als die Kachel „Prognose“ (eingeschwungener Zustand) startet
@@ -2690,9 +2913,9 @@ function verlaufHover(r) {
     const p = punkte.reduce((a, b) => Math.abs(b.tag - ziel) < Math.abs(a.tag - ziel) ? b : a), px = x(p.tag);
     kreuz.setAttribute("x1", px); kreuz.setAttribute("x2", px); kreuz.setAttribute("visibility", "visible");
     tip.innerHTML = p.i == null
-      ? `<b>${vlTagDatum(r.stand, p.tag)}</b><br><i style="--c: var(--vl-hist)"></i>bisher: <b>${gb(p.hist)}</b>`
+      ? `<b>${vlTagDatum(r.stand, p.tag)}</b><br>${vlStrich("hist", 2.4)}bisher: <b>${gb(p.hist)}</b>`
       : `<b>${p.i ? `${verlaufDatum(r.stand, t[p.i])} (Monat ${p.i})` : I18N.t("heute")}</b><br>` + VL_LINIEN.filter(([k]) => !VL_AUS.has(k)).reverse()
-        .map(([k, name]) => `<i style="--c: var(--vl-${k})"></i>${esc(k === "aktiv" && r.stand.mit_passiven ? "eigene Regeln (aktiv + passiv)" : name)}: <b>${gb(r.werte[k][p.i])}</b>`).join("<br>");
+        .map(([k, name, , breite, strich]) => `${vlStrich(k, breite, strich)}${esc(k === "aktiv" && r.stand.mit_passiven ? "eigene Regeln (aktiv + passiv)" : name)}: <b>${gb(r.werte[k][p.i])}</b>`).join("<br>");
     tip.hidden = false;
     const links = px * box.width / W;
     tip.style.top = "8px";
@@ -2721,18 +2944,21 @@ async function zuwachsLaden(box, eid, ohneStat) {
   try { r = await api(eid ? "zuwachs?entity=" + encodeURIComponent(eid) : "zuwachs"); }   // ohne Entität: Summe aller Entitäten
   catch (e) { box.innerHTML = `<p class="sub">${esc(/keine Zuwachs/i.test(e.message) ? "Noch keine Zuwachs-Statistik – sie entsteht mit der nächsten Analyse." : e.message)}</p>`; return; }
   if (ohneStat) r = { ...r, ohneStat, tage: r.tage.map(t => ({ ...t, kurz: null, lts: null })) };   // ohne Statistik sind 0-Werte keine Messung
-  zuwachsZeichnen(box, r);
+  // Zeitphasen nur im Chart der Kachel (Summe aller Entitäten): je Entität sagt der Einsatzbeginn der App wenig, dort zählt ihre Regel
+  zuwachsZeichnen(box, eid ? r : { ...r, phasen: true });
 }
 
 function zuwachsZeichnen(box, r) {
-  const alle = r.tage, tage = zwTage ? alle.slice(-zwTage) : alle, { W, H, L, R, O, U } = ZW_MASS;
+  const alle = r.tage, tage = zwTage ? alle.slice(-zwTage) : alle, { W, L, R, U } = ZW_MASS;
+  const H = ZW_MASS.H + (r.phasen ? PH_LEISTE : 0), O = ZW_MASS.O + (r.phasen ? PH_LEISTE : 0);
   if (!tage.length) { box.innerHTML = `<p class="sub">Noch keine abgeschlossenen Tage erfasst – ab der nächsten Analyse.</p>`; return; }
   const da = ZW_QUELLEN.filter(([k]) => tage.some(t => t[k] != null)), sicht = da.filter(([k]) => !ZW_AUS.has(k));
   const max = Math.max(1, ...sicht.flatMap(([k]) => tage.map(t => t[k] ?? 0)));
   const schritt = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8, 2e8, 5e8, 1e9].find(v => max / v <= 4) || 1e10;   // auch Summen über alle Entitäten (Millionen)
   const oben = Math.ceil(max / schritt) * schritt, n = tage.length;
   const x = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : .5), y = v => O + (H - O - U) * (1 - v / oben);
-  let svg = "";
+  const ph = r.phasen ? phasenTage("zw", tage, r.einsatz_seit, x, { xa: L, xe: W - R, O, u: H - U }) : { hinten: "", vorn: "", leg: "" };
+  let svg = ph.hinten;
   for (let v = 0; v <= oben; v += schritt) {
     svg += `<line class="${v ? "gitter" : "achse"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${zwAchse(v)}</text>`;
   }
@@ -2744,7 +2970,7 @@ function zuwachsZeichnen(box, r) {
     tage.forEach((t, i) => t[k] == null ? ende() : teil.push(`${x(i).toFixed(1)},${y(t[k]).toFixed(1)}`));
     ende();
   }
-  svg += `<line class="kreuz" id="zwKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
+  svg += ph.vorn + `<line class="kreuz" id="zwKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
   const leg = ZW_QUELLEN.map(([k, name]) => {
     const hat = da.some(([j]) => j === k);
     return `<button type="button" data-zw="${k}" class="${ZW_AUS.has(k) || !hat ? "aus" : ""}" style="--c: var(--zw-${k})" ${hat ? "" : "disabled"}
@@ -2754,7 +2980,7 @@ function zuwachsZeichnen(box, r) {
   box.innerHTML = `<div class="vl zw">${hinweis}
     <div class="zw-bereich">${ZW_BEREICHE.map(([t, name]) => `<button type="button" data-zwb="${t}" class="${t === zwTage ? "an" : ""}">${name}</button>`).join("")}</div>
     <div style="position:relative"><svg id="zwSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Neue Zeilen pro Tag">${svg}</svg><div class="vl-tip" id="zwTip" hidden></div></div>
-    <div class="vl-leg">${leg}</div>
+    ${ph.leg}<div class="vl-leg">${leg}</div>
     </div>`;
   box.querySelectorAll("[data-zwb]").forEach(b => b.onclick = () => { zwTage = +b.dataset.zwb; zuwachsZeichnen(box, r); });
   box.querySelectorAll("[data-zw]").forEach(b => b.onclick = () => {
@@ -2881,12 +3107,13 @@ async function zeigeEventZuwachs() {
     <div id="evZw"><p class="sub">Wird geladen …</p></div>`, [["Schließen", () => $("#dlg").close(), true]]);
   $("#dlg").classList.add("breit");
   const box = $("#evZw");
-  try { evZeichnen(box, await api("zuwachs/events")); }
+  try { evZeichnen(box, { ...await api("zuwachs/events"), phasen: true }); }   // Zeitphasen nur im Chart der Kachel
   catch (e) { box.innerHTML = `<p class="sub">${esc(/keine Zuwachs/i.test(e.message) ? "Noch keine Zuwachs-Statistik – sie entsteht mit der nächsten Analyse." : e.message)}</p>`; }
 }
 
 function evZeichnen(box, r) {
-  const { W, H, L, R, O, U } = EV_MASS, alle = r.tage;
+  const { W, L, R, U } = EV_MASS, alle = r.tage;
+  const H = EV_MASS.H + (r.phasen ? PH_LEISTE : 0), O = EV_MASS.O + (r.phasen ? PH_LEISTE : 0);
   if (!alle.length) { box.innerHTML = `<p class="sub">Noch keine Event-Zuwächse erfasst – sie entstehen mit der nächsten Analyse (Events gibt es erst, wenn die Datenbank welche hält).</p>`; return; }
   // Zeitraum: die letzten zwTage Tage (gemeinsam mit dem Entitäten-Chart gemerkt)
   const von = zwTage ? Math.max(0, alle.length - zwTage) : 0, tage = alle.slice(von), n = tage.length;
@@ -2900,7 +3127,8 @@ function evZeichnen(box, r) {
   const schritt = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8].find(v => max / v <= 4) || 1e9;
   const oben = Math.ceil(max / schritt) * schritt;
   const x = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : .5), y = v => O + (H - O - U) * (1 - v / oben);
-  let svg = "";
+  const ph = r.phasen ? phasenTage("ev", tage, r.einsatz_seit, x, { xa: L, xe: W - R, O, u: H - U }) : { hinten: "", vorn: "", leg: "" };
+  let svg = ph.hinten;
   for (let v = 0; v <= oben; v += schritt)
     svg += `<line class="${v ? "gitter" : "achse"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${zwAchse(v)}</text>`;
   const jede = Math.max(1, Math.ceil(n / 7));
@@ -2911,13 +3139,14 @@ function evZeichnen(box, r) {
     q.w.forEach((v, i) => v == null ? ende() : teil.push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`));
     ende();
   }
-  svg += `<line class="kreuz" id="evKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
+  svg += ph.vorn + `<line class="kreuz" id="evKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
   const leg = reihen.map(q => `<button type="button" data-evk="${esc(q.k)}" class="${EV_AUS.has(q.k) ? "aus" : ""}" style="--c: ${q.farbe}" title="Klick: Linie ein-/ausblenden">${esc(q.name)}</button>`).join("");
   box.innerHTML = `<div class="vl zw">
     <div class="zw-bereich">${ZW_BEREICHE.map(([t, name]) => `<button type="button" data-zwb="${t}" class="${t === zwTage ? "an" : ""}">${name}</button>`).join("")}</div>
     ${typen.length > 1 ? `<div class="zw-bereich"><span class="sub">Einzelne Event-Typen dazu:</span>${EV_MODI.map(([k, name]) =>
       `<button type="button" data-evm="${k}" class="${k === evModus ? "an" : ""}" title="${k === evModus ? "Klick: wieder ausblenden" : `Verläufe ${k === "alle" ? "aller" : "der " + name.replace("Top ", "") + " größten"} Event-Typen zur Summe dazuschalten`}">${name}${k === "alle" ? ` (${zahl(typen.length)})` : ""}</button>`).join("")}</div>` : ""}
     <div style="position:relative"><svg id="evSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Neue Event-Zeilen pro Tag">${svg}</svg><div class="vl-tip" id="evTip" hidden></div></div>
+    ${ph.leg}
     <div class="vl-leg ev" style="max-height:110px;overflow:auto">${leg}</div></div>`;
   box.querySelectorAll("[data-zwb]").forEach(b => b.onclick = () => { zwTage = +b.dataset.zwb; evZeichnen(box, r); });
   box.querySelectorAll("[data-evm]").forEach(b => b.onclick = () => { evModus = evModus === b.dataset.evm ? "" : b.dataset.evm; EV_AUS.clear(); evZeichnen(box, r); });
@@ -3156,7 +3385,9 @@ function baueKopf() {
   const filter = filterRoh.map((h, i) => mitKlasse(h, gk[i] + ebene(h))).join("");
   const summe = sp.map(([k, , n], i) => `<th class="${n ? "n " : ""}${gk[i]}" data-summe="${k}"></th>`).join("");
   // Kästchen im Kopf wählt nur die angezeigte Seite
-  const wahl = `<th class="mitte gr gr-stamm fix fix0"><input type="checkbox" class="wahl" id="wahlAlleEnt" title="alle Entitäten dieser Seite auswählen bzw. abwählen" aria-label="alle Entitäten dieser Seite auswählen"></th>`;
+  const wahl = `<th class="mitte gr gr-stamm fix fix0"></th>`;
+  // „Alle auswählen“ sitzt in der Summenzeile, darunter die Anzahl der ausgewählten (Punkt 504)
+  const wahlKasten = `<input type="checkbox" class="wahl" id="wahlAlleEnt" title="alle Entitäten dieser Seite auswählen bzw. abwählen" aria-label="alle Entitäten dieser Seite auswählen"><span class="ts-wert" id="wahlSummeEntZahl"></span>`;
   // Gruppenzeile – je Gruppe ein Feld über ihren sichtbaren, nebeneinanderliegenden Spalten
   let gruppen = "";
   for (let i = 0; i < sp.length;) {
@@ -3171,7 +3402,7 @@ function baueKopf() {
     i += n;
   }
   const gruppenzeile = `<tr class="gruppenzeile">${GRUPPEN_ID[sp[0][0]] === "stamm" ? "" : `<th class="gruppe-leer"></th>`}${gruppen}</tr>`;
-  $("#tEntKopf").innerHTML = `${gruppenzeile}<tr class="titelzeile">${wahl}${titel}</tr><tr class="filterzeile"><th class="gr gr-stamm fix fix0"></th>${filter}</tr><tr class="summenzeile" title="Summe bzw. Anzahl: gefiltert, darunter gesamt"><th class="mitte gr gr-stamm fix fix0" id="wahlSummeEnt"></th>${summe}</tr>`;
+  $("#tEntKopf").innerHTML = `${gruppenzeile}<tr class="titelzeile">${wahl}${titel}</tr><tr class="filterzeile"><th class="gr gr-stamm fix fix0"></th>${filter}</tr><tr class="summenzeile" title="Summe bzw. Anzahl: gefiltert, darunter gesamt"><th class="mitte gr gr-stamm fix fix0" id="wahlSummeEnt">${wahlKasten}</th>${summe}</tr>`;
   S.optionen = null;   // Auswahlwerte neu füllen
   mfSchliessen(); zeigeMf();
   ZE.setze();
@@ -3811,12 +4042,7 @@ T.probe = new LokaleTabelle({
     { k: "pz_kurz", titel: "5-Min (Zeilen)", hilfe: "Prognostizierte 5-Min-Zeilen der Entitäten, deren Kurzzeit aus dieser Regel stammt, mit angewandter Regel (288 je Tag und Entität mit Statistik)",
       typ: "zahl", n: 1, breite: 120, wert: r => r.pz_kurz || 0, zelle: r => zahl(Math.round(r.pz_kurz || 0)), csv: r => Math.round(r.pz_kurz || 0), summe: anzahlSumme(r => Math.round(r.pz_kurz || 0)) },
     { k: "pz_faktor", titel: "States : 5-Min", hilfe: "Verhältnis der Anzahl Zeilen States zur Anzahl 5-Min nach Anwendung der Regel (kleinere Seite = 1). „14 : 1“ = 14 States je 5-Min-Zeile, „1 : 3“ = 3 5-Min-Zeilen je State",
-      typ: "zahl", n: 1, breite: 120, wert: r => r.pz_states ? r.pz_kurz / r.pz_states : (r.pz_kurz ? 1e12 : 0),      zelle: r => {
-        if (!r.pz_states) return r.pz_kurz ? "nur 5-Min" : "–";
-        if (!r.pz_kurz) return "nur States";
-        const q = r.pz_kurz / r.pz_states, z = v => I18N.zahl(v, { maximumFractionDigits: v < 10 ? 1 : 0 });
-        return q < 1 ? z(1 / q) + " : 1" : "1 : " + z(q);
-      },
+      typ: "zahl", n: 1, breite: 120, wert: r => r.pz_states ? r.pz_kurz / r.pz_states : (r.pz_kurz ? 1e12 : 0),      zelle: r => verhaeltnis(r.pz_states, r.pz_kurz),
       csv: r => r.pz_states ? +(r.pz_kurz / r.pz_states).toFixed(2) : "" },
   ],
 });
@@ -4394,7 +4620,7 @@ function zeigeAuswahlEnt() {
   const seite = Object.keys(S.zeilen || {}), gewaehlt = seite.filter(id => S.auswahlEnt.has(id)).length;
   const alle = $("#wahlAlleEnt");
   if (alle) { alle.checked = seite.length > 0 && gewaehlt === seite.length; alle.indeterminate = gewaehlt > 0 && gewaehlt < seite.length; }
-  const su = $("#wahlSummeEnt"); if (su) su.innerHTML = S.auswahlEnt.size ? `<b>${zahl(S.auswahlEnt.size)} ✓</b>` : "";
+  const su = $("#wahlSummeEntZahl"); if (su) su.innerHTML = S.auswahlEnt.size ? `<b>${zahl(S.auswahlEnt.size)} ✓</b>` : "";
   const n = S.auswahlEnt.size, anderswo = n - gewaehlt, leiste = $("#massenEnt");
   // Hinweis, wenn der letzte Filterwechsel ausgewählte Entitäten abgewählt hat (auch wenn danach nichts mehr ausgewählt ist)
   const weg = S.auswahlWeg ? `<span class="sub">${mzahl(S.auswahlWeg, "ausgewählte Entität passte", "ausgewählte Entitäten passten")} nicht mehr zum Filter und ${S.auswahlWeg === 1 ? "wurde" : "wurden"} abgewählt</span>` : "";
@@ -6445,22 +6671,21 @@ async function ladeLoeschen() {
         `<option value="${esc(r.regel)}">${esc(r.regel)} ${esc(p.regel_namen[r.regel] || (r.regel === "Events" ? "je Typ" : ""))} – ${zahl(r.zeilen_gesamt)} Zeilen${r.entitaeten ? `, ${zahl(r.entitaeten)} Ent.` : ""}</option>`).join("");
     }
     const su = p.summe, gruppen = p.gruppen.map(g => `${zahl(g.entitaeten.length)} × ${g.keep_days}T`).join(", ");
-    const mz = (n, eins, viele) => `${zahl(n)} ${n === 1 ? eins : viele}`;
     // was dieser Lauf nicht anfasst
     const na = p.nicht_ausgefuehrt || {};
     const nicht = (p.stufe_b ? [] : ["5-Min-Statistik, Langzeit und Events – Integration RS DB Hygiene nicht aktiv"]).join(" · ");
     // Stufe B: Aufträge an rs_db_hygiene.purge
     // je Tabelle nur, was dieser Lauf löscht (zeilen_b_lauf); zeilen_b enthält auch „nächster Lauf“
     const zb = su.zeilen_b_lauf || su.zeilen_b || {}, bAnz = (p.auftraege_b || []).length;
-    const bText = bAnz ? `<div class="sub">Integration RS DB Hygiene (rs_db_hygiene.purge): ${mz(su.auftraege_b || 0, "Auftrag", "Aufträge")} von ${zahl(bAnz)} in diesem Lauf
+    const bText = bAnz ? `<div class="sub">Integration RS DB Hygiene (rs_db_hygiene.purge): ${mzahl(su.auftraege_b || 0, "Auftrag", "Aufträge")} von ${zahl(bAnz)} in diesem Lauf
       ${p.stufe_b ? "" : `<span class="chip warn" title="${esc(INTEGRATION_FEHLT)}">Integration RS DB Hygiene nicht aktiv – wird übersprungen</span>`}</div>` : "";
     // nur Teile nennen, die etwas löschen; leerer Plan = „nichts zu löschen“
     const teile = [];
-    if (su.zeilen_states) teile.push(`States ${zahl(su.zeilen_states)} von ${mz(su.entitaeten, "Entität", "Entitäten")} in ${mz(su.aufrufe, "Aufruf", "Aufrufen")} von ${p.exakt ? "rs_db_hygiene.purge_states" : "recorder.purge_entities"}${gruppen ? ` (${gruppen})` : ""}`);
+    if (su.zeilen_states) teile.push(`States ${zahl(su.zeilen_states)} von ${mzahl(su.entitaeten, "Entität", "Entitäten")} in ${mzahl(su.aufrufe, "Aufruf", "Aufrufen")} von ${p.exakt ? "rs_db_hygiene.purge_states" : "recorder.purge_entities"}${gruppen ? ` (${gruppen})` : ""}`);
     if (p.stufe_b) for (const [art, name] of [["kurz", "5-Min-Statistik"], ["lts", "Langzeit"], ["events", "Events"]]) if (zb[art]) teile.push(`${name} ${zahl(zb[art])}`);
     const attrText = su.zeilen_states && su.attr_bekannt && su.attr_zeilen ? `; mit den States fallen ca. ${zahl(su.attr_zeilen)} Attributzeilen weg` : "";
     // Attribute, die von den States getrennt werden (Attribut-Wert kürzer als die Kurzzeit) – kein Löschen, die States bleiben
-    if (p.stufe_b && su.attr_getrennt) teile.push(`Attribute ${zahl(su.attr_getrennt)} Zeilen von ${mz(su.attr_getrennt_entitaeten, "Entität", "Entitäten")} (die States bleiben; abgetrennt werden nur States, deren Attributzeile danach frei wird)`);
+    if (p.stufe_b && su.attr_getrennt) teile.push(`Attribute ${zahl(su.attr_getrennt)} Zeilen von ${mzahl(su.attr_getrennt_entitaeten, "Entität", "Entitäten")} (die States bleiben; abgetrennt werden nur States, deren Attributzeile danach frei wird)`);
     const laufText = (su.zeilen || (p.stufe_b && su.attr_getrennt)) && teile.length ? `ca. ${zahl(su.zeilen + (p.stufe_b ? su.attr_getrennt || 0 : 0))} Zeilen – ${teile.join(" · ")}${attrText}.` : "nichts zu löschen.";
     // wie viele Läufe der Rückstand ungefähr braucht (je Obergrenze aufgerundet)
     const restLaeufe = su.laeufe > 1 ? ` Bei der Obergrenze von ${obergrenzeText(p)} sind das <b title="Schätzung: je Obergrenze aufgerundet; täglich kommen neue Zeilen dazu, und Entitäten, die nicht mehr ganz in einen Lauf passen, warten auf den nächsten">≈ ${mzahl(su.laeufe, "Lauf", "Läufe")}</b> (dieser und ${zahl(su.laeufe - 1)} weitere).` : "";
@@ -6491,8 +6716,8 @@ async function ladeLoeschen() {
           : p.stufe_b ? `<span class="chip warn" title="Die geladene Integration RS DB Hygiene kennt purge_states noch nicht (ab 0.4.5; nach dem Update ist ein HA-Neustart nötig). Bis dahin gilt „jetzt minus keep_days“.">Grenze: jetzt − keep_days</span>` : ""}</div>
       <div><b>Dieser Lauf:</b> ${laufText}${restText}${su.verschoben ? ` <span class="chip warn">${zahl(su.verschoben)} Entitäten folgen im nächsten Lauf</span>` : ""}</div>
       ${(p.wartet_untergrenze || []).map(w => p.exakt
-        ? `<div class="sub" title="Kurzzeit „keine“: gelöscht wird alles vor heute 0:00. Die Zeilen von heute folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mz(w.entitaeten, "Entität", "Entitäten")} sind von heute – folgen ab morgen.</div>`
-        : `<div class="sub" title="Kurzzeit „keine“: Der Löschlauf löscht frühestens ab 1 Tag (keep_days 1). Jüngere Zeilen folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mz(w.entitaeten, "Entität", "Entitäten")} sind jünger als 1 Tag – folgen im nächsten Lauf (Untergrenze 1 Tag).</div>`).join("")}
+        ? `<div class="sub" title="Kurzzeit „keine“: gelöscht wird alles vor heute 0:00. Die Zeilen von heute folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mzahl(w.entitaeten, "Entität", "Entitäten")} sind von heute – folgen ab morgen.</div>`
+        : `<div class="sub" title="Kurzzeit „keine“: Der Löschlauf löscht frühestens ab 1 Tag (keep_days 1). Jüngere Zeilen folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mzahl(w.entitaeten, "Entität", "Entitäten")} sind jünger als 1 Tag – folgen im nächsten Lauf (Untergrenze 1 Tag).</div>`).join("")}
       ${bText}
       ${nicht ? `<div class="stufeb" style="font-size:12px"><b>Nicht in diesem Lauf:</b> ${nicht}</div>` : ""}
       <div class="sub"><b>Was gelöscht wird:</b> nur nach aktiven Regeln und nur, was älter ist als deren Vorhaltezeit.
@@ -6591,17 +6816,16 @@ async function starteLoeschen() {
   // nur nennen, was wirklich gelöscht wird; Knopf „Starten“
   const zb = p.summe.zeilen_b_lauf || p.summe.zeilen_b || {}, b = p.stufe_b ? (p.auftraege_b || []).filter(a => !["nächster Lauf", "übersprungen"].includes(a.art_lauf)) : [];
   const teile = [];
-  const mz = (n, eins, viele) => `${zahl(n)} ${n === 1 ? eins : viele}`;   // Einzahl/Mehrzahl
-  if (p.summe.zeilen_states) teile.push(`• States: ca. ${zahl(p.summe.zeilen_states)} Zeilen von ${mz(p.summe.entitaeten, "Entität", "Entitäten")} (${mz(p.summe.aufrufe, "Aufruf", "Aufrufe")} ${p.exakt ? "rs_db_hygiene.purge_states bis lokale Mitternacht" : "recorder.purge_entities"}, keep_days ${p.gruppen.map(g => g.keep_days).join(", ")})`);
+  if (p.summe.zeilen_states) teile.push(`• States: ca. ${zahl(p.summe.zeilen_states)} Zeilen von ${mzahl(p.summe.entitaeten, "Entität", "Entitäten")} (${mzahl(p.summe.aufrufe, "Aufruf", "Aufrufe")} ${p.exakt ? "rs_db_hygiene.purge_states bis lokale Mitternacht" : "recorder.purge_entities"}, keep_days ${p.gruppen.map(g => g.keep_days).join(", ")})`);
   if (p.summe.zeilen_states && p.summe.attr_bekannt && p.summe.attr_zeilen) {
     const n = p.entitaeten.filter(c => c.keep_days && c.attr_zeilen).length;
-    teile.push(`• Attributzeilen: ca. ${zahl(p.summe.attr_zeilen)} aus ${mz(n, "Entität", "Entitäten")} (werden mit den States gelöscht)`);
+    teile.push(`• Attributzeilen: ca. ${zahl(p.summe.attr_zeilen)} aus ${mzahl(n, "Entität", "Entitäten")} (werden mit den States gelöscht)`);
   }
   for (const [art, name] of [["kurz", "5-Min-Statistik"], ["lts", "Langzeit"], ["events", "Events"]]) {
     const l = b.filter(a => a.art === art);
-    if (l.length && zb[art]) teile.push(`• ${name}: ca. ${zahl(l.reduce((s, a) => s + (a.zeilen_lauf ?? a.zeilen), 0))} Zeilen in ${mz(l.length, "Auftrag", "Aufträgen")} (${l.slice(0, 3).map(a => a.name).join(", ")}${l.length > 3 ? " …" : ""})`);
+    if (l.length && zb[art]) teile.push(`• ${name}: ca. ${zahl(l.reduce((s, a) => s + (a.zeilen_lauf ?? a.zeilen), 0))} Zeilen in ${mzahl(l.length, "Auftrag", "Aufträgen")} (${l.slice(0, 3).map(a => a.name).join(", ")}${l.length > 3 ? " …" : ""})`);
   }
-  if (p.stufe_b && p.summe.attr_getrennt) teile.push(`• Attribute: ca. ${zahl(p.summe.attr_getrennt)} Attributzeilen von ${mz(p.summe.attr_getrennt_entitaeten, "Entität", "Entitäten")} werden gelöscht – die States bleiben erhalten; ihre Attribute verlieren nur die States, deren Attributzeile danach frei wird (rs_db_hygiene.purge, Tabelle states_attribute)`);
+  if (p.stufe_b && p.summe.attr_getrennt) teile.push(`• Attribute: ca. ${zahl(p.summe.attr_getrennt)} Attributzeilen von ${mzahl(p.summe.attr_getrennt_entitaeten, "Entität", "Entitäten")} werden gelöscht – die States bleiben erhalten; ihre Attribute verlieren nur die States, deren Attributzeile danach frei wird (rs_db_hygiene.purge, Tabelle states_attribute)`);
   const text = `Umfang: ${umfang}\nGelöscht werden ca. ${zahl(p.summe.zeilen + (p.stufe_b ? p.summe.attr_getrennt || 0 : 0))} Zeilen:\n${teile.join("\n")}\n\n` +
     `Das lässt sich nicht rückgängig machen. Vor jedem Paket wird nachgezählt; gelöscht werden höchstens ${obergrenzeText(p)}` +
     (p.summe.ausnahmen ? ` – außer bei ${zahl(p.summe.ausnahmen)} Entitäten mit bestätigter Ausnahme (je ihr ältester Tag)` : "") + "." +
@@ -6626,7 +6850,6 @@ const D_ZWEIG = { st: "var(--d-st)", ev: "var(--d-ev)", lt: "var(--d-lt)", adm: 
 const D_TAB_ZWEIG = { states_meta: "st", states: "st", state_attributes: "st", event_types: "ev", events: "ev", event_data: "ev",
   statistics_meta: "lt", statistics: "lt", statistics_short_term: "lt" };
 const dMio = n => n == null ? "–" : n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: n >= 1e8 ? 0 : n >= 1e7 ? 1 : 2 }) + " Mio" : zahl(n);
-const dDatum = ts => ts ? I18N.datum(new Date(ts * 1000)) : "–";
 const dProz = (a, b) => b ? I18N.zahl((100 * a / b), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " %" : "–";
 const dDelta = (neu, alt, fmt) => {
   if (alt == null || neu == null || neu === alt) return "";
@@ -6750,7 +6973,7 @@ function dashGroessen(g) {
   const b = v => `${zahl(Math.round(v))} B`;
   const liste = [teil("B_STATE", "States", b), teil("B_KURZ", "5-Min", b), teil("B_LTS", "Langzeit", b), teil("B_EVENT", "Events", b),
     teil("B_ATTR_FAKTOR", "Attribute", v => "×" + I18N.zahl(Number(v), { maximumFractionDigits: 2 }))].join(" · ");
-  const quelle = g.quelle === "gemessen" ? `gemessen am ${dDatum(g.zeit)}${fest.size ? "; mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist" : ""}`
+  const quelle = g.quelle === "gemessen" ? `gemessen am ${datum(g.zeit)}${fest.size ? "; mit „fest“ markierte Werte sind die Festwerte vom 10.10.2026, weil die Messung fehlt oder unplausibel ist" : ""}`
     : "Festwerte vom 10.10.2026 – noch keine Messung";
   return `<p class="d-sub" title="${esc("Größe je Zeile: Platz der Tabelle samt Indizes ÷ Zeilen. Events: events und event_data je Event-Zeile. Attribute: Faktor Platz samt Index ÷ Nutzdaten (JSON-Länge), angewandt auf die Bytes der Attribut-Analyse.")}">Prognose, Löschmenge und Empfehlungen rechnen mit diesen Größen je Zeile (samt Indizes): ${liste} – ${quelle}.</p>`;
 }
@@ -6771,21 +6994,21 @@ function dashKarten(s) {
   const schema = (d.schema || []).map(([v, t]) => [`Version ${esc(String(v))}`, `${esc(String(t).slice(5, 7))}/${esc(String(t).slice(0, 4))}`]);
   const K = [
     ["states_meta", "Entitäten-Register", "st", ["Eine Zeile je Entität, die je aufgezeichnet wurde:", domListe], `${zahl(z.states_meta)} Zeilen`],
-    ["states", "Zustandshistorie", "st", `Jede Zustandsmeldung einer Entität mit Wert, drei Zeitstempeln, Vorgänger und Context. Größte Tabelle, Spanne ${dDatum(zr.states?.[0])} bis ${dDatum(zr.states?.[1])}.`
+    ["states", "Zustandshistorie", "st", `Jede Zustandsmeldung einer Entität mit Wert, drei Zeitstempeln, Vorgänger und Context. Größte Tabelle, Spanne ${datum(zr.states?.[0])} bis ${datum(zr.states?.[1])}.`
       + (d.max_state_id ? ` Höchste <code>state_id</code> (fortlaufender Zähler aller je geschriebenen Zustände): ${dMio(d.max_state_id)}. Die Differenz zur Zeilenzahl sind bereits gelöschte Zeilen.` : "") + planerAlt,
       `${dMio(z.states)} Zeilen${platz("states")}`],
     ["state_attributes", "Attribut-Pool", "st", `Einzigartige Attribut-JSONs, per Hash dedupliziert. Im Schnitt teilen sich ${z.state_attributes ? zahl(Math.round(z.states / z.state_attributes)) : "–"} Zustandszeilen einen Satz.`
       + (al[0] ? ` Die Länge liegt im Mittel bei ${zahl(Math.round(al[0]))} Zeichen, maximal bei ${zahl(al[1])}.` : ""), `${zahl(z.state_attributes)} Zeilen${platz("state_attributes")}`],
-    ["events / event_types", "Event-Bus", "ev", [`Service-Aufrufe, Automationsauslöser, Registry-Änderungen, Start und Stopp von HA, eigene Events. Spanne ${dDatum(zr.events?.[0])} bis ${dDatum(zr.events?.[1])}.`,
+    ["events / event_types", "Event-Bus", "ev", [`Service-Aufrufe, Automationsauslöser, Registry-Änderungen, Start und Stopp von HA, eigene Events. Spanne ${datum(zr.events?.[0])} bis ${datum(zr.events?.[1])}.`,
       ...(evListe ? ["Häufigste Typen:", evListe] : [])], `${dMio(z.events)} Zeilen · ${zahl(z.event_types)} Typen${platz("events")}`],
     ["event_data", "Event-Nutzlast", "ev", "JSON-Inhalt der Events, dedupliziert. Bei Service-Aufrufen mit Domain, Service und Daten.", `${zahl(z.event_data)} Zeilen${platz("event_data")}`],
     ["statistics_meta", "Statistik-Register", "lt", ["Welche Entitäten Langzeitstatistik haben, mit Einheit und Art:",
       liste([["mit Summe (Zähler)", zahl(d.mit_sum)], ["mit Mittelwert", z.statistics_meta != null && d.mit_sum != null ? zahl(z.statistics_meta - d.mit_sum) : "die übrigen"]]),
       "Quelle:", liste((d.quellen || []).map(([q, n]) => [`<code>${esc(q)}</code>`, zahl(n)])),
       "Häufigste Einheiten:", liste((d.einheiten || []).map(([e, n]) => [esc(e || "ohne"), zahl(n)]))], `${zahl(z.statistics_meta)} Zeilen`],
-    ["statistics", "Langzeitstatistik", "lt", `Stündliche Kennwerte${d.lts_ids ? ` für ${zahl(d.lts_ids)} Statistik-IDs` : ""}, unabhängig von der Vorhaltezeit der States. Reicht bis ${dDatum(zr.statistics?.[0])} zurück. Grundlage des Energie-Dashboards.`,
+    ["statistics", "Langzeitstatistik", "lt", `Stündliche Kennwerte${d.lts_ids ? ` für ${zahl(d.lts_ids)} Statistik-IDs` : ""}, unabhängig von der Vorhaltezeit der States. Reicht bis ${datum(zr.statistics?.[0])} zurück. Grundlage des Energie-Dashboards.`,
       `${dMio(z.statistics)} Zeilen${platz("statistics")}`],
-    ["statistics_short_term", "Kurzzeitstatistik", "lt", `Fünf-Minuten-Kennwerte${d.kurz_ids ? ` für ${zahl(d.kurz_ids)} Statistik-IDs` : ""}, ab ${dDatum(zr.statistics_short_term?.[0])}. HA verdichtet sie zu Stundenwerten.`,
+    ["statistics_short_term", "Kurzzeitstatistik", "lt", `Fünf-Minuten-Kennwerte${d.kurz_ids ? ` für ${zahl(d.kurz_ids)} Statistik-IDs` : ""}, ab ${datum(zr.statistics_short_term?.[0])}. HA verdichtet sie zu Stundenwerten.`,
       `${dMio(z.statistics_short_term)} Zeilen${platz("statistics_short_term")}`],
     ["recorder_runs, statistics_runs", "Laufprotokolle", "adm", `Start und Ende jeder Aufzeichnung (${zahl(z.recorder_runs)} Läufe, ${zahl(d.recorder_unsauber)} davon unsauber beendet) und jeder 5-Minuten-Statistikberechnung.`,
       `${zahl(z.recorder_runs)} und ${zahl(z.statistics_runs)} Zeilen`],
@@ -6811,14 +7034,16 @@ function dashPasseText(el) {
   let px = 13; el.style.fontSize = px + "px";
   while (px > 7 && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) { px -= 0.5; el.style.fontSize = px + "px"; }
 }
-// Donut: Kreis so groß wie der Platz hergibt (Höhe abzüglich Pfad), Legende bekommt den Rest
-function dashPasseDonut() {
-  const p = $("#dpDonut"); if (p.hidden || p.offsetParent === null) return;
-  const haupt = p.querySelector(".dd-haupt"), pfad = $("#ddPfad");
+// Donut (Cockpit und Prognose): Kreis so groß wie der Platz hergibt (Höhe abzüglich Pfad, höchstens 60 % der Breite),
+// die Legende bekommt den Rest. Sucht nur im eigenen Abschnitt, beide Donuts haben dieselben Klassen. false = nicht sichtbar
+function passeDonut(p, pfad, chart) {
+  if (!p || p.hidden || p.offsetParent === null) return false;
+  const haupt = p.querySelector(".dd-haupt");
   const d = Math.max(200, Math.min(haupt.clientHeight - pfad.offsetHeight - 6, haupt.clientWidth * 0.6));
-  $(".dd-links").style.width = d + "px"; $("#ddChart").style.height = d + "px";
-  dashPasseText($("#ddLegende"));
+  p.querySelector(".dd-links").style.width = d + "px"; chart.style.height = d + "px";
+  return true;
 }
+function dashPasseDonut() { if (passeDonut($("#dpDonut"), $("#ddPfad"), $("#ddChart"))) dashPasseText($("#ddLegende")); }
 function dashPasse() { dashPasseDonut(); Zeit.passe(); ["dpPlatz", "dpTab"].forEach(i => dashPasseText($("#" + i))); }
 function dashZeige(sub) {
   dashSub = sub;
@@ -6875,7 +7100,7 @@ async function ladeDash() {
       </figure>`;
   $("#dpPlatz").innerHTML = `
       <h2>Wo der Platz liegt</h2>
-      <p class="d-sub">Größe je Tabelle, getrennt nach Nutzdaten (kräftig) und zugehörigen Indizes (blass), gemessen mit <code>dbstat</code>. Belegt sind ${gb(belegt)}; der Rest der Datei sind freie Seiten (${gb(frei)}).${v ? ` Veränderung gegenüber dem Stand vom ${dDatum(v.zeit)}.` : ""} Überfahren zeigt die einzelnen Indizes.</p>
+      <p class="d-sub">Größe je Tabelle, getrennt nach Nutzdaten (kräftig) und zugehörigen Indizes (blass), gemessen mit <code>dbstat</code>. Belegt sind ${gb(belegt)}; der Rest der Datei sind freie Seiten (${gb(frei)}).${v ? ` Veränderung gegenüber dem Stand vom ${datum(v.zeit)}.` : ""} Überfahren zeigt die einzelnen Indizes.</p>
       <div class="d-balken">${dashPlatz(s, v)}</div>
       ${dashGroessen(r.zeilengroessen)}`;
   $("#dpTab").innerHTML = `
@@ -6883,6 +7108,53 @@ async function ladeDash() {
       <div class="d-karten">${dashKarten(s)}</div>`;
   dashPasse();
 }
+
+// Gemeinsame Hilfen der Diagramme Vorh, Donut und Zeit: Formate, Farbtöne, Baum-Navigation und SVG-Teile
+const DD = (() => {
+  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
+  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
+  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
+  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
+  const kurz = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+  // Töne einer Grundfarbe (positiv = mit Weiß, negativ = mit Schwarz gemischt); der Ton folgt dem Namen
+  const TON = [0, -26, 24, -12, 38, -38, 12];
+  const mischen = (c, p) => p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`;
+  const ton = (c, id) => mischen(c, TON[hash(id) % TON.length]);
+  const zoombar = k => k.kinder && k.kinder.length > 0;
+  function kette(k) { const l = []; for (let x = k; x && x.id !== "root"; x = x.up) l.unshift(x); return l; }
+  // Pfad nach einem Wechsel von Vorhaltezeit, Sicht oder Daten neu auflösen; was es nicht mehr gibt, fällt weg
+  function loesePfad(ids, wurzel, sichtbar, wert) {
+    ids = ids.filter((id, i) => !id.startsWith("g:") || i === ids.length - 1);   // Sammelgruppen sind abgeleitet; nur als letzter Eintrag (man hat in die Gruppe gezoomt) zählen sie
+    let cur = wurzel; const ahn = [wert(wurzel)], erg = [];
+    for (const id of ids) {
+      let f = null;
+      for (const kreis of [...ahn].reverse()) {
+        const liste = sichtbar(cur, kreis); f = liste.find(c => c.id === id);
+        if (!f) {   // inzwischen in einer Sammelgruppe (z. B. „Übrige Integrationen“): der Pfad führt dann über die Gruppe
+          const g = liste.find(c => c.art === "gruppe" && c.kinder.some(k => k.id === id));
+          if (g) { erg.push(g); cur = g; ahn.push(wert(g)); f = g.kinder.find(k => k.id === id); }
+        }
+        if (f) break;
+      }
+      if (!f) break;
+      erg.push(f); cur = f; ahn.push(wert(f));
+    }
+    return erg;
+  }
+
+  const SVGNS = "http://www.w3.org/2000/svg", C = 300, GAP = 0.004;   // C = Mittelpunkt der Donuts (viewBox 600 × 600)
+  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const pol = (r, a) => [C + r * Math.sin(a), C - r * Math.cos(a)];
+  function bogen(a0, a1, ri, ra) {
+    if (a1 - a0 < 1e-4 || ra - ri < 0.5) return "";
+    const g = Math.min(GAP, (a1 - a0) / 4); a0 += g; a1 -= g;
+    const gr = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = pol(ra, a0), [x1, y1] = pol(ra, a1), [x2, y2] = pol(ri, a1), [x3, y3] = pol(ri, a0);
+    return `M${x0} ${y0}A${ra} ${ra} 0 ${gr} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${gr} 0 ${x3} ${y3}Z`;
+  }
+  const mt = (y, s, size, w, cls) => { const e = el("text", { x: C, y, "text-anchor": "middle" }); e.style.fontSize = size + "px"; e.style.fontWeight = w; if (cls) e.setAttribute("class", cls); e.textContent = s; e.style.pointerEvents = "none"; return e; };
+  return { waehle, fmtZ, fmtB, fmtP, kurz, TON, mischen, ton, zoombar, kette, loesePfad, C, el, pol, bogen, mt };
+})();
 
 // Prognose › Vorhaltung
 // Donut der Kurzzeit-Prognose (States, 5-Min, Attribute) nach wirksamer Vorhaltedauer → Regel → Integration → Entität, mit Zoom wie im Cockpit.
@@ -6895,25 +7167,18 @@ function probeZeige(sub) {
   if (sub === "vorh") { Vorh.laden(false); requestAnimationFrame(() => Vorh.passe()); }
 }
 const Vorh = (() => {
+  const { waehle, fmtZ, fmtB, fmtP, kurz, ton, zoombar, kette, loesePfad, C, el, pol, bogen, mt } = DD;
   const MASS = { platz: ["Platz", 7], zeilen: ["Zeilen", 4] };
   const EBENEN = { dri: ["Dauer › Regel › Integration", ["dauer", "regel", "int"]], ri: ["Regel › Integration", ["regel", "int"]], di: ["Dauer › Integration", ["dauer", "int"]] };
   const MIN_SEG = 0.012, TOP_ENT = 40;
-  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
   let mass = waehle("dbh_vh_mass", Object.keys(MASS), "platz"), ebenen = waehle("dbh_vh_ebenen", Object.keys(EBENEN), "dri");
   const aussen = true;   // Außenring (Aufteilung nach Tabelle) ist immer an
   let D = null, wurzel = null, pfad = [], fokusKette = [], aktuell = null, geladenFuer = null;
 
-  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
-  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
-  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
   const fmtW = (n, m) => m === "platz" ? fmtB(n) : fmtZ(n) + " Zeilen";
   const faktor = k => k.m[1] ? "×" + I18N.zahl((k.m[2] / k.m[1]), { maximumFractionDigits: k.m[2] / k.m[1] < 1 ? 2 : k.m[2] / k.m[1] < 10 ? 1 : 0 }) : (k.m[2] ? "nur 5-Min" : "–");   // 5-Min-Zeilen je State
   const zmass = m => m[1] + m[2] + m[3];   // Zeilen: States + 5-Min + Attribute
   const wert = k => mass === "platz" ? k.m[0] : zmass(k.m);
-  const kurz = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
-  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  const TON = [0, -26, 24, -12, 38, -38, 12];
-  const ton = (c, id) => { const p = TON[hash(id) % TON.length]; return p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`; };
   const tageTxt = t => t === 0 ? "keine Kurzzeit (heute 0:00)" : t === 1 ? "1 Tag" : I18N.zahl(t) + " Tage";
   // Eintrag einer Entität: [id, Integration, Tage, Regel, States, 5-Min, Attribute, Platz]
   const emess = e => [e[7], e[4], e[5], e[6], Math.max(0, e[5] - e[4]), e[8], e[9], e[10]];   // Platz, States, 5-Min, Attribute (Zeilen), Überhang, dann Platz je Tabelle (States, 5-Min, Attribute)
@@ -6970,26 +7235,9 @@ const Vorh = (() => {
     }
     return gross;
   }
-  const zoombar = k => k.kinder && k.kinder.length > 0;
-  function kette(k) { const l = []; for (let x = k; x && x.id !== "root"; x = x.up) l.unshift(x); return l; }
-  function loesePfad(ids) {
-    let cur = wurzel; const ahn = [wert(wurzel)], erg = [];
-    ids = ids.filter((id, i) => !id.startsWith("g:") || i === ids.length - 1);
-    for (const id of ids) {
-      let f = null;
-      for (const kreis of [...ahn].reverse()) {
-        const liste = sichtbar(cur, kreis); f = liste.find(c => c.id === id);
-        if (!f) { const g = liste.find(c => c.art === "gruppe" && c.kinder.some(k => k.id === id)); if (g) { erg.push(g); cur = g; ahn.push(wert(g)); f = g.kinder.find(k => k.id === id); } }
-        if (f) break;
-      }
-      if (!f) break;
-      erg.push(f); cur = f; ahn.push(wert(f));
-    }
-    return erg;
-  }
   const fokus = () => fokusKette.length ? fokusKette[fokusKette.length - 1] : wurzel;
 
-  const SVGNS = "http://www.w3.org/2000/svg", C = 300, RI = 105, GAP = 0.004, RA_AUSSEN = 208, RA_VOLL = 265, RB0 = 214, RB1 = 265;
+  const RI = 105, RA_AUSSEN = 208, RA_VOLL = 265, RB0 = 214, RB1 = 265;
   const ra = () => aussen ? RA_AUSSEN : RA_VOLL;
   // Außenring: Aufteilung des Segments nach Tabelle – Grundfarbe des inneren Segments, nur durch ein dezentes Muster unterschieden (States Schrägstriche, 5-Min Punkte, Attribute Raster)
   const TEILE = [["States", "vhP0"], ["5-Min", "vhP1"], ["Attribute", "vhP2"]];
@@ -6998,24 +7246,15 @@ const Vorh = (() => {
     <pattern id="vhP1" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.2" fill="#000" fill-opacity=".24"/></pattern>
     <pattern id="vhP2" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 .5H7M.5 0V7" stroke="#000" stroke-opacity=".17" stroke-width="1" fill="none"/></pattern></defs>`;
   const teile = k => mass === "platz" ? [k.m[5], k.m[6], k.m[7]] : [k.m[1], k.m[2], k.m[3]];
-  const pol = (r, a) => [C + r * Math.sin(a), C - r * Math.cos(a)];
-  function bogen(a0, a1, ri, ra) {
-    if (a1 - a0 < 1e-4) return "";
-    const g = Math.min(GAP, (a1 - a0) / 4); a0 += g; a1 -= g;
-    const gr = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = pol(ra, a0), [x1, y1] = pol(ra, a1), [x2, y2] = pol(ri, a1), [x3, y3] = pol(ri, a0);
-    return `M${x0} ${y0}A${ra} ${ra} 0 ${gr} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${gr} 0 ${x3} ${y3}Z`;
-  }
-  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   let svg, gSeg, gLbl, gMitte;
   function geruest() {
     const chart = $("#vhChart"); chart.replaceChildren();
-    svg = el("svg", { viewBox: "0 0 600 600", role: "img" }); gSeg = el("g"); gLbl = el("g"); gMitte = el("g");
+    svg = el("svg", { viewBox: "0 0 600 600", role: "img" }); gSeg = el("g", { class: "dd-ring" }); gLbl = el("g"); gMitte = el("g");
     const hit = el("circle", { cx: C, cy: C, r: RI - 4, fill: "transparent" });
     hit.onclick = () => { if (pfad.length) { pfad = pfad.slice(0, -1); render(); } };
     svg.insertAdjacentHTML("afterbegin", MUSTER);
     svg.append(gSeg, gLbl, hit, gMitte); chart.appendChild(svg);
   }
-  const mt = (y, s, size, w, cls) => { const e = el("text", { x: C, y, "text-anchor": "middle" }); e.style.fontSize = size + "px"; e.style.fontWeight = w; if (cls) e.setAttribute("class", cls); e.textContent = s; e.style.pointerEvents = "none"; return e; };
   const zeigeMitte = (l1, l2, l3, l4) => gMitte.replaceChildren(mt(C - 26, l1, 14, 600), mt(C, l2, 22, 600), mt(C + 20, l3, 12, 400, "dd-mt"), mt(C + 38, l4 || "", 11, 400, "dd-mt"));
   const tip = (k, F) => [`# ${k.name}: ${fmtW(wert(k), mass)}`, k.detail ? kurz(k.detail, 400) : "", `Platz ${fmtB(k.m[0])} · States ${fmtZ(k.m[1])} · 5-Min ${fmtZ(k.m[2])} Zeilen · 5-Min je State: ${faktor(k)}`,
     `Anteil: ${fmtP(wert(k) / wert(wurzel))} gesamt, ${fmtP(wert(k) / wert(F))} von ${F.name}`, zoombar(k) ? "Klick: hineinzoomen" : ""].filter(Boolean).join("\n");
@@ -7084,15 +7323,10 @@ const Vorh = (() => {
     });
     L.appendChild(box);
   }
-  // Kreis so groß wie der Platz hergibt (Höhe abzüglich Pfad, höchstens 60 % der Breite); die Legende bekommt den Rest
-  function passe() {
-    const p = $("#vhAbschnitt"); if (p.hidden || p.offsetParent === null) return;
-    const haupt = p.querySelector(".dd-haupt"), d = Math.max(200, Math.min(haupt.clientHeight - $("#vhPfad").offsetHeight - 6, haupt.clientWidth * 0.6));
-    p.querySelector(".dd-links").style.width = d + "px"; $("#vhChart").style.height = d + "px";
-  }
+  function passe() { passeDonut($("#vhAbschnitt"), $("#vhPfad"), $("#vhChart")); }
   function render() {
     if (!D) return;
-    fokusKette = loesePfad(pfad); pfad = fokusKette.map(x => x.id);
+    fokusKette = loesePfad(pfad, wurzel, sichtbar, wert); pfad = fokusKette.map(x => x.id);
     const F = fokus(), r1 = sichtbar(F, wert(F));
     aktuell = { F, r1 };
     zeichnePfad(); zeichne(r1, F); zeichneLegende(r1, F); passe(); standard();
@@ -7153,29 +7387,20 @@ const Vorh = (() => {
 // Zoombarer Donut Integration → Gerät → Entität (Klick zoomt hinein, Mitte/Pfad zurück). Daten: GET api/verursacher/baum (Analyse-Cache),
 // je Vorhaltezeit (Alle/Kurzzeit/Langzeit) und Sicht (Zuwachs je Tag/Bestand). Alles in einer Funktion, damit keine Namen der App überschrieben werden.
 const Donut = (() => {
+  const { waehle, fmtZ, fmtB, fmtP, kurz, ton, zoombar, kette, loesePfad, C, el, pol, bogen, mt } = DD;
   const VZ = { alle: "Alle Daten", kurz: "Kurzzeit (States, 5-Min, Attribute)", lang: "Langzeit (Stundenstatistik)" };
   const SICHTEN = { z: "Zuwachs je Tag", b: "Bestand" };
   const MIN_SEG = 0.012;      // Segmente unter 1,2 % des Kreises → „weitere …“ (Klick darauf zoomt hinein)
   const TOP_ENT = 30;
   const DAUER = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 480;
   const NAME_OHNE = k => k === "-" ? "(ohne Integration)" : k;
-  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
   let vz = waehle("dbh_dash_vz", ["alle", "kurz", "lang"], "alle"), sicht = waehle("dbh_dash_sicht", ["z", "b"], "z"), pfad = [];
   let D = null, wurzel = null, fokusKette = [], aktuell = null, geladenFuer = null;
 
   // Formate
-  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
-  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB"
-    : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
-  const fmtP = p => I18N.zahl((p * 100), { minimumFractionDigits: p < 0.1 ? 1 : 0, maximumFractionDigits: 1 }) + " %";
   const einheit = () => sicht === "z" ? "Zeilen/Tag" : "Zeilen";
   const platz = k => fmtB(sicht === "z" ? k.zb : k.bb) + (sicht === "z" ? "/Tag" : "");
   const wertTxt = k => fmtZ(k.wert) + " " + einheit();
-  const kurz = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
-  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  // Geräte und Entitäten: Töne der Farbe des Elternknotens (positiv = mit Weiß, negativ = mit Schwarz gemischt); der Ton folgt dem Namen
-  const TON = [0, -26, 24, -12, 38, -38, 12];
-  const ton = (c, id) => { const p = TON[hash(id) % TON.length]; return p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`; };
 
   // Baum für die gewählte Vorhaltezeit und Sicht
   function baue() {
@@ -7219,39 +7444,10 @@ const Donut = (() => {
     }
     return gross;
   }
-  const zoombar = k => k.kinder && k.kinder.length > 0;
-  function kette(k) { const l = []; for (let x = k; x && x.id !== "root"; x = x.up) l.unshift(x); return l; }
-  // Pfad nach einem Wechsel von Vorhaltezeit, Sicht oder Daten neu auflösen; was es nicht mehr gibt, fällt weg
-  function loesePfad(ids) {
-    ids = ids.filter((id, i) => !id.startsWith("g:") || i === ids.length - 1);   // Sammelgruppen sind abgeleitet; nur als letzter Eintrag (man hat in die Gruppe gezoomt) zählen sie
-    let cur = wurzel; const ahn = [wurzel.wert], erg = [];
-    for (const id of ids) {
-      let f = null;
-      for (const kreis of [...ahn].reverse()) {
-        const liste = sichtbar(cur, kreis); f = liste.find(c => c.id === id);
-        if (!f) {   // inzwischen in einer Sammelgruppe (z. B. „Übrige Integrationen“): der Pfad führt dann über die Gruppe
-          const g = liste.find(c => c.art === "gruppe" && c.kinder.some(k => k.id === id));
-          if (g) { erg.push(g); cur = g; ahn.push(g.wert); f = g.kinder.find(k => k.id === id); }
-        }
-        if (f) break;
-      }
-      if (!f) break;
-      erg.push(f); cur = f; ahn.push(f.wert);
-    }
-    return erg;
-  }
   const fokus = () => fokusKette.length ? fokusKette[fokusKette.length - 1] : wurzel;
 
   // Geometrie
-  const SVGNS = "http://www.w3.org/2000/svg", C = 300, R0 = 105, R1 = 172, R2 = 180, R3 = 268, REND = 252, GAP = 0.004;
-  const pol = (r, a) => [C + r * Math.sin(a), C - r * Math.cos(a)];
-  function bogen(a0, a1, ri, ra) {
-    if (a1 - a0 < 1e-4 || ra - ri < 0.5) return "";
-    const g = Math.min(GAP, (a1 - a0) / 4); a0 += g; a1 -= g;
-    const gr = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = pol(ra, a0), [x1, y1] = pol(ra, a1), [x2, y2] = pol(ri, a1), [x3, y3] = pol(ri, a0);
-    return `M${x0} ${y0}A${ra} ${ra} 0 ${gr} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${gr} 0 ${x3} ${y3}Z`;
-  }
-  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const R0 = 105, R1 = 172, R2 = 180, R3 = 268, REND = 252;
 
   // Ziele der Ansicht: zwei Ebenen unterhalb des Fokus (Innen- und Außenring); ohne Enkel füllt der Innenring beide Ringe
   function ziele() {
@@ -7274,13 +7470,12 @@ const Donut = (() => {
   function geruest() {
     const chart = $("#ddChart"); chart.replaceChildren();
     svg = el("svg", { viewBox: "0 0 600 600", role: "img" });
-    gSeg = el("g"); gLbl = el("g"); gMitte = el("g");
+    gSeg = el("g", { class: "dd-ring" }); gLbl = el("g"); gMitte = el("g");
     hit = el("circle", { cx: C, cy: C, r: R0 - 4, fill: "transparent" });
     hit.onclick = () => { if (pfad.length) zoomZurueck(pfad.length - 1); };
     svg.append(gSeg, gLbl, hit, gMitte); chart.appendChild(svg);
     segs = new Map();
   }
-  const mt = (y, s, size, w, cls) => { const e = el("text", { x: C, y, "text-anchor": "middle" }); e.style.fontSize = size + "px"; e.style.fontWeight = w; if (cls) e.setAttribute("class", cls); e.textContent = s; e.style.pointerEvents = "none"; return e; };
   const zeigeMitte = (l1, l2, l3, l4, hinweis) => gMitte.replaceChildren(mt(C - 30, l1, 14, 600), mt(C - 4, l2, 21, 600), mt(C + 16, l3, 12, 400, "dd-mt"), mt(C + 32, l4 || "", 12, 400, "dd-mt"), mt(C + 54, hinweis || "", 11, 400, "dd-mt"));
   const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   const mix = (a, b, t) => a + (b - a) * t;
@@ -7402,7 +7597,7 @@ const Donut = (() => {
   // Gesamtablauf
   function render() {
     if (!D) return;
-    fokusKette = loesePfad(pfad); pfad = fokusKette.map(x => x.id);
+    fokusKette = loesePfad(pfad, wurzel, sichtbar, k => k.wert); pfad = fokusKette.map(x => x.id);
     aktuell = ziele();
     svg.setAttribute("aria-label", `Donut: ${SICHTEN[sicht]} (${VZ[vz]}), ${aktuell.F.name}`);
     hit.style.cursor = pfad.length ? "pointer" : "default"; hit.setAttribute("title", pfad.length ? "Eine Ebene zurück" : "");
@@ -7449,13 +7644,13 @@ const Donut = (() => {
 // Zeitraum nach Integration → Gerät → Entität auf; ein Klick darauf filtert die Balken (die Balken zeigen dann die Geräte bzw. Entitäten).
 // Daten: GET api/verlauf (Tageswerte der Zuwachs-Statistik, Zuordnung aus der Analyse). Alles in einer Funktion, damit keine Namen der App überschrieben werden.
 const Zeit = (() => {
+  const { waehle, fmtZ, fmtB, TON, mischen, ton, el } = DD;
   const VZ = { alle: "Alle (States, 5-Min, Attribute, Stundenstatistik, Events)", kurz: "Kurzzeit (States, 5-Min, Attribute)", lang: "Langzeit (Stundenstatistik)" };
   const MASS = { zeilen: "Zeilen", platz: "Platz (geschätzt)" };
   const GRP = { kategorie: "nach Integration", tabelle: "nach DB-Tabelle" };
   const NAECHSTE = { jahr: "monat", monat: "woche", woche: "tag" };
   const MIN_WOCHEN = 12, TAGE_UMFELD = 28;   // Wochenansicht zeigt mindestens 12 Wochen, die Tagesansicht aus einer Woche 4 Wochen (Umfeld)
   const TAB_FARBE = { states: "var(--dd-s1)", kurz: "var(--dd-s3)", lts: "var(--dd-s7)", attr: "var(--dd-s4)", events: "var(--dd-ev)" };
-  const waehle = (schl, erlaubt, std) => { const v = speicher.lies(schl, std); return erlaubt.includes(v) ? v : std; };
   let vz = waehle("dbh_zeit_vz", Object.keys(VZ), "alle"), mass = waehle("dbh_zeit_mass", Object.keys(MASS), "zeilen"), grp = waehle("dbh_zeit_grp", Object.keys(GRP), "kategorie");
   let ansichten = [{ aufl: null, von: null, bis: null, label: "Gesamtzeitraum" }];   // gezoomte Zeiträume; die letzte ist die aktuelle
   let plat = null, geraet = null, sel = null, D = null, nr = 0;
@@ -7463,15 +7658,9 @@ const Zeit = (() => {
   let sicht = "zuwachs";   // dieselbe Ansicht zeigt den Zuwachs (Summe je Zeitraum) oder den Bestand (Stand am Ende des Zeitraums)
   const bestandSicht = () => sicht === "bestand";
 
-  const fmtZ = n => n >= 1e6 ? I18N.zahl((n / 1e6), { maximumFractionDigits: 2 }) + " Mio" : I18N.zahl(Math.round(n));
-  const fmtB = b => b >= 1e9 ? I18N.zahl((b / 1e9), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " GB" : I18N.zahl((b / 1e6), { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + " MB";
   const fmtW = v => mass === "platz" ? fmtB(v) : fmtZ(v);
   const fmtP = p => I18N.zahl(p, { maximumFractionDigits: 1 }) + " %";
   const dt = iso => new Date(iso + "T12:00:00");
-  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  const TON = [0, -26, 24, -12, 38, -38, 12];
-  const mischen = (c, p) => p === 0 ? c : `color-mix(in srgb, ${c} ${100 - Math.abs(p)}%, ${p > 0 ? "white" : "black"})`;
-  const ton = (c, id) => mischen(c, TON[hash(id) % TON.length]);
   const GRAU = "var(--dd-grau)";
   // Farben der Serien: Integrationen mit festem Platz behalten ihre Farbe aus dem Donut, die übrigen bekommen freie Plätze der Palette; Geräte und Entitäten
   // sind Töne der Farbe ihrer Integration (nach Reihenfolge verteilt, damit keine zwei Serien gleich aussehen)
@@ -7533,8 +7722,6 @@ const Zeit = (() => {
   const nice = m => { const e = Math.pow(10, Math.floor(Math.log10(m))), f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
 
   // Diagramm
-  const SVGNS = "http://www.w3.org/2000/svg";
-  const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   function zeichne() {
     const box = $("#dzChart");
     if (!D || !D.buckets || !D.buckets.length || box.offsetParent === null) return;
@@ -7806,7 +7993,6 @@ const A = { vz: ["alle", "kurz", "lang"].includes(speicher.lies("dbh_ana_daten",
 const OHNE_SCHL = "-";
 const anaB = b => b == null ? "–" : gbmb(b);
 const anaDat = iso => iso ? I18N.datum(new Date(iso + "T00:00:00")) : "";
-const anaTs = ts => ts ? I18N.datum(new Date(ts * 1000)) : "–";
 const anaTag = d => { const x = new Date(); x.setDate(x.getDate() - d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 function anaParam() {
   const p = par();
@@ -7919,9 +8105,9 @@ function anaTabelle(d) {
     erst: kk ? "Erste noch vorhandene Zeile in States oder 5-Min-Statistik (das frühere von beiden) – durch die Vorhaltezeit begrenzt, sagt wenig über das Alter" : "Erste Langzeitstatistik (Stundenstatistik) der Entität; ohne Langzeitstatistik unbekannt – dieser Wert ist auch der Filter „Erstauftreten“", attr: "Wirksame Vorhaltezeit der Attribute und ihre Regel (nach dieser Frist werden die Attribute von den States getrennt)", lang: "Wirksame Vorhaltezeit der Langzeit (Stundenstatistik) und ihre Regel",
     last: zk ? "Wirksame Vorhaltezeit der Kurzzeit (States, 5-Min) und ihre Regel" : "Anzahl geschützter Entitäten (Schutz vor dem Löschen)" };
     const zelleAnteil = a => `<td class="anteil"><div class="ana-anteil"><span class="ana-bar"><i style="width:${Math.min(100, Math.max(a, 0.3))}%"></i></span><b>${I18N.zahl(a, { maximumFractionDigits: 1 })} %</b></div></td>`;
-  const erstTxt = (k, a = "erst", b = "juengst", u = "unbekannt") => k[a] ? (anaTs(k[a]) + (k[b] && anaTs(k[b]) !== anaTs(k[a]) ? ` – ${anaTs(k[b])}` : "")) + (k[u] ? ` <span class="fein">+ ${zahl(k[u])} unbekannt</span>` : "") : `<span class="fein">unbekannt</span>`;
+  const erstTxt = (k, a = "erst", b = "juengst", u = "unbekannt") => k[a] ? (datum(k[a]) + (k[b] && datum(k[b]) !== datum(k[a]) ? ` – ${datum(k[b])}` : "")) + (k[u] ? ` <span class="fein">+ ${zahl(k[u])} unbekannt</span>` : "") : `<span class="fein">unbekannt</span>`;
   const zeilen = anaSortiert(d).map(k => zk
-    ? `<tr data-e="${esc(k.entity_id)}" title="Klick: diese Entität im Tab Entitäten öffnen"><td><code>${esc(k.entity_id)}</code>${k.geschuetzt ? " 🔒" : ""} <span class="ana-oeffne" aria-hidden="true">↗</span></td><td>${esc(STATUS_TEXT[k.status] || k.status)}</td><td>${zahl(k.zuwachs)}</td><td>${zahl(k.bestand)}</td>${zelleAnteil(k.anteil)}<td>${anaB(k.zuwachs_bytes)}</td><td>${anaB(k.bestand_bytes)}</td><td>${(kk ? k.kurz_first_ts : k.lts_first_ts) ? anaTs(kk ? k.kurz_first_ts : k.lts_first_ts) : `<span class="fein">unbekannt</span>`}</td><td>${esc(k.kurzzeit)}${k.regel ? ` <span class="fein">${esc(k.regel)}</span>` : ""}</td><td>${esc(k.attribute)}${k.regel_a ? ` <span class="fein">${esc(k.regel_a)}</span>` : ""}</td><td>${esc(k.langzeit)}${k.regel_l ? ` <span class="fein">${esc(k.regel_l)}</span>` : ""}</td></tr>`
+    ? `<tr data-e="${esc(k.entity_id)}" title="Klick: diese Entität im Tab Entitäten öffnen"><td><code>${esc(k.entity_id)}</code>${k.geschuetzt ? " 🔒" : ""} <span class="ana-oeffne" aria-hidden="true">↗</span></td><td>${esc(STATUS_TEXT[k.status] || k.status)}</td><td>${zahl(k.zuwachs)}</td><td>${zahl(k.bestand)}</td>${zelleAnteil(k.anteil)}<td>${anaB(k.zuwachs_bytes)}</td><td>${anaB(k.bestand_bytes)}</td><td>${(kk ? k.kurz_first_ts : k.lts_first_ts) ? datum(kk ? k.kurz_first_ts : k.lts_first_ts) : `<span class="fein">unbekannt</span>`}</td><td>${esc(k.kurzzeit)}${k.regel ? ` <span class="fein">${esc(k.regel)}</span>` : ""}</td><td>${esc(k.attribute)}${k.regel_a ? ` <span class="fein">${esc(k.regel_a)}</span>` : ""}</td><td>${esc(k.langzeit)}${k.regel_l ? ` <span class="fein">${esc(k.regel_l)}</span>` : ""}</td></tr>`
     : `<tr data-k="${esc(k.schluessel)}" title="Klick: ${d.ebene === "plattform" ? "Geräte dieser Integration" : "Entitäten dieses Geräts"} anzeigen"><td>${esc(k.name)} <span class="ana-ab" aria-hidden="true">↓</span></td><td>${zahl(k.entitaeten)}</td><td>${zahl(k.zuwachs)}</td><td>${zahl(k.bestand)}</td>${zelleAnteil(k.anteil)}<td>${anaB(k.zuwachs_bytes)}</td><td>${anaB(k.bestand_bytes)}</td><td>${kk ? erstTxt(k, "erst_k", "juengst_k", "unbekannt_k") : erstTxt(k)}</td><td>${zahl(k.geschuetzt)} <span class="fein">von ${zahl(k.entitaeten)}</span></td></tr>`).join("");
   const gcls = (i, g) => `gr gr-ana${i > 0 && sp[i - 1][2] !== g ? " gstart" : ""}`;
   const gruppenzeile = GRUPPEN.map((g, gi) => { const n = sp.filter(s => s[2] === gi).length, i0 = sp.findIndex(s => s[2] === gi); return `<th class="gruppe gr gr-ana${i0 > 0 ? " gstart" : ""}" colspan="${n}">${esc(g)}</th>`; }).join("");
@@ -7994,7 +8180,7 @@ async function ladeAna() {
       <span style="width:12px"></span><label title="Nur Entitäten, deren erste Langzeitstatistik in diesem Zeitraum liegt. „Datum …“ öffnet den Kalender (ab, vor, zwischen)">Erstauftreten: <select id="anaErst">
         <option value="">alle</option><option value="7">seit 7 Tagen</option><option value="30">seit 30 Tagen</option><option value="90">seit 90 Tagen</option><option value="365">seit 1 Jahr</option>
         <option value="datum">Datum …</option><option value="unbekannt">ohne Statistik (unbekannt)</option></select></label>
-      ${d.statistik_ab ? `<span class="sub" title="Die Langzeitstatistik reicht in dieser Datenbank so weit zurück; davor gibt es kein Erstauftreten">Statistik seit ${anaTs(d.statistik_ab)}</span>` : ""}
+      ${d.statistik_ab ? `<span class="sub" title="Die Langzeitstatistik reicht in dieser Datenbank so weit zurück; davor gibt es kein Erstauftreten">Statistik seit ${datum(d.statistik_ab)}</span>` : ""}
       ${chips.map(c => `<span class="ana-chip">${esc(c)}<button data-koh-weg aria-label="Filter aufheben" title="Filter aufheben">✕</button></span>`).join("")}
       <span style="flex:1"></span><button id="anaBreitenReset" title="alle Spaltenbreiten der Tabelle auf Standard; einzelne Spalte: Doppelklick auf den Griff">Spaltenbreiten zurücksetzen</button>
     </div>
@@ -8028,9 +8214,11 @@ async function ladeAna() {
 }
 // Höhe von Leiste und Banner für die klebende Anordnung (Leiste ragt mit −10 px Rand nach oben, Banner hat 8 px Abstand nach unten)
 const anaKlebRO = new ResizeObserver(() => anaKleb());
+let anaKlebZiele = [];
 function anaKleb() {
   const l = document.querySelector("#anaInhalt .ana-leiste"), b = document.querySelector("#anaInhalt .ana-balken"); if (!l || !b) return;
-  anaKlebRO.disconnect(); anaKlebRO.observe(l); anaKlebRO.observe(b);
+  // observe() löst den Beobachter sofort aus: nur für neu gezeichnete Elemente anmelden, sonst ruft er sich bei jedem Bildaufbau selbst auf
+  if (anaKlebZiele[0] !== l || anaKlebZiele[1] !== b) { anaKlebZiele = [l, b]; anaKlebRO.disconnect(); anaKlebZiele.forEach(e => anaKlebRO.observe(e)); }
   const w = document.documentElement.style, hl = l.offsetHeight + "px", hb = b.offsetHeight + 8 + "px";
   if (w.getPropertyValue("--ana-leiste-h") !== hl) w.setProperty("--ana-leiste-h", hl);
   if (w.getPropertyValue("--ana-balken-h") !== hb) w.setProperty("--ana-balken-h", hb);

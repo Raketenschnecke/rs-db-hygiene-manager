@@ -303,19 +303,10 @@ def event_wirkung(regel, pl, bestand, hist, ziel=None):
             "einheit": "Event-Typen", "ziel_tage": ziel, **w}
 
 
-
-def _json(pfad):
-    try:
-        with open(pfad, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
 def registry_info(config):
     """{entity_id: {platform, entity_category, disabled}} aus core.entity_registry."""
     out = {}
-    for e in _json(os.path.join(config, ".storage", "core.entity_registry")).get("data", {}).get("entities", []):
+    for e in herkunft.json_lesen(os.path.join(config, ".storage", "core.entity_registry")).get("data", {}).get("entities", []):
         out[e["entity_id"]] = {"platform": e.get("platform") or "", "kategorie": e.get("entity_category") or "",
                                "deaktiviert": bool(e.get("disabled_by"))}
     return out
@@ -1167,7 +1158,7 @@ def pareto(pl, hist, ktx, ziel=None, tage=14):
 
 
 def lies_ignoriert(daten_ordner):
-    d = _json(os.path.join(daten_ordner, IGNORIERT_DATEI))
+    d = herkunft.json_lesen(os.path.join(daten_ordner, IGNORIERT_DATEI))
     return set(d) if isinstance(d, list) else set()
 
 

@@ -122,6 +122,8 @@ HALTEN = {}
 SCHUTZ_WERTE = {"kurzzeit": "global", "langzeit": "unbegrenzt"}   # Fest; Attribute je nach attribute_schutz
 # Regel „HA-Standard“ – Werte, Name und Notiz fest, nur aktiv/passiv änderbar
 HA_STANDARD_ID = "HA:standard"
+# Treffermenge wechselt mit jeder Analyse bzw. die Regel steht vorsorglich da – „ohne Treffer“ ist dort kein Befund
+WECHSELNDE_TYPEN = ("vielschreiber", "unbenutzt", "verwaist")
 HA_STANDARD_TAGE = 10           # Voreinstellung des Recorders (purge_keep_days)
 HA_STANDARD = {"id": HA_STANDARD_ID, "typ": "ha_standard", "muster": ["*"],
                "name": f"HA-Standard – {HA_STANDARD_TAGE}T/∞",

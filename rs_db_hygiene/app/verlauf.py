@@ -43,12 +43,6 @@ def _tageszahl(d):
     return (d - TAG).days
 
 
-def _gewichte():
-    """Bytes je Zeile (inkl. Indizes) je Tabelle – zur Laufzeit, damit gemessene Zeilengrößen (bytewerte.messwerte_setzen) gelten."""
-    return {"states": bytewerte.B_STATE, "kurz": bytewerte.B_KURZ, "lts": bytewerte.B_LTS,
-            "attr": bytewerte.B_ATTR_FALLBACK * bytewerte.B_ATTR_FAKTOR, "events": bytewerte.B_EVENT}
-
-
 def _montag(d):
     return d - datetime.timedelta(days=d.weekday())
 
@@ -161,7 +155,7 @@ def baue(r, zuwachs_pfad, q):
     finally:
         con.close()
 
-    gew = _gewichte()
+    gew = bytewerte.gewichte()
     ziel, namen = _zuordnung(r)
     slots = verursacher.farben(r)
     cols = {"states": 2, "kurz": 3, "lts": 4, "attr": 5, "events": 6}

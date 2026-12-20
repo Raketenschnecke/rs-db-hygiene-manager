@@ -15,6 +15,7 @@ Regel dynamisch, ist das kein Rot. Regeln mit genau den Werten von HA:standard (
 noch innerhalb eines Geräts und als Hinweis (grau), Platzhalter-Vorschläge für Entity-Listen entfallen; stattdessen „in Geräteregel
 umwandeln“ (grau) und „Liste unvollständig“ (gelb), wenn eine Entität desselben Geräts bzw. derselben Domain fehlt.
 Regel hält kürzer als das, was ohne sie gälte, spart aber kaum Platz (Option regelcheck_kaum_volumen_mb) – grau.
+Aktive Regel, die keine Entität bzw. keinen Event-Typ trifft (ohne Treffer) – grau.
 """
 import fnmatch
 from collections import Counter
@@ -449,6 +450,20 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                            [f"trifft {ueberstimmt[r['id']]} {einheit}, ist aber bei allen unwirksam – sie setzt nirgends einen Wert",
                             f"Vorrang haben: {text_von(r['id'])}",
                             verlust_text], var))
+
+    # 1b. ohne Treffer: trifft nichts. Tote und umbenannte feste IDs haben eigene Befunde
+    nur_zaehler = Counter(rid for e in ents for rid in e.get("geschuetzt") or [])
+    for r in aktiv:
+        rid = r["id"]
+        if r["typ"] in ("ha_standard", *rg.WECHSELNDE_TYPEN) or gewinnt[rid] or ueberstimmt[rid] or tote.tote_muster(r, bz):
+            continue
+        grund = ("Kein Event-Typ der letzten Analyse passt zu ihren Mustern." if r["typ"] == "event"
+                 else f"Ihre Muster passen nur auf Zähler ({nur_zaehler[rid]}) – die sind vor Musterregeln geschützt." if nur_zaehler[rid]
+                 else "Keine Entität der letzten Analyse passt zu ihren Mustern.")
+        out.append(_befund(ctx, "ohne_treffer", "grau", [rid], "ohne Treffer", f"Regel {rid}: ohne Treffer",
+                           [grund, "Typische Ursachen: Integration oder Gerät entfernt, Tippfehler im Muster. "
+                                   "Steht die Regel vorsorglich da, „Bewusst so“ wählen."],
+                           [variante(f"{rid} entfernen", {"entfernen": [rid]}, ctx, "Die Regel bewirkt heute nichts.")]))
 
     # 2. gleiche Muster in zwei Regeln desselben Typs (soweit nicht schon als wirkungslos gemeldet)
     for a, b, gem in doppelt:

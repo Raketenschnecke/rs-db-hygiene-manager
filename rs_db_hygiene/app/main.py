@@ -645,7 +645,8 @@ async def prognose_verlauf(request):
     r = await asyncio.to_thread(Z.verlauf, ziel, vm)
     if not r:
         return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=404)
-    return web.json_response({**r, "historie": await asyncio.to_thread(Z.historie)})
+    return web.json_response({**r, "historie": await asyncio.to_thread(Z.historie),
+                              "einsatz_seit": await asyncio.to_thread(loeschen.einsatz_seit, LAEUFE_SUMME)})
 
 
 async def zuwachs_events(request):
@@ -661,7 +662,8 @@ async def zuwachs_events(request):
         return web.json_response({"fehler": "von/bis als JJJJ-MM-TT oder Tageszahl angeben"}, status=400)
     # ?muster=script_*,call_service – nur passende Event-Typen (Zuwachs-Chart der Event-Regelkarte)
     muster = [x.strip() for x in q["muster"].split(",") if x.strip()] if "muster" in q else None
-    return web.json_response(await asyncio.to_thread(zuwachs.lies_events, ZUWACHS, von, bis, muster))
+    erg = await asyncio.to_thread(zuwachs.lies_events, ZUWACHS, von, bis, muster)
+    return web.json_response({**erg, "einsatz_seit": await asyncio.to_thread(loeschen.einsatz_seit, LAEUFE_SUMME)})
 
 
 async def struktur_lesen(_request):
@@ -693,7 +695,8 @@ async def zuwachs_tage(request):
         bis = zuwachs.datum_tag(q["bis"]) if q.get("bis") else None
     except ValueError:
         return web.json_response({"fehler": "von/bis als JJJJ-MM-TT oder Tageszahl angeben"}, status=400)
-    return web.json_response(await asyncio.to_thread(zuwachs.lies, ZUWACHS, q.get("entity") or None, von, bis))
+    erg = await asyncio.to_thread(zuwachs.lies, ZUWACHS, q.get("entity") or None, von, bis)
+    return web.json_response({**erg, "einsatz_seit": await asyncio.to_thread(loeschen.einsatz_seit, LAEUFE_SUMME)})
 
 
 async def werte_lesen(request):
@@ -2493,7 +2496,7 @@ def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
 
 # App-Optionen, die es nicht mehr gibt. Ein früher gespeicherter Wert bleibt sonst in der Konfiguration beim Supervisor
 # stehen, und der meldet ihn bei jedem API-Aufruf der App als unbekannte Option (bei Läufen alle 5 s wegen /jobs/info).
-VERALTETE_OPTIONEN = ("analyse_uhrzeit",)      # entfallen
+VERALTETE_OPTIONEN = ("analyse_uhrzeit", "purge_keep_days", "sprache", "bericht_regelcheck_rot", "bericht_abdeckung_gelb_pct")
 
 
 def veraltete_optionen(optionen):
