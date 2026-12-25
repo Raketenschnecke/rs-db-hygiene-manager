@@ -13,7 +13,7 @@ Parameter f_<spalte> aus der Abfrage:
   Klasse f_device_class genau (z. B. power) | __ohne (keine device_class)
   Integration f_plattform genau (z. B. mqtt) | __ohne (ohne Registry-Eintrag)
   Label f_label genau ein Label (Entität oder Gerät) | __ohne; f_labels bleibt der Textfilter
-  Hinweis f_hinweis __alle | __ohne | schutz | lz_kurz | attr_lang | kz_pkd | ueberstimmt | zaehler | sonst
+  Hinweis f_hinweis __alle | __ohne | schutz | lz_kurz | attr_lang | kz_pkd | ueberstimmt | zaehler | sonst | nicht_aufgez
 Mehrfachauswahl und Ausschluss (alle Spalten): „|“ trennt Alternativen (ODER innerhalb der Spalte), „!“ am Anfang
 schließt aus („alle außer …“), z. B. f_plattform=mqtt|zha, f_plattform=!mqtt|zha, f_entity_id=!*battery*|*rssi*.
 Ein einzelner Wert ohne | und ! wirkt wie bisher, ältere Links bleiben gültig. Zwischen den Spalten gilt UND.
@@ -147,7 +147,8 @@ def klasse_filter(ausdruck):
 # Hinweise und Schutz einer Entität als feste Kategorien – die Texte enthalten Zahlen und Regelnamen, daher nach ihrem Anfang
 HINWEIS_ARTEN = {"schutz": "geschützt (🔒)", "lz_kurz": "Langzeit kürzer als Kurzzeit", "attr_lang": "Attribute länger als Kurzzeit",
                  "kz_pkd": "Kurzzeit wirkt erst bei höherem purge_keep_days", "ueberstimmt": "Entitätsregel überstimmt",
-                 "zaehler": "Zähler-Schutz greift nicht", "sonst": "sonstiger Hinweis"}
+                 "zaehler": "Zähler-Schutz greift nicht", "sonst": "sonstiger Hinweis",
+                 "nicht_aufgez": "RecEx – vom Recorder ausgeschlossen"}
 
 
 def hinweis_arten(e):
@@ -157,6 +158,8 @@ def hinweis_arten(e):
         arten.add("schutz")
     if e.get("geschuetzt"):
         arten.add("zaehler")
+    if e.get("nicht_aufgezeichnet"):
+        arten.add("nicht_aufgez")
     for h in e.get("hinweise") or []:
         if h.startswith("Langzeit kürzer als Kurzzeit"):
             arten.add("lz_kurz")

@@ -19,6 +19,7 @@ import time
 from aiohttp import web
 
 import analyse
+import aufzeichnung
 import automatik
 import bericht
 import bericht_mail
@@ -60,6 +61,7 @@ BERICHT = os.path.join(DATA, "bericht.json")                    # Letzter Status
 BERICHT_BASIS = os.path.join(DATA, "bericht_basis.json")        # vorberechnete teure Bausteine (Vorschläge, Regelcheck-Zusammenfassung)
 BERICHT_STICHTAG = os.path.join(DATA, "bericht_stichtag.json")  # nur noch Migrationsquelle für den Stichtag
 BERICHT_STAENDE = os.path.join(DATA, "bericht_staende")          # Tagesstände als Vergleichsbasis des Berichts
+AUFZEICHNUNG = os.path.join(DATA, "aufzeichnung.json")          # Vom Recorder ausgeschlossene Entitäten
 LAEUFE_SUMME = os.path.join(DATA, "laeufe_summe.json")
 VORLAGE = os.path.join(APP_DIR, "regeln_vorlage.json")
 SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")
@@ -197,7 +199,13 @@ def _analyse_sync():
     except Exception:  # noqa: BLE001 – Herkunft ist Zusatzinformation, die Analyse soll trotzdem laufen
         _LOG.exception("Herkunft konnte nicht ermittelt werden")
         hku = {}
-    return analyse.analyse(db, CACHE, zustaende, reg, gel, pkd, hku, reg_d, ZUWACHS, _zuwachs_monate(), STRUKTUR, BESTAND)
+    erg = analyse.analyse(db, CACHE, zustaende, reg, gel, pkd, hku, reg_d, ZUWACHS, _zuwachs_monate(), STRUKTUR, BESTAND)
+    try:
+        n = aufzeichnung.aktualisiere(AUFZEICHNUNG, CACHE, os.environ["SUPERVISOR_TOKEN"])
+        _LOG.info("Recorder-Filter: %d Entitäten nicht aufgezeichnet", n)
+    except Exception:  # noqa: BLE001 – Zusatzinformation; der letzte Stand bleibt
+        _LOG.exception("Recorder-Filter nicht abrufbar")
+    return erg
 
 
 def _cache_version():
@@ -927,6 +935,27 @@ def _mit_labels(r):
     return r
 
 
+_AUFZEICHNUNG = {"schl": None, "daten": set()}
+
+
+def _mit_aufzeichnung(r):
+    """nicht_aufgezeichnet an jede Entität hängen (Stand der letzten Analyse). Eigenes Feld statt eines Eintrags in hinweise,
+    damit Warnzeichen, Regelcheck und Statusbericht unverändert bleiben."""
+    schl = Z.mtime(AUFZEICHNUNG)
+    if _AUFZEICHNUNG["schl"] != schl:
+        try:
+            _AUFZEICHNUNG["daten"] = aufzeichnung.lade(AUFZEICHNUNG)
+        except (OSError, ValueError, KeyError):
+            _LOG.exception("Stand der Recorder-Filter nicht lesbar")
+            _AUFZEICHNUNG["daten"] = set()
+        _AUFZEICHNUNG["schl"] = schl
+    if r.get("_aufzeichnung_schl") != schl:
+        for e in r["entitaeten"]:
+            e["nicht_aufgezeichnet"] = e["entity_id"] in _AUFZEICHNUNG["daten"]
+        r["_aufzeichnung_schl"] = schl
+    return r
+
+
 _TREND = {"schl": None, "daten": {}}
 
 
@@ -992,6 +1021,7 @@ _IDLISTEN = {}
 def _gefiltert(r, q, fehler_ziel=None):
     _mit_labels(r)
     _mit_trend(r)
+    _mit_aufzeichnung(r)
     such = (q.get("q") or "").lower()
     liste_k = (q.get("f_liste") or "").strip()
     liste = _IDLISTEN.get(liste_k) if liste_k else None
@@ -1115,7 +1145,7 @@ async def export_csv(request):
                 "loeschmenge_sofort_attr_bytes", "attr_anteil_prozent", "hinweise",
                 # Erster/letzter über alle Datenarten, dahinter je Datenart
                 *[f"{a}{k}" for a in ("", "states_", "kurz_", "lts_") for k in ("erster", "letzter")],
-                "loeschmenge_sofort_bytes", "integration", "kurz_je_state_bestand"])   # Am Ende, damit die übrigen Spalten ihren Platz behalten
+                "loeschmenge_sofort_bytes", "integration", "kurz_je_state_bestand", "nicht_aufgezeichnet"])   # Am Ende, damit die übrigen Spalten ihren Platz behalten
     ts = lambda t: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t)) if t else ""  # noqa: E731
     zeilen = _gefiltert(r, request.query)      # hängt auch die Labels an
     name = "dbh_probelauf.csv"
@@ -1134,7 +1164,8 @@ async def export_csv(request):
                     " | ".join(e["hinweise"]),
                     *[ts(e.get(k)) for k in ("first_ts", "last_ts", "st_first_ts", "st_last_ts", "kurz_first_ts", "kurz_last_ts",
                                              "lts_first_ts", "lts_last_ts")], round(e.get("loesch_mb") or 0), e.get("plattform") or "",
-                    "" if e.get("faktor_bestand") is None else round(e["faktor_bestand"], 2)])
+                    "" if e.get("faktor_bestand") is None else round(e["faktor_bestand"], 2),
+                    1 if e["nicht_aufgezeichnet"] else ""])
     return web.Response(text="﻿" + buf.getvalue(), content_type="text/csv", charset="utf-8",
                         headers={"Content-Disposition": f"attachment; filename={name}"})
 

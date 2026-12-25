@@ -4072,5 +4072,18 @@
  "Kein Event-Typ der letzten Analyse passt zu ihren Mustern.": "No event type from the last analysis matches its patterns.",
  "Keine Entität der letzten Analyse passt zu ihren Mustern.": "No entity from the last analysis matches its patterns.",
  "Ihre Muster passen nur auf Zähler ({x}) – die sind vor Musterregeln geschützt.": "Its patterns only match counters ({x}) – those are protected from pattern rules.",
- "Typische Ursachen: Integration oder Gerät entfernt, Tippfehler im Muster. Steht die Regel vorsorglich da, „Bewusst so“ wählen.": "Typical causes: integration or device removed, typo in the pattern. If the rule is there as a precaution, choose “Intentional”."
+ "Typische Ursachen: Integration oder Gerät entfernt, Tippfehler im Muster. Steht die Regel vorsorglich da, „Bewusst so“ wählen.": "Typical causes: integration or device removed, typo in the pattern. If the rule is there as a precaution, choose “Intentional”.",
+ "Anmeldung an der WebSocket-API abgelehnt": "Login to the WebSocket API rejected",
+ "Der graue Chip hinter dem Status bedeutet: Home Assistant zeichnet diese Entität nicht auf, weil ein Filter in deiner Konfiguration sie ausschließt. Unter": "The gray chip after the status means: Home Assistant does not record this entity because a filter in your configuration excludes it. Under",
+ "in der": "in",
+ "(oder einer eingebundenen Datei) steht sie, ihre Domain oder ein passendes Muster bei": "(or an included file), the entity, its domain or a matching pattern is listed under",
+ ", oder es gibt eine": ", or there is an",
+ "-Liste, in der sie fehlt. Ohne solche Einträge zeichnet HA alles auf.": "-list that does not contain it. Without such entries HA records everything.",
+ "Ist das nicht gewollt, den Eintrag ändern und HA neu starten. Vorhandene Daten bleiben bis zur Vorhaltezeit in der DB. Die App zeigt den Ausschluss nur an und ändert nichts daran. Die Auswahl „alle Hinweise“ über der Spalte Entität filtert danach; der Stand stammt aus der letzten Analyse.": "If this is not intended, change the entry and restart HA. Existing data stays in the DB until its retention time. The app only displays the exclusion and does not change it. The “all notes” selection above the Entity column filters by it; the information comes from the last analysis.",
+ "Ein Eintrag in der configuration.yaml (recorder: include/exclude) verhindert, dass neue Daten dieser Entität aufgezeichnet werden. Klick: Hilfe": "An entry in configuration.yaml (recorder: include/exclude) prevents new data of this entity from being recorded. Click: help",
+ "RecEx (Recorder Exclusion):": "RecEx (Recorder Exclusion):",
+ "RecEx": "RecEx",
+ "RecEx – vom Recorder ausgeschlossen": "RecEx – excluded from the recorder",
+ "include": "include",
+ "exclude": "exclude"
 }

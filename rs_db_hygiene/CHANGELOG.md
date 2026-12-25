@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b1 (Beta) – nur App, Integration bleibt 0.7.4
+- **Neu: Kennzeichen „RecEx“ (Recorder Exclusion, Punkt 521).** Entitäten, die ein Eintrag in der `configuration.yaml` (`recorder:` mit include/exclude) von der Aufzeichnung ausschließt, tragen im Reiter Entitäten einen grauen Chip neben dem Status. Der Tooltip nennt die Ursache, ein Klick öffnet die Hilfe. Über die Auswahl „alle Hinweise“ lassen sie sich filtern, der CSV-Export hat dafür eine eigene Spalte am Ende. Die App fragt HA bei jeder Analyse danach; nach dem Update also einmal die Analyse starten. Es ist nur eine Anzeige: Aufzeichnung, Regeln und Löschläufe bleiben unverändert.
+
 ## 0.7.4 – App und Integration 0.7.4
 Release mit den Betas 0.7.4b1 bis 0.7.4b9; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer und die Angabe der geprüften HA-Version; nach ihrem Update Home Assistant neu starten.
 - **Neu: Design „rs-aura“.** Wählbar über die App-Option `design` (`rs-classic` oder `rs-aura`, Vorgabe `rs-classic`): ruhiges Soft-UI in Graustufen mit einem Akzent in Kupfer, hell oder dunkel nach dem System. Die Änderung wirkt beim nächsten Neuladen der Seite. Angelehnt an [Aura domu](https://github.com/krystianokris/aura-domu) von krystianokris (MIT-Lizenz).
