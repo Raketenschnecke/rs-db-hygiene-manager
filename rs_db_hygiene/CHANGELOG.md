@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b8 (Beta) – nur App, Integration bleibt 0.7.4
+- **Fehlerhafte Werte ersetzen (Punkt 541):** In der Vorschau lässt sich der Zeitraum mit zwei Griffen im Diagramm ziehen. Der Schalter „Vorhandene Werte in diesem Zeitraum ersetzen“ überschreibt dort auch, was schon da ist, immer nur für eine einzelne Entität. Die App sichert die alten Werte vorher; „Rückgängig …“ unter „Bisherige Übernahmen“ schreibt sie zurück.
+- **Prüfung auf Schäden vor jedem Lauf (Punkt 518):** Vor einem Löschlauf und vor einer Übernahme prüft die App die Datenbankdatei von Home Assistant, nur lesend. Bei einem Schaden ändert sie nichts und meldet ihn. Ein gutes Ergebnis gilt 7 Tage.
+- **Auch die Datenbank aus einem Backup wird geprüft (Punkt 539),** bevor die Liste erscheint.
+- **Vorschau als eigenes Fenster (Punkt 542):** Sie liegt über der Liste, mit dem Namen der Entität als Titel. „Schließen“ führt an dieselbe Stelle der Liste zurück.
+- **Auswahl und Liste getrennt (Punkt 543):** Nach der Wahl der Importquelle steht nur noch die Liste da. „Importquelle ändern“ führt zur Auswahl zurück; bei demselben Backup bleiben Häkchen und Zeiträume erhalten.
+- **Kein Hinweis mehr auf gelöschte Entitäten (Punkt 540).** Nur wenn alle ausgewählten gelöscht sind, erscheint eine kurze Meldung.
+
 ## 0.7.5b7 (Beta) – nur App, Integration bleibt 0.7.4
 - **Fenster „Wiederherstellung“ für viele Entitäten (Punkt 535):** Die Tabelle lässt sich nach jeder Spalte sortieren (mit Umschalt+Klick nach mehreren), die Zeilen sind abwechselnd hinterlegt, und das Häkchen im Tabellenkopf wählt alle Entitäten mit fehlenden Stunden an oder ab. Die Überschriften sehen aus wie in der Entitätentabelle. Der Knopf zum Übernehmen nennt auch die Zahl der Entitäten.
 - **Gelöschte Entitäten stehen nicht mehr in der Tabelle:** Eine Zeile darüber nennt ihre Zahl und klappt die Namen auf. Ihre Daten lassen sich erst übernehmen, wenn es die Entität in Home Assistant wieder gibt.

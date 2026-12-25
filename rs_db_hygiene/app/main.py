@@ -28,6 +28,7 @@ import bericht
 import bericht_mail
 import bestand
 import bytewerte
+import db_pruefung
 import eventsplit
 import herkunft
 import kompatibilitaet as kompat
@@ -71,6 +72,8 @@ VORLAGE = os.path.join(APP_DIR, "regeln_vorlage.json")
 SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")
 VORLAUF_QUITT = os.path.join(DATA, "vorlauf_quittiert.json")   # Quittierte Vorlauf-Warnungen {schlüssel: Zeitpunkt}
 WIEDERHERSTELLUNG = os.path.join(DATA, "wiederherstellung.json")      # gemerkter Backup-Ordner und Protokoll der Übernahmen
+SICHERUNGEN_WH = os.path.join(DATA, "wiederherstellung_sicherungen")   # vor dem Ersetzen gesicherte Stundenwerte
+DB_PRUEFUNG = os.path.join(DATA, "db_pruefung.json")                   # letzte gute Prüfung der HA-Datenbankdatei
 AUSZUG = os.path.join(DATA, "wiederherstellung", "quelle.db")          # aus einem Backup herausgezogene Datenbank (nur vorübergehend)
 HA_CONFIG = "/homeassistant"
 ENTITY_REGISTRY = f"{HA_CONFIG}/.storage/core.entity_registry"
@@ -307,7 +310,7 @@ async def starte_job(art, fn=None, zusatz=None, danach=None):
         except Exception as e:  # noqa: BLE001 – Fehler in der GUI anzeigen
             _LOG.exception("Job %s fehlgeschlagen", art)
             Z.letzter_fehler = f"{JOBNAMEN.get(art, art)}: {e}"
-            Z.letzter_job = {"art": art, "ende": time.time(), "ok": False}
+            Z.letzter_job = {"art": art, "ende": time.time(), "ok": False, "schaden": isinstance(e, db_pruefung.DbSchaden)}
         finally:
             if herz:
                 herz.cancel()
@@ -1780,11 +1783,15 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
         shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)
     try:
         backupquelle.ziehe_db(backup, schluessel, AUSZUG, lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), lambda: auftrag["abbruch"], platz_machen)
-        wh.oeffne_auszug(AUSZUG).close()
+        with contextlib.closing(wh.oeffne_auszug(AUSZUG)) as con:
+            auftrag["prueft"] = True
+            if schaden := db_pruefung.befund(con, ("statistics_meta", "statistics"), lambda: auftrag["abbruch"]):
+                _LOG.warning("Wiederherstellung: Datenbank im Backup beschädigt: %s", schaden)
+                raise wh.QuelleFehler("Die Datenbank in diesem Backup ist beschädigt. Bitte nimm ein anderes Backup.")
         auftrag.update(status="bereit", zeit=time.time())
         _LOG.info("Wiederherstellung: Datenbank aus dem Backup bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
         return
-    except backupquelle.Abgebrochen:
+    except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen):
         fehler = None
     except (backupquelle.BackupFehler, wh.QuelleFehler) as e:
         fehler = str(e)
@@ -1814,7 +1821,7 @@ async def wh_stand(_request):
     """Stand für das Pop-up: gelesenes Backup, bisherige Übernahmen."""
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     return web.json_response({"auszug": {k: v for k, v in Z.auszug.items() if k != "abbruch"},
-                              "laeufe": stand["laeufe"][:20]})
+                              "laeufe": stand["laeufe"][:wh.LAEUFE_MAX]})
 
 
 async def wh_backups(_request):
@@ -1925,7 +1932,7 @@ async def wh_suche(request):
 
 
 def _wh_vergleiche(art, paare):
-    """Paare {ziel, quelle, von?, bis?} gegen die laufende Datenbank, HA und die geltenden Regeln prüfen."""
+    """Paare {ziel, quelle, von?, bis?, ersetzen?} gegen die laufende Datenbank, HA und die geltenden Regeln prüfen."""
     ents, klassen = _wh_entitaeten()
     in_ha = _wh_in_ha()
     out = []
@@ -1969,7 +1976,7 @@ async def wh_vorschau(request):
     """Diagrammdaten für genau ein Paar."""
     def rechne(art, paare):
         erg = _wh_vergleiche(art, paare[:1])[0]
-        if erg["sperre"]:
+        if not erg["rahmen"]:
             return {"paar": erg}
         with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
             return {"paar": erg, "chart": wh.vorschau(q, z, erg)}
@@ -1979,10 +1986,8 @@ async def wh_vorschau(request):
         return web.json_response({"fehler": str(e)}, status=409)
 
 
-async def wh_start(request):
-    """Body {art, paare: [{ziel, quelle, von?, bis?}], klasse_bestaetigt: [ziel, …]}. Prüft alles noch einmal und startet die Übernahme."""
-    body = await request.json()
-    token = os.environ.get("SUPERVISOR_TOKEN")
+async def _wh_hindernis(token):
+    """Warum gerade nichts in die HA-Datenbank geschrieben werden darf, sonst leer."""
     gruende = []
     if Z.job:
         gruende.append(f"Es läuft bereits: {JOBNAMEN.get(Z.job.get('art'), Z.job.get('art'))}.")
@@ -1992,8 +1997,34 @@ async def wh_start(request):
     bk = await asyncio.to_thread(loeschen.backup_laeuft, token)
     if bk[0]:
         gruende.append(f"Backup läuft ({bk[1]}) – bitte danach erneut versuchen.")
-    if gruende:
-        return web.json_response({"fehler": " ".join(gruende)}, status=409)
+    return " ".join(gruende)
+
+
+async def _wh_job(lauf):
+    async def danach():         # frische Zahlen für die Entitätentabelle
+        if not Z.letzter_job.get("schaden"):        # eine gelungene Analyse nähme die Meldung wieder weg
+            await starte_job("analyse")
+
+    if not await starte_job("wiederherstellung", lauf.fuehre_aus, {"fortschritt": lauf.fortschritt}, danach):
+        return web.json_response({"fehler": "Es läuft bereits ein Job"}, status=409)
+    Z.uebernahme = lauf
+    return web.json_response({"gestartet": True}, status=202)
+
+
+def _db_pfad():
+    return optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
+
+
+def _pruefe_db(abbruch):
+    db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, abbruch)
+
+
+async def wh_start(request):
+    """Body {art, paare: [{ziel, quelle, von?, bis?, ersetzen?}], klasse_bestaetigt: [ziel, …]}. Prüft alles noch einmal und startet die Übernahme."""
+    body = await request.json()
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if hindernis := await _wh_hindernis(token):
+        return web.json_response({"fehler": hindernis}, status=409)
     try:
         art, paare = _wh_paare(body)
         geprueft = await asyncio.to_thread(_wh_vergleiche, art, paare)
@@ -2003,16 +2034,20 @@ async def wh_start(request):
         return web.json_response({"fehler": f"{gesperrt[0]['ziel']}: {gesperrt[0]['sperre']}"}, status=409)
     if offen := [p["ziel"] for p in geprueft if p["klassen"] and p["ziel"] not in (body.get("klasse_bestaetigt") or [])]:
         return web.json_response({"fehler": "Abweichende Geräteklasse, bitte eigens bestätigen: " + ", ".join(offen[:5])}, status=409)
-    lauf = wh.Uebernahme(geprueft, lambda: _wh_oeffne(art), optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db"), WIEDERHERSTELLUNG,
-                         token, {"art": art, "backup": Z.auszug.get("backup") if art == "backup" else None})
+    return await _wh_job(wh.Uebernahme(geprueft, lambda: _wh_oeffne(art), _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token,
+                                       {"art": art, "backup": Z.auszug.get("backup") if art == "backup" else None}, _pruefe_db))
 
-    async def danach():         # frische Zahlen für die Entitätentabelle
-        await starte_job("analyse")
 
-    if not await starte_job("wiederherstellung", lauf.fuehre_aus, {"fortschritt": lauf.fortschritt}, danach):
-        return web.json_response({"fehler": "Es läuft bereits ein Job"}, status=409)
-    Z.uebernahme = lauf
-    return web.json_response({"gestartet": True}, status=202)
+async def wh_rueckgaengig(request):
+    """Body {start, ziel}: ersetzte Werte dieser Übernahme zurückschreiben."""
+    body = await request.json()
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if hindernis := await _wh_hindernis(token):
+        return web.json_response({"fehler": hindernis}, status=409)
+    eintrag = wh.finde_eintrag(await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG), body.get("start"), body.get("ziel"))
+    if eintrag is None:
+        return web.json_response({"fehler": "Zu dieser Übernahme gibt es keine gesicherten Werte mehr."}, status=404)
+    return await _wh_job(await asyncio.to_thread(wh.Rueckgaengig, body["start"], eintrag, _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token, _pruefe_db))
 
 
 def _loesch_optionen():
@@ -2158,11 +2193,13 @@ def _sperre_meta(ktx):
 async def _starte_lauf(p, ausgeloest):
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
     lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE,
-                         in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY))
+                         in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY), db_pruefung=_pruefe_db)
 
     async def danach():   # danach Protokoll aufräumen und frische Zahlen für Kacheln und Löschpotenzial
         Z.lauf = None
         await asyncio.to_thread(_protokoll_aufraeumen)
+        if Z.letzter_job.get("schaden"):        # eine gelungene Analyse nähme die Meldung wieder weg
+            return
         await starte_job("beide", **BEIDE)      # Auch die Attribut-Analyse, sonst bleibt sie bis zur nächsten Nacht stehen
 
     ok = await starte_job("loeschen", lauf.fuehre_aus, {"fortschritt": lauf.fortschritt, "nur_regel": p["nur_regel"]}, danach)
@@ -2955,6 +2992,7 @@ def erstelle_app():
         web.post("/api/wiederherstellung/vergleich", wh_vergleich),
         web.post("/api/wiederherstellung/vorschau", wh_vorschau),
         web.post("/api/wiederherstellung/start", wh_start),
+        web.post("/api/wiederherstellung/rueckgaengig", wh_rueckgaengig),
         web.get("/api/auto/status", auto_status),
         web.get("/api/auto/bericht", auto_bericht),
         web.post("/api/auto/loeschlauf", auto_loeschlauf),

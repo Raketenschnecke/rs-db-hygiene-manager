@@ -51,7 +51,7 @@ Example automations for the nightly deletion run, the repack and the weekly stat
 
 Select entities in the tab “Entitäten” (entities) and choose **Restore …**. The app adds missing hourly values (long-term statistics) to
 an existing entity, either from a Home Assistant backup or from another entity in the running database, for example after
-replacing a sensor. Existing values are never changed. Meters (energy, gas, water …), angles such as wind direction and short-term states are not supported.
+replacing a sensor. Existing values stay unchanged unless you choose to replace them in the preview of a single entity. Meters (energy, gas, water …), angles such as wind direction and short-term states are not supported.
 Home Assistant writes the values itself; the app only hands them over.
 
 - The entity must exist in Home Assistant, and Home Assistant must already keep statistics for it (a few minutes after its first values).
@@ -61,7 +61,15 @@ Home Assistant writes the values itself; the app only hands them over.
   last use, when the app restarts or when you read another backup, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
   browser tab remembers it until you choose “Done” or reload the page.
 - “Data from” offers only entities that fit: same unit, no meters, no angles.
-- There is no undo. Make a backup first.
+- **Replacing faulty values:** choose the period in the preview and switch on “Replace existing values in this period”. The app saves the old values
+  first; “Undo …” under “Previous restores” writes them back as long as the restore is listed there (the last 20).
+- Added hours cannot be undone. Make a backup first.
+
+## Check for a damaged database
+
+Before each delete run and each restore, the app checks the Home Assistant database file for damage (`PRAGMA quick_check`, read-only). If it finds
+any, it changes nothing and shows a message. A good result is valid for 7 days. A database extracted from a backup is checked right after reading.
+The check covers the file only, not whether the values make sense, and the app does not repair anything.
 
 ## Security
 

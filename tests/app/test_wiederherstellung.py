@@ -4,6 +4,7 @@ import sqlite3
 
 import pytest
 
+import db_pruefung
 import wiederherstellung as wh
 
 H = wh.STUNDE
@@ -175,13 +176,14 @@ class _Dienst:
         con.close()
 
 
-def _uebernahme(tmp_path, dienst_args=None):
+def _uebernahme(tmp_path, dienst_args=None, ersetzen=False, pruefe=lambda _abbruch: None):
     pfad = str(tmp_path / "a.db")
     con = _db(pfad, {"sensor.alt": _reihe(range(50), 18.0), "sensor.neu": _reihe(range(40, 90), 21.0)})
-    erg = _vergleiche(con, con)
+    erg = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "ersetzen": ersetzen})
     con.close()
     dienst = _Dienst(pfad, **(dienst_args or {}))
-    return pfad, dienst, wh.Uebernahme([erg], lambda: sqlite3.connect(pfad), pfad, str(tmp_path / "p.json"), "t", {"art": "live", "backup": None}, dienst)
+    return pfad, dienst, wh.Uebernahme([erg], lambda: sqlite3.connect(pfad), pfad, str(tmp_path / "p.json"), str(tmp_path / "alt"), "t",
+                                       {"art": "live", "backup": None}, pruefe, dienst)
 
 
 def test_uebernahme_in_paketen_mit_protokoll(tmp_path, monkeypatch):
@@ -195,7 +197,7 @@ def test_uebernahme_in_paketen_mit_protokoll(tmp_path, monkeypatch):
     stand = wh.lade(str(tmp_path / "p.json"))
     assert stand["ordner"] == "/share/nas" and stand["laeufe"][0]["status"] == "fertig"
     assert stand["laeufe"][0]["paare"][0] == {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": T0, "bis": T0 + 39 * H,
-                                                   "geplant": 40, "ergaenzt": 40, "geprueft": True}
+                                                   "geplant": 40, "ergaenzt": 40, "ersetzt": 0, "geprueft": True}
 
 
 def test_nachzaehlen_meldet_verluste(tmp_path, monkeypatch):
@@ -251,3 +253,101 @@ def test_wartet_auf_den_recorder(tmp_path, monkeypatch):
     lauf.dienst = lambda *daten: auftrag.append(daten)
     monkeypatch.setattr(wh.time, "sleep", lambda _s: dienst(*auftrag.pop()))
     assert lauf.fuehre_aus()["stunden"] == 40 and not auftrag
+
+
+def test_ersetzen_nur_auf_wunsch_und_im_zeitraum(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50), 18.0), "sensor.neu": _reihe(range(40, 90), 21.0)})
+    ohne = _vergleiche(con, con)
+    assert (ohne["fehlend"], ohne["ersetzt"], ohne["rahmen"]) == (40, 0, [T0, T0 + 49 * H])
+    paar = {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": T0 + 38 * H, "bis": T0 + 44 * H, "ersetzen": True}
+    mit = _vergleiche(con, con, paar)
+    assert (mit["fehlend"], mit["ersetzt"], mit["von"], mit["bis"], mit["rahmen"]) == (2, 5, T0 + 38 * H, T0 + 44 * H, [T0, T0 + 49 * H])
+    v = wh.vorschau(con, con, mit)
+    assert (len(v["neu"]), len(v["weg"]), len(v["alt"]), v["von"], v["bis"]) == (7, 5, 45, T0, T0 + 90 * H)
+
+
+def test_ersetzen_auch_wenn_nichts_fehlt(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50), 18.0), "sensor.neu": _reihe(range(90), 21.0)})
+    ohne = _vergleiche(con, con)
+    assert ohne["vollstaendig"] and ohne["rahmen"] == [T0, T0 + 49 * H] and wh.vorschau(con, con, ohne)["neu"] == []
+    mit = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "ersetzen": True})
+    assert (mit["sperre"], mit["fehlend"], mit["ersetzt"]) == (None, 0, 50)
+    alt = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "ersetzen": True}, grenze=T0 + 30 * H)
+    assert (alt["ersetzt"], alt["zu_alt"], alt["von"]) == (20, 0, T0 + 30 * H)
+
+
+def _werte_neu(pfad):
+    con = sqlite3.connect(pfad)
+    try:
+        return dict(con.execute("SELECT start_ts, mean FROM statistics WHERE metadata_id = 2"))
+    finally:
+        con.close()
+
+
+def test_ersetzen_und_rueckgaengig(tmp_path, monkeypatch):
+    monkeypatch.setattr(wh, "PAKET", 15)
+    pfad, dienst, lauf = _uebernahme(tmp_path, ersetzen=True)
+    vorher = _werte_neu(pfad)
+    assert lauf.fuehre_aus()["stunden"] == 50
+    eintrag = wh.lade(lauf.protokoll)["laeufe"][0]["paare"][0]
+    assert (eintrag["ergaenzt"], eintrag["ersetzt"], eintrag["geprueft"]) == (40, 10, True)
+    assert _werte_neu(pfad)[T0 + 45 * H] == 18.0
+    con = sqlite3.connect(pfad)         # ein Löschlauf entfernt danach eine Stunde: sie kommt nicht wieder
+    con.execute("DELETE FROM statistics WHERE metadata_id = 2 AND start_ts = ?", (T0 + 41 * H,))
+    con.commit()
+    con.close()
+    start = wh.lade(lauf.protokoll)["laeufe"][0]["start"]
+    zurueck = wh.Rueckgaengig(start, wh.finde_eintrag(wh.lade(lauf.protokoll), start, "sensor.neu"), pfad, lauf.protokoll, lauf.sicherungen, "t",
+                              lambda _abbruch: None, dienst)
+    assert zurueck.fuehre_aus()["stunden"] == 9
+    jetzt = _werte_neu(pfad)
+    assert {t: w for t, w in jetzt.items() if t in vorher} == {t: w for t, w in vorher.items() if t != T0 + 41 * H}
+    assert jetzt[T0] == 18.0            # Ergänztes bleibt
+    assert wh.finde_eintrag(wh.lade(lauf.protokoll), start, "sensor.neu") is None and not list((tmp_path / "alt").iterdir())
+
+
+def test_sicherung_steht_vor_dem_ersten_schreiben(tmp_path):
+    _, _, lauf = _uebernahme(tmp_path, ersetzen=True)
+
+    def faellt_aus(*_daten):
+        raise wh.QuelleFehler("weg")
+    lauf.dienst = faellt_aus
+    with pytest.raises(wh.QuelleFehler):
+        lauf.fuehre_aus()
+    eintrag = wh.lade(lauf.protokoll)["laeufe"][0]["paare"][0]
+    assert (tmp_path / "alt" / eintrag["sicherung"]).exists()
+
+
+def test_beschaedigte_datenbank_stoppt_die_uebernahme(tmp_path):
+    def schaden(_abbruch):
+        raise db_pruefung.DbSchaden("kaputt")
+    _, dienst, lauf = _uebernahme(tmp_path, pruefe=schaden)
+    with pytest.raises(db_pruefung.DbSchaden):
+        lauf.fuehre_aus()
+    assert not dienst.pakete and wh.lade(lauf.protokoll)["laeufe"][0]["fehler"] == "kaputt"
+
+
+def test_abbruch_waehrend_der_pruefung(tmp_path):
+    def abbruch(_abbruch):
+        raise db_pruefung.Abgebrochen
+    _, dienst, lauf = _uebernahme(tmp_path, pruefe=abbruch)
+    assert lauf.fuehre_aus()["stunden"] == 0 and not dienst.pakete
+    assert wh.lade(lauf.protokoll)["laeufe"][0]["status"] == "abgebrochen"
+
+
+def test_vorschau_ohne_ausreisser_am_rand_des_zeitraums(tmp_path, monkeypatch):
+    """Mit Tagesgang und Zeitumstellung: Ein Zeitraum aus ganzen Tagen teilt kein Zeitfenster in wenige Stunden."""
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    wh.time.tzset()
+    try:
+        con = _db(tmp_path / "a.db", {"sensor.alt": _reihe([]), "sensor.neu": _reihe([])})
+        jetzt = wh.datetime(2026, 12, 20).timestamp()
+        for mid in (1, 2):
+            con.executemany("INSERT INTO statistics (metadata_id, start_ts, mean) VALUES (?, ?, ?)",
+                            [(mid, t, 20 + 10 * wh.math.sin(t % 86400 / 86400 * 6.283)) for t in range(int(wh.datetime(2026, 1, 1).timestamp()), int(jetzt), H)])
+        paar = {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": wh.datetime(2026, 7, 7).timestamp(), "bis": wh.datetime(2026, 11, 8).timestamp() - H, "ersetzen": True}
+        v = wh.vorschau(con, con, wh.vergleiche(con, con, paar, True, None, {}, jetzt))
+        assert v["weg"] and all(abs(w - 20) < .5 for k in ("alt", "neu", "weg") for _, w in v[k][:-1])
+    finally:
+        monkeypatch.undo()
+        wh.time.tzset()

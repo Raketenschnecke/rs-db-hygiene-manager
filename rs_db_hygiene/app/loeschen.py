@@ -765,11 +765,12 @@ class Lauf:
     """Ein Löschlauf; schreibt nach jedem Paket sein Protokoll unter laeufe/<start>.json."""
 
     def __init__(self, p, db_pfad, ordner, token, ausgeloest, dienst=rufe_dienst, schlafe=time.sleep, dienst_b=rufe_dienst_b,
-                 vorhanden=None, backup=None, uhr=time.time, attr_pfad=None, cache_pfad=None, in_ha=None):
+                 vorhanden=None, backup=None, uhr=time.time, attr_pfad=None, cache_pfad=None, in_ha=None, db_pruefung=None):
         self.attr_pfad, self.cache_pfad = attr_pfad, cache_pfad      # Attribut-Cache nach dem Lauf bereinigen
         self.p, self.db, self.token, self.dienst, self.schlafe, self.dienst_b = p, db_pfad, token, dienst, schlafe, dienst_b
         self.backup = backup or (lambda: backup_laeuft(token))
         self.uhr = uhr
+        self.db_pruefung = db_pruefung      # Aufruf mit einer Abbruch-Abfrage; wirft bei beschädigter Datenbankdatei
         # Mit Integration bis zur lokalen Mitternacht; Bezugstag = Start des Laufs
         # (ein Lauf über Mitternacht löscht dann nicht plötzlich einen Tag mehr, als geplant und gezählt war)
         self.exakt = bool(p.get("exakt"))
@@ -1224,6 +1225,9 @@ class Lauf:
                   zahl_text(self.p["grenze"]), zahl_text(self.p.get("grenze_b", self.p["grenze"])), zahl_text(self._grenze_attr(self.p)),
                   "lokale Mitternacht (volle Kalendertage)" if self.exakt else "jetzt minus keep_days (Integration ohne purge_states)")
         try:
+            if self.db_pruefung:
+                self.fortschritt["aktuell"] = "Datenbankdatei wird auf Schäden geprüft"
+                self.db_pruefung(lambda: self.abbruch)
             # Stufe B zuerst und mit eigener Obergrenze – sie ist klein und schnell und kommt so auch
             # dann an die Reihe, wenn die States die Grenze füllen oder ein States-Paket den Lauf beendet
             self._fuehre_b_aus(self.p.get("grenze_b", self.p["grenze"]))

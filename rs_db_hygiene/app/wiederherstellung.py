@@ -1,15 +1,16 @@
 """Wiederherstellung und Datenumzug: fehlende Stunden der Langzeitstatistik aus einer Quelle in eine vorhandene Entität übernehmen.
 
 Quelle ist die laufende Datenbank (Umzug von einer anderen Entität) oder eine aus einem Backup herausgezogene (backupquelle.py).
-Vorhandene Stunden bleiben immer unverändert. Die App liest nur; Home Assistant schreibt selbst, über den WebSocket-Befehl
-recorder/import_statistics. Er würde vorhandene Stunden überschreiben und eine fremde Einheit übernehmen, deshalb schickt die App nur
-fehlende Stunden und immer die Metadaten des Ziels.
+Vorhandene Stunden bleiben unverändert, außer der User lässt sie für eine Entität ausdrücklich ersetzen; dann sichert die App sie vorher.
+Die App liest nur; Home Assistant schreibt selbst, über den WebSocket-Befehl recorder/import_statistics. Er überschreibt vorhandene
+Stunden und übernähme eine fremde Einheit, deshalb schickt die App nur die gewünschten Stunden und immer die Metadaten des Ziels.
 """
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import difflib
+import gzip
 import json
 import logging
 import math
@@ -23,6 +24,7 @@ import aiohttp
 import analyse
 import aufzeichnung
 import bericht
+import db_pruefung
 
 _LOG = logging.getLogger("wiederherstellung")
 
@@ -34,6 +36,7 @@ PAARE_MAX = 500
 SUCHE_MAX = 50
 AEHNLICH = 0.75         # ab dieser Ähnlichkeit (0 bis 1) schlägt die App einen anderen Namen vor
 PUNKTE = 400
+LAEUFE_MAX = 20         # so viele Übernahmen zeigt die Oberfläche; so lange bleiben auch die gesicherten Werte
 SPERRE_ZAEHLER = "Zähler (Strom, Gas, Wasser …) werden noch nicht unterstützt: Alte und neue Zählerstände passen nicht zusammen."
 SPERRE_WINKEL = "Winkel wie die Windrichtung werden nicht unterstützt: Home Assistant nimmt ihre Gewichtung beim Import nicht an."
 ARITHMETISCH = 1        # mean_type: 0 = ohne Mittelwert, 1 = normaler Mittelwert, 2 = Winkel
@@ -67,6 +70,12 @@ def _meta(con: sqlite3.Connection, statistic_id: str) -> dict[str, Any] | None:
     z = con.execute(f"SELECT id, unit_of_measurement, has_sum, {art} FROM statistics_meta WHERE statistic_id = ? AND source = 'recorder'",
                     (statistic_id,)).fetchone()
     return z and {"id": z[0], "einheit": z[1], "zaehler": bool(z[2]), "mittelwertart": int(z[3] or 0)}
+
+
+def _bestand(con: sqlite3.Connection, meta_id: int, von: float, bis: float) -> dict[int, tuple[float | None, ...]]:
+    """{Beginn: (Mittel, Minimum, Maximum)} aller Zeilen des Zeitraums, auch solcher ohne Werte"""
+    return {int(t): tuple(w) for t, *w in con.execute(
+        "SELECT start_ts, mean, min, max FROM statistics WHERE metadata_id = ? AND start_ts BETWEEN ? AND ?", (meta_id, von, bis))}
 
 
 def _stunden(con: sqlite3.Connection, meta_id: int) -> list[int]:
@@ -175,24 +184,31 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
                klassen: dict[str, str], jetzt: float) -> dict[str, Any]:
     """Was die Quelle für das Ziel hat, was davon fehlt und was dagegen spricht.
 
-    paar: {ziel, quelle, von?, bis?}. grenze_ts: ältere Stunden löscht die geltende Regel gleich wieder, sie werden ausgelassen."""
+    paar: {ziel, quelle, von?, bis?, ersetzen?}. grenze_ts: ältere Stunden löscht die geltende Regel gleich wieder, sie werden ausgelassen.
+    rahmen: erste und letzte Stunde, die sich aus der Quelle überhaupt übernehmen lässt, unabhängig vom gewählten Zeitraum."""
     ziel, quelle = paar["ziel"], paar["quelle"]
     q, z = _meta(q_con, quelle), _meta(z_con, ziel)
     qs, zs = _stunden(q_con, q["id"]) if q else [], _stunden(z_con, z["id"]) if z else []
     erg = {"ziel": ziel, "quelle": quelle, "q": _spanne(q, qs), "z": _spanne(z, zs), "fehlend": 0, "von": None, "bis": None, "zu_alt": 0,
-           "parallel": 0, "klassen": None, "sperre": _sperre(q if qs else None, z, ziel_da)}
+           "parallel": 0, "ersetzt": 0, "rahmen": None, "klassen": None, "sperre": _sperre(q if qs else None, z, ziel_da)}
     if erg["sperre"]:
         return erg
     da, spaet = set(zs), jetzt - 2 * STUNDE           # die letzten beiden Stunden schreibt HA selbst
-    offen = [int(w[0]) for w in _werte(q_con, q["id"], paar.get("von") or 0, min(paar.get("bis") or spaet, spaet)) if w[0] not in da]
-    neu = [t for t in offen if grenze_ts is None or t >= grenze_ts]
-    erg.update(fehlend=len(neu), zu_alt=len(offen) - len(neu), parallel=len(da.intersection(qs)))
-    if neu:
-        erg.update(von=neu[0], bis=neu[-1])
+    alle, grenze = [int(w[0]) for w in _werte(q_con, q["id"], 0, spaet)], grenze_ts or 0
+    von, bis = paar.get("von") or 0, paar.get("bis") or spaet
+    wahl = [t for t in alle if von <= t <= bis]
+    neu = [t for t in wahl if t >= grenze and t not in da]
+    zu_alt = sum(t < grenze and t not in da for t in wahl)
+    ersetzt = [t for t in wahl if t >= grenze and t in da] if paar.get("ersetzen") else []
+    erg.update(fehlend=len(neu), zu_alt=zu_alt, parallel=len(da.intersection(qs)), ersetzt=len(ersetzt))
+    if uebrig := [t for t in alle if t >= grenze]:
+        erg["rahmen"] = [uebrig[0], uebrig[-1]]
+    if neu or ersetzt:
+        erg.update(von=min(neu[:1] + ersetzt[:1]), bis=max(neu[-1:] + ersetzt[-1:]))
     else:
         erg["vollstaendig"] = not erg["zu_alt"]
         erg["sperre"] = ("Alle fehlenden Stunden sind älter, als die Regel dieser Entität erlaubt. Der nächste Löschlauf würde sie gleich wieder entfernen."
-                         if erg["zu_alt"] else "Es fehlt nichts: Alle Stunden der Importquelle sind schon vorhanden.")
+                         if erg["zu_alt"] else "In diesem Zeitraum fehlt nichts." if paar.get("von") or paar.get("bis") else "Es fehlt nichts: Alle Stunden der Importquelle sind schon vorhanden.")
     kq, kz = klassen.get(quelle), klassen.get(ziel)
     if kq and kz and kq != kz:
         erg["klassen"] = [kq, kz]
@@ -204,33 +220,44 @@ def _mittel(werte: list[list[float | None]]) -> float | None:
 
 
 def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str, Any]) -> dict[str, Any]:
-    """Zwei Reihen für das Diagramm: vorhandene und zu übernehmende Werte, je Zeitfenster gemittelt. Dazu die Mittelwerte
-    24 h vor und nach der Nahtstelle, damit ein Versatz zwischen altem und neuem Sensor auffällt."""
+    """Drei Reihen für das Diagramm, je Zeitfenster gemittelt: bleibende (alt), zu übernehmende (neu) und zu ersetzende Werte (weg).
+    Dazu die Mittelwerte 24 h vor und nach der Nahtstelle, damit ein Versatz zwischen altem und neuem Sensor auffällt.
+    Die Zeitachse umfasst immer alles, was die Quelle hergibt, damit sie beim Verschieben des Zeitraums stehen bleibt."""
     q, z = _meta(q_con, erg["quelle"]), _meta(z_con, erg["ziel"])
-    alt = _werte(z_con, z["id"], 0, time.time())
-    da = {w[0] for w in alt}
-    neu = [w for w in _werte(q_con, q["id"], erg["von"], erg["bis"]) if w[0] not in da]
-    alle = [w[0] for w in alt[:1] + alt[-1:] + neu[:1] + neu[-1:]]
+    bestand, da = _werte(z_con, z["id"], 0, time.time()), set(_stunden(z_con, z["id"]))
+    neu = [w for w in _werte(q_con, q["id"], erg["von"], erg["bis"]) if erg["ersetzt"] or w[0] not in da] if erg["von"] else []
+    ersetzt = {w[0] for w in neu} & da
+    alt, weg = [w for w in bestand if w[0] not in ersetzt], [w for w in bestand if w[0] in ersetzt]
+    alle = [w[0] for w in bestand[:1] + bestand[-1:]] + erg["rahmen"]
     von, bis = min(alle), max(alle) + STUNDE
     stunden = max(1, math.ceil((bis - von) / PUNKTE / STUNDE))
     fenster = (stunden if stunden <= 6 else math.ceil(stunden / 24) * 24) * STUNDE      # ganze Tage, sonst zackt der Tagesgang
 
+    beginn = datetime.fromtimestamp(von).replace(hour=0, minute=0)
+
+    def nummer(zeit: float) -> int:
+        """Zeitfenster ab Mitternacht Ortszeit, auch über die Zeitumstellung: Der Zeitraum beginnt und endet um Mitternacht, und ein
+        Fenster aus wenigen Stunden läge wegen des Tagesgangs weit neben der Linie."""
+        if fenster < 86400:
+            return int((zeit - beginn.timestamp()) // fenster)
+        return (date.fromtimestamp(zeit) - beginn.date()).days // (fenster // 86400)
+
     def reihe(werte: list[list[float | None]]) -> list[list[float]]:
         je: dict[int, list[float]] = {}
         for w in werte:
-            je.setdefault(int((w[0] - von) // fenster), []).append(w[1])
-        return [[round(von + (f + .5) * fenster), round(sum(v) / len(v), 4)] for f, v in sorted(je.items())]
+            je.setdefault(nummer(w[0]), []).append(w[1])
+        return [[round(beginn.timestamp() + (f + .5) * fenster), round(sum(v) / len(v), 4)] for f, v in sorted(je.items())]
 
     danach = [w for w in alt if neu and w[0] > neu[-1][0]]
     naht = None
     if danach and danach[0][0] - neu[-1][0] <= 7 * 86400:      # weit auseinander sagt der Vergleich nichts
         naht = {"zeit": danach[0][0], "vorher": _mittel([w for w in neu if w[0] > neu[-1][0] - 86400]),
                 "nachher": _mittel([w for w in danach if w[0] < danach[0][0] + 86400])}
-    return {"einheit": z["einheit"], "von": von, "bis": bis, "fenster": fenster, "alt": reihe(alt), "neu": reihe(neu), "naht": naht}
+    return {"einheit": z["einheit"], "von": von, "bis": bis, "fenster": fenster, "alt": reihe(alt), "neu": reihe(neu), "weg": reihe(weg), "naht": naht}
 
 
 async def importiere(ws: Any, token: str, ziel: str, einheit: str | None, werte: list[list[float | None]]) -> None:
-    """Übergibt fehlende Stunden an HA. Die Metadaten des Ziels kommen frisch von HA und gehen unverändert zurück."""
+    """Übergibt Stunden an HA, vorhandene überschreibt es dabei. Die Metadaten des Ziels kommen frisch von HA und gehen unverändert zurück."""
     async def befehl(nr: int, art: str, **daten: Any) -> Any:
         await ws.send_json({"id": nr, "type": art, **daten})
         antwort = await ws.receive_json()
@@ -266,16 +293,51 @@ def lade(pfad: str) -> dict[str, Any]:
         return json.load(f)
 
 
-class Uebernahme:
-    """Übernimmt geprüfte Paare und zählt danach in der Datenbank nach. Ein abgebrochener Lauf lässt sich gefahrlos wiederholen,
-    weil immer nur fehlende Stunden dazukommen."""
+class _Schreiber:
+    """Übergibt Stunden paketweise an HA und wartet, bis sie in der Datenbank stehen. Läuft als Job der App."""
 
-    def __init__(self, paare: list[dict[str, Any]], oeffne_quelle: Callable[[], sqlite3.Connection], db_pfad: str, protokoll: str, token: str,
-                 herkunft: dict[str, Any], dienst: Callable[..., None] = rufe_import) -> None:
-        self.paare, self.oeffne_quelle, self.db, self.protokoll, self.token, self.dienst = paare, oeffne_quelle, db_pfad, protokoll, token, dienst
+    def __init__(self, db_pfad: str, protokoll: str, sicherungen: str, token: str, geplant: int, pruefe_db: Callable[[Callable[[], bool]], None],
+                 dienst: Callable[..., None]) -> None:
+        self.db, self.protokoll, self.sicherungen, self.token, self.pruefe_db, self.dienst = db_pfad, protokoll, sicherungen, token, pruefe_db, dienst
         self.abbruch = False
+        self.fortschritt = {"stunden": 0, "geplant": geplant, "aktuell": ""}
+
+    def _pruefe(self) -> None:
+        self.fortschritt["aktuell"] = "Datenbankdatei wird auf Schäden geprüft"
+        self.pruefe_db(lambda: self.abbruch)
+
+    def _bestand(self, ziel: str, von: float, bis: float) -> dict[int, tuple[float | None, ...]]:
+        con = analyse.oeffne_ha_db(self.db)
+        try:
+            return _bestand(con, _meta(con, ziel)["id"], von, bis)
+        finally:
+            con.close()
+
+    def _schreibe(self, ziel: str, einheit: str | None, werte: list[list[float | None]]) -> None:
+        """Ein Paket. HA bestätigt nur die Annahme, deshalb wird gewartet, bis genau diese Werte in der Datenbank stehen."""
+        if not werte:
+            return
+        self.dienst(self.token, ziel, einheit, werte)
+        ende = time.monotonic() + WARTEN_S
+        soll = {int(w[0]): tuple(w[1:]) for w in werte}
+        while True:
+            ist = self._bestand(ziel, werte[0][0], werte[-1][0])
+            if not (fehlt := sum(ist.get(t) != w for t, w in soll.items())):
+                break
+            if time.monotonic() > ende:
+                raise QuelleFehler(f"Nach der Übernahme fehlen bei {ziel} noch {fehlt} Stunden. Bitte die Übernahme wiederholen.")
+            time.sleep(.5)
+        self.fortschritt["stunden"] += len(werte)
+
+
+class Uebernahme(_Schreiber):
+    """Übernimmt geprüfte Paare und liest danach in der Datenbank nach. Ein abgebrochener Lauf lässt sich gefahrlos wiederholen."""
+
+    def __init__(self, paare: list[dict[str, Any]], oeffne_quelle: Callable[[], sqlite3.Connection], db_pfad: str, protokoll: str, sicherungen: str, token: str,
+                 herkunft: dict[str, Any], pruefe_db: Callable[[Callable[[], bool]], None], dienst: Callable[..., None] = rufe_import) -> None:
+        super().__init__(db_pfad, protokoll, sicherungen, token, sum(p["fehlend"] + p["ersetzt"] for p in paare), pruefe_db, dienst)
+        self.paare, self.oeffne_quelle = paare, oeffne_quelle
         self.lauf = {"start": time.time(), "ende": None, "status": "läuft", "fehler": None, **herkunft, "paare": []}
-        self.fortschritt = {"stunden": 0, "geplant": sum(p["fehlend"] for p in paare), "aktuell": ""}
 
     def _speichere(self) -> None:
         """Stand des Laufs ins Protokoll; nach einem Absturz bleibt so sichtbar, was schon übernommen war."""
@@ -285,12 +347,15 @@ class Uebernahme:
     def fuehre_aus(self) -> dict[str, Any]:
         q_con = self.oeffne_quelle()
         try:
+            self._pruefe()
             for p in self.paare:
                 if self.abbruch:
                     break
                 self._ein_paar(q_con, p)
                 self._speichere()
             self.lauf["status"] = "abgebrochen" if self.abbruch else "fertig"
+        except db_pruefung.Abgebrochen:
+            self.lauf["status"] = "abgebrochen"
         except Exception as e:  # noqa: BLE001 – Fehler ins Protokoll, schon Übernommenes bleibt dort nachvollziehbar
             _LOG.exception("Übernahme abgebrochen")
             self.lauf.update(status="Fehler", fehler=str(e))
@@ -299,39 +364,90 @@ class Uebernahme:
             q_con.close()
             self.lauf["ende"] = time.time()
             self._speichere()
+            raeume_sicherungen_auf(self.protokoll, self.sicherungen)
         return {"stunden": self.fortschritt["stunden"], "entitaeten": len(self.lauf["paare"])}
 
-    def _vorhanden(self, ziel: str) -> set[int]:
-        con = analyse.oeffne_ha_db(self.db)
-        try:
-            return set(_stunden(con, _meta(con, ziel)["id"]))
-        finally:
-            con.close()
-
-    def _warte(self, ziel: str, stunden: set[int]) -> None:
-        """Wartet, bis der Recorder alle Stunden geschrieben hat: HA bestätigt nur die Annahme, nicht das Schreiben."""
-        ende = time.monotonic() + WARTEN_S
-        while fehlt := stunden - self._vorhanden(ziel):
-            if time.monotonic() > ende:
-                raise QuelleFehler(f"Nach der Übernahme fehlen bei {ziel} noch {len(fehlt)} Stunden. Bitte die Übernahme wiederholen.")
-            time.sleep(.5)
+    def _sichere(self, ziel: str, einheit: str | None, alte: dict[int, tuple[float | None, ...]]) -> str:
+        """Bisherige Werte festhalten, bevor HA sie überschreibt."""
+        name = "_".join((str(int(self.lauf["start"] * 1000)), str(len(self.lauf["paare"])))) + ".json.gz"
+        os.makedirs(self.sicherungen, exist_ok=True)
+        pfad = os.path.join(self.sicherungen, name)
+        with open(pfad + ".teil", "wb") as roh:
+            with gzip.open(roh, "wt", encoding="utf-8") as f:
+                json.dump({"ziel": ziel, "einheit": einheit, "werte": [[t, *w] for t, w in sorted(alte.items())]}, f)
+            roh.flush()
+            os.fsync(roh.fileno())
+        os.replace(pfad + ".teil", pfad)
+        return name
 
     def _ein_paar(self, q_con: sqlite3.Connection, p: dict[str, Any]) -> None:
         self.fortschritt["aktuell"] = p["ziel"]
         q = _meta(q_con, p["quelle"])
-        da = self._vorhanden(p["ziel"])
-        werte = [w for w in _werte(q_con, q["id"], p["von"], p["bis"]) if w[0] not in da]
-        eintrag = {"ziel": p["ziel"], "quelle": p["quelle"], "von": p["von"], "bis": p["bis"], "geplant": len(werte), "ergaenzt": 0, "geprueft": False}
+        werte = _werte(q_con, q["id"], p["von"], p["bis"])
+        da = self._bestand(p["ziel"], p["von"], p["bis"])
+        alte = {int(w[0]): da[int(w[0])] for w in werte if w[0] in da} if p["ersetzt"] else {}
+        werte = [w for w in werte if w[0] in alte or w[0] not in da]
+        eintrag = {"ziel": p["ziel"], "quelle": p["quelle"], "von": p["von"], "bis": p["bis"], "geplant": len(werte), "ergaenzt": 0, "ersetzt": 0, "geprueft": False}
+        if alte:
+            eintrag["sicherung"] = self._sichere(p["ziel"], q["einheit"], alte)
         self.lauf["paare"].append(eintrag)
+        self._speichere()                           # die Sicherung muss auch nach einem Absturz auffindbar sein
         for i in range(0, len(werte), PAKET):
             if self.abbruch:
                 return
-            da = self._vorhanden(p["ziel"])         # unmittelbar vor dem Schreiben, HA würde Vorhandenes überschreiben
-            teil = [w for w in werte[i:i + PAKET] if w[0] not in da]
-            if teil:
-                self.dienst(self.token, p["ziel"], q["einheit"], teil)
-                self._warte(p["ziel"], {int(w[0]) for w in teil})
-            eintrag["ergaenzt"] += len(teil)
-            self.fortschritt["stunden"] += len(teil)
+            teil = werte[i:i + PAKET]
+            da = self._bestand(p["ziel"], teil[0][0], teil[-1][0])      # unmittelbar vor dem Schreiben: nur Gesichertes überschreiben
+            teil = [w for w in teil if w[0] in alte or w[0] not in da]
+            self._schreibe(p["ziel"], q["einheit"], teil)
+            ersetzt = sum(w[0] in alte for w in teil)
+            eintrag["ersetzt"] += ersetzt
+            eintrag["ergaenzt"] += len(teil) - ersetzt
         eintrag["geprueft"] = True
-        _LOG.info("Übernahme %s → %s: %d Stunden ergänzt", p["quelle"], p["ziel"], eintrag["ergaenzt"])
+        _LOG.info("Übernahme %s → %s: %d Stunden ergänzt, %d ersetzt", p["quelle"], p["ziel"], eintrag["ergaenzt"], eintrag["ersetzt"])
+
+
+def finde_eintrag(stand: dict[str, Any], start: float, ziel: str) -> dict[str, Any] | None:
+    """Eintrag des Protokolls, dessen alte Werte noch gesichert sind."""
+    return next((p for lauf in stand["laeufe"][:LAEUFE_MAX] if lauf["start"] == start for p in lauf["paare"]
+                 if p["ziel"] == ziel and p.get("sicherung") and not p.get("zurueck")), None)
+
+
+def raeume_sicherungen_auf(protokoll: str, ordner: str) -> None:
+    """Gesicherte Werte zu Übernahmen löschen, die nicht mehr in der Liste stehen oder schon rückgängig gemacht sind."""
+    if not os.path.isdir(ordner):
+        return
+    noetig = {p.get("sicherung") for lauf in lade(protokoll)["laeufe"][:LAEUFE_MAX] for p in lauf["paare"] if not p.get("zurueck")}
+    for name in os.listdir(ordner):
+        if name not in noetig:
+            os.remove(os.path.join(ordner, name))
+
+
+class Rueckgaengig(_Schreiber):
+    """Schreibt die vor dem Ersetzen gesicherten Werte zurück. Ergänzte Stunden bleiben, HA bietet kein Löschen einzelner Stunden an."""
+
+    def __init__(self, start: float, eintrag: dict[str, Any], db_pfad: str, protokoll: str, sicherungen: str, token: str,
+                 pruefe_db: Callable[[Callable[[], bool]], None], dienst: Callable[..., None] = rufe_import) -> None:
+        with gzip.open(os.path.join(sicherungen, eintrag["sicherung"]), "rt", encoding="utf-8") as f:
+            self.sicherung = json.load(f)
+        super().__init__(db_pfad, protokoll, sicherungen, token, len(self.sicherung["werte"]), pruefe_db, dienst)
+        self.start = start
+
+    def fuehre_aus(self) -> dict[str, Any]:
+        ziel, werte = self.sicherung["ziel"], self.sicherung["werte"]
+        try:
+            self._pruefe()
+        except db_pruefung.Abgebrochen:
+            return {"stunden": 0}
+        self.fortschritt["aktuell"] = ziel
+        for i in range(0, len(werte), PAKET):
+            if self.abbruch:
+                return {"stunden": self.fortschritt["stunden"]}
+            teil = werte[i:i + PAKET]
+            da = self._bestand(ziel, teil[0][0], teil[-1][0])       # was ein Löschlauf inzwischen entfernt hat, kommt nicht wieder
+            self._schreibe(ziel, self.sicherung["einheit"], [w for w in teil if w[0] in da])
+        stand = lade(self.protokoll)
+        finde_eintrag(stand, self.start, ziel)["zurueck"] = time.time()
+        bericht.schreibe_json(self.protokoll, stand)
+        raeume_sicherungen_auf(self.protokoll, self.sicherungen)
+        _LOG.info("Übernahme bei %s rückgängig gemacht: %d Stunden", ziel, self.fortschritt["stunden"])
+        return {"stunden": self.fortschritt["stunden"]}
