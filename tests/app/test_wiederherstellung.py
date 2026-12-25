@@ -71,6 +71,7 @@ def test_sperren(tmp_path, quelle, ziel, ziel_da, text):
     con = _db(tmp_path / "a.db", {k: v for k, v in (("sensor.alt", quelle), ("sensor.neu", ziel)) if v})
     erg = _vergleiche(con, con, ziel_da=ziel_da)
     assert text in erg["sperre"] and erg["fehlend"] == 0
+    assert bool(erg.get("vollstaendig")) == (text == "Es fehlt nichts")
 
 
 def test_mikro_zeichen_gilt_als_gleich():

@@ -703,8 +703,28 @@ button.gefahr:disabled { opacity: .45; }
 .wh-tab table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .wh-tab th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; }
 .wh-tab th, .wh-tab td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.wh-tab input[type=text] { width: 100%; min-width: 210px; }
-.wh-tab .sperre { white-space: normal; }
+.wh-tab :is(th, td) { white-space: normal; overflow-wrap: anywhere; }   /* alles passt in die Fensterbreite, kein Rollbalken quer */
+.wh-tab th { overflow-wrap: normal; }
+.wh-paare { table-layout: fixed; }
+.wh-paare th:nth-child(1) { width: 38px; }
+.wh-paare th:nth-child(2) { width: 36%; }
+.wh-paare th:is(:nth-child(3), :nth-child(4)) { width: 17%; }
+.wh-paare .wh-von { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.wh-paare .wh-von .sub { flex: none; margin: 0; }
+.wh-paare .wh-von input { flex: 1; min-width: 0; }
+.wh-paare td > button { margin: 4px 0; }
+.wh-schmal { display: none; }
+/* schmales Fenster: je Entität ein Block untereinander statt Spalten */
+@media (max-width: 760px) {
+  .wh-tab { max-height: 55vh; }
+  .wh-paare, .wh-paare tbody { display: block; }
+  .wh-paare thead { display: none; }
+  .wh-paare tr { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .wh-paare td { grid-column: 2; padding: 3px 4px; border: 0; }
+  .wh-paare td:first-child { grid-column: 1; }
+  .wh-paare td.wh-leer { display: none; }
+  .wh-schmal { display: block; }
+}
 .wh-tab .wh-aehnlich button { font-family: var(--mono, monospace); font-size: 12px; margin: 4px 4px 0 0; }
 #whListe { position: fixed; inset: auto; margin: 0; width: max-content; min-width: 260px; max-width: min(520px, 92vw); max-height: 320px; overflow: auto; padding: 5px;
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.35); font-size: 12.5px; }
@@ -1494,7 +1514,8 @@ actions:
         <p>Beides geht im Reiter Entitäten: Entitäten anhaken und <b>Wiederherstellung …</b> wählen. Übernommen werden die Stundenwerte der Langzeitstatistik, und nur die Stunden, die fehlen. Vorhandene Werte bleiben unverändert, die Quelle auch.</p>
         <ul>
           <li><b>Aus einem Backup:</b> Speicherort und Backup wählen, Schlüssel eingeben, „Backup lesen“. Zur Wahl stehen die Backups, die Home Assistant kennt, auch auf dem NAS, dazu Backup-Dateien im Ordner „share“. Die App holt nur die Datenbank heraus. Sie braucht dafür so viel freien Platz, wie die Datenbank groß ist, plus 1 GB.</li>
-          <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter. Den Schlüssel speichert die App nicht, er bleibt nur im offenen Browser-Tab, bis du „Fertig“ klickst oder die Seite neu lädst.</li>
+          <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter.</li>
+          <li><b>Schlüssel des Backups:</b> Die App hat ihn nur im Arbeitsspeicher (RAM), solange sie das Backup liest. Der offene Browser-Tab merkt ihn sich ebenfalls nur im Arbeitsspeicher, bis du „Fertig“ klickst oder die Seite neu lädst. Die App schreibt ihn nie auf die Platte: in keine Datei, kein Protokoll und keine Einstellung. Bietet dein Browser an, ihn als Passwort zu speichern, lehne das ab.</li>
           <li><b>Von einer anderen Entität:</b> zum Beispiel nach dem Tausch eines Sensors. Die neue Entität anhaken und unter „Daten von“ die alte wählen. Angeboten wird nur, was zur Einheit passt, die wahrscheinlichsten zuerst.</li>
         </ul>
         <p>Die Entität muss es in Home Assistant geben, und Home Assistant muss für sie schon eine Statistik führen. Ist sie gelöscht, richte sie zuerst wieder ein und warte ein paar Minuten. Die Vorschau zeigt, was dazukommt; dort lässt sich der Zeitraum eingrenzen.</p>
@@ -1503,7 +1524,7 @@ actions:
 
         <h3 id="h-faq-rechte">Welche Rechte hat die App, und wofür?</h3>
         <ul>
-          <li><b>Backups (Rolle „backup“ beim Supervisor):</b> für die Wiederherstellung. Die App listet deine Backups auf und liest das Backup, das du auswählst. Die Rolle erlaubt technisch auch, Backups anzulegen, zu löschen und wiederherzustellen, denn eine reine Leserolle bietet Home Assistant nicht an. Die App nutzt das nicht: Alle anderen Abrufe sind im Code gesperrt, ein automatischer Test prüft das bei jeder Änderung.</li>
+          <li><b>Backups (Rolle „backup“ beim Supervisor):</b> für die Wiederherstellung. Die App lässt die Liste deiner Backups neu einlesen und liest das Backup, das du auswählst. Die Rolle erlaubt technisch auch, Backups anzulegen, zu löschen und wiederherzustellen, denn eine reine Leserolle bietet Home Assistant nicht an. Die App nutzt das nicht: Alle anderen Abrufe sind im Code gesperrt, ein automatischer Test prüft das bei jeder Änderung.</li>
           <li><b>Home Assistant:</b> Zustände, Statistik und Aktionen abfragen und aufrufen. Darüber lässt die App den Recorder löschen und fehlende Stundenwerte eintragen. Sie schreibt nie selbst in die Datenbank.</li>
           <li><b>Konfigurationsordner:</b> nur lesend, für die Datenbank, die Entitätenliste und die Prüfung, wo Entitäten verwendet werden.</li>
           <li><b>Ordner „share“:</b> nur lesend, für Backup-Dateien, die Home Assistant nicht selbst kennt.</li>
@@ -4858,7 +4879,7 @@ async function whDialog(ids) {
   if (S.wh?.ids.join() !== ids.join()) S.wh = { ids, art: null, offen: null, ordner: null,
     paare: Object.fromEntries(ids.map(id => [id, { quelle: { backup: id, live: "" }, von: null, bis: null, an: true, klasseOk: false, erg: null }])) };
   const w = S.wh;
-  Object.assign(w, { sperren, auszug: stand.auszug, wechsel: false });
+  Object.assign(w, { sperren, auszug: stand.auszug, wechsel: !!stand.auszug.meldung });
   const keine = !whOffene(w).length;
   if (keine) w.art = null;
   else if (stand.auszug.status !== "leer" && !stand.auszug.fertig) w.art = "backup";
@@ -4875,7 +4896,7 @@ async function whDialog(ids) {
     ["Schließen", whSchliessen], ["Übernehmen", whUebernehmen, true]]);
   $("#dlg").classList.add("breit");
   whFelder(w);
-  $("#dlgInhalt").querySelectorAll("[name=whArt]").forEach(r => r.onchange = () => { w.art = r.value; w.offen = null; Object.values(w.paare).forEach(p => p.erg = null); whZeige(w); });
+  $("#dlgInhalt").querySelectorAll("[name=whArt]").forEach(r => r.onchange = () => { if (document.activeElement !== r) document.activeElement?.blur(); w.art = r.value; w.offen = null; Object.values(w.paare).forEach(p => p.erg = null); whZeige(w); });
   whZeige(w);
 }
 const whHier = w => S.wh === w && $("#dlg").open && !!$("#whTab");
@@ -4927,7 +4948,7 @@ async function whZeigeBackup(w) {
     $("#whAnderes").onclick = () => { w.wechsel = true; w.offen = null; whZeige(w); };
     return;
   }
-  if (a.status === "fehler") whFehler(a.fehler);
+  if (a.fehler || a.meldung) whFehler(a.fehler || a.meldung);
   box.innerHTML = `<p class="sub"><span class="spinner"></span> Backups werden gesucht …</p>`;
   let r;
   try { r = await api("wiederherstellung/backups"); } catch (e) { box.innerHTML = ""; return whFehler(e.message); }
@@ -4952,7 +4973,7 @@ async function whZeigeBackup(w) {
     $("#whLies").textContent = da ? "Weiter mit diesem Backup" : "Backup lesen";
   };
   const fuelle = () => {
-    const letztes = [a.backup, { ordner: r.gewaehlt, datei: r.datei }].find(b => b?.ordner === $("#whOrdner").value)?.datei;
+    const letztes = [w.versuch, a.backup, { ordner: r.gewaehlt, datei: r.datei }].find(b => b?.ordner === $("#whOrdner").value)?.datei;
     $("#whDatei").innerHTML = backups().map(b => `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${b.bytes < 1e9 ? mb(b.bytes) : gb(b.bytes)}</option>`).join("");
     schluessel();
   };
@@ -4962,6 +4983,8 @@ async function whZeigeBackup(w) {
     whFehler("");
     try {
       const eingabe = $("#whSchluessel").value, antwort = await whPost("lesen", { ordner: $("#whOrdner").value, datei: gewaehlt().datei, schluessel: eingabe });
+      w.versuch = { ordner: $("#whOrdner").value, datei: gewaehlt().datei };
+      w.ordner = w.versuch.ordner;
       if (!antwort.bereit) { WH_SCHLUESSEL = eingabe; Object.values(w.paare).forEach(p => Object.assign(p, { erg: null, von: null, bis: null })); }
       w.wechsel = false;
       w.auszug = (await api("wiederherstellung")).auszug;
@@ -4972,11 +4995,13 @@ async function whZeigeBackup(w) {
   fuelle();
 }
 async function whWarte(w) {
+  const datei = w.auszug.backup.datei;
   while (whHier(w) && w.art === "backup" && w.auszug.status === "liest") {
     $("#whBalken").style.width = `${100 * w.auszug.gelesen / w.auszug.bytes}%`;
     await new Promise(ok => setTimeout(ok, 1000));
     try { w.auszug = (await api("wiederherstellung")).auszug; } catch { /* der Verbindungswächter zeigt es an */ }
   }
+  if (w.auszug.status === "bereit" && w.auszug.backup.datei !== datei) w.wechsel = true;     // nicht gelesen, das vorige ist noch da
   if (whHier(w) && w.art === "backup") whZeige(w);
 }
 const whOrt = pfad => pfad === "ha:.local" ? "Home Assistant (lokal)" : pfad.startsWith("ha:") ? `Netzwerkspeicher ${pfad.slice(3)}` : `Ordner ${pfad}`;
@@ -5071,12 +5096,13 @@ addEventListener("resize", () => WHL.id && whListeZu());
 
 // Quelle je Entität, Ergebnis der Prüfungen
 async function whVergleiche(w) {
+  if (w.art === "backup" && !whFrei(w)) return;
   const art = w.art, paare = whOffene(w).filter(id => w.paare[id].quelle[art]).map(id => ({ ziel: id, quelle: w.paare[id].quelle[art], von: w.paare[id].von, bis: w.paare[id].bis }));
   whZeigeTabelle(w);
   if (!paare.length) return;
   try {
     const r = await whPost("vergleich", { art, paare });
-    if (!whHier(w) || w.art !== art) return;
+    if (!whHier(w) || w.art !== art || (art === "backup" && !whFrei(w))) return;
     r.paare.forEach(e => { if (w.paare[e.ziel].quelle[art] === e.quelle) w.paare[e.ziel].erg = e; });
     whZeigeTabelle(w);
   } catch (e) { if (whHier(w)) whFehler(e.message); }
@@ -5089,23 +5115,22 @@ function whErgebnis(id, p, quelle) {
     ${e.regel.id ? `<button data-wh-regel="${esc(e.regel.id)}">Regel ${esc(e.regel.id)} öffnen</button>` : ""}</div>` : "";
   if (e.aehnlich?.length) return `<span class="sperre">Unter diesem Namen steht nichts im Backup. Vielleicht hieß die Entität damals anders:</span>
     <div class="wh-aehnlich">${e.aehnlich.map(q => `<button data-wh-fuer="${esc(id)}" data-wh-nimm="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
-  if (e.sperre) return `<span class="sperre">${esc(e.sperre)}</span>${regel}`;
+  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${esc(e.sperre)}</span>${regel}`;
   return `<b>${mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen")}</b>, ${datum(e.von)} – ${datum(e.bis)}
-    <button data-wh-vorschau="${esc(id)}">Vorschau</button>${regel}
     ${e.parallel ? `<div class="sub">Für ${mzahl(e.parallel, "Stunde", "Stunden")} gibt es schon Werte, sie bleiben.</div>` : ""}
+    <button data-wh-vorschau="${esc(id)}">Vorschau</button>${regel}
     ${e.klassen ? `<label class="sperre"><input type="checkbox" data-wh-klasse="${esc(id)}" ${p.klasseOk ? "checked" : ""}> Andere Geräteklasse (${esc(e.klassen[0])} statt ${esc(e.klassen[1])}), trotzdem übernehmen</label>` : ""}`;
 }
 function whZeigeTabelle(w) {
   const box = $("#whTab"), art = w.art, feld = document.activeElement?.dataset.whQuelle, text = document.activeElement?.value;
   const rollt = box.querySelector(".wh-tab")?.scrollTop;
   WHL.ruhig = true;         // das Ersetzen der Zeilen ist kein Verlassen des Felds
-  box.innerHTML = `<div class="wh-tab"><table><thead><tr><th></th><th>Entität</th><th>Daten von</th><th>In der Quelle</th><th>Heute in HA</th><th>Ergebnis</th></tr></thead><tbody>${w.ids.map(id => {
+  box.innerHTML = `<div class="wh-tab"><table class="wh-paare"><thead><tr><th></th><th>Entität</th><th>In der Quelle</th><th>Heute in HA</th><th>Ergebnis</th></tr></thead><tbody>${w.ids.map(id => {
     const p = w.paare[id], e = p.erg, frei = e && !e.sperre;
-    if (w.sperren[id]) return `<tr><td></td><td class="mono">${esc(id)}</td><td>–</td><td>–</td><td>–</td><td><span class="sperre">${esc(w.sperren[id])}</span></td></tr>`;
+    if (w.sperren[id]) return `<tr><td></td><td class="mono">${esc(id)}</td><td class="wh-leer">–</td><td class="wh-leer">–</td><td><span class="sperre">${esc(w.sperren[id])}</span></td></tr>`;
     return `<tr class="${w.offen === id ? "offen" : ""}"><td><input type="checkbox" class="wahl" data-wh-an="${esc(id)}" ${frei && p.an ? "checked" : ""} ${frei ? "" : "disabled"} aria-label="${esc(id)} übernehmen"></td>
-      <td class="mono">${esc(id)}</td>
-      <td><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(p.quelle[art])}" placeholder="Entität suchen" aria-label="Quelle für ${esc(id)}"></td>
-      <td>${whSpanne(e?.q)}</td><td>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art])}</td></tr>`;
+      <td><div class="mono">${esc(id)}</div><div class="wh-von"><span class="sub">Daten von</span><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(p.quelle[art])}" placeholder="Entität suchen" aria-label="Quelle für ${esc(id)}"></div></td>
+      <td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">In der Quelle</span>${whSpanne(e?.q)}</td><td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Heute in HA</span>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art])}</td></tr>`;
   }).join("")}</tbody></table></div>`;
   WHL.ruhig = false;
   whKnoepfe(w);

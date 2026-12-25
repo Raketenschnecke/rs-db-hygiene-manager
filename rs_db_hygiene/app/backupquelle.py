@@ -1,7 +1,8 @@
 """Home-Assistant-Backups als Quelle der Wiederherstellung: finden, entschlüsseln, Datenbank herausziehen.
 
 Die Backups kommen vom Supervisor (lokal und auf Netzwerkspeichern, die HA kennt), dazu .tar-Dateien unter /share. Die Rolle „backup“
-dürfte beim Supervisor auch löschen und wiederherstellen. Deshalb geht jede Anfrage durch _hole(): nur GET, nur Liste, Angaben und Download.
+dürfte beim Supervisor auch löschen und wiederherstellen. Deshalb geht jede Anfrage durch _hole(): nur Liste, Angaben, Download und das
+Neueinlesen der Liste.
 Entschlüsselt wird stückweise im Arbeitsspeicher; auf die Platte kommt nur die Datenbank, im Datenordner der App. Der Schlüssel wird
 weder gespeichert noch protokolliert.
 """
@@ -27,6 +28,7 @@ _LOG = logging.getLogger("backupquelle")
 ORTE = ("/share",)
 SUPERVISOR = "http://supervisor"
 ERLAUBT = re.compile(r"/backups(/[A-Za-z0-9_-]+/(info|download\?location=[^/&?#]+))?")
+NEU_EINLESEN = "/backups/reload"    # der Supervisor sucht nach Dateien, ändert an den Backups nichts; einzige Anfrage per POST
 HA = "ha:"                          # so beginnen die Ordner-Kennungen der Speicherorte, die der Supervisor nennt
 LOKAL = ".local"
 TIMEOUT_S = 60
@@ -107,16 +109,26 @@ def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
 
 
 def _hole(pfad: str, token: str, ab: int | None = None) -> http.client.HTTPResponse:
-    """Einziger Weg zu den Backups des Supervisors: ausschließlich lesen. ab = Startposition eines Downloads."""
-    if not ERLAUBT.fullmatch(pfad):
+    """Einziger Weg zu den Backups des Supervisors, ändert dort nie etwas. ab = Startposition eines Downloads."""
+    if pfad != NEU_EINLESEN and not ERLAUBT.fullmatch(pfad):
         raise ValueError(f"Nicht erlaubt: {pfad}")
     kopf = {"Authorization": f"Bearer {token}", **({} if ab is None else {"Range": f"bytes={ab}-"})}
-    return urllib.request.urlopen(urllib.request.Request(SUPERVISOR + pfad, headers=kopf, method="GET"), timeout=TIMEOUT_S)
+    return urllib.request.urlopen(urllib.request.Request(SUPERVISOR + pfad, headers=kopf, method="POST" if pfad == NEU_EINLESEN else "GET"), timeout=TIMEOUT_S)
 
 
 def _angaben_ha(pfad: str, token: str) -> dict[str, Any]:
     with _hole(pfad, token) as r:
         return json.load(r)["data"]
+
+
+def lies_neu_ein(token: str | None) -> None:
+    """Liste des Supervisors auffrischen: Von selbst sucht er nur beim Start und alle 20 Stunden nach von Hand kopierten Dateien."""
+    if not token:
+        return
+    try:
+        _hole(NEU_EINLESEN, token).close()
+    except (OSError, http.client.HTTPException) as e:
+        _LOG.warning("Der Supervisor liest die Backups nicht neu ein, die Liste kann älter sein: %s", e)
 
 
 def finde_ha(token: str | None) -> dict[str, list[dict[str, Any]]] | None:
@@ -249,14 +261,15 @@ def _kopiere_db(innen: tarfile.TarFile, ziel: str) -> None:
 
 
 def ziehe_db(backup: str | AusHa, schluessel: str | None, ziel: str, melde: Callable[[int], None] = lambda _n: None,
-             abbruch: Callable[[], bool] = lambda: False) -> None:
-    """Zieht die Datenbank aus dem Backup (Pfad oder Download) nach `ziel`. Bei einem Fehler bleibt keine Datei zurück."""
+             abbruch: Callable[[], bool] = lambda: False, vor_schreiben: Callable[[], None] = lambda: None) -> None:
+    """Zieht die Datenbank aus dem Backup (Pfad oder Download) nach `ziel`. Bei einem Fehler bleibt keine halbe Datei zurück.
+
+    vor_schreiben: wird gerufen, sobald Backup und Schlüssel geprüft sind, direkt vor der Platzprüfung."""
     try:
         from securetar import SecureTarArchive, SecureTarError
     except ImportError as e:
         raise BackupFehler("In dieser Umgebung fehlt das Paket securetar, Backups lassen sich hier nicht lesen.") from e
     teil = ziel + ".teil"
-    os.makedirs(os.path.dirname(ziel), exist_ok=True)
     try:
         with (open(backup, "rb") if isinstance(backup, str) else backup) as datei, SecureTarArchive(fileobj=_Zaehlend(datei, melde, abbruch), mode="r", password=schluessel) as archiv:
             eintrag = next((m for m in archiv.tar if os.path.basename(m.name) in INNEN), None)
@@ -268,6 +281,8 @@ def ziehe_db(backup: str | AusHa, schluessel: str | None, ziel: str, melde: Call
                 if not archiv.validate_password(eintrag):
                     raise BackupFehler("Der Schlüssel passt nicht zu diesem Backup.")
                 strom = archiv.extract_tar(eintrag)
+            vor_schreiben()
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
             with strom as s, tarfile.open(fileobj=s, mode="r|gz" if eintrag.name.endswith(".gz") else "r|tar") as innen:
                 _kopiere_db(innen, teil)
         os.replace(teil, ziel)

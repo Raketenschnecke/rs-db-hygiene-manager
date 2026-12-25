@@ -190,6 +190,7 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
     if neu:
         erg.update(von=neu[0], bis=neu[-1])
     else:
+        erg["vollstaendig"] = not erg["zu_alt"]
         erg["sperre"] = ("Alle fehlenden Stunden sind älter, als die Regel dieser Entität erlaubt. Der nächste Löschlauf würde sie gleich wieder entfernen."
                          if erg["zu_alt"] else "Es fehlt nichts: Alle Stunden der Quelle sind schon vorhanden.")
     kq, kz = klassen.get(quelle), klassen.get(ziel)

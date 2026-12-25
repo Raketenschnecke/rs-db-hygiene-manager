@@ -1768,11 +1768,17 @@ def _auszug_verfallen():
         _auszug_loeschen()
 
 
-def _auszug_lesen(auftrag, backup, schluessel):
-    """Arbeitsthread: zieht die Datenbank aus dem Backup und schreibt den Fortschritt in auftrag (= Z.auszug)."""
+def _auszug_lesen(auftrag, backup, schluessel, bisher):
+    """Arbeitsthread: zieht die Datenbank aus dem Backup und schreibt den Fortschritt in auftrag (= Z.auszug).
+
+    bisher: Stand des schon gelesenen Backups. Es bleibt, bis das neue geprüft ist (z. B. falscher Schlüssel)."""
+    ersetzt = []
+
+    def platz_machen():
+        ersetzt.append(True)
+        shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)
     try:
-        shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)      # Platz des vorigen Backups zuerst freigeben
-        backupquelle.ziehe_db(backup, schluessel, AUSZUG, lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), lambda: auftrag["abbruch"])
+        backupquelle.ziehe_db(backup, schluessel, AUSZUG, lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), lambda: auftrag["abbruch"], platz_machen)
         wh.oeffne_auszug(AUSZUG).close()
         auftrag.update(status="bereit", zeit=time.time())
         _LOG.info("Wiederherstellung: Datenbank aus dem Backup bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
@@ -1785,6 +1791,9 @@ def _auszug_lesen(auftrag, backup, schluessel):
     except Exception:  # noqa: BLE001 – der Stand bliebe sonst dauerhaft auf „liest“
         fehler = "Das Backup ließ sich nicht lesen (Einzelheiten im Protokoll der App)."
         _LOG.exception("Wiederherstellung: Backup nicht lesbar")
+    if bisher and not ersetzt:
+        Z.auszug = {**bisher, "meldung": fehler, "fertig": False}
+        return
     _auszug_loeschen()
     if fehler:
         Z.auszug = {"status": "fehler", "fehler": fehler}
@@ -1809,7 +1818,12 @@ async def wh_stand(_request):
 
 async def wh_backups(_request):
     """Speicherorte mit Backups samt Datenbank; vorausgewählt ist der zuletzt benutzte, sonst der mit dem neuesten Backup."""
-    ha, frei = await asyncio.gather(asyncio.to_thread(backupquelle.finde_ha, os.environ.get("SUPERVISOR_TOKEN")), asyncio.to_thread(backupquelle.finde))
+    token = os.environ.get("SUPERVISOR_TOKEN")
+
+    def vom_supervisor():
+        backupquelle.lies_neu_ein(token)
+        return backupquelle.finde_ha(token)
+    ha, frei = await asyncio.gather(asyncio.to_thread(vom_supervisor), asyncio.to_thread(backupquelle.finde))
     ordner = {**(ha or {}), **frei}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     gemerkt = stand["ordner"]
@@ -1825,7 +1839,7 @@ async def wh_lesen(request):
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
     ort, datei, token = str(body.get("ordner") or ""), body.get("datei"), os.environ.get("SUPERVISOR_TOKEN")
     if Z.auszug["status"] == "bereit" and (Z.auszug["backup"]["ordner"], Z.auszug["backup"]["datei"]) == (ort, datei):
-        Z.auszug.update(zeit=time.time(), fertig=False)
+        Z.auszug.update(zeit=time.time(), fertig=False, meldung=None)
         return web.json_response({"bereit": True})
     # Nur Backups aus der eigenen Suche, nie ein frei genannter Pfad
     vom_ha = ort.startswith(backupquelle.HA)
@@ -1838,12 +1852,13 @@ async def wh_lesen(request):
         return web.json_response({"fehler": "Dieses Backup ist verschlüsselt. Bitte den Schlüssel eingeben."}, status=400)
     if Z.auszug["status"] == "liest":        # zweite Anfrage während der Suche
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
+    bisher = Z.auszug if Z.auszug["status"] == "bereit" else None
     auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei}, "start": time.time(), "gelesen": 0,
                           "bytes": b["bytes"], "abbruch": False}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": ort, "datei": datei})
     quelle = backupquelle.AusHa(datei, ort.removeprefix(backupquelle.HA), b["bytes"], token) if vom_ha else os.path.join(ort, datei)
-    request.app["auszug"] = asyncio.create_task(asyncio.to_thread(_auszug_lesen, auftrag, quelle, schluessel if b["geschuetzt"] else None))
+    request.app["auszug"] = asyncio.create_task(asyncio.to_thread(_auszug_lesen, auftrag, quelle, schluessel if b["geschuetzt"] else None, bisher))
     return web.json_response({"gestartet": True}, status=202)
 
 

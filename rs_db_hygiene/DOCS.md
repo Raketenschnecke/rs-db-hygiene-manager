@@ -58,7 +58,7 @@ Home Assistant writes the values itself; the app only hands them over.
 - **Backups:** the app lists all backups with a database that Home Assistant knows, local or on network storage. Backups that exist only in the
   cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
 - The app extracts only the database, which needs as much free space as the database is large plus 1 GB. The copy is deleted 2 hours after its
-  last use or when the app restarts, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
+  last use, when the app restarts or when you read another backup, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
   browser tab remembers it until you choose “Done” or reload the page.
 - “Data from” offers only entities that fit: same unit, no meters, no angles.
 - There is no undo. Make a backup first.
@@ -68,7 +68,7 @@ Home Assistant writes the values itself; the app only hands them over.
 - The web interface is only reachable through Home Assistant (Ingress).
 - The Home Assistant configuration folder is mounted read-only; the app deletes only through the recorder of Home Assistant.
 - The app has the Supervisor role `backup` to list and read your backups. This role would also allow deleting and restoring them; Home Assistant
-  offers no read-only role. The app only uses the list, the details and the download, and an automatic test guards this.
+  offers no read-only role. The app only uses the list (and has it refreshed), the details and the download, and an automatic test guards this.
 - `/share` is mounted read-only, only for restoring data. The app opens `.tar` files there to find backups.
 
 ## Removal

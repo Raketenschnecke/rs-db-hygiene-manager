@@ -249,11 +249,11 @@ This project is released under the MIT license, so forks are permitted. Derived 
 | Home Assistant configuration folder, read-only | The database, the entity list and the check where entities are used |
 | `share` folder, read-only | Backup files that Home Assistant does not know itself |
 
-**About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list, details and download are blocked in the code, and an automatic test checks this with every change.
+**About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list (including a refresh of the list), details and download are blocked in the code, and an automatic test checks this with every change.
 
 **When reading a backup,** the app extracts only the database into its own data folder. The copy is not encrypted there, just like the running database. It is excluded from Home Assistant backups and deleted 2 hours after its last use or when the app restarts. The encryption key of the backup is not saved to disk and not logged. Only the open browser tab remembers it, until you click “Done” or reload the page.
 
-**Libraries used:** `aiohttp` (web server and connection to Home Assistant), `securetar` (from the Home Assistant ecosystem, for reading backups), and `cryptography` and `PyNaCl`, which `securetar` requires. The web interface uses no third-party libraries and loads nothing from external sources.
+**Third-party components:** `aiohttp` (web server and connection to Home Assistant), `securetar` (from the Home Assistant project, for reading backups; pinned to a fixed version and checksum), and `cryptography` and `PyNaCl`, which `securetar` requires. The web interface uses no third-party libraries and loads nothing from external sources; one icon comes from Material Design Icons.
 
 ## License
 

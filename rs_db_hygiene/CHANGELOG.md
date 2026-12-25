@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b6 (Beta) – nur App, Integration bleibt 0.7.4
+- **Fenster „Wiederherstellung“ ohne waagerechten Rollbalken (Punkt 531):** „Daten von“ steht jetzt unter dem Namen der Entität, der Knopf „Vorschau“ unter dem Ergebnis. Lange Namen brechen um, auf dem Handy stehen die Angaben untereinander.
+- **Von Hand kopierte Backups erscheinen sofort:** Beim Öffnen der Backup-Auswahl lässt die App den Supervisor seine Liste neu einlesen. Er selbst sucht nur beim Start und alle 20 Stunden. An den Backups ändert das nichts.
+- **Voriges Backup bleibt, bis das neue geprüft ist:** Bei falschem Schlüssel oder Abbruch vor dem Entpacken geht es ohne neues Lesen mit dem vorigen Backup weiter.
+- **Hilfe:** eigener Punkt zum Schlüssel des Backups. Er steht nur im Arbeitsspeicher, die App schreibt ihn nie auf die Platte.
+- „Es fehlt nichts“ erscheint nicht mehr in der Farbe einer Warnung.
+
 ## 0.7.5b5 (Beta) – nur App, Integration bleibt 0.7.4
 - **Backups direkt von Home Assistant (Punkt 530):** Die App zeigt jetzt alle Backups mit Datenbank, die Home Assistant kennt, auch auf dem NAS. Das zweite Einbinden als „Freigabe“ entfällt. Backup-Dateien unter `/share` findet sie weiterhin.
 - **Neue Berechtigung `hassio_role: backup`.** Die App braucht sie, um Backups aufzulisten und zu lesen. Die Rolle würde auch Löschen und Wiederherstellen erlauben, eine reine Leserolle bietet Home Assistant nicht an. Die App ruft nur Liste, Angaben und Download ab, ein automatischer Test wacht darüber. Der direkte Zugriff auf den Backup-Ordner entfällt dafür. Die Hilfe erklärt alle Rechte der App unter „Welche Rechte hat die App, und wofür?“.

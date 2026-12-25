@@ -70,6 +70,16 @@ def test_falscher_schluessel(tmp_path, ziel):
     assert _leer(ziel)
 
 
+def test_voriges_backup_bleibt_bis_das_neue_geprueft_ist(tmp_path, ziel):
+    """vor_schreiben gibt den Platz frei: nicht bei falschem Schlüssel, sonst genau einmal vor dem Schreiben."""
+    pfad, rufe = _backup(tmp_path / "a.tar", schluessel=SCHLUESSEL, version=3), []
+    with pytest.raises(bq.BackupFehler, match="Schlüssel passt nicht"):
+        bq.ziehe_db(pfad, "falsch", ziel, vor_schreiben=lambda: rufe.append(os.path.exists(ziel)))
+    assert rufe == []
+    bq.ziehe_db(pfad, SCHLUESSEL, ziel, vor_schreiben=lambda: rufe.append(os.path.exists(ziel)))
+    assert rufe == [False] and os.path.exists(ziel)
+
+
 def test_backup_ohne_datenbank(tmp_path, ziel):
     with pytest.raises(bq.BackupFehler, match="keine Datenbank"):
         bq.ziehe_db(_backup(tmp_path / "a.tar", ohne_db=True), None, ziel)
@@ -113,10 +123,11 @@ def test_finde_nur_backups_mit_datenbank(tmp_path):
 
 
 class _Supervisor(http.server.BaseHTTPRequestHandler):
-    """Nachbau der drei Abrufe; reisst=n bricht die ersten n Downloads nach 1000 Bytes ab."""
+    """Nachbau der Abrufe; kopiert: kennt der Dienst erst nach dem Neueinlesen; reisst=n bricht die ersten n Downloads nach 1000 Bytes ab."""
 
     dateien: dict = {}
     anfragen: list = []
+    kopiert: dict = {}
     reisst = 0
     teilabrufe = True
 
@@ -146,6 +157,13 @@ class _Supervisor(http.server.BaseHTTPRequestHandler):
         with contextlib.suppress(ConnectionError):
             self.wfile.write(daten[ab:])
         return None
+
+    def do_POST(self):
+        type(self).anfragen.append("POST " + self.path)
+        if self.headers["Authorization"] != "Bearer geheim":
+            return self.send_error(403)
+        self.dateien.update(self.kopiert)
+        return self._json({})
 
     def _json(self, daten):
         inhalt = json.dumps({"result": "ok", "data": daten}).encode()
@@ -177,6 +195,20 @@ def test_finde_ha(supervisor):
     gefunden = bq.finde_ha("geheim")
     assert {o: [(b["datei"], b["name"]) for b in l] for o, l in gefunden.items()} == {"ha:.local": [("aa11", "alt")], "ha:nas": [("bb22", "neu"), ("aa11", "alt")]}
     assert list(gefunden) == ["ha:.local", "ha:nas"]
+
+
+def test_von_hand_kopiertes_backup_erscheint_nach_dem_neueinlesen(supervisor):
+    supervisor.kopiert = {"ee55": supervisor.dateien.pop("bb22")}
+    assert "ee55" not in [b["datei"] for b in bq.finde_ha("geheim")["ha:nas"]]
+    bq.lies_neu_ein("geheim")
+    assert "ee55" in [b["datei"] for b in bq.finde_ha("geheim")["ha:nas"]]
+    assert [a for a in supervisor.anfragen if a.startswith("POST")] == ["POST /backups/reload"]
+
+
+def test_neueinlesen_ist_kein_muss(supervisor):
+    bq.lies_neu_ein("falsch")
+    bq.lies_neu_ein(None)
+    assert supervisor.anfragen == ["POST /backups/reload"]
 
 
 def test_supervisor_lehnt_ab(supervisor):
@@ -219,18 +251,18 @@ def test_ohne_teilabrufe_kein_falscher_inhalt(supervisor):
         datei.read(10)
 
 
-@pytest.mark.parametrize("pfad", ["/backups/aa11", "/backups/aa11/restore/full", "/backups/new/full", "/backups/reload", "/backups/options", "/backups/aa11/info/../restore/full",
+@pytest.mark.parametrize("pfad", ["/backups/aa11", "/backups/aa11/restore/full", "/backups/new/full", "/backups/reload?x=1", "/backups/reload\n", "/backups/options", "/backups/aa11/info/../restore/full",
                                   "/backups/aa11/download", "/backups/aa11/download?location=nas&x=1", "/core/restart", "/backups/aa11/info\n"])
 def test_nur_lesende_abrufe(supervisor, pfad):
-    """Die Rolle „backup“ erlaubt mehr, als die App braucht. Alles außer Liste, Angaben und Download bleibt in der App gesperrt."""
+    """Die Rolle „backup“ erlaubt mehr, als die App braucht. Alles außer Liste (auch neu einlesen), Angaben und Download bleibt in der App gesperrt."""
     with pytest.raises(ValueError, match="Nicht erlaubt"):
         bq._hole(pfad, "geheim")
     assert supervisor.anfragen == []
 
 
 def test_eine_einzige_stelle_mit_dem_supervisor_backup():
-    """Kein anderes Modul spricht /backups an, und _hole kennt nur GET."""
+    """Kein anderes Modul spricht /backups an, und _hole kennt POST nur zum Neueinlesen der Liste."""
     app = Path(bq.__file__).parent
     treffer = [p.name for p in app.glob("*.py") if re.search(r"\"/backups|supervisor/backups", p.read_text(encoding="utf-8")) and p.name != "backupquelle.py"]
     text = Path(bq.__file__).read_text(encoding="utf-8")
-    assert treffer == [] and text.count("urlopen(") == 1 and 'method="GET"' in text
+    assert treffer == [] and text.count("urlopen(") == 1 and text.count("method=") == 1 and 'method="POST" if pfad == NEU_EINLESEN else "GET"' in text
