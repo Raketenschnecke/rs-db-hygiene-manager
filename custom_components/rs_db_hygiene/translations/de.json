@@ -73,6 +73,28 @@
         }
       }
     },
+    "import_statistics": {
+      "name": "Fehlende Stundenwerte ergänzen (RS DB Hygiene Manager)",
+      "description": "Ergänzt fehlende Stunden in der Langzeitstatistik einer vorhandenen Entität. Vorhandene Stunden bleiben unverändert. Aufruf durch die App für Wiederherstellung und Datenumzug.",
+      "fields": {
+        "statistic_id": {
+          "name": "Entität",
+          "description": "Vorhandene Entität, die die Werte bekommt"
+        },
+        "einheit": {
+          "name": "Einheit",
+          "description": "Einheit der Quelle; muss zur Entität passen"
+        },
+        "mittelwertart": {
+          "name": "Art des Mittelwerts",
+          "description": "1 = Mittelwert, 2 = Winkel (z. B. Windrichtung); muss zur Entität passen"
+        },
+        "werte": {
+          "name": "Werte",
+          "description": "Liste mit einem Eintrag je Stunde: Beginn als Unix-Zeit, Mittel, Minimum, Maximum, Gewicht (nur bei Winkeln, sonst null). Höchstens 5000 Stunden."
+        }
+      }
+    },
     "loeschlauf_starten": {
       "name": "Löschlauf starten (RS DB Hygiene Manager)",
       "description": "Startet in der App einen Löschlauf mit allen aktiven Regeln oder einer Regel. Braucht in der App „Löschen freigegeben“ und „Automatik freigegeben“; Obergrenze und Sperren gelten wie im Tab „Löschen“.",
@@ -271,6 +293,33 @@
     },
     "bericht_fehlgeschlagen": {
       "message": "RS DB Hygiene Manager: Bericht fehlgeschlagen – {fehler}"
+    },
+    "ziel_fehlt": {
+      "message": "RS DB Hygiene Manager: {entitaet} gibt es in Home Assistant nicht. Erst die Entität anlegen, dann ihre Daten übernehmen."
+    },
+    "ziel_ohne_statistik": {
+      "message": "RS DB Hygiene Manager: Die Entität hat noch keine Langzeitstatistik. Home Assistant legt sie wenige Minuten nach den ersten Werten an."
+    },
+    "ziel_zaehler": {
+      "message": "RS DB Hygiene Manager: Zähler (Statistik mit Summe) werden nicht unterstützt."
+    },
+    "import_mittelwertart": {
+      "message": "RS DB Hygiene Manager: Die Art des Mittelwerts der Quelle passt nicht zur Entität."
+    },
+    "import_einheit": {
+      "message": "RS DB Hygiene Manager: Die Einheit der Quelle ({quelle}) passt nicht zur Entität ({ziel})."
+    },
+    "import_stunden": {
+      "message": "RS DB Hygiene Manager: Jeder Wert braucht eine eigene volle Stunde als Beginn."
+    },
+    "import_zu_neu": {
+      "message": "RS DB Hygiene Manager: Die letzten beiden Stunden schreibt Home Assistant selbst."
+    },
+    "import_werte": {
+      "message": "RS DB Hygiene Manager: Die Werte enthalten ungültige Zahlen."
+    },
+    "import_unterbrochen": {
+      "message": "RS DB Hygiene Manager: Die Datenbank war beschäftigt. Es wurde nichts geschrieben, bitte erneut versuchen."
     }
   }
 }

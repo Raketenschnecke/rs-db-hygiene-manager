@@ -2,3 +2,5 @@
 pytest-homeassistant-custom-component==0.13.375
 # Ab 10 fehlt recover_adapter, das das Testpaket beim Start jedes Tests ersetzt
 habluetooth==9.0.0
+# Künstliche Backups für die Tests der Wiederherstellung (gleiche Version wie im Dockerfile der App)
+securetar==2026.12.2

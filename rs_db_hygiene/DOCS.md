@@ -47,10 +47,25 @@ Each option is also explained in the configuration tab of the app.
 Example automations for the nightly deletion run, the repack and the weekly status report are in the
 [`docs/` folder on GitHub](https://github.com/Raketenschnecke/rs-db-hygiene-manager/tree/main/docs).
 
+## Restore and move long-term data
+
+Select entities in the tab “Entitäten” (entities) and choose **Restore …**. The app adds missing hourly values (long-term statistics) to
+an existing entity, either from a Home Assistant backup or from another entity in the running database, for example after
+replacing a sensor. Existing values are never changed. Meters (energy, gas, water …) and short-term states are not supported.
+
+- Needs the integration in version 0.7.5b3 or later.
+- The entity must exist in Home Assistant, and Home Assistant must already keep statistics for it (a few minutes after its first values).
+- **Backups on a NAS:** network storage with the usage “Backup” is not visible to apps. Add the same folder a second time
+  under Settings → System → Storage with the usage “Share”. The app only reads it.
+- The app extracts only the database, which needs as much free space as the database is large plus 1 GB. The copy is deleted when you
+  choose “Done”, at the latest after 24 hours or when the app restarts. The encryption key is neither stored nor logged.
+- There is no undo. Make a backup first.
+
 ## Security
 
 - The web interface is only reachable through Home Assistant (Ingress).
 - The Home Assistant configuration folder is mounted read-only; the app deletes only through the recorder of Home Assistant.
+- The backup folder and `/share` are mounted read-only, only for restoring data. The app opens `.tar` files there to find backups.
 
 ## Removal
 

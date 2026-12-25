@@ -1,0 +1,187 @@
+"""Vergleich, Vorschau und Übernahme fehlender Stunden – mit kleinen Datenbanken im Aufbau des Recorders, ohne Home Assistant."""
+import json
+import sqlite3
+
+import pytest
+
+import wiederherstellung as wh
+
+H = wh.STUNDE
+JETZT = 1_700_000_000 // H * H + 600
+T0 = JETZT // H * H - 100 * H
+
+
+def _db(pfad, reihen, alt=False):
+    """reihen: {statistic_id: (Einheit, Mittelwertart, Zähler, {Stunde: Mittel})}, Stunde zählt ab T0. alt = Aufbau vor mean_type."""
+    con = sqlite3.connect(pfad)
+    art, gewicht = ("has_mean", "") if alt else ("mean_type", ", mean_weight FLOAT")
+    con.executescript(f"""CREATE TABLE statistics_meta (id INTEGER PRIMARY KEY, statistic_id TEXT, source TEXT, unit_of_measurement TEXT, has_sum INT, {art} INT);
+        CREATE TABLE statistics (id INTEGER PRIMARY KEY, metadata_id INT, start_ts FLOAT, mean FLOAT, min FLOAT, max FLOAT{gewicht});""")
+    for i, (sid, (einheit, mittel, zaehler, werte)) in enumerate(reihen.items(), 1):
+        con.execute("INSERT INTO statistics_meta VALUES (?, ?, 'recorder', ?, ?, ?)", (i, sid, einheit, zaehler, mittel))
+        con.executemany("INSERT INTO statistics (metadata_id, start_ts, mean, min, max) VALUES (?, ?, ?, ?, ?)",
+                        [(i, T0 + h * H, w, w - 1, w + 1) for h, w in werte.items()])
+    con.commit()
+    return con
+
+
+def _reihe(stunden, wert=20.0, einheit="°C", art=1, zaehler=0):
+    return einheit, art, zaehler, {h: wert for h in stunden}
+
+
+def _vergleiche(q, z, paar=None, ziel_da=True, grenze=None, klassen=None):
+    return wh.vergleiche(q, z, paar or {"ziel": "sensor.neu", "quelle": "sensor.alt"}, ziel_da, grenze, klassen or {}, JETZT)
+
+
+def test_nur_fehlende_stunden(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50)), "sensor.neu": _reihe(range(40, 90))})
+    erg = _vergleiche(con, con)
+    assert (erg["sperre"], erg["fehlend"], erg["parallel"], erg["von"], erg["bis"]) == (None, 40, 10, T0, T0 + 39 * H)
+    eng = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": T0 + 5 * H, "bis": T0 + 9 * H})
+    assert (eng["fehlend"], eng["von"], eng["bis"]) == (5, T0 + 5 * H, T0 + 9 * H)
+
+
+def test_die_letzten_beiden_stunden_bleiben_ha(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(101)), "sensor.neu": _reihe(range(10))})
+    assert _vergleiche(con, con)["bis"] == T0 + 98 * H
+
+
+def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50)), "sensor.neu": _reihe(range(50, 90))})
+    erg = _vergleiche(con, con, grenze=T0 + 30 * H)
+    assert (erg["sperre"], erg["fehlend"], erg["zu_alt"], erg["von"]) == (None, 20, 30, T0 + 30 * H)
+    alles = _vergleiche(con, con, grenze=T0 + 60 * H)
+    assert alles["zu_alt"] == 50 and "älter, als die Regel" in alles["sperre"]
+
+
+@pytest.mark.parametrize(("quelle", "ziel", "ziel_da", "text"), [
+    (_reihe(range(9)), _reihe(range(20, 30)), False, "gibt es in Home Assistant nicht"),
+    (_reihe(range(9)), None, True, "hat keine Langzeitdaten"),
+    (None, _reihe(range(20, 30)), True, "keine Langzeitdaten"),
+    (_reihe([]), _reihe(range(20, 30)), True, "In der Quelle gibt es"),
+    (_reihe(range(9), art=0, zaehler=1), _reihe(range(20, 30)), True, "Zähler"),
+    (_reihe(range(9)), _reihe(range(20, 30), art=0, zaehler=1), True, "Zähler"),
+    (_reihe(range(9), art=2), _reihe(range(20, 30)), True, "Mittelwert verschieden"),
+    (_reihe(range(9), einheit="°F"), _reihe(range(20, 30)), True, "Quelle °F, Ziel °C"),
+    (_reihe(range(9), einheit=None), _reihe(range(20, 30)), True, "Quelle ohne, Ziel °C"),
+    (_reihe(range(9)), _reihe(range(30)), True, "Es fehlt nichts"),
+])
+def test_sperren(tmp_path, quelle, ziel, ziel_da, text):
+    con = _db(tmp_path / "a.db", {k: v for k, v in (("sensor.alt", quelle), ("sensor.neu", ziel)) if v})
+    erg = _vergleiche(con, con, ziel_da=ziel_da)
+    assert text in erg["sperre"] and erg["fehlend"] == 0
+
+
+def test_mikro_zeichen_gilt_als_gleich():
+    assert wh.einheit_gleich("\u00b5g/m³", "\u03bcg/m³") and wh.einheit_gleich(None, "") and not wh.einheit_gleich("W", "kW")
+
+
+def test_geraeteklasse_nur_warnung(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(9), einheit="%"), "sensor.neu": _reihe(range(20, 30), einheit="%")})
+    erg = _vergleiche(con, con, klassen={"sensor.alt": "humidity", "sensor.neu": "battery"})
+    assert erg["sperre"] is None and erg["klassen"] == ["humidity", "battery"]
+    assert _vergleiche(con, con, klassen={"sensor.alt": "humidity"})["klassen"] is None
+
+
+def test_aelterer_aufbau_im_backup(tmp_path):
+    _db(tmp_path / "q.db", {"sensor.alt": _reihe(range(9))}, alt=True).close()
+    z = _db(tmp_path / "z.db", {"sensor.neu": _reihe(range(20, 30))})
+    q = wh.oeffne_auszug(tmp_path / "q.db")
+    assert _vergleiche(q, z)["fehlend"] == 9
+    assert [t["entity_id"] for t in wh.suche(q, "ALT")] == ["sensor.alt"]
+
+
+def test_unlesbare_auszuege(tmp_path):
+    (tmp_path / "kaputt.db").write_bytes(b"keine Datenbank" * 100)
+    with pytest.raises(wh.QuelleFehler, match="beschädigt"):
+        wh.oeffne_auszug(tmp_path / "kaputt.db")
+    sqlite3.connect(tmp_path / "alt.db").execute("CREATE TABLE statistics (id INT, metadata_id INT, start DATETIME, mean FLOAT)").connection.commit()
+    with pytest.raises(wh.QuelleFehler, match="zu alten Aufbau"):
+        wh.oeffne_auszug(tmp_path / "alt.db")
+
+
+def test_suche_ohne_zaehler_und_leere(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.a_temp": _reihe(range(3)), "sensor.b_temp": _reihe([]), "sensor.c_temp": _reihe(range(3), art=0, zaehler=1)})
+    assert wh.suche(con, "temp") == [{"entity_id": "sensor.a_temp", "einheit": "°C", "von": T0, "bis": T0 + 2 * H}]
+
+
+def test_vorschau_mit_uebergang(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50), 18.0), "sensor.neu": _reihe(range(50, 90), 21.0)})
+    v = wh.vorschau(con, con, _vergleiche(con, con))
+    assert v["naht"] == {"zeit": T0 + 50 * H, "vorher": 18.0, "nachher": 21.0}
+    assert (len(v["neu"]), len(v["alt"]), v["fenster"]) == (50, 40, H)
+
+
+def test_vorschau_langer_zeitraum_in_ganzen_tagen(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(-24 * 300, 50)), "sensor.neu": _reihe(range(50, 90))})
+    v = wh.vorschau(con, con, _vergleiche(con, con))
+    assert v["fenster"] % (24 * H) == 0 and len(v["neu"]) + len(v["alt"]) <= wh.PUNKTE + 2
+
+
+class _Dienst:
+    """Ersetzt die Integration: schreibt wie sie nur fehlende Stunden."""
+
+    def __init__(self, pfad, verliert=0):
+        self.pfad, self.verliert, self.pakete = pfad, verliert, []
+
+    def __call__(self, daten, _token):
+        self.pakete.append(len(daten["werte"]))
+        con = sqlite3.connect(self.pfad)
+        mid = con.execute("SELECT id FROM statistics_meta WHERE statistic_id = ?", (daten["statistic_id"],)).fetchone()[0]
+        werte = daten["werte"][self.verliert:]
+        con.executemany("INSERT INTO statistics (metadata_id, start_ts, mean, min, max, mean_weight) VALUES (?, ?, ?, ?, ?, ?)", [(mid, *w) for w in werte])
+        con.commit()
+        con.close()
+        return {"ergaenzt": len(werte), "vorhanden": 0}
+
+
+def _uebernahme(tmp_path, dienst_args=None):
+    pfad = str(tmp_path / "a.db")
+    con = _db(pfad, {"sensor.alt": _reihe(range(50), 18.0), "sensor.neu": _reihe(range(40, 90), 21.0)})
+    erg = _vergleiche(con, con)
+    con.close()
+    dienst = _Dienst(pfad, **(dienst_args or {}))
+    return pfad, dienst, wh.Uebernahme([erg], lambda: sqlite3.connect(pfad), pfad, str(tmp_path / "p.json"), "t", {"art": "live", "backup": None}, dienst)
+
+
+def test_uebernahme_in_paketen_mit_protokoll(tmp_path, monkeypatch):
+    monkeypatch.setattr(wh, "PAKET", 15)
+    (tmp_path / "p.json").write_text(json.dumps({"ordner": "/share/nas", "laeufe": []}))
+    pfad, dienst, lauf = _uebernahme(tmp_path)
+    assert lauf.fuehre_aus() == {"stunden": 40, "entitaeten": 1}
+    assert dienst.pakete == [15, 15, 10]
+    werte = sqlite3.connect(pfad).execute("SELECT start_ts, mean FROM statistics WHERE metadata_id = 2 ORDER BY start_ts").fetchall()
+    assert werte == [(T0 + h * H, 18.0 if h < 40 else 21.0) for h in range(90)]
+    stand = wh.lade(str(tmp_path / "p.json"))
+    assert stand["ordner"] == "/share/nas" and stand["laeufe"][0]["status"] == "fertig"
+    assert stand["laeufe"][0]["paare"][0] == {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": T0, "bis": T0 + 39 * H,
+                                                   "geplant": 40, "ergaenzt": 40, "geprueft": True}
+
+
+def test_nachzaehlen_meldet_verluste(tmp_path):
+    _, _, lauf = _uebernahme(tmp_path, {"verliert": 3})
+    with pytest.raises(wh.QuelleFehler, match="noch 3 Stunden"):
+        lauf.fuehre_aus()
+    gespeichert = wh.lade(str(tmp_path / "p.json"))["laeufe"][0]
+    assert gespeichert["status"] == "Fehler" and gespeichert["paare"][0]["geprueft"] is False
+
+
+def test_abbruch_zwischen_paketen(tmp_path, monkeypatch):
+    monkeypatch.setattr(wh, "PAKET", 15)
+    _, dienst, lauf = _uebernahme(tmp_path)
+
+    def einmal(daten, token):
+        lauf.abbruch = True
+        return dienst(daten, token)
+    lauf.dienst = einmal
+    lauf.fuehre_aus()
+    gespeichert = wh.lade(str(tmp_path / "p.json"))["laeufe"][0]
+    assert (gespeichert["status"], gespeichert["paare"][0]["ergaenzt"], gespeichert["paare"][0]["geprueft"]) == ("abgebrochen", 15, False)
+
+
+def test_neue_entitaet_ohne_eigene_stunden(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50)), "sensor.neu": _reihe([])})
+    erg = _vergleiche(con, con)
+    assert (erg["sperre"], erg["fehlend"], erg["z"]) == (None, 50, None)
+    v = wh.vorschau(con, con, erg)
+    assert (len(v["neu"]), v["alt"], v["naht"]) == (50, [], None)

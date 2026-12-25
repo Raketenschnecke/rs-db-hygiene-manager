@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.5b2"
+version: "0.7.5b3"
 slug: rs_db_hygiene
 stage: experimental
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
@@ -24,8 +24,14 @@ hassio_api: true
 discovery:
   - rs_db_hygiene
 # Nur lesend eingebunden. SQLite liest die WAL-Datenbank dann ohne Schreibzugriff auf -shm.
+# backup und share: Backups als Quelle der Wiederherstellung (lokaler Backup-Ordner, als Freigabe eingebundene Netzlaufwerke)
 map:
   - homeassistant_config:ro
+  - backup:ro
+  - share:ro
+# Die aus einem Backup herausgezogene Datenbank liegt nur vorübergehend im Datenordner und gehört in kein Backup
+backup_exclude:
+  - "wiederherstellung/*"
 options:
   db_pfad: /homeassistant/home-assistant_v2.db
   loeschen_freigegeben: false

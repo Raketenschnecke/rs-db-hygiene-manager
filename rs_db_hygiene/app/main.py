@@ -4,6 +4,7 @@ Löschlauf Stufe A: Kurzzeit-States per recorder.purge_entities, nur manuell und
 (loeschen.py). Die App selbst schreibt nie in die HA-Datenbank; sie ist nur lesend eingebunden.
 """
 import asyncio
+import contextlib
 import copy
 import csv
 import datetime
@@ -13,6 +14,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import threading
 import time
 
@@ -21,6 +23,7 @@ from aiohttp import web
 import analyse
 import aufzeichnung
 import automatik
+import backupquelle
 import bericht
 import bericht_mail
 import bestand
@@ -40,6 +43,7 @@ import verlauf
 import verursacher
 import warnungen
 import werte
+import wiederherstellung as wh
 import zuwachs
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -66,6 +70,8 @@ LAEUFE_SUMME = os.path.join(DATA, "laeufe_summe.json")
 VORLAGE = os.path.join(APP_DIR, "regeln_vorlage.json")
 SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")
 VORLAUF_QUITT = os.path.join(DATA, "vorlauf_quittiert.json")   # Quittierte Vorlauf-Warnungen {schlüssel: Zeitpunkt}
+WIEDERHERSTELLUNG = os.path.join(DATA, "wiederherstellung.json")      # gemerkter Backup-Ordner und Protokoll der Übernahmen
+AUSZUG = os.path.join(DATA, "wiederherstellung", "quelle.db")          # aus einem Backup herausgezogene Datenbank (nur vorübergehend)
 HA_CONFIG = "/homeassistant"
 ENTITY_REGISTRY = f"{HA_CONFIG}/.storage/core.entity_registry"
 INGRESS_IP = "172.30.32.2"
@@ -88,6 +94,9 @@ class Zustand:
         self._vl_cache = {}        # Prognose-Verlauf (Popup an den DB-Größe-Kacheln)
         self._hist = (None, None)  # (Stunde, bisherige DB-Größe)
         self.lauf = None           # laufender Löschlauf (loeschen.Lauf)
+        # Backup als Quelle der Wiederherstellung: status leer | liest | bereit | fehler, dazu backup {name, datum}, start, gelesen, bytes, zeit
+        self.auszug = {"status": "leer"}
+        self.uebernahme = None     # letzte Datenübernahme (wiederherstellung.Uebernahme)
         self._rechnen = threading.Lock()   # Probelauf/Verlauf nacheinander rechnen
 
     def mtime(self, pfad):
@@ -309,7 +318,8 @@ async def starte_job(art, fn=None, zusatz=None, danach=None):
     return True
 
 
-JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf"}
+JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf",
+            "wiederherstellung": "Datenübernahme"}
 
 
 BEIDE = {"zusatz": {"schritt": "analyse"}}      # Analyse und danach Attribut-Analyse als ein Job (Zustand wie beim Knopf der GUI)
@@ -331,6 +341,7 @@ async def nachtlauf():
     zuletzt = None
     while True:
         await asyncio.sleep(30)
+        await asyncio.to_thread(_auszug_verfallen)
         jetzt = time.localtime()
         if time.strftime("%H:%M", jetzt) == ANALYSE_UHRZEIT and zuletzt != jetzt.tm_yday:
             zuletzt = jetzt.tm_yday
@@ -440,7 +451,7 @@ async def status(request):
     await asyncio.to_thread(_integration_abfragen)
     integration = {"da": _INTEGRATION["da"], "exakt": _INTEGRATION["exakt"],      # Chips in der Oberfläche
                    "version": _INTEGRATION["version"] if time.time() - _INTEGRATION["version_zeit"] < 300 else None}
-    return web.json_response({"job": Z.job, "letzter_job": Z.letzter_job, "fehler": Z.letzter_fehler,
+    return web.json_response({"job": Z.job, "letzter_job": Z.letzter_job, "fehler": Z.letzter_fehler, "auszug": Z.auszug,
                               "analyse": info, "attribute": attr, "optionen": optionen(), "integration": integration,
                               "regeln_geaendert": Z.mtime(REGELN), "app": APP,
                               "pruefung": await asyncio.to_thread(pkd_pruefung),
@@ -1733,6 +1744,222 @@ async def lts_loeschen(request):
 
 
 
+# Wiederherstellung und Datenumzug (wiederherstellung.py, backupquelle.py). Das Lesen eines Backups läuft neben Analysen und
+# Löschläufen; nur die Übernahme selbst ist ein Job.
+
+AUSZUG_MAX_S = 24 * 3600        # So lange bleibt die herausgezogene Datenbank höchstens liegen
+
+
+def _auszug_loeschen():
+    ordner = os.path.dirname(AUSZUG)        # samt halb geschriebener Datei nach einem Absturz
+    if os.path.exists(ordner):
+        shutil.rmtree(ordner)
+        _LOG.info("Wiederherstellung: Datenbank aus dem Backup gelöscht")
+    Z.auszug = {"status": "leer"}
+
+
+def _uebernahme_laeuft():
+    return (Z.job or {}).get("art") == "wiederherstellung"
+
+
+def _auszug_verfallen():
+    if Z.auszug["status"] == "bereit" and time.time() - Z.auszug["zeit"] > AUSZUG_MAX_S and not _uebernahme_laeuft():
+        _auszug_loeschen()
+
+
+def _auszug_lesen(auftrag, pfad, schluessel):
+    """Arbeitsthread: zieht die Datenbank aus dem Backup und schreibt den Fortschritt in auftrag (= Z.auszug)."""
+    try:
+        shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)      # Platz des vorigen Backups zuerst freigeben
+        backupquelle.ziehe_db(pfad, schluessel, AUSZUG, lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), lambda: auftrag["abbruch"])
+        wh.oeffne_auszug(AUSZUG).close()
+        auftrag.update(status="bereit", zeit=time.time())
+        _LOG.info("Wiederherstellung: Datenbank aus dem Backup bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
+        return
+    except backupquelle.Abgebrochen:
+        fehler = None
+    except (backupquelle.BackupFehler, wh.QuelleFehler) as e:
+        fehler = str(e)
+        _LOG.warning("Wiederherstellung: Backup nicht lesbar: %s", e)
+    except Exception:  # noqa: BLE001 – der Stand bliebe sonst dauerhaft auf „liest“
+        fehler = "Das Backup ließ sich nicht lesen (Einzelheiten im Protokoll der App)."
+        _LOG.exception("Wiederherstellung: Backup nicht lesbar")
+    _auszug_loeschen()
+    if fehler:
+        Z.auszug = {"status": "fehler", "fehler": fehler}
+
+
+def _wh_oeffne(art):
+    """Quelle öffnen: „live“ = laufende Datenbank, „backup“ = herausgezogene."""
+    if art == "live":
+        return analyse.oeffne_ha_db(optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db"))
+    if Z.auszug["status"] != "bereit":
+        raise wh.QuelleFehler("Die Datenbank aus dem Backup ist nicht mehr da. Bitte das Backup noch einmal lesen.")
+    return wh.oeffne_auszug(AUSZUG)
+
+
+async def wh_stand(_request):
+    """Stand für das Pop-up: gelesenes Backup, Integration, bisherige Übernahmen."""
+    stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
+    return web.json_response({"auszug": {k: v for k, v in Z.auszug.items() if k != "abbruch"}, "integration": await asyncio.to_thread(_integration_importiert),
+                              "laeufe": stand["laeufe"][:20]})
+
+
+async def wh_backups(_request):
+    """Ordner mit Backups samt Datenbank; vorausgewählt ist der zuletzt benutzte, sonst der mit dem neuesten Backup."""
+    ordner = await asyncio.to_thread(backupquelle.finde)
+    gemerkt = (await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG))["ordner"]
+    wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ordner[o][0]["datum"], default=None)
+    return web.json_response({"ordner": [{"pfad": o, "backups": b} for o, b in sorted(ordner.items())], "gewaehlt": wahl,
+                              "gemerkt_fehlt": gemerkt if gemerkt and gemerkt not in ordner else None})
+
+
+async def wh_lesen(request):
+    """Body {ordner, datei, schluessel}. Der Schlüssel geht nur an den Arbeitsthread, er wird nicht gespeichert und nicht protokolliert."""
+    body = await request.json()
+    if Z.auszug["status"] == "liest" or _uebernahme_laeuft():
+        return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
+    # Nur Dateien aus der eigenen Suche, nie ein frei genannter Pfad
+    b = next((x for x in (await asyncio.to_thread(backupquelle.finde)).get(body.get("ordner"), []) if x["datei"] == body.get("datei")), None)
+    if b is None:
+        return web.json_response({"fehler": "Dieses Backup ist nicht mehr da. Bitte neu auswählen."}, status=404)
+    schluessel = (body.get("schluessel") or "").strip() or None
+    if b["geschuetzt"] and not schluessel:
+        return web.json_response({"fehler": "Dieses Backup ist verschlüsselt. Bitte den Schlüssel eingeben."}, status=400)
+    if Z.auszug["status"] == "liest":        # zweite Anfrage während der Suche
+        return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
+    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"]}, "start": time.time(), "gelesen": 0,
+                          "bytes": b["bytes"], "abbruch": False}
+    stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
+    await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": body["ordner"]})
+    request.app["auszug"] = asyncio.create_task(asyncio.to_thread(_auszug_lesen, auftrag, os.path.join(body["ordner"], b["datei"]),
+                                                                  schluessel if b["geschuetzt"] else None))
+    return web.json_response({"gestartet": True}, status=202)
+
+
+async def wh_abbrechen(_request):
+    if Z.auszug["status"] == "liest":
+        Z.auszug["abbruch"] = True
+    if _uebernahme_laeuft():
+        Z.uebernahme.abbruch = True
+    return web.json_response({"ok": True})
+
+
+async def wh_aufraeumen(_request):
+    """Knopf „Fertig“: herausgezogene Datenbank löschen."""
+    if Z.auszug["status"] == "liest" or _uebernahme_laeuft():
+        return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
+    await asyncio.to_thread(_auszug_loeschen)
+    return web.json_response({"ok": True})
+
+
+async def wh_suche(request):
+    def suche():
+        with contextlib.closing(_wh_oeffne(request.query.get("art"))) as con:
+            return wh.suche(con, request.query.get("q", ""))
+    try:
+        return web.json_response({"treffer": await asyncio.to_thread(suche)})
+    except wh.QuelleFehler as e:
+        return web.json_response({"fehler": str(e)}, status=409)
+
+
+def _wh_vergleiche(art, paare):
+    """Paare {ziel, quelle, von?, bis?} gegen die laufende Datenbank, HA und die geltenden Regeln prüfen."""
+    pl = Z.probelauf(None, False)
+    if pl is None:
+        raise wh.QuelleFehler("Noch keine Analyse vorhanden.")
+    ents = {e["entity_id"]: e for e in pl["entitaeten"]}
+    klassen = {eid: e.get("device_class") or "" for eid, e in ents.items()}
+    in_ha = loeschen.entitaeten_in_ha(os.environ.get("SUPERVISOR_TOKEN"), ENTITY_REGISTRY)
+    if in_ha is None:
+        raise wh.QuelleFehler("Home Assistant antwortet nicht. Ob es die Entitäten gibt, lässt sich gerade nicht prüfen.")
+    out = []
+    with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+        for p in paare:
+            lz = ((ents.get(p["ziel"]) or {}).get("werte") or {}).get("langzeit") or {}
+            tage = None if lz.get("wert") in (None, "unbegrenzt") else 0 if lz["wert"] == "keine" else rg.in_tagen(lz["wert"])
+            grenze = None if tage is None else loeschen.mitternacht(tage)
+            erg = wh.vergleiche(q, z, p, p["ziel"] in in_ha, grenze, klassen, time.time())
+            out.append({**erg, "regel": None if tage is None else {"id": lz.get("regel"), "wert": rg.anzeige(lz["wert"])}})
+    return out
+
+
+def _wh_paare(body):
+    """Paare aus dem Body, geprüft: je Ziel ein Eintrag, beim Umzug in der laufenden Datenbank nie auf sich selbst."""
+    paare = body.get("paare")
+    if body.get("art") not in ("live", "backup") or not isinstance(paare, list) or not 0 < len(paare) <= wh.PAARE_MAX:
+        raise wh.QuelleFehler(f"Bitte 1 bis {wh.PAARE_MAX} Entitäten auswählen.")
+    for p in paare:
+        if not (isinstance(p, dict) and isinstance(p.get("ziel"), str) and isinstance(p.get("quelle"), str)
+                and all(p.get(k) is None or isinstance(p[k], (int, float)) for k in ("von", "bis"))):
+            raise wh.QuelleFehler("Unvollständige Angaben zu Quelle und Ziel.")
+        if body["art"] == "live" and p["ziel"] == p["quelle"]:
+            raise wh.QuelleFehler(f"Quelle und Ziel sind dieselbe Entität: {p['ziel']}")
+    if len({p["ziel"] for p in paare}) != len(paare):
+        raise wh.QuelleFehler("Eine Entität steht mehrfach als Ziel in der Liste.")
+    return body["art"], paare
+
+
+async def wh_vergleich(request):
+    try:
+        art, paare = _wh_paare(await request.json())
+        return web.json_response({"paare": await asyncio.to_thread(_wh_vergleiche, art, paare)})
+    except wh.QuelleFehler as e:
+        return web.json_response({"fehler": str(e)}, status=409)
+
+
+async def wh_vorschau(request):
+    """Diagrammdaten für genau ein Paar."""
+    def rechne(art, paare):
+        erg = _wh_vergleiche(art, paare[:1])[0]
+        if erg["sperre"]:
+            return {"paar": erg}
+        with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+            return {"paar": erg, "chart": wh.vorschau(q, z, erg)}
+    try:
+        return web.json_response(await asyncio.to_thread(rechne, *_wh_paare(await request.json())))
+    except wh.QuelleFehler as e:
+        return web.json_response({"fehler": str(e)}, status=409)
+
+
+async def wh_start(request):
+    """Body {art, paare: [{ziel, quelle, von?, bis?}], klasse_bestaetigt: [ziel, …]}. Prüft alles noch einmal und startet die Übernahme."""
+    body = await request.json()
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    gruende = []
+    if Z.job:
+        gruende.append(f"Es läuft bereits: {JOBNAMEN.get(Z.job.get('art'), Z.job.get('art'))}.")
+    if not await asyncio.to_thread(_integration_importiert):
+        gruende.append("Die Integration RS DB Hygiene Manager fehlt oder ist zu alt. Bitte aktualisieren und Home Assistant neu starten.")
+    schema = await asyncio.to_thread(_schema_befund)
+    if schema["befund"]:
+        gruende.append(schema["befund"]["text"])
+    bk = await asyncio.to_thread(loeschen.backup_laeuft, token)
+    if bk[0]:
+        gruende.append(f"Backup läuft ({bk[1]}) – bitte danach erneut versuchen.")
+    if gruende:
+        return web.json_response({"fehler": " ".join(gruende)}, status=409)
+    try:
+        art, paare = _wh_paare(body)
+        geprueft = await asyncio.to_thread(_wh_vergleiche, art, paare)
+    except wh.QuelleFehler as e:
+        return web.json_response({"fehler": str(e)}, status=409)
+    if gesperrt := [p for p in geprueft if p["sperre"]]:
+        return web.json_response({"fehler": f"{gesperrt[0]['ziel']}: {gesperrt[0]['sperre']}"}, status=409)
+    if offen := [p["ziel"] for p in geprueft if p["klassen"] and p["ziel"] not in (body.get("klasse_bestaetigt") or [])]:
+        return web.json_response({"fehler": "Abweichende Geräteklasse, bitte eigens bestätigen: " + ", ".join(offen[:5])}, status=409)
+    lauf = wh.Uebernahme(geprueft, lambda: _wh_oeffne(art), optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db"), WIEDERHERSTELLUNG,
+                         token, {"art": art, "backup": Z.auszug.get("backup") if art == "backup" else None})
+
+    async def danach():         # frische Zahlen für die Entitätentabelle
+        await starte_job("analyse")
+
+    if not await starte_job("wiederherstellung", lauf.fuehre_aus, {"fortschritt": lauf.fortschritt}, danach):
+        return web.json_response({"fehler": "Es läuft bereits ein Job"}, status=409)
+    Z.uebernahme = lauf
+    return web.json_response({"gestartet": True}, status=202)
+
+
 def _loesch_optionen():
     opt = optionen()
     return (bool(opt.get("loeschen_freigegeben")), int(opt.get("loeschen_max_zeilen") or 5_000_000),
@@ -2453,7 +2680,7 @@ def _protokoll_aufraeumen():
         _LOG.exception("Löschprotokoll aufräumen fehlgeschlagen")
 
 
-_INTEGRATION = {"zeit": 0, "da": False, "exakt": False, "version": None, "version_zeit": 0,   # Version meldet die Integration im Kopf ihrer Anfragen
+_INTEGRATION = {"zeit": 0, "da": False, "exakt": False, "importiert": False, "version": None, "version_zeit": 0,   # Version meldet die Integration im Kopf ihrer Anfragen
                 "schema": None}           # Bereich freigegebener Schemas der Integration (im Kopf)
 INTEGRATION_FRISCH_S = 300
 _HA_VERSION = {"zeit": 0, "wert": None, "befund": ""}
@@ -2500,7 +2727,7 @@ def _schema_befund():
 def _integration_abfragen():
     if time.time() - _INTEGRATION["zeit"] > 60:
         d = loeschen.integration_dienste(os.environ.get("SUPERVISOR_TOKEN"))
-        _INTEGRATION.update(zeit=time.time(), da="purge" in d, exakt="purge_states" in d)
+        _INTEGRATION.update(zeit=time.time(), da="purge" in d, exakt="purge_states" in d, importiert="import_statistics" in d)
 
 
 def _integration_da():
@@ -2513,6 +2740,12 @@ def _integration_exakt():
     """Bietet die Integration purge_states – Löschen bis zur lokalen Mitternacht?"""
     _integration_abfragen()
     return _INTEGRATION["exakt"]
+
+
+def _integration_importiert():
+    """Bietet die Integration import_statistics – Wiederherstellung und Datenumzug?"""
+    _integration_abfragen()
+    return _INTEGRATION["importiert"]
 
 
 def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
@@ -2588,6 +2821,7 @@ def host_adresse(core, netz):
 
 async def beim_start(app):
     await asyncio.to_thread(_protokoll_aufraeumen)
+    await asyncio.to_thread(_auszug_loeschen)          # Rest einer Wiederherstellung vor dem Neustart
     await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)   # Gemessene Zeilengrößen ab dem Start
     try:   # Prüfung bei jedem Start (die GUI zeigt sie als Banner)
         for w in (await asyncio.to_thread(pkd_pruefung))["warnungen"]:
@@ -2662,6 +2896,15 @@ def erstelle_app():
         web.post("/api/loeschen/abbrechen", loesch_abbrechen),
         web.get("/api/loeschen/protokoll", loesch_protokoll),
         web.get("/api/loeschen/summe", loesch_summe),
+        web.get("/api/wiederherstellung", wh_stand),
+        web.get("/api/wiederherstellung/backups", wh_backups),
+        web.post("/api/wiederherstellung/lesen", wh_lesen),
+        web.post("/api/wiederherstellung/abbrechen", wh_abbrechen),
+        web.post("/api/wiederherstellung/aufraeumen", wh_aufraeumen),
+        web.get("/api/wiederherstellung/suche", wh_suche),
+        web.post("/api/wiederherstellung/vergleich", wh_vergleich),
+        web.post("/api/wiederherstellung/vorschau", wh_vorschau),
+        web.post("/api/wiederherstellung/start", wh_start),
         web.get("/api/auto/status", auto_status),
         web.get("/api/auto/bericht", auto_bericht),
         web.post("/api/auto/loeschlauf", auto_loeschlauf),

@@ -1,0 +1,160 @@
+"""Home-Assistant-Backups als Quelle der Wiederherstellung: finden, entschlüsseln, Datenbank herausziehen.
+
+Gesucht wird nur lesend im lokalen Backup-Ordner von HA und unter /share (dort eingebundene Netzlaufwerke). Entschlüsselt wird
+stückweise im Arbeitsspeicher; auf die Platte kommt nur die Datenbank, im Datenordner der App. Der Schlüssel wird weder gespeichert
+noch protokolliert.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+import logging
+import os
+from pathlib import Path
+import shutil
+import tarfile
+from typing import IO, Any, Callable
+import zlib
+
+_LOG = logging.getLogger("backupquelle")
+
+ORTE = ("/backup", "/share")
+TIEFE_MAX = 5                       # Unterordner je Ort
+RESERVE_BYTES = 1_000_000_000       # bleibt nach dem Herausziehen mindestens frei
+BLOCK = 1 << 20
+INNEN = ("homeassistant.tar.gz", "homeassistant.tar")
+DB_NAME = "data/home-assistant_v2.db"
+
+_GELESEN: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}     # Pfad → (Größe und Zeit der Datei, Angaben)
+
+
+class BackupFehler(Exception):
+    """Backup nicht nutzbar; der Text erscheint in der Oberfläche."""
+
+
+class Abgebrochen(BackupFehler):
+    """Vom User abgebrochen."""
+
+
+def _angaben(pfad: str) -> dict[str, Any] | None:
+    """Name, Datum und Inhalt laut backup.json (immer unverschlüsselt); None, wenn die Datei kein HA-Backup ist."""
+    try:
+        with tarfile.open(pfad, "r:") as tar:
+            eintrag = next((m for m in tar if m.name in ("./backup.json", "backup.json")), None)
+            if eintrag is None:
+                return None
+            d = json.load(tar.extractfile(eintrag))
+        ha = d.get("homeassistant") or {}
+        return {"name": str(d.get("name") or Path(pfad).stem), "datum": str(d["date"]), "geschuetzt": bool(d.get("protected")),
+                "mit_db": bool(ha) and not ha.get("exclude_database")}
+    except (OSError, tarfile.TarError, ValueError, KeyError, AttributeError) as e:
+        _LOG.info("Kein lesbares HA-Backup: %s (%s)", pfad, type(e).__name__)
+        return None
+
+
+def _lies(pfad: str) -> dict[str, Any] | None:
+    """Angaben zu einer Datei; unveränderte Dateien werden nicht noch einmal geöffnet."""
+    try:
+        st = os.stat(pfad)
+    except OSError:
+        return None
+    stempel = (st.st_size, st.st_mtime_ns)
+    if _GELESEN.get(pfad, (None,))[0] != stempel:
+        _GELESEN[pfad] = (stempel, _angaben(pfad))
+    a = _GELESEN[pfad][1]
+    return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size}
+
+
+def _tar_dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
+    """{Ordner: [Pfade der .tar-Dateien]}; versteckte Ordner und Systemordner von NAS-Geräten (@…, #…) bleiben außen vor."""
+    out: dict[str, list[str]] = {}
+    for ort in orte:
+        for ordner, unter, dateien in os.walk(ort):
+            tiefe = len(Path(ordner).relative_to(ort).parts)
+            unter[:] = [] if tiefe >= TIEFE_MAX else sorted(u for u in unter if u[0] not in ".@#")
+            if treffer := [os.path.join(ordner, d) for d in sorted(dateien) if d.endswith(".tar")]:
+                out[ordner] = treffer
+    return out
+
+
+def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
+    """{Ordner: [Backups mit Datenbank, neueste zuerst]}, nur Ordner mit mindestens einem solchen Backup."""
+    je_ordner = _tar_dateien(orte)
+    pfade = [p for liste in je_ordner.values() for p in liste]
+    with ThreadPoolExecutor(8) as pool:         # über ein Netzlaufwerk zählt vor allem die Wartezeit je Datei
+        angaben = dict(zip(pfade, pool.map(_lies, pfade)))
+    out = {}
+    for ordner, liste in je_ordner.items():
+        if mit_db := [a for p in liste if (a := angaben[p]) and a["mit_db"]]:
+            out[ordner] = sorted(mit_db, key=lambda a: a["datum"], reverse=True)
+    return out
+
+
+class _Zaehlend:
+    """Datei des Backups, die den Lesefortschritt meldet und den Abbruch durchreicht."""
+
+    def __init__(self, datei: IO[bytes], melde: Callable[[int], None], abbruch: Callable[[], bool]) -> None:
+        self._datei, self._melde, self._abbruch = datei, melde, abbruch
+
+    def read(self, n: int = -1) -> bytes:
+        if self._abbruch():
+            raise Abgebrochen("Abgebrochen.")
+        daten = self._datei.read(n)
+        self._melde(self._datei.tell())
+        return daten
+
+    def seek(self, *a: int) -> int:
+        return self._datei.seek(*a)
+
+    def tell(self) -> int:
+        return self._datei.tell()
+
+
+def _pruefe_platz(ziel: str, bedarf: int) -> None:
+    frei = shutil.disk_usage(os.path.dirname(ziel)).free
+    if frei < bedarf + RESERVE_BYTES:
+        raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank im Backup ist {bedarf / 1e9:.1f} GB groß, frei sind {frei / 1e9:.1f} GB. "
+                           f"Mindestens {RESERVE_BYTES / 1e9:.0f} GB müssen danach frei bleiben.")
+
+
+def _kopiere_db(innen: tarfile.TarFile, ziel: str) -> None:
+    for eintrag in innen:
+        if eintrag.name == DB_NAME:
+            _pruefe_platz(ziel, eintrag.size)
+            with open(ziel, "wb") as aus:
+                os.fchmod(aus.fileno(), 0o600)
+                shutil.copyfileobj(innen.extractfile(eintrag), aus, BLOCK)
+            return
+    raise BackupFehler("Das Backup enthält keine Datenbank.")
+
+
+def ziehe_db(pfad: str, schluessel: str | None, ziel: str, melde: Callable[[int], None] = lambda _n: None,
+             abbruch: Callable[[], bool] = lambda: False) -> None:
+    """Zieht die Datenbank aus dem Backup nach `ziel`. Bei einem Fehler bleibt keine Datei zurück."""
+    try:
+        from securetar import SecureTarArchive, SecureTarError
+    except ImportError as e:
+        raise BackupFehler("In dieser Umgebung fehlt das Paket securetar, Backups lassen sich hier nicht lesen.") from e
+    teil = ziel + ".teil"
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    try:
+        with open(pfad, "rb") as datei, SecureTarArchive(fileobj=_Zaehlend(datei, melde, abbruch), mode="r", password=schluessel) as archiv:
+            eintrag = next((m for m in archiv.tar if os.path.basename(m.name) in INNEN), None)
+            if eintrag is None:
+                raise BackupFehler("Das Backup enthält keine Datenbank.")
+            if schluessel is None:
+                strom = archiv.tar.extractfile(eintrag)
+            else:
+                if not archiv.validate_password(eintrag):
+                    raise BackupFehler("Der Schlüssel passt nicht zu diesem Backup.")
+                strom = archiv.extract_tar(eintrag)
+            with strom as s, tarfile.open(fileobj=s, mode="r|gz" if eintrag.name.endswith(".gz") else "r|tar") as innen:
+                _kopiere_db(innen, teil)
+        os.replace(teil, ziel)
+    except (tarfile.TarError, SecureTarError, EOFError, zlib.error) as e:
+        raise BackupFehler("Das Backup ist beschädigt oder unvollständig.") from e
+    except OSError as e:
+        raise BackupFehler(f"Das Backup ließ sich nicht vollständig lesen oder speichern ({e.strerror or type(e).__name__}).") from e
+    finally:
+        if os.path.exists(teil):
+            os.remove(teil)
