@@ -229,6 +229,30 @@ Whether a small device is up to the job is your decision. Points to consider:
 
 This project is released under the MIT license, so forks are permitted. Derived projects are independent, though: I neither review, test nor support them. I handle support, bug reports and feature requests only for the versions of RS DB Hygiene Manager published in this repository. If you have a problem with a fork, please contact its maintainer.
 
+## Security and permissions
+
+**Safeguards**
+
+- Nothing is deleted unless “Deletion enabled” is switched on in the app configuration. Runs started by an automation also need “Automation enabled”.
+- Each run has limits for the number of rows and is recorded in a log. Protected entities are left out, and the app shows the risks before a manual run.
+- The app never writes to the database itself. Deleting and adding values happens inside Home Assistant, through the recorder and the integration.
+- The web interface is only reachable through Home Assistant (Ingress). The integration connects to the app with a random key created on your system.
+- The app talks only to Home Assistant and its Supervisor. It sends no data to the internet.
+
+**Permissions of the app**
+
+| Permission | What it is for |
+|---|---|
+| Home Assistant API (`homeassistant_api`) | Read states and statistics, call the actions of the recorder and the integration |
+| Supervisor API (`hassio_api`) | Information about the system, running backups and the app itself; connection to the integration |
+| Supervisor role `backup` (from 0.7.5b5) | List your backups and read the one you select, for restoring long-term data |
+| Home Assistant configuration folder, read-only | The database, the entity list and the check where entities are used |
+| `share` folder, read-only | Backup files that Home Assistant does not know itself |
+
+**About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list, details and download are blocked in the code, and an automatic test checks this with every change.
+
+**When reading a backup,** the app extracts only the database into its own data folder. The copy is not encrypted there, just like the running database. It is excluded from Home Assistant backups and deleted 2 hours after its last use or when the app restarts. The encryption key of the backup is neither stored nor logged.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

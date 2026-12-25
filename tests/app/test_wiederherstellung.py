@@ -56,7 +56,7 @@ def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
 
 @pytest.mark.parametrize(("quelle", "ziel", "ziel_da", "text"), [
     (_reihe(range(9)), _reihe(range(20, 30)), False, "gibt es in Home Assistant nicht"),
-    (_reihe(range(9)), None, True, "hat keine Langzeitdaten"),
+    (_reihe(range(9)), None, True, "führt Home Assistant keine Langzeitdaten"),
     (None, _reihe(range(20, 30)), True, "keine Langzeitdaten"),
     (_reihe([]), _reihe(range(20, 30)), True, "In der Quelle gibt es"),
     (_reihe(range(9), art=0, zaehler=1), _reihe(range(20, 30)), True, "Zähler"),
@@ -89,7 +89,7 @@ def test_aelterer_aufbau_im_backup(tmp_path):
     z = _db(tmp_path / "z.db", {"sensor.neu": _reihe(range(20, 30))})
     q = wh.oeffne_auszug(tmp_path / "q.db")
     assert _vergleiche(q, z)["fehlend"] == 9
-    assert [t["entity_id"] for t in wh.suche(q, "ALT")] == ["sensor.alt"]
+    assert [t["entity_id"] for t in wh.quellen(q, z, "sensor.neu", "ALT", {}, True)["treffer"]] == ["sensor.alt"]
 
 
 def test_unlesbare_auszuege(tmp_path):
@@ -101,9 +101,47 @@ def test_unlesbare_auszuege(tmp_path):
         wh.oeffne_auszug(tmp_path / "alt.db")
 
 
-def test_suche_ohne_zaehler_und_leere(tmp_path):
-    con = _db(tmp_path / "a.db", {"sensor.a_temp": _reihe(range(3)), "sensor.b_temp": _reihe([]), "sensor.c_temp": _reihe(range(3), art=0, zaehler=1)})
-    assert wh.suche(con, "temp") == [{"entity_id": "sensor.a_temp", "einheit": "°C", "von": T0, "bis": T0 + 2 * H}]
+def _namen(con, ziel, text="", klassen=None, selbst=False):
+    return [t["entity_id"] for t in wh.quellen(con, con, ziel, text, klassen or {}, selbst)["treffer"]]
+
+
+def test_vorschlaege_nur_was_passt(tmp_path):
+    con = _db(tmp_path / "a.db", {
+        "sensor.neu_temp": _reihe(range(3)), "sensor.a_temp": _reihe(range(3)), "sensor.leer_temp": _reihe([]), "sensor.zaehler_temp": _reihe(range(3), zaehler=1),
+        "sensor.richtung_temp": _reihe(range(3), art=2), "sensor.f_temp": _reihe(range(3), einheit="°F")})
+    assert wh.quellen(con, con, "sensor.neu_temp", "", {}, False) == {
+        "treffer": [{"entity_id": "sensor.a_temp", "von": T0, "bis": T0 + 2 * H}], "mehr": False, "einheit": "°C"}
+    assert _namen(con, "sensor.neu_temp", selbst=True) == ["sensor.neu_temp", "sensor.a_temp"]
+    assert wh.quellen(con, con, "switch.ohne", "", {}, False)["treffer"] == []
+
+
+def test_vorschlaege_beste_zuerst(tmp_path):
+    con = _db(tmp_path / "a.db", {i: _reihe(range(3)) for i in ("sensor.rs_x", "sensor.vers", "sensor.a_rs", "sensor.rs_y", "sensor.ziel")})
+    assert _namen(con, "sensor.ziel", "rs") == ["sensor.rs_x", "sensor.rs_y", "sensor.a_rs", "sensor.vers"]
+    klassen = {i: "humidity" for i in ("sensor.rs_x", "sensor.rs_y", "sensor.a_rs")} | {"sensor.ziel": "temperature", "sensor.vers": "temperature"}
+    assert _namen(con, "sensor.ziel", klassen=klassen)[0] == "sensor.vers"
+
+
+def test_vorschlaege_sagen_wenn_es_mehr_gibt(tmp_path):
+    con = _db(tmp_path / "a.db", {f"sensor.t{i:03}": _reihe(range(2)) for i in range(wh.SUCHE_MAX + 2)})
+    erg = wh.quellen(con, con, "sensor.t000", "", {}, False)
+    assert (len(erg["treffer"]), erg["mehr"]) == (wh.SUCHE_MAX, True)
+    assert wh.quellen(con, con, "sensor.t000", "t01", {}, False)["mehr"] is False
+
+
+def test_anderer_name_im_backup(tmp_path):
+    q = _db(tmp_path / "q.db", {"sensor.rs_db_hygiene_db_grosse": _reihe(range(9), einheit="GB"), "sensor.rs_db_hygiene_db_grosze": _reihe(range(9), einheit="MB"),
+                                "sensor.ganz_was_anderes": _reihe(range(9), einheit="GB")})
+    z = _db(tmp_path / "z.db", {"sensor.rs_db_hygiene_db_groesse": _reihe(range(20, 30), einheit="GB")})
+    assert wh.aehnliche(q, z, "sensor.rs_db_hygiene_db_groesse") == ["sensor.rs_db_hygiene_db_grosse"]
+
+
+def test_ungeeignete_ziele(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.gut": _reihe(range(3)), "sensor.zaehler": _reihe(range(3), art=0, zaehler=1), "sensor.wind": _reihe(range(3), art=2),
+                                  "sensor.weg": _reihe(range(3))})
+    sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], {"sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"})
+    assert sperren["sensor.gut"] is None
+    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "keine Langzeitdaten"))] == [True] * 4
 
 
 def test_vorschau_mit_uebergang(tmp_path):

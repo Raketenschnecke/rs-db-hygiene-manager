@@ -1,24 +1,37 @@
 """Home-Assistant-Backups als Quelle der Wiederherstellung: finden, entschlüsseln, Datenbank herausziehen.
 
-Gesucht wird nur lesend im lokalen Backup-Ordner von HA und unter /share (dort eingebundene Netzlaufwerke). Entschlüsselt wird
-stückweise im Arbeitsspeicher; auf die Platte kommt nur die Datenbank, im Datenordner der App. Der Schlüssel wird weder gespeichert
-noch protokolliert.
+Die Backups kommen vom Supervisor (lokal und auf Netzwerkspeichern, die HA kennt), dazu .tar-Dateien unter /share. Die Rolle „backup“
+dürfte beim Supervisor auch löschen und wiederherstellen. Deshalb geht jede Anfrage durch _hole(): nur GET, nur Liste, Angaben und Download.
+Entschlüsselt wird stückweise im Arbeitsspeicher; auf die Platte kommt nur die Datenbank, im Datenordner der App. Der Schlüssel wird
+weder gespeichert noch protokolliert.
 """
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import http.client
 import json
 import logging
 import os
 from pathlib import Path
+import re
 import shutil
 import tarfile
 from typing import IO, Any, Callable
+import urllib.error
+from urllib.parse import quote
+import urllib.request
 import zlib
 
 _LOG = logging.getLogger("backupquelle")
 
-ORTE = ("/backup", "/share")
+ORTE = ("/share",)
+SUPERVISOR = "http://supervisor"
+ERLAUBT = re.compile(r"/backups(/[A-Za-z0-9_-]+/(info|download\?location=[^/&?#]+))?")
+HA = "ha:"                          # so beginnen die Ordner-Kennungen der Speicherorte, die der Supervisor nennt
+LOKAL = ".local"
+TIMEOUT_S = 60
+VERSUCHE = 3                        # so oft wird ein abgerissener Download an derselben Stelle fortgesetzt
+SPRUNG_MAX = 1 << 20                # kürzere Sprünge nach vorn liest die App einfach mit
 TIEFE_MAX = 5                       # Unterordner je Ort
 RESERVE_BYTES = 1_000_000_000       # bleibt nach dem Herausziehen mindestens frei
 BLOCK = 1 << 20
@@ -26,6 +39,9 @@ INNEN = ("homeassistant.tar.gz", "homeassistant.tar")
 DB_NAME = "data/home-assistant_v2.db"
 
 _GELESEN: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}     # Pfad → (Größe und Zeit der Datei, Angaben)
+
+
+_OHNE_DB: dict[str, bool] = {}      # Kennung eines Backups beim Supervisor → ohne Datenbank
 
 
 class BackupFehler(Exception):
@@ -90,10 +106,114 @@ def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
     return out
 
 
+def _hole(pfad: str, token: str, ab: int | None = None) -> http.client.HTTPResponse:
+    """Einziger Weg zu den Backups des Supervisors: ausschließlich lesen. ab = Startposition eines Downloads."""
+    if not ERLAUBT.fullmatch(pfad):
+        raise ValueError(f"Nicht erlaubt: {pfad}")
+    kopf = {"Authorization": f"Bearer {token}", **({} if ab is None else {"Range": f"bytes={ab}-"})}
+    return urllib.request.urlopen(urllib.request.Request(SUPERVISOR + pfad, headers=kopf, method="GET"), timeout=TIMEOUT_S)
+
+
+def _angaben_ha(pfad: str, token: str) -> dict[str, Any]:
+    with _hole(pfad, token) as r:
+        return json.load(r)["data"]
+
+
+def finde_ha(token: str | None) -> dict[str, list[dict[str, Any]]] | None:
+    """Wie finde(), aber was der Supervisor kennt: {„ha:<Speicherort>“: [...]}. None, wenn er nicht antwortet."""
+    def ohne_db(slug: str) -> bool:
+        if slug not in _OHNE_DB:
+            try:
+                _OHNE_DB[slug] = bool(_angaben_ha(f"/backups/{slug}/info", token).get("homeassistant_exclude_database"))
+            except (OSError, http.client.HTTPException, ValueError, KeyError):
+                return True         # inzwischen gelöscht oder nicht lesbar
+        return _OHNE_DB[slug]
+
+    if not token:
+        return None
+    try:
+        liste = [b for b in _angaben_ha("/backups", token)["backups"] if b["content"]["homeassistant"]]
+        with ThreadPoolExecutor(8) as pool:
+            ohne = list(pool.map(ohne_db, [b["slug"] for b in liste]))
+        out: dict[str, list[dict[str, Any]]] = {}
+        for b in (b for b, o in zip(liste, ohne) if not o):
+            for ort, a in b["location_attributes"].items():
+                out.setdefault(HA + ort, []).append({"name": b["name"] or b["slug"], "datum": b["date"], "geschuetzt": bool(a["protected"]),
+                                                     "mit_db": True, "datei": b["slug"], "bytes": a["size_bytes"]})
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as e:
+        _LOG.warning("Der Supervisor gibt die Backups nicht heraus: %s", e)
+        return None
+    return {o: sorted(l, key=lambda a: a["datum"], reverse=True) for o, l in sorted(out.items(), key=lambda x: (x[0] != HA + LOKAL, x[0]))}
+
+
+class AusHa:
+    """Backup beim Supervisor als Datei. Gelesen wird direkt aus dem Download, ohne Zwischenkopie; Sprünge gehen über Teilabrufe."""
+
+    def __init__(self, slug: str, ort: str, groesse: int, token: str) -> None:
+        self._pfad, self._groesse, self._token = f"/backups/{slug}/download?location={quote(ort, safe='')}", groesse, token
+        self._pos = self._strom_pos = 0
+        self._strom: http.client.HTTPResponse | None = None
+
+    def __enter__(self) -> AusHa:
+        return self
+
+    def __exit__(self, *_a: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._strom:
+            self._strom.close()
+        self._strom = None
+
+    def tell(self) -> int:
+        return self._pos
+
+    def seek(self, pos: int, woher: int = os.SEEK_SET) -> int:
+        self._pos = max(0, pos + {os.SEEK_SET: 0, os.SEEK_CUR: self._pos, os.SEEK_END: self._groesse}[woher])
+        return self._pos
+
+    def _verbinde(self) -> http.client.HTTPResponse:
+        if self._strom and 0 <= self._pos - self._strom_pos <= SPRUNG_MAX:
+            if self._pos > self._strom_pos:
+                self._strom_pos += len(self._strom.read(self._pos - self._strom_pos))
+            if self._pos == self._strom_pos:
+                return self._strom
+        self.close()
+        self._strom = _hole(self._pfad, self._token, self._pos)
+        if self._strom.status != 206 and self._pos:
+            raise OSError("Der Supervisor liefert keine Teilabrufe")
+        self._strom_pos = self._pos
+        return self._strom
+
+    def read(self, n: int = -1) -> bytes:
+        ende = self._groesse if n < 0 else min(self._groesse, self._pos + n)
+        teile, fehler = [], 0
+        while self._pos < ende:
+            try:
+                teil = self._verbinde().read(ende - self._pos)
+            except urllib.error.HTTPError as e:
+                raise BackupFehler(f"Der Supervisor gibt das Backup nicht heraus (HTTP {e.code}).") from e
+            except (OSError, http.client.HTTPException) as e:
+                teil, grund = b"", e
+            else:
+                grund = OSError("Verbindung zum Supervisor abgerissen")
+            if teil:
+                teile.append(teil)
+                self._pos += len(teil)
+                self._strom_pos = self._pos
+                fehler = 0
+                continue
+            self.close()
+            fehler += 1
+            if fehler >= VERSUCHE:
+                raise OSError(str(grund)) from grund
+        return b"".join(teile)
+
+
 class _Zaehlend:
     """Datei des Backups, die den Lesefortschritt meldet und den Abbruch durchreicht."""
 
-    def __init__(self, datei: IO[bytes], melde: Callable[[int], None], abbruch: Callable[[], bool]) -> None:
+    def __init__(self, datei: IO[bytes] | AusHa, melde: Callable[[int], None], abbruch: Callable[[], bool]) -> None:
         self._datei, self._melde, self._abbruch = datei, melde, abbruch
 
     def read(self, n: int = -1) -> bytes:
@@ -128,9 +248,9 @@ def _kopiere_db(innen: tarfile.TarFile, ziel: str) -> None:
     raise BackupFehler("Das Backup enthält keine Datenbank.")
 
 
-def ziehe_db(pfad: str, schluessel: str | None, ziel: str, melde: Callable[[int], None] = lambda _n: None,
+def ziehe_db(backup: str | AusHa, schluessel: str | None, ziel: str, melde: Callable[[int], None] = lambda _n: None,
              abbruch: Callable[[], bool] = lambda: False) -> None:
-    """Zieht die Datenbank aus dem Backup nach `ziel`. Bei einem Fehler bleibt keine Datei zurück."""
+    """Zieht die Datenbank aus dem Backup (Pfad oder Download) nach `ziel`. Bei einem Fehler bleibt keine Datei zurück."""
     try:
         from securetar import SecureTarArchive, SecureTarError
     except ImportError as e:
@@ -138,7 +258,7 @@ def ziehe_db(pfad: str, schluessel: str | None, ziel: str, melde: Callable[[int]
     teil = ziel + ".teil"
     os.makedirs(os.path.dirname(ziel), exist_ok=True)
     try:
-        with open(pfad, "rb") as datei, SecureTarArchive(fileobj=_Zaehlend(datei, melde, abbruch), mode="r", password=schluessel) as archiv:
+        with (open(backup, "rb") if isinstance(backup, str) else backup) as datei, SecureTarArchive(fileobj=_Zaehlend(datei, melde, abbruch), mode="r", password=schluessel) as archiv:
             eintrag = next((m for m in archiv.tar if os.path.basename(m.name) in INNEN), None)
             if eintrag is None:
                 raise BackupFehler("Das Backup enthält keine Datenbank.")

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
+import difflib
 import json
 import logging
 import math
@@ -31,6 +32,7 @@ TIMEOUT_S = 60          # Antwort auf einen Aufruf; geschrieben wird erst danach
 WARTEN_S = 900          # So lange darf der Recorder zum Schreiben brauchen (z. B. während eines Repack)
 PAARE_MAX = 500
 SUCHE_MAX = 50
+AEHNLICH = 0.75         # ab dieser Ähnlichkeit (0 bis 1) schlägt die App einen anderen Namen vor
 PUNKTE = 400
 SPERRE_ZAEHLER = "Zähler (Strom, Gas, Wasser …) werden noch nicht unterstützt: Alte und neue Zählerstände passen nicht zusammen."
 SPERRE_WINKEL = "Winkel wie die Windrichtung werden nicht unterstützt: Home Assistant nimmt ihre Gewichtung beim Import nicht an."
@@ -78,18 +80,6 @@ def _werte(con: sqlite3.Connection, meta_id: int, von: float, bis: float) -> lis
         (meta_id, von, bis)) if z[1] is not None and z[0] % STUNDE == 0 and all(v is None or math.isfinite(v) for v in z)]
 
 
-def suche(con: sqlite3.Connection, text: str) -> list[dict[str, Any]]:
-    """Entitäten der Quelle mit Mittelwerten, deren ID den Text enthält (höchstens SUCHE_MAX)."""
-    art = "mean_type" if "mean_type" in _spalten(con, "statistics_meta") else "has_mean"
-    out = []
-    for mid, sid, einheit in con.execute(f"SELECT id, statistic_id, unit_of_measurement FROM statistics_meta WHERE source = 'recorder' AND {art} = ? "
-                                         "AND instr(statistic_id, ?) > 0 ORDER BY statistic_id LIMIT ?", (ARITHMETISCH, text.strip().lower(), SUCHE_MAX)).fetchall():
-        von, bis = (con.execute(f"SELECT {f}(start_ts) FROM statistics WHERE metadata_id = ?", (mid,)).fetchone()[0] for f in ("MIN", "MAX"))
-        if von is not None:
-            out.append({"entity_id": sid, "einheit": einheit, "von": von, "bis": bis})
-    return out
-
-
 def einheit_gleich(a: str | None, b: str | None) -> bool:
     """Gleiche Einheit? Das Mikro-Zeichen gibt es zweimal in Unicode, ältere Statistiken nutzen die andere Form."""
     return (a or "").replace("\u00b5", "\u03bc") == (b or "").replace("\u00b5", "\u03bc")
@@ -101,21 +91,84 @@ def _spanne(meta: dict[str, Any] | None, stunden: list[int]) -> dict[str, Any] |
     return {"von": stunden[0], "bis": stunden[-1], "stunden": len(stunden), "einheit": meta["einheit"]}
 
 
-def _sperre(q: dict[str, Any] | None, z: dict[str, Any] | None, ziel_da: bool) -> str | None:
-    """Erster Grund, der die Übernahme ausschließt. HA prüft das beim Import nicht und übernähme sogar die fremde Einheit."""
+def ziel_sperre(z: dict[str, Any] | None, ziel_da: bool) -> str | None:
+    """Warum für dieses Ziel keine Quelle passen kann, egal welche."""
     if not ziel_da:
         return "Diese Entität gibt es in Home Assistant nicht. Lege sie zuerst wieder an, dann lassen sich ihre Daten übernehmen."
     if z is None:
-        return "Diese Entität hat keine Langzeitdaten (z. B. Schalter, Texte oder ganz neue Sensoren)."
+        return "Für diese Entität führt Home Assistant keine Langzeitdaten (z. B. Schalter, Texte oder ganz neue Sensoren). Eine Übernahme ist nicht möglich."
+    if z["zaehler"]:
+        return SPERRE_ZAEHLER
+    if z["mittelwertart"] != ARITHMETISCH:
+        return SPERRE_WINKEL
+    return None
+
+
+def _sperre(q: dict[str, Any] | None, z: dict[str, Any] | None, ziel_da: bool) -> str | None:
+    """Erster Grund, der die Übernahme ausschließt. HA prüft das beim Import nicht und übernähme sogar die fremde Einheit."""
+    if grund := ziel_sperre(z, ziel_da):
+        return grund
     if q is None:
         return "In der Quelle gibt es zu dieser Entität keine Langzeitdaten."
-    if q["zaehler"] or z["zaehler"]:
+    if q["zaehler"]:
         return SPERRE_ZAEHLER
-    if q["mittelwertart"] != ARITHMETISCH or z["mittelwertart"] != ARITHMETISCH:
+    if q["mittelwertart"] != ARITHMETISCH:
         return SPERRE_WINKEL
     if not einheit_gleich(q["einheit"], z["einheit"]):
         return f"Die Einheiten passen nicht zusammen: Quelle {q['einheit'] or 'ohne'}, Ziel {z['einheit'] or 'ohne'}."
     return None
+
+
+def ziele(con: sqlite3.Connection, ids: list[str], in_ha: set[str]) -> dict[str, str | None]:
+    """{Entität: Grund, warum sie als Ziel ausscheidet, oder None}"""
+    return {i: ziel_sperre(_meta(con, i), i in in_ha) for i in ids}
+
+
+def _aehnlich(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def _passende(q_con: sqlite3.Connection, einheit: str | None, text: str = "") -> list[tuple[int, str]]:
+    """[(id, statistic_id)] der Quelle, die sich übernehmen lassen: normaler Mittelwert, kein Zähler, gleiche Einheit."""
+    art = "mean_type" if "mean_type" in _spalten(q_con, "statistics_meta") else "has_mean"
+    return [(mid, sid) for mid, sid, e in q_con.execute(
+        f"SELECT id, statistic_id, unit_of_measurement FROM statistics_meta WHERE source = 'recorder' AND {art} = ? AND COALESCE(has_sum, 0) = 0 "
+        "AND instr(statistic_id, ?) > 0", (ARITHMETISCH, text)) if einheit_gleich(e, einheit)]
+
+
+def _zeitraum(con: sqlite3.Connection, meta_id: int) -> tuple[float | None, float | None]:
+    return tuple(con.execute(f"SELECT {f}(start_ts) FROM statistics WHERE metadata_id = ?", (meta_id,)).fetchone()[0] for f in ("MIN", "MAX"))
+
+
+def quellen(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str, text: str, klassen: dict[str, str], selbst: bool) -> dict[str, Any]:
+    """Vorschläge für „Daten von“, beste zuerst, höchstens SUCHE_MAX. selbst: Das Ziel darf seine eigene Quelle sein (Backup)."""
+    z, text = _meta(z_con, ziel), text.strip().lower()
+    if z is None:
+        return {"treffer": [], "mehr": False, "einheit": None}
+    klasse = klassen.get(ziel)
+
+    def rang(kandidat: tuple[int, str]) -> tuple[Any, ...]:
+        sid = kandidat[1]
+        name = sid.partition(".")[2]
+        stelle = 0 if sid.startswith(text) or name.startswith(text) else 1 if f"_{text}" in name else 2
+        return sid != ziel, stelle, bool(klasse and klassen.get(sid)) and klassen[sid] != klasse, -_aehnlich(ziel, sid), sid
+
+    treffer: list[dict[str, Any]] = []
+    for mid, sid in sorted((k for k in _passende(q_con, z["einheit"], text) if selbst or k[1] != ziel), key=rang):
+        von, bis = _zeitraum(q_con, mid)
+        if von is None:
+            continue
+        if len(treffer) == SUCHE_MAX:
+            return {"treffer": treffer, "mehr": True, "einheit": z["einheit"]}
+        treffer.append({"entity_id": sid, "von": von, "bis": bis})
+    return {"treffer": treffer, "mehr": False, "einheit": z["einheit"]}
+
+
+def aehnliche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str) -> list[str]:
+    """Bis zu drei ähnlich heißende Entitäten der Quelle, falls das Ziel dort unter anderem Namen steht."""
+    z = _meta(z_con, ziel)
+    nah = sorted(((_aehnlich(ziel, sid), sid, mid) for mid, sid in _passende(q_con, z["einheit"])), reverse=True) if z else []
+    return [sid for wert, sid, mid in nah[:10] if wert >= AEHNLICH and _zeitraum(q_con, mid)[0] is not None][:3]
 
 
 def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[str, Any], ziel_da: bool, grenze_ts: float | None,
@@ -205,9 +258,9 @@ def rufe_import(token: str, ziel: str, einheit: str | None, werte: list[list[flo
 
 
 def lade(pfad: str) -> dict[str, Any]:
-    """Gemerkter Backup-Ordner und Protokoll der Übernahmen."""
+    """Zuletzt gelesenes Backup und Protokoll der Übernahmen."""
     if not os.path.exists(pfad):
-        return {"ordner": None, "laeufe": []}
+        return {"ordner": None, "datei": None, "laeufe": []}
     with open(pfad, encoding="utf-8") as f:
         return json.load(f)
 

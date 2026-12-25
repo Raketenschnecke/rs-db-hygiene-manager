@@ -1747,7 +1747,8 @@ async def lts_loeschen(request):
 # Wiederherstellung und Datenumzug (wiederherstellung.py, backupquelle.py). Das Lesen eines Backups läuft neben Analysen und
 # Löschläufen; nur die Übernahme selbst ist ein Job.
 
-AUSZUG_MAX_S = 24 * 3600        # So lange bleibt die herausgezogene Datenbank höchstens liegen
+AUSZUG_MAX_S = 2 * 3600         # So lange bleibt die herausgezogene Datenbank nach der letzten Benutzung liegen
+AEHNLICH_MAX = 20               # Bei mehr Entitäten auf einmal keine Namensvorschläge, der Vergleich dauerte zu lange
 
 
 def _auszug_loeschen():
@@ -1767,11 +1768,11 @@ def _auszug_verfallen():
         _auszug_loeschen()
 
 
-def _auszug_lesen(auftrag, pfad, schluessel):
+def _auszug_lesen(auftrag, backup, schluessel):
     """Arbeitsthread: zieht die Datenbank aus dem Backup und schreibt den Fortschritt in auftrag (= Z.auszug)."""
     try:
         shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)      # Platz des vorigen Backups zuerst freigeben
-        backupquelle.ziehe_db(pfad, schluessel, AUSZUG, lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), lambda: auftrag["abbruch"])
+        backupquelle.ziehe_db(backup, schluessel, AUSZUG, lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), lambda: auftrag["abbruch"])
         wh.oeffne_auszug(AUSZUG).close()
         auftrag.update(status="bereit", zeit=time.time())
         _LOG.info("Wiederherstellung: Datenbank aus dem Backup bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
@@ -1795,6 +1796,7 @@ def _wh_oeffne(art):
         return analyse.oeffne_ha_db(optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db"))
     if Z.auszug["status"] != "bereit":
         raise wh.QuelleFehler("Die Datenbank aus dem Backup ist nicht mehr da. Bitte das Backup noch einmal lesen.")
+    Z.auszug["zeit"] = time.time()
     return wh.oeffne_auszug(AUSZUG)
 
 
@@ -1806,21 +1808,29 @@ async def wh_stand(_request):
 
 
 async def wh_backups(_request):
-    """Ordner mit Backups samt Datenbank; vorausgewählt ist der zuletzt benutzte, sonst der mit dem neuesten Backup."""
-    ordner = await asyncio.to_thread(backupquelle.finde)
-    gemerkt = (await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG))["ordner"]
+    """Speicherorte mit Backups samt Datenbank; vorausgewählt ist der zuletzt benutzte, sonst der mit dem neuesten Backup."""
+    ha, frei = await asyncio.gather(asyncio.to_thread(backupquelle.finde_ha, os.environ.get("SUPERVISOR_TOKEN")), asyncio.to_thread(backupquelle.finde))
+    ordner = {**(ha or {}), **frei}
+    stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
+    gemerkt = stand["ordner"]
     wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ordner[o][0]["datum"], default=None)
-    return web.json_response({"ordner": [{"pfad": o, "backups": b} for o, b in sorted(ordner.items())], "gewaehlt": wahl,
+    return web.json_response({"ordner": [{"pfad": o, "backups": b} for o, b in ordner.items()], "gewaehlt": wahl, "datei": stand.get("datei") if wahl == gemerkt else None, "supervisor": ha is not None,
                               "gemerkt_fehlt": gemerkt if gemerkt and gemerkt not in ordner else None})
 
 
 async def wh_lesen(request):
-    """Body {ordner, datei, schluessel}. Der Schlüssel geht nur an den Arbeitsthread, er wird nicht gespeichert und nicht protokolliert."""
+    """Body {ordner, datei, schluessel}. Ist genau dieses Backup schon gelesen, geht es ohne Schlüssel und ohne neues Lesen weiter. Der Schlüssel geht nur an den Arbeitsthread, er wird nicht gespeichert und nicht protokolliert."""
     body = await request.json()
     if Z.auszug["status"] == "liest" or _uebernahme_laeuft():
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
-    # Nur Dateien aus der eigenen Suche, nie ein frei genannter Pfad
-    b = next((x for x in (await asyncio.to_thread(backupquelle.finde)).get(body.get("ordner"), []) if x["datei"] == body.get("datei")), None)
+    ort, datei, token = str(body.get("ordner") or ""), body.get("datei"), os.environ.get("SUPERVISOR_TOKEN")
+    if Z.auszug["status"] == "bereit" and (Z.auszug["backup"]["ordner"], Z.auszug["backup"]["datei"]) == (ort, datei):
+        Z.auszug.update(zeit=time.time(), fertig=False)
+        return web.json_response({"bereit": True})
+    # Nur Backups aus der eigenen Suche, nie ein frei genannter Pfad
+    vom_ha = ort.startswith(backupquelle.HA)
+    gefunden = await (asyncio.to_thread(backupquelle.finde_ha, token) if vom_ha else asyncio.to_thread(backupquelle.finde))
+    b = next((x for x in (gefunden or {}).get(ort, []) if x["datei"] == datei), None)
     if b is None:
         return web.json_response({"fehler": "Dieses Backup ist nicht mehr da. Bitte neu auswählen."}, status=404)
     schluessel = (body.get("schluessel") or "").strip() or None
@@ -1828,12 +1838,12 @@ async def wh_lesen(request):
         return web.json_response({"fehler": "Dieses Backup ist verschlüsselt. Bitte den Schlüssel eingeben."}, status=400)
     if Z.auszug["status"] == "liest":        # zweite Anfrage während der Suche
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
-    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"]}, "start": time.time(), "gelesen": 0,
+    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei}, "start": time.time(), "gelesen": 0,
                           "bytes": b["bytes"], "abbruch": False}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
-    await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": body["ordner"]})
-    request.app["auszug"] = asyncio.create_task(asyncio.to_thread(_auszug_lesen, auftrag, os.path.join(body["ordner"], b["datei"]),
-                                                                  schluessel if b["geschuetzt"] else None))
+    await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": ort, "datei": datei})
+    quelle = backupquelle.AusHa(datei, ort.removeprefix(backupquelle.HA), b["bytes"], token) if vom_ha else os.path.join(ort, datei)
+    request.app["auszug"] = asyncio.create_task(asyncio.to_thread(_auszug_lesen, auftrag, quelle, schluessel if b["geschuetzt"] else None))
     return web.json_response({"gestartet": True}, status=202)
 
 
@@ -1845,34 +1855,63 @@ async def wh_abbrechen(_request):
     return web.json_response({"ok": True})
 
 
-async def wh_aufraeumen(_request):
-    """Knopf „Fertig“: herausgezogene Datenbank löschen."""
-    if Z.auszug["status"] == "liest" or _uebernahme_laeuft():
-        return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
-    await asyncio.to_thread(_auszug_loeschen)
+async def wh_fertig(_request):
+    """Knopf „Fertig“: kein Hinweis mehr im Kopf. Die Datenbank bleibt für ein erneutes Öffnen liegen, bis sie verfällt."""
+    if Z.auszug["status"] == "bereit":
+        Z.auszug["fertig"] = True
     return web.json_response({"ok": True})
 
 
-async def wh_suche(request):
-    def suche():
-        with contextlib.closing(_wh_oeffne(request.query.get("art"))) as con:
-            return wh.suche(con, request.query.get("q", ""))
+def _wh_entitaeten():
+    """{Entität: Eintrag aus dem Probelauf} und {Entität: Geräteklasse}"""
+    pl = Z.probelauf(None, False)
+    if pl is None:
+        raise wh.QuelleFehler("Noch keine Analyse vorhanden.")
+    ents = {e["entity_id"]: e for e in pl["entitaeten"]}
+    return ents, {eid: e.get("device_class") or "" for eid, e in ents.items()}
+
+
+def _wh_in_ha():
+    in_ha = loeschen.entitaeten_in_ha(os.environ.get("SUPERVISOR_TOKEN"), ENTITY_REGISTRY)
+    if in_ha is None:
+        raise wh.QuelleFehler("Home Assistant antwortet nicht. Ob es die Entitäten gibt, lässt sich gerade nicht prüfen.")
+    return in_ha
+
+
+async def wh_ziele(request):
+    """Body {ids}: welche der angehakten Entitäten von vornherein ausscheiden, mit Grund."""
+    ids = (await request.json()).get("ids")
+    if not isinstance(ids, list) or not 0 < len(ids) <= wh.PAARE_MAX or not all(isinstance(i, str) for i in ids):
+        return web.json_response({"fehler": f"Bitte 1 bis {wh.PAARE_MAX} Entitäten auswählen."}, status=400)
+
+    def pruefe():
+        in_ha = _wh_in_ha()
+        with contextlib.closing(_wh_oeffne("live")) as con:
+            return wh.ziele(con, ids, in_ha)
     try:
-        return web.json_response({"treffer": await asyncio.to_thread(suche)})
+        return web.json_response({"sperren": await asyncio.to_thread(pruefe)})
+    except wh.QuelleFehler as e:
+        return web.json_response({"fehler": str(e)}, status=409)
+
+
+async def wh_suche(request):
+    """Vorschläge für „Daten von“: ?art=live|backup&ziel=<Entität>&q=<Text>. Nur was zum Ziel passt."""
+    art, ziel, text = (request.query.get(k, "") for k in ("art", "ziel", "q"))
+
+    def suche():
+        klassen = _wh_entitaeten()[1]
+        with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+            return wh.quellen(q, z, ziel, text, klassen, art == "backup")
+    try:
+        return web.json_response(await asyncio.to_thread(suche))
     except wh.QuelleFehler as e:
         return web.json_response({"fehler": str(e)}, status=409)
 
 
 def _wh_vergleiche(art, paare):
     """Paare {ziel, quelle, von?, bis?} gegen die laufende Datenbank, HA und die geltenden Regeln prüfen."""
-    pl = Z.probelauf(None, False)
-    if pl is None:
-        raise wh.QuelleFehler("Noch keine Analyse vorhanden.")
-    ents = {e["entity_id"]: e for e in pl["entitaeten"]}
-    klassen = {eid: e.get("device_class") or "" for eid, e in ents.items()}
-    in_ha = loeschen.entitaeten_in_ha(os.environ.get("SUPERVISOR_TOKEN"), ENTITY_REGISTRY)
-    if in_ha is None:
-        raise wh.QuelleFehler("Home Assistant antwortet nicht. Ob es die Entitäten gibt, lässt sich gerade nicht prüfen.")
+    ents, klassen = _wh_entitaeten()
+    in_ha = _wh_in_ha()
     out = []
     with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
         for p in paare:
@@ -1880,6 +1919,8 @@ def _wh_vergleiche(art, paare):
             tage = None if lz.get("wert") in (None, "unbegrenzt") else 0 if lz["wert"] == "keine" else rg.in_tagen(lz["wert"])
             grenze = None if tage is None else loeschen.mitternacht(tage)
             erg = wh.vergleiche(q, z, p, p["ziel"] in in_ha, grenze, klassen, time.time())
+            if art == "backup" and erg["q"] is None and erg["z"] and len(paare) <= AEHNLICH_MAX:
+                erg["aehnlich"] = wh.aehnliche(q, z, p["ziel"])
             out.append({**erg, "regel": None if tage is None else {"id": lz.get("regel"), "wert": rg.anzeige(lz["wert"])}})
     return out
 
@@ -2892,7 +2933,8 @@ def erstelle_app():
         web.get("/api/wiederherstellung/backups", wh_backups),
         web.post("/api/wiederherstellung/lesen", wh_lesen),
         web.post("/api/wiederherstellung/abbrechen", wh_abbrechen),
-        web.post("/api/wiederherstellung/aufraeumen", wh_aufraeumen),
+        web.post("/api/wiederherstellung/fertig", wh_fertig),
+        web.post("/api/wiederherstellung/ziele", wh_ziele),
         web.get("/api/wiederherstellung/suche", wh_suche),
         web.post("/api/wiederherstellung/vergleich", wh_vergleich),
         web.post("/api/wiederherstellung/vorschau", wh_vorschau),

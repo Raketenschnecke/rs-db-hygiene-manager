@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b5 (Beta) – nur App, Integration bleibt 0.7.4
+- **Backups direkt von Home Assistant (Punkt 530):** Die App zeigt jetzt alle Backups mit Datenbank, die Home Assistant kennt, auch auf dem NAS. Das zweite Einbinden als „Freigabe“ entfällt. Backup-Dateien unter `/share` findet sie weiterhin.
+- **Neue Berechtigung `hassio_role: backup`.** Die App braucht sie, um Backups aufzulisten und zu lesen. Die Rolle würde auch Löschen und Wiederherstellen erlauben, eine reine Leserolle bietet Home Assistant nicht an. Die App ruft nur Liste, Angaben und Download ab, ein automatischer Test wacht darüber. Der direkte Zugriff auf den Backup-Ordner entfällt dafür. Die Hilfe erklärt alle Rechte der App unter „Welche Rechte hat die App, und wofür?“.
+- **Dasselbe Backup ohne neues Lesen öffnen (Punkt 527):** Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen. Das zuletzt gelesene Backup ist vorausgewählt und als „schon gelesen“ markiert. Den Schlüssel merkt sich nur der offene Browser-Tab, bis „Fertig“ oder zum Neuladen.
+- **„Daten von“ bietet nur Passendes an (Punkte 525 und 529):** gleiche Einheit, normaler Mittelwert, kein Zähler; gleiche Geräteklasse und ähnliche Namen zuerst, schon beim Anklicken. Entitäten, für die keine Übernahme möglich ist, sind sofort mit Grund gekennzeichnet. Hieß eine Entität im Backup anders, schlägt die App ähnliche Namen vor.
+- **Vorschlagsliste im Design der App (Punkt 524)** statt der Liste des Browsers, mit Pfeiltasten, Enter und Esc bedienbar.
+- **Vorschau:** Die Linie überbrückt keine Lücken mehr (Punkt 528), „kommt dazu“ steht vor „in Home Assistant vorhanden“ (Punkt 526).
+
 ## 0.7.5b4 (Beta) – nur App, Integration bleibt 0.7.4
 - **Wiederherstellung und Datenumzug ohne neue Integration (Punkt 520):** Die App übergibt die fehlenden Stunden jetzt direkt an Home Assistant (WebSocket-Befehl `recorder/import_statistics`), geschrieben wird weiterhin vom Recorder. Ein Update der Integration und ein Neustart von Home Assistant sind dafür nicht nötig.
 - **Aktion `rs_db_hygiene.import_statistics` wieder entfernt.** Es gab sie nur in der Integration 0.7.5b3. Wer diese Fassung installiert hat, kann sie behalten oder auf 0.7.4 zurückgehen.

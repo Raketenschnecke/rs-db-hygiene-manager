@@ -1,8 +1,13 @@
 """Backups finden, entschlüsseln und die Datenbank herausziehen – mit künstlichen Backups aus derselben Bibliothek, die HA benutzt."""
+import contextlib
+import http.server
 import io
 import json
 import os
+from pathlib import Path
+import re
 import tarfile
+import threading
 
 import pytest
 from securetar import SecureTarArchive
@@ -105,3 +110,127 @@ def test_finde_nur_backups_mit_datenbank(tmp_path):
     (tmp_path / "backup" / "muell.tar").write_bytes(b"kein tar")
     gefunden = bq.finde((str(tmp_path / "backup"), str(tmp_path / "share"), str(tmp_path / "fehlt")))
     assert {o: [(b["name"], b["geschuetzt"]) for b in liste] for o, liste in gefunden.items()} == {str(nas): [("neu", True), ("alt", False)]}
+
+
+class _Supervisor(http.server.BaseHTTPRequestHandler):
+    """Nachbau der drei Abrufe; reisst=n bricht die ersten n Downloads nach 1000 Bytes ab."""
+
+    dateien: dict = {}
+    anfragen: list = []
+    reisst = 0
+    teilabrufe = True
+
+    def log_message(self, *_a):
+        pass
+
+    def do_GET(self):
+        type(self).anfragen.append(self.path)
+        if self.headers["Authorization"] != "Bearer geheim":
+            return self.send_error(403)
+        if self.path == "/backups":
+            return self._json({"backups": [{"slug": s, "name": d["name"], "date": d["date"], "content": {"homeassistant": d["ha"]},
+                                            "location_attributes": {o: {"protected": True, "size_bytes": len(d["daten"])} for o in d["orte"]}} for s, d in self.dateien.items()]})
+        slug = self.path.split("/")[2]
+        if self.path.endswith("/info"):
+            return self._json({"homeassistant_exclude_database": self.dateien[slug]["ohne_db"]})
+        daten = self.dateien[slug]["daten"]
+        ab = int(self.headers["Range"].removeprefix("bytes=").rstrip("-")) if self.teilabrufe else 0
+        self.send_response(206 if self.teilabrufe else 200)
+        self.send_header("Content-Length", str(len(daten) - ab))
+        self.end_headers()
+        if type(self).reisst > 0:
+            type(self).reisst -= 1
+            self.wfile.write(daten[ab:ab + 1000])
+            self.close_connection = True
+            return None
+        with contextlib.suppress(ConnectionError):
+            self.wfile.write(daten[ab:])
+        return None
+
+    def _json(self, daten):
+        inhalt = json.dumps({"result": "ok", "data": daten}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(inhalt)))
+        self.end_headers()
+        self.wfile.write(inhalt)
+
+
+@pytest.fixture
+def supervisor(tmp_path, monkeypatch, socket_enabled):
+    def eintrag(name, *, ha=True, ohne_db=False, orte=(".local",), datum="2026-12-20T03:00:00+01:00"):
+        daten = open(_backup(tmp_path / f"{name}.tar", schluessel=SCHLUESSEL, version=3, ohne_db=ohne_db), "rb").read()
+        return {"name": name, "date": datum, "ha": ha, "ohne_db": ohne_db, "orte": orte, "daten": daten}
+    dienst = type("Dienst", (_Supervisor,), {"anfragen": [], "dateien": {
+        "aa11": eintrag("alt", orte=("nas", ".local")), "bb22": eintrag("neu", orte=("nas",), datum="2026-12-24T03:00:00+01:00"),
+        "cc33": eintrag("ohne", ohne_db=True), "dd44": eintrag("apps", ha=False)}})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), dienst)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setattr(bq, "SUPERVISOR", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setattr(bq, "_OHNE_DB", {})
+    yield dienst
+    server.shutdown()
+    server.server_close()
+
+
+def test_finde_ha(supervisor):
+    gefunden = bq.finde_ha("geheim")
+    assert {o: [(b["datei"], b["name"]) for b in l] for o, l in gefunden.items()} == {"ha:.local": [("aa11", "alt")], "ha:nas": [("bb22", "neu"), ("aa11", "alt")]}
+    assert list(gefunden) == ["ha:.local", "ha:nas"]
+
+
+def test_supervisor_lehnt_ab(supervisor):
+    assert bq.finde_ha("falsch") is None and bq.finde_ha(None) is None
+
+
+def _aus_ha(supervisor, slug="aa11"):
+    return bq.AusHa(slug, "nas", len(supervisor.dateien[slug]["daten"]), "geheim")
+
+
+@pytest.mark.parametrize("reisst", [0, 2])
+def test_download_ohne_zwischenkopie(supervisor, tmp_path, ziel, reisst, monkeypatch):
+    supervisor.reisst = reisst
+    monkeypatch.setattr(bq, "SPRUNG_MAX", 0)
+    bq.ziehe_db(_aus_ha(supervisor), SCHLUESSEL, ziel)
+    with open(ziel, "rb") as f:
+        assert f.read() == DB
+    assert os.listdir(os.path.dirname(ziel)) == ["quelle.db"]
+
+
+def test_download_reisst_dauerhaft_ab(supervisor, ziel, monkeypatch):
+    supervisor.dateien["aa11"]["daten"] = supervisor.dateien["aa11"]["daten"][:3000]
+    datei = bq.AusHa("aa11", "nas", 50_000, "geheim")
+    with pytest.raises(bq.BackupFehler):
+        bq.ziehe_db(datei, SCHLUESSEL, ziel)
+    assert _leer(ziel)
+
+
+def test_download_verweigert(supervisor, ziel):
+    with pytest.raises(bq.BackupFehler, match="HTTP 403"):
+        bq.ziehe_db(bq.AusHa("aa11", "nas", 5000, "falsch"), SCHLUESSEL, ziel)
+    assert _leer(ziel)
+
+
+def test_ohne_teilabrufe_kein_falscher_inhalt(supervisor):
+    supervisor.teilabrufe = False
+    datei = _aus_ha(supervisor)
+    datei.seek(2000)
+    with pytest.raises(OSError, match="keine Teilabrufe"):
+        datei.read(10)
+
+
+@pytest.mark.parametrize("pfad", ["/backups/aa11", "/backups/aa11/restore/full", "/backups/new/full", "/backups/reload", "/backups/options", "/backups/aa11/info/../restore/full",
+                                  "/backups/aa11/download", "/backups/aa11/download?location=nas&x=1", "/core/restart", "/backups/aa11/info\n"])
+def test_nur_lesende_abrufe(supervisor, pfad):
+    """Die Rolle „backup“ erlaubt mehr, als die App braucht. Alles außer Liste, Angaben und Download bleibt in der App gesperrt."""
+    with pytest.raises(ValueError, match="Nicht erlaubt"):
+        bq._hole(pfad, "geheim")
+    assert supervisor.anfragen == []
+
+
+def test_eine_einzige_stelle_mit_dem_supervisor_backup():
+    """Kein anderes Modul spricht /backups an, und _hole kennt nur GET."""
+    app = Path(bq.__file__).parent
+    treffer = [p.name for p in app.glob("*.py") if re.search(r"\"/backups|supervisor/backups", p.read_text(encoding="utf-8")) and p.name != "backupquelle.py"]
+    text = Path(bq.__file__).read_text(encoding="utf-8")
+    assert treffer == [] and text.count("urlopen(") == 1 and 'method="GET"' in text
