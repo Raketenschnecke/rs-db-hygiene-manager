@@ -699,26 +699,35 @@ button.gefahr:disabled { opacity: .45; }
 .wh-wahl { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .wh-wahl label.feld { flex: 1 1 220px; min-width: 0; }
 .wh-wahl label.feld :is(select, input) { width: 100%; min-width: 0; }
-.wh-tab { max-height: 40vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.wh-tab { max-height: max(40vh, 70vh - 260px); overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
 .wh-tab table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.wh-tab th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; }
-.wh-tab th, .wh-tab td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wh-tab th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-size: 14.5px; font-weight: 700; color: var(--text); }   /* wie .tk in der Entitätentabelle */
+.wh-tab th, .wh-tab td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .wh-tab :is(th, td) { white-space: normal; overflow-wrap: anywhere; }   /* alles passt in die Fensterbreite, kein Rollbalken quer */
 .wh-tab th { overflow-wrap: normal; }
+.wh-tab tbody tr:nth-child(odd) { background: var(--zeile-hell); }
+.wh-tab tbody tr:nth-child(even) { background: var(--zeile-dunkel); }
 .wh-paare { table-layout: fixed; }
 .wh-paare th:nth-child(1) { width: 38px; }
 .wh-paare th:nth-child(2) { width: 36%; }
 .wh-paare th:is(:nth-child(3), :nth-child(4)) { width: 17%; }
-.wh-paare .wh-von { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.wh-paare .wh-von { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .wh-paare .wh-von .sub { flex: none; margin: 0; }
-.wh-paare .wh-von input { flex: 1; min-width: 0; }
-.wh-paare td > button { margin: 4px 0; }
+.wh-paare .wh-von input { flex: 1; min-width: 0; padding-top: 2px; padding-bottom: 2px; }
+.wh-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin: 5px 0 3px; }
+.wh-knoepfe button { padding-top: 2px; padding-bottom: 2px; }
+.wh-klasse { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.wh-klasse input { flex: none; margin: 1px 0 0; }
+.wh-paare td { line-height: 1.4; }
 .wh-schmal { display: none; }
+.wh-fehlen { max-height: 160px; overflow: auto; overflow-wrap: anywhere; font-size: 12px; margin-top: 4px; }
 /* schmales Fenster: je Entität ein Block untereinander statt Spalten */
 @media (max-width: 760px) {
   .wh-tab { max-height: 55vh; }
   .wh-paare, .wh-paare tbody { display: block; }
-  .wh-paare thead { display: none; }
+  .wh-paare thead { display: block; }          /* Alle-Häkchen und Sortierung bleiben erreichbar */
+  .wh-paare thead tr { display: flex; flex-wrap: wrap; align-items: center; background: var(--panel); }
+  .wh-paare thead th:nth-child(n) { position: static; width: auto; padding: 3px 6px; border: 0; }
   .wh-paare tr { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 6px 4px; border-bottom: 1px solid var(--line); }
   .wh-paare td { grid-column: 2; padding: 3px 4px; border: 0; }
   .wh-paare td:first-child { grid-column: 1; }
@@ -731,7 +740,7 @@ button.gefahr:disabled { opacity: .45; }
 #whListe [role=option] { padding: 5px 8px; border-radius: 7px; cursor: pointer; overflow-wrap: anywhere; }
 #whListe [role=option]:is(:hover, [aria-selected=true]) { background: var(--accent-weak); }
 #whListe p { margin: 0; padding: 5px 8px; }
-.wh-tab tr.offen { background: var(--accent-weak); }
+.wh-tab tbody tr.offen { background: var(--accent-weak); }
 #dlgInhalt .sperre { color: var(--warn); }
 .laeufe-titel { margin: 18px 0 6px; font-size: 14px; }
 .stufeb { font-size: 11px; color: var(--warn); margin-top: 3px; }
@@ -1511,7 +1520,7 @@ actions:
         <p>Reiter Regeln → <b>Regeln verwalten …</b> → <b>Exportieren</b> lädt die Regeln als JSON-Datei herunter. In der anderen Installation dort <b>Importieren …</b> wählen: Die App prüft die Datei, zeigt, wie viele Regeln (davon aktiv) sie enthält, und ersetzt die Regeln erst nach Rückfrage – vorher mit Sicherung. Regeln für Entitäten, die es dort nicht gibt, treffen einfach nichts.</p>
 
         <h3 id="h-faq-wiederherstellung">Wie hole ich gelöschte Daten zurück oder übernehme sie vom alten Gerät?</h3>
-        <p>Beides geht im Reiter Entitäten: Entitäten anhaken und <b>Wiederherstellung …</b> wählen. Übernommen werden die Stundenwerte der Langzeitstatistik, und nur die Stunden, die fehlen. Vorhandene Werte bleiben unverändert, die Quelle auch.</p>
+        <p>Beides geht im Reiter Entitäten: Entitäten anhaken und <b>Wiederherstellung …</b> wählen. Übernommen werden die Stundenwerte der Langzeitstatistik, und nur die Stunden, die fehlen. Vorhandene Werte bleiben unverändert, die Importquelle auch.</p>
         <ul>
           <li><b>Aus einem Backup:</b> Speicherort und Backup wählen, Schlüssel eingeben, „Backup lesen“. Zur Wahl stehen die Backups, die Home Assistant kennt, auch auf dem NAS, dazu Backup-Dateien im Ordner „share“. Die App holt nur die Datenbank heraus. Sie braucht dafür so viel freien Platz, wie die Datenbank groß ist, plus 1 GB.</li>
           <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter.</li>
@@ -1726,6 +1735,11 @@ actions:
     <div class="sub" id="kalVorschau"></div>
   </div>
   <div class="dlg-fuss"><button id="kalLeeren">Leeren</button><button id="kalAbbr">Abbrechen</button><button id="kalOk" class="primaer">Übernehmen</button></div>
+</dialog>
+<dialog id="regelInfo" style="width:min(529px,92vw)">
+  <div class="dlg-kopf"><span id="regelInfoTitel"></span><button id="regelInfoX" aria-label="schließen">✕</button></div>
+  <div class="dlg-inhalt" id="regelInfoText"></div>
+  <div class="dlg-fuss"><button id="regelInfoZu" class="primaer">Schließen</button></div>
 </dialog>
 <dialog id="frage" style="width:min(529px,92vw)">
   <div class="dlg-kopf" id="frageTitel"></div>
@@ -4872,21 +4886,22 @@ const whBereit = p => !!p.erg && !p.erg.sperre && p.an && (!p.erg.klassen || p.k
 async function whDialog(ids) {
   if (!ids.length || ids.length > WH_MAX) return meldung("Wiederherstellung", `Bitte in der Tabelle 1 bis ${WH_MAX} Entitäten anhaken.`);
   let stand;
-  let sperren;
-  try { [stand, { sperren }] = await Promise.all([api("wiederherstellung"), whPost("ziele", { ids })]); }
+  let sperren, fehlen;
+  try { [stand, { sperren, fehlen }] = await Promise.all([api("wiederherstellung"), whPost("ziele", { ids })]); }
   catch (e) { return meldung("Wiederherstellung", e.message); }
   // Quelle je Herkunft getrennt: im Backup dieselbe Entität, in der laufenden DB muss eine andere gewählt werden
   if (S.wh?.ids.join() !== ids.join()) S.wh = { ids, art: null, offen: null, ordner: null,
     paare: Object.fromEntries(ids.map(id => [id, { quelle: { backup: id, live: "" }, von: null, bis: null, an: true, klasseOk: false, erg: null }])) };
   const w = S.wh;
-  Object.assign(w, { sperren, auszug: stand.auszug, wechsel: !!stand.auszug.meldung });
+  Object.assign(w, { sperren, fehlen, reihe: null, auszug: stand.auszug, wechsel: !!stand.auszug.meldung });
   const keine = !whOffene(w).length;
   if (keine) w.art = null;
   else if (stand.auszug.status !== "leer" && !stand.auszug.fertig) w.art = "backup";
   WT_AUS.clear();
   dialog("Wiederherstellung", `
     <p class="sub">Ergänzt fehlende Stundenwerte (Langzeitstatistik) bei ${mzahl(ids.length, "ausgewählter Entität", "ausgewählten Entitäten")}. Vorhandene Werte bleiben unverändert.</p>
-    ${keine ? `<p class="sperre">Für diese Auswahl ist keine Übernahme möglich. Die Gründe stehen in der Tabelle.</p>` : `<div class="wh-woher">
+    ${fehlen.length ? `<details class="sperre"><summary>${mzahl(fehlen.length, "Entität gibt", "Entitäten gibt")} es in Home Assistant nicht. Lege sie dort zuerst wieder an, dann lassen sich ihre Daten übernehmen.</summary><div class="mono wh-fehlen">${fehlen.map(esc).join("<br>")}</div></details>` : ""}
+    ${keine ? (fehlen.length < ids.length ? `<p class="sperre">Für diese Auswahl ist keine Übernahme möglich. Die Gründe stehen in der Tabelle.</p>` : "") : `<div class="wh-woher">
       <label><input type="radio" name="whArt" value="backup" ${w.art === "backup" ? "checked" : ""}><span><b>Aus einem Backup</b><br><span class="sub">gelöschte Daten zurückholen</span></span></label>
       <label><input type="radio" name="whArt" value="live" ${w.art === "live" ? "checked" : ""}><span><b>Von einer anderen Entität</b><br><span class="sub">z. B. Daten des alten Geräts auf das neue übernehmen</span></span></label>
     </div>`}
@@ -4923,7 +4938,7 @@ function whZeige(w) {
   else $("#whBackup").innerHTML = "";
   whKnoepfe(w);
   if (w.art === "live" || (w.art === "backup" && whFrei(w))) whVergleiche(w);
-  else if (!whOffene(w).length) whZeigeTabelle(w);
+  else if (!whOffene(w).length && w.fehlen.length < w.ids.length) whZeigeTabelle(w);
 }
 function whKnoepfe(w) {
   const [zu, los] = $("#dlgFuss").children, fertig = w.art === "backup" && whFrei(w);
@@ -4931,7 +4946,9 @@ function whKnoepfe(w) {
   zu.textContent = fertig ? "Fertig" : "Schließen";
   zu.title = fertig ? "Schließt das Pop-up. Die gelesene Datenbank bleibt noch 2 Stunden für ein erneutes Öffnen liegen, dann löscht die App sie." : "";
   los.disabled = !bereit.length;
-  los.textContent = bereit.length ? `${zahl(bereit.reduce((s, p) => s + p.erg.fehlend, 0))} Stunden übernehmen` : "Übernehmen";
+  los.textContent = bereit.length ? `${mzahl(bereit.reduce((s, p) => s + p.erg.fehlend, 0), "Stunde", "Stunden")} bei ${mzahl(bereit.length, "Entität", "Entitäten")} übernehmen` : "Übernehmen";
+  const alle = $("#whAlle"), frei = Object.values(w.paare).filter(p => p.erg && !p.erg.sperre), an = frei.filter(p => p.an).length;
+  if (alle) Object.assign(alle, { disabled: !frei.length, checked: !!an && an === frei.length, indeterminate: !!an && an < frei.length });
 }
 
 // Backup wählen, lesen lassen, Fortschritt
@@ -5098,39 +5115,60 @@ addEventListener("resize", () => WHL.id && whListeZu());
 async function whVergleiche(w) {
   if (w.art === "backup" && !whFrei(w)) return;
   const art = w.art, paare = whOffene(w).filter(id => w.paare[id].quelle[art]).map(id => ({ ziel: id, quelle: w.paare[id].quelle[art], von: w.paare[id].von, bis: w.paare[id].bis }));
+  const erste = !whOffene(w).some(id => w.paare[id].erg);
   whZeigeTabelle(w);
   if (!paare.length) return;
   try {
     const r = await whPost("vergleich", { art, paare });
     if (!whHier(w) || w.art !== art || (art === "backup" && !whFrei(w))) return;
     r.paare.forEach(e => { if (w.paare[e.ziel].quelle[art] === e.quelle) w.paare[e.ziel].erg = e; });
+    if (erste) w.reihe = null;       // später nur noch auf Klick neu sortieren, sonst springen Zeilen beim Bearbeiten
     whZeigeTabelle(w);
   } catch (e) { if (whHier(w)) whFehler(e.message); }
 }
+const WH_SPALTEN = [
+  { k: "entitaet", t: "Entität", wert: id => id },
+  { k: "quelle", t: "Importquelle", tip: "Sortiert nach der Zahl der Stunden", wert: (id, e) => e?.q?.stunden ?? -1 },
+  { k: "ha", t: "Heute in HA", tip: "Sortiert nach der Zahl der Stunden", wert: (id, e) => e?.z?.stunden ?? -1 },
+  { k: "ergebnis", t: "Ergebnis", tip: "Sortiert nach der Zahl der fehlenden Stunden", wert: (id, e) => !e ? -3 : !e.sperre ? e.fehlend : e.vollstaendig ? -1 : -2 }];
+let WH_SORT = ladeSort("dbh_sort_wh", []).filter(s => WH_SPALTEN.some(sp => sp.k === s.k));
+function whReihe(w) {
+  return w.ids.filter(id => !w.fehlen.includes(id)).sort((a, b) => {      // bei Gleichstand bleibt die Reihenfolge der Auswahl
+    for (const s of WH_SORT) {
+      const wert = WH_SPALTEN.find(sp => sp.k === s.k).wert, x = wert(a, w.paare[a].erg), y = wert(b, w.paare[b].erg);
+      const c = typeof x === "string" ? x.localeCompare(y, "de", { numeric: true }) : x - y;
+      if (c) return s.desc ? -c : c;
+    }
+    return 0;
+  });
+}
 function whErgebnis(id, p, quelle) {
   const e = p.erg;
-  if (!quelle) return `<span class="sub">Quelle wählen</span>`;
+  if (!quelle) return `<span class="sub">Importquelle wählen</span>`;
   if (!e) return `<span class="sub">wird geprüft …</span>`;
-  const regel = e.zu_alt ? `<div class="sub">Älter als ${esc(e.regel.wert)} und deshalb ausgelassen: ${mzahl(e.zu_alt, "Stunde", "Stunden")}.
-    ${e.regel.id ? `<button data-wh-regel="${esc(e.regel.id)}">Regel ${esc(e.regel.id)} öffnen</button>` : ""}</div>` : "";
+  // Aufbau wie die Spalten daneben: Hauptangabe, Zeitraum, graue Zusatzzeilen; alle Knöpfe in einer Reihe darunter
+  const regel = e.zu_alt && e.regel.id ? `<button data-wh-regel="${esc(e.regel.id)}">Regel ${esc(e.regel.id)} ansehen</button>` : "";
+  const reihe = knoepfe => knoepfe ? `<div class="wh-knoepfe">${knoepfe}</div>` : "";
   if (e.aehnlich?.length) return `<span class="sperre">Unter diesem Namen steht nichts im Backup. Vielleicht hieß die Entität damals anders:</span>
     <div class="wh-aehnlich">${e.aehnlich.map(q => `<button data-wh-fuer="${esc(id)}" data-wh-nimm="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
-  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${esc(e.sperre)}</span>${regel}`;
-  return `<b>${mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen")}</b>, ${datum(e.von)} – ${datum(e.bis)}
-    ${e.parallel ? `<div class="sub">Für ${mzahl(e.parallel, "Stunde", "Stunden")} gibt es schon Werte, sie bleiben.</div>` : ""}
-    <button data-wh-vorschau="${esc(id)}">Vorschau</button>${regel}
-    ${e.klassen ? `<label class="sperre"><input type="checkbox" data-wh-klasse="${esc(id)}" ${p.klasseOk ? "checked" : ""}> Andere Geräteklasse (${esc(e.klassen[0])} statt ${esc(e.klassen[1])}), trotzdem übernehmen</label>` : ""}`;
+  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${esc(e.sperre)}</span>${reihe(regel)}`;
+  return `<b>${mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen")}</b><div>${datum(e.von)} – ${datum(e.bis)}</div>
+    ${e.parallel ? `<div class="sub" title="Für diese Stunden gibt es schon Werte. Sie bleiben unverändert.">${zahl(e.parallel)} schon vorhanden</div>` : ""}
+    ${e.zu_alt ? `<div class="sub" title="Der nächste Löschlauf würde sie nach der Regel dieser Entität wieder entfernen.">${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, ausgelassen</div>` : ""}
+    ${e.klassen ? `<label class="wh-klasse sperre"><input type="checkbox" data-wh-klasse="${esc(id)}" ${p.klasseOk ? "checked" : ""}><span>Andere Geräteklasse (${esc(e.klassen[0])} statt ${esc(e.klassen[1])}), trotzdem übernehmen</span></label>` : ""}
+    ${reihe(`<button data-wh-vorschau="${esc(id)}">Vorschau</button>${regel}`)}`;
 }
 function whZeigeTabelle(w) {
   const box = $("#whTab"), art = w.art, feld = document.activeElement?.dataset.whQuelle, text = document.activeElement?.value;
   const rollt = box.querySelector(".wh-tab")?.scrollTop;
   WHL.ruhig = true;         // das Ersetzen der Zeilen ist kein Verlassen des Felds
-  box.innerHTML = `<div class="wh-tab"><table class="wh-paare"><thead><tr><th></th><th>Entität</th><th>In der Quelle</th><th>Heute in HA</th><th>Ergebnis</th></tr></thead><tbody>${w.ids.map(id => {
+  box.innerHTML = `<div class="wh-tab"><table class="wh-paare"><thead><tr><th><input type="checkbox" class="wahl" id="whAlle" title="Alle auswählen, bei denen Stunden fehlen" aria-label="Alle auswählen"></th>${WH_SPALTEN.map(sp =>
+    `<th data-sort="${sp.k}" title="${esc(sp.tip || sp.t)}${SORT_TIP}">${esc(sp.t)}<span class="pfeil">${pfeilText(WH_SORT, sp.k)}</span></th>`).join("")}</tr></thead><tbody>${(w.reihe ??= whReihe(w)).map(id => {
     const p = w.paare[id], e = p.erg, frei = e && !e.sperre;
     if (w.sperren[id]) return `<tr><td></td><td class="mono">${esc(id)}</td><td class="wh-leer">–</td><td class="wh-leer">–</td><td><span class="sperre">${esc(w.sperren[id])}</span></td></tr>`;
     return `<tr class="${w.offen === id ? "offen" : ""}"><td><input type="checkbox" class="wahl" data-wh-an="${esc(id)}" ${frei && p.an ? "checked" : ""} ${frei ? "" : "disabled"} aria-label="${esc(id)} übernehmen"></td>
-      <td><div class="mono">${esc(id)}</div><div class="wh-von"><span class="sub">Daten von</span><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(p.quelle[art])}" placeholder="Entität suchen" aria-label="Quelle für ${esc(id)}"></div></td>
-      <td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">In der Quelle</span>${whSpanne(e?.q)}</td><td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Heute in HA</span>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art])}</td></tr>`;
+      <td><div class="mono">${esc(id)}</div><div class="wh-von"><span class="sub">Daten von</span><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(p.quelle[art])}" placeholder="Entität suchen" aria-label="Importquelle für ${esc(id)}"></div></td>
+      <td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Importquelle</span>${whSpanne(e?.q)}</td><td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Heute in HA</span>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art])}</td></tr>`;
   }).join("")}</tbody></table></div>`;
   WHL.ruhig = false;
   whKnoepfe(w);
@@ -5142,6 +5180,7 @@ function whZeigeTabelle(w) {
   }
   box.onchange = ev => {
     const d = ev.target.dataset;
+    if (ev.target === $("#whAlle")) box.querySelectorAll("[data-wh-an]:enabled").forEach(c => { c.checked = w.paare[c.dataset.whAn].an = ev.target.checked; });
     if (d.whAn) w.paare[d.whAn].an = ev.target.checked;
     if (d.whKlasse) w.paare[d.whKlasse].klasseOk = ev.target.checked;
     whKnoepfe(w);
@@ -5170,12 +5209,33 @@ function whZeigeTabelle(w) {
   liste.onpointerdown = ev => ev.preventDefault();      // das Feld behält den Fokus
   liste.onclick = ev => { const o = ev.target.closest("[data-wh-nimm]"); if (o) whNimm(w, WHL.id, o.dataset.whNimm); };
   box.onclick = ev => {
-    const d = ev.target.dataset;
-    if (d.whRegel) return oeffneRegel(d.whRegel);
+    const d = ev.target.dataset, th = ev.target.closest("th[data-sort]");
+    if (th) {
+      WH_SORT = sortKlick(WH_SORT, th.dataset.sort, ev.shiftKey, th.dataset.sort !== "entitaet");
+      speicher.schreib("dbh_sort_wh", JSON.stringify(WH_SORT));
+      w.reihe = null;
+      box.querySelector(".wh-tab").scrollTop = 0;
+      return whZeigeTabelle(w);
+    }
+    if (d.whRegel) return whRegelInfo(d.whRegel);
     if (d.whNimm) return whNimm(w, d.whFuer, d.whNimm);
     if (d.whVorschau) { w.offen = d.whVorschau; whZeigeTabelle(w); whVorschau(w); }
   };
 }
+
+// Nur Anzeige in einem eigenen Fenster: Die Wiederherstellung bleibt darunter mit allen Eingaben offen
+function whRegelInfo(id) {
+  const r = S.regeln?.regeln.find(x => x.id === id); if (!r) return;
+  const std = r.typ === "ha_standard", muster = r.typ === "geraet" ? r.muster.map(geraetName) : r.muster || [];
+  $("#regelInfoTitel").textContent = `Regel ${r.id}`;
+  $("#regelInfoText").innerHTML = `<p><b>${esc(r.name)}</b></p>
+    <p class="sub">${std ? "Gilt für alles, wofür keine andere Regel einen Wert setzt." : esc(TYP_TEXT[r.typ])}</p>
+    ${std || !muster.length ? "" : `<div class="mono wh-fehlen">${muster.map(esc).join("<br>")}</div>`}
+    <table>${["kurzzeit", "attribute", "langzeit"].filter(k => !std || k !== "attribute").map(k => `<tr><td>${WNAME[k]}</td><td><b>${esc(wertText(r[k]))}</b></td></tr>`).join("")}</table>
+    <p class="sub">Ändern kannst du die Regel im Reiter „Regeln“.</p>`;
+  $("#regelInfo").showModal();
+}
+$("#regelInfoX").onclick = $("#regelInfoZu").onclick = () => $("#regelInfo").close();
 
 // Vorschau: vorhandene und neue Werte, Zeitraum eingrenzbar
 const whTag = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

@@ -96,6 +96,7 @@ class Zustand:
         self.lauf = None           # laufender Löschlauf (loeschen.Lauf)
         # Backup als Quelle der Wiederherstellung: status leer | liest | bereit | fehler, dazu backup {name, datum}, start, gelesen, bytes, zeit
         self.auszug = {"status": "leer"}
+        self.auszug_task = None    # laufendes Lesen; ohne Verweis dürfte Python den Task vorzeitig verwerfen
         self.uebernahme = None     # letzte Datenübernahme (wiederherstellung.Uebernahme)
         self._rechnen = threading.Lock()   # Probelauf/Verlauf nacheinander rechnen
 
@@ -1858,7 +1859,7 @@ async def wh_lesen(request):
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": ort, "datei": datei})
     quelle = backupquelle.AusHa(datei, ort.removeprefix(backupquelle.HA), b["bytes"], token) if vom_ha else os.path.join(ort, datei)
-    request.app["auszug"] = asyncio.create_task(asyncio.to_thread(_auszug_lesen, auftrag, quelle, schluessel if b["geschuetzt"] else None, bisher))
+    Z.auszug_task = asyncio.create_task(asyncio.to_thread(_auszug_lesen, auftrag, quelle, schluessel if b["geschuetzt"] else None, bisher))
     return web.json_response({"gestartet": True}, status=202)
 
 
@@ -1894,7 +1895,7 @@ def _wh_in_ha():
 
 
 async def wh_ziele(request):
-    """Body {ids}: welche der angehakten Entitäten von vornherein ausscheiden, mit Grund."""
+    """Body {ids}: welche der angehakten Entitäten von vornherein ausscheiden, mit Grund; fehlen = gibt es in HA nicht."""
     ids = (await request.json()).get("ids")
     if not isinstance(ids, list) or not 0 < len(ids) <= wh.PAARE_MAX or not all(isinstance(i, str) for i in ids):
         return web.json_response({"fehler": f"Bitte 1 bis {wh.PAARE_MAX} Entitäten auswählen."}, status=400)
@@ -1902,9 +1903,9 @@ async def wh_ziele(request):
     def pruefe():
         in_ha = _wh_in_ha()
         with contextlib.closing(_wh_oeffne("live")) as con:
-            return wh.ziele(con, ids, in_ha)
+            return {"sperren": wh.ziele(con, ids, in_ha), "fehlen": [i for i in ids if i not in in_ha]}
     try:
-        return web.json_response({"sperren": await asyncio.to_thread(pruefe)})
+        return web.json_response(await asyncio.to_thread(pruefe))
     except wh.QuelleFehler as e:
         return web.json_response({"fehler": str(e)}, status=409)
 
@@ -1948,9 +1949,9 @@ def _wh_paare(body):
     for p in paare:
         if not (isinstance(p, dict) and isinstance(p.get("ziel"), str) and isinstance(p.get("quelle"), str)
                 and all(p.get(k) is None or isinstance(p[k], (int, float)) for k in ("von", "bis"))):
-            raise wh.QuelleFehler("Unvollständige Angaben zu Quelle und Ziel.")
+            raise wh.QuelleFehler("Unvollständige Angaben zu Importquelle und Ziel.")
         if body["art"] == "live" and p["ziel"] == p["quelle"]:
-            raise wh.QuelleFehler(f"Quelle und Ziel sind dieselbe Entität: {p['ziel']}")
+            raise wh.QuelleFehler(f"Importquelle und Ziel sind dieselbe Entität: {p['ziel']}")
     if len({p["ziel"] for p in paare}) != len(paare):
         raise wh.QuelleFehler("Eine Entität steht mehrfach als Ziel in der Liste.")
     return body["art"], paare

@@ -109,13 +109,13 @@ def _sperre(q: dict[str, Any] | None, z: dict[str, Any] | None, ziel_da: bool) -
     if grund := ziel_sperre(z, ziel_da):
         return grund
     if q is None:
-        return "In der Quelle gibt es zu dieser Entität keine Langzeitdaten."
+        return "In der Importquelle gibt es zu dieser Entität keine Langzeitdaten."
     if q["zaehler"]:
         return SPERRE_ZAEHLER
     if q["mittelwertart"] != ARITHMETISCH:
         return SPERRE_WINKEL
     if not einheit_gleich(q["einheit"], z["einheit"]):
-        return f"Die Einheiten passen nicht zusammen: Quelle {q['einheit'] or 'ohne'}, Ziel {z['einheit'] or 'ohne'}."
+        return f"Die Einheiten passen nicht zusammen: Importquelle {q['einheit'] or 'ohne'}, Ziel {z['einheit'] or 'ohne'}."
     return None
 
 
@@ -192,7 +192,7 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
     else:
         erg["vollstaendig"] = not erg["zu_alt"]
         erg["sperre"] = ("Alle fehlenden Stunden sind älter, als die Regel dieser Entität erlaubt. Der nächste Löschlauf würde sie gleich wieder entfernen."
-                         if erg["zu_alt"] else "Es fehlt nichts: Alle Stunden der Quelle sind schon vorhanden.")
+                         if erg["zu_alt"] else "Es fehlt nichts: Alle Stunden der Importquelle sind schon vorhanden.")
     kq, kz = klassen.get(quelle), klassen.get(ziel)
     if kq and kz and kq != kz:
         erg["klassen"] = [kq, kz]

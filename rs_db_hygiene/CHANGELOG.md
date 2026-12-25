@@ -4,6 +4,14 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b7 (Beta) – nur App, Integration bleibt 0.7.4
+- **Fenster „Wiederherstellung“ für viele Entitäten (Punkt 535):** Die Tabelle lässt sich nach jeder Spalte sortieren (mit Umschalt+Klick nach mehreren), die Zeilen sind abwechselnd hinterlegt, und das Häkchen im Tabellenkopf wählt alle Entitäten mit fehlenden Stunden an oder ab. Die Überschriften sehen aus wie in der Entitätentabelle. Der Knopf zum Übernehmen nennt auch die Zahl der Entitäten.
+- **Gelöschte Entitäten stehen nicht mehr in der Tabelle:** Eine Zeile darüber nennt ihre Zahl und klappt die Namen auf. Ihre Daten lassen sich erst übernehmen, wenn es die Entität in Home Assistant wieder gibt.
+- **Spalte „Ergebnis“ aufgeräumt (Punkt 534):** Angaben immer in derselben Reihenfolge, Knöpfe in einer Reihe darunter.
+- **Regel ansehen, ohne die Wiederherstellung zu verlassen (Punkt 538):** Die Regel öffnet sich als reine Anzeige über dem Fenster. Auswahl und Eingaben bleiben stehen.
+- **„Importquelle“ statt „Quelle“ (Punkt 536):** Damit ist klar, dass nicht die laufende Datenbank gemeint ist.
+- Veralteten aiohttp-Aufruf ersetzt, der beim Lesen eines Backups eine Warnung ins Protokoll schrieb (Punkt 537).
+
 ## 0.7.5b6 (Beta) – nur App, Integration bleibt 0.7.4
 - **Fenster „Wiederherstellung“ ohne waagerechten Rollbalken (Punkt 531):** „Daten von“ steht jetzt unter dem Namen der Entität, der Knopf „Vorschau“ unter dem Ergebnis. Lange Namen brechen um, auf dem Handy stehen die Angaben untereinander.
 - **Von Hand kopierte Backups erscheinen sofort:** Beim Öffnen der Backup-Auswahl lässt die App den Supervisor seine Liste neu einlesen. Er selbst sucht nur beim Start und alle 20 Stunden. An den Backups ändert das nichts.

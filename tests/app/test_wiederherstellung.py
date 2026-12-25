@@ -58,13 +58,13 @@ def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
     (_reihe(range(9)), _reihe(range(20, 30)), False, "gibt es in Home Assistant nicht"),
     (_reihe(range(9)), None, True, "führt Home Assistant keine Langzeitdaten"),
     (None, _reihe(range(20, 30)), True, "keine Langzeitdaten"),
-    (_reihe([]), _reihe(range(20, 30)), True, "In der Quelle gibt es"),
+    (_reihe([]), _reihe(range(20, 30)), True, "In der Importquelle gibt es"),
     (_reihe(range(9), art=0, zaehler=1), _reihe(range(20, 30)), True, "Zähler"),
     (_reihe(range(9)), _reihe(range(20, 30), art=0, zaehler=1), True, "Zähler"),
     (_reihe(range(9), art=2), _reihe(range(20, 30)), True, "Winkel wie die Windrichtung"),
     (_reihe(range(9), art=2), _reihe(range(20, 30), art=2), True, "Winkel wie die Windrichtung"),
-    (_reihe(range(9), einheit="°F"), _reihe(range(20, 30)), True, "Quelle °F, Ziel °C"),
-    (_reihe(range(9), einheit=None), _reihe(range(20, 30)), True, "Quelle ohne, Ziel °C"),
+    (_reihe(range(9), einheit="°F"), _reihe(range(20, 30)), True, "Importquelle °F, Ziel °C"),
+    (_reihe(range(9), einheit=None), _reihe(range(20, 30)), True, "Importquelle ohne, Ziel °C"),
     (_reihe(range(9)), _reihe(range(30)), True, "Es fehlt nichts"),
 ])
 def test_sperren(tmp_path, quelle, ziel, ziel_da, text):
