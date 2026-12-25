@@ -2,7 +2,8 @@
 
 Parameter f_<spalte> aus der Abfrage:
   Text   f_entity_id                       enthält; mit * als Platzhalter (fnmatch)
-  Status f_status                          aktiv | deaktiviert | verwaist (beide Arten) | verwaist_geloescht
+  Status f_status                          aktiv | deaktiviert | verwaist (beide Arten) | verwaist_geloescht |
+                                           recex (vom Recorder ausgeschlossen, gleich welcher Status)
   Zahl   f_rows f_rows_24h f_lts_rows f_kurz_rows f_loeschbar f_attr_avg f_attr_anteil, in MB: f_attr_bytes f_attr_zuwachs_tag f_attr_loesch f_loesch_mb
                                            >1000  >=5  <10  <=10  =0  0  100-500  0,5-2  (Tausenderpunkt, Dezimalkomma)
   Datum  f_first_ts f_last_ts              <1.9.2026  >=8.10.2026  8.10.2026  1.9.2026-30.9.2026
@@ -13,7 +14,7 @@ Parameter f_<spalte> aus der Abfrage:
   Klasse f_device_class genau (z. B. power) | __ohne (keine device_class)
   Integration f_plattform genau (z. B. mqtt) | __ohne (ohne Registry-Eintrag)
   Label f_label genau ein Label (Entität oder Gerät) | __ohne; f_labels bleibt der Textfilter
-  Hinweis f_hinweis __alle | __ohne | schutz | lz_kurz | attr_lang | kz_pkd | ueberstimmt | zaehler | sonst | nicht_aufgez
+  Hinweis f_hinweis __alle | __ohne | schutz | lz_kurz | attr_lang | kz_pkd | ueberstimmt | zaehler | sonst
 Mehrfachauswahl und Ausschluss (alle Spalten): „|“ trennt Alternativen (ODER innerhalb der Spalte), „!“ am Anfang
 schließt aus („alle außer …“), z. B. f_plattform=mqtt|zha, f_plattform=!mqtt|zha, f_entity_id=!*battery*|*rssi*.
 Ein einzelner Wert ohne | und ! wirkt wie bisher, ältere Links bleiben gültig. Zwischen den Spalten gilt UND.
@@ -108,17 +109,21 @@ def text_filter(ausdruck):
     return lambda s: a in (s or "").lower()
 
 
+def status_werte(e):
+    """Werte, unter denen die Entität im Statusfilter zählt; „verwaist“ steht für beide Arten, ohne die Deaktivierten."""
+    werte = {e.get("status")}
+    if e.get("status") == "verwaist_geloescht":
+        werte.add("verwaist")
+    if e.get("nicht_aufgezeichnet"):
+        werte.add("recex")
+    return werte
+
+
 def status_filter(ausdruck):
     a = ausdruck.strip()
-    if a == "aktiv":
-        return lambda s: s == "aktiv"
-    if a == "verwaist":
-        return lambda s: s in ("verwaist", "verwaist_geloescht")     # Ohne die Deaktivierten
-    if a == "deaktiviert":
-        return lambda s: s == "deaktiviert"
-    if a == "verwaist_geloescht":
-        return lambda s: s == "verwaist_geloescht"
-    raise FilterFehler("aktiv, deaktiviert, verwaist oder verwaist_geloescht erwartet")
+    if a not in ("aktiv", "deaktiviert", "verwaist", "verwaist_geloescht", "recex"):
+        raise FilterFehler("aktiv, deaktiviert, verwaist, verwaist_geloescht oder recex erwartet")
+    return lambda werte: a in werte
 
 
 def wert_filter(ausdruck):
@@ -147,8 +152,7 @@ def klasse_filter(ausdruck):
 # Hinweise und Schutz einer Entität als feste Kategorien – die Texte enthalten Zahlen und Regelnamen, daher nach ihrem Anfang
 HINWEIS_ARTEN = {"schutz": "geschützt (🔒)", "lz_kurz": "Langzeit kürzer als Kurzzeit", "attr_lang": "Attribute länger als Kurzzeit",
                  "kz_pkd": "Kurzzeit wirkt erst bei höherem purge_keep_days", "ueberstimmt": "Entitätsregel überstimmt",
-                 "zaehler": "Zähler-Schutz greift nicht", "sonst": "sonstiger Hinweis",
-                 "nicht_aufgez": "RecEx – vom Recorder ausgeschlossen"}
+                 "zaehler": "Zähler-Schutz greift nicht", "sonst": "sonstiger Hinweis"}
 
 
 def hinweis_arten(e):
@@ -158,8 +162,6 @@ def hinweis_arten(e):
         arten.add("schutz")
     if e.get("geschuetzt"):
         arten.add("zaehler")
-    if e.get("nicht_aufgezeichnet"):
-        arten.add("nicht_aufgez")
     for h in e.get("hinweise") or []:
         if h.startswith("Langzeit kürzer als Kurzzeit"):
             arten.add("lz_kurz")
@@ -213,6 +215,8 @@ def mehrfach(bauer, ausdruck):
 def _wert_der_spalte(e, spalte):
     if spalte == "label":
         return {x["name"] for x in e.get("labels_info") or []}
+    if spalte == "status":
+        return status_werte(e)
     if spalte == "hinweis":
         return hinweis_arten(e)
     if spalte == "herkunft":
@@ -291,10 +295,9 @@ def optionen(entitaeten):
 
 def _werte_fuer_anzahl(e):
     """Je Auswahlspalte die Werte, unter denen eine Entität in der Mehrfachauswahl mitzählt (wie die Filter oben)."""
-    st = e.get("status")
     arten = hinweis_arten(e)
     labels = {x["name"] for x in e.get("labels_info") or []}
-    out = {"status": [st] + (["verwaist"] if st == "verwaist_geloescht" else []),
+    out = {"status": list(status_werte(e)),
            "hinweis": sorted(arten) + (["__alle"] if arten else ["__ohne"]),
            "label": sorted(labels) or ["__ohne"],
            "device_class": [e.get("device_class") or "__ohne"],

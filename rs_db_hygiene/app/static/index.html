@@ -349,7 +349,6 @@ input[type=number] { width: 72px; }
 /* YAML-Beispiele in der FAQ Erstinbetriebnahme */
 .hilfe pre { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 8px 10px; border-radius: 6px; overflow-x: auto; margin: 4px 0 10px; }
 /* Verweise innerhalb der Hilfe; Sprungziel kurz hervorheben, nicht unter der Kopfzeile verschwinden */
-.chip.recex { text-decoration: none; }
 .hilfe a.hverweis { color: var(--accent); text-decoration: underline dotted; }
 .hilfe [id^="h-"] { scroll-margin-top: calc(var(--kleb-h, 0px) + 12px); }   /* Sprungziel nicht unter der klebenden Leiste */
 .hilfe .hziel { animation: hziel 2s ease-out; border-radius: 4px; }
@@ -1255,7 +1254,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <h3 id="h-verwaist">Verwaiste Entitäten</h3>
         <p>Verwaist ist eine Entität, die Daten in der DB hat, in HA aber nicht mehr existiert, meist nach Umbenennen oder Entfernen. <b>Empfehlung:</b> Regel vom Typ <i>verwaist</i> mit <b>30 Tagen</b> statt „keine“. So lässt sich eine versehentlich umbenannte Entität noch zurückholen. Taucht eine Entität beim Löschlauf wieder auf (z. B. Wetterwarnungen), wird sie übersprungen.</p>
         <p><b>Deaktiviert</b> ist eine Entität, die in der Registry steht, aber abgeschaltet ist und deshalb keinen Zustand mehr hat. Sie gilt nicht als verwaist: Die Art <code>alle</code> trifft sie nicht, dafür gibt es in der Regel vom Typ <i>verwaist</i> die Art <code>deaktiviert</code>. Musterregeln (Gerät, glob, klasse, Integration, unbenutzt, Vielschreiber) gelten für sie nicht, nur Schutz- und Entity-Regeln, die Art-Regel und HA-Standard. Ihre Langzeitstatistik bleibt auch bei Langzeit „keine“ mit dem Statistik-Eintrag erhalten, damit nach dem Wiedereinschalten nichts fehlt.</p>
-        <p id="h-recex"><b>RecEx (Recorder Exclusion):</b> Der graue Chip hinter dem Status bedeutet: Home Assistant zeichnet diese Entität nicht auf, weil ein Filter in deiner Konfiguration sie ausschließt. Unter <code>recorder:</code> in der <code>configuration.yaml</code> (oder einer eingebundenen Datei) steht sie, ihre Domain oder ein passendes Muster bei <code>exclude</code>, oder es gibt eine <code>include</code>-Liste, in der sie fehlt. Ohne solche Einträge zeichnet HA alles auf.<br>Ist das nicht gewollt, den Eintrag ändern und HA neu starten. Vorhandene Daten bleiben bis zur Vorhaltezeit in der DB. Die App zeigt den Ausschluss nur an und ändert nichts daran. Die Auswahl „alle Hinweise“ über der Spalte Entität filtert danach; der Stand stammt aus der letzten Analyse.</p>
+        <p id="h-recex"><b>RecEx (Recorder Exclusion):</b> Der graue Chip hinter dem Status bedeutet: Home Assistant zeichnet diese Entität nicht auf, weil ein Filter in deiner Konfiguration sie ausschließt. Unter <code>recorder:</code> in der <code>configuration.yaml</code> (oder einer eingebundenen Datei) steht sie, ihre Domain oder ein passendes Muster bei <code>exclude</code>, oder es gibt eine <code>include</code>-Liste, in der sie fehlt. Ohne solche Einträge zeichnet HA alles auf.<br>Ist das nicht gewollt, den Eintrag ändern und HA neu starten. Vorhandene Daten bleiben bis zur Vorhaltezeit in der DB. Die App zeigt den Ausschluss nur an und ändert nichts daran. Der Filter über der Spalte Entitäts-Status hat dafür den Eintrag „RecEx“; der Stand stammt aus der letzten Analyse.</p>
         <p><b>Status und Statistik (ab 0.7.1b20):</b> Die Spalte Status nennt verwaiste Entitäten <b>gelöscht</b> (HA führt sie noch unter den gelöschten Registry-Einträgen) oder <b>nicht mehr in HA</b> (keine Spur mehr). Hat eine Entität keine States mehr, aber noch Statistik, bleibt sie im Reiter Entitäten, solange es sie in HA gibt (auch deaktiviert); sonst steht sie im Reiter <a data-zu="lts">Statistik ohne Entität</a>. Vor dem Löschen samt <code>statistics_meta</code> (Langzeit „keine“) prüft jeder Lauf live, ob es die Entität in HA wieder gibt; Quellen des Energie-Dashboards und von Helfern sind davon ausgenommen. Am Ende jedes vollständigen Laufs entfernt er leere Statistik-Einträge (0 Zeilen) von Entitäten, die es in HA nicht mehr gibt.</p>
         <h3 id="h-regelcheck">Regelwerk-Check</h3>
         <p>Der Kasten <b>Regelwerk-Check</b> über der Tabelle im Reiter Regeln prüft das bestehende Regelwerk – das Gegenstück zu den Empfehlungen, die neue Regeln vorschlagen. Die Befunde stehen als Chips in der Spalte „Empfehlung“:</p>
@@ -3279,10 +3278,10 @@ const HERKUNFT_ART = { geraet: "Gerät", integration: "UI", ui_helfer: "Helfer",
 // Hinweisarten wie spaltenfilter.HINWEIS_ARTEN
 const HINWEIS_OPT = [["__alle", "mit Hinweis oder Schutz"], ["__ohne", "ohne Hinweis"], ["schutz", "🔒 geschützt"], ["lz_kurz", "Langzeit kürzer als Kurzzeit"],
   ["attr_lang", "Attribute länger als Kurzzeit"], ["kz_pkd", "Kurzzeit wirkt erst bei höherem purge_keep_days"], ["ueberstimmt", "Entitätsregel überstimmt"],
-  ["zaehler", "Zähler-Schutz greift nicht"], ["sonst", "sonstiger Hinweis"],
-  ["nicht_aufgez", "RecEx – vom Recorder ausgeschlossen"]];
-const RECEX_TIP = "Ein Eintrag in der configuration.yaml (recorder: include/exclude) verhindert, dass neue Daten dieser Entität aufgezeichnet werden. Klick: Hilfe";
-const RECEX_CHIP = `<a class="chip hverweis recex" href="#h-recex" title="${esc(RECEX_TIP)}">RecEx</a>`;
+  ["zaehler", "Zähler-Schutz greift nicht"], ["sonst", "sonstiger Hinweis"]];
+const RECEX_TIP = "Keine neuen Daten: In der configuration.yaml ist diese Entität unter recorder: per exclude ausgeschlossen (oder sie fehlt in einer include-Liste).";
+const RECEX_CHIP = `<span class="chip rklick" data-recex title="${esc(RECEX_TIP + "\nKlick: danach filtern, Umschalt+Klick: Hilfe")}">RecEx</span>`;
+const RECEX_CHIP_DIALOG = `<span class="chip" title="${esc(RECEX_TIP)}">RecEx</span>`;   // ohne Klick, sonst gingen Eingaben im Dialog verloren
 const HINWEIS_HILFE = "Hinweise (!) und Schutz (🔒) der Entität: nach Art filtern, z. B. „Entitätsregel überstimmt“";
 const HERKUNFT_LANG = { geraet: "Gerät", integration: "Integration (UI)", ui_helfer: "UI-Helfer", yaml: "YAML-Datei",
                         ohne_uid: "ohne unique_id", nicht_gefunden: "Definition nicht gefunden", verwaist: "verwaist / gelöscht" };
@@ -3365,7 +3364,7 @@ function baueKopf() {
     const alt = esc(S.f[k] || "");
     if (typeof ph === "string") ph = ph.replace(/(\d+),(\d+)/, (_, a, b) => I18N.zahl(+(a + "." + b)));   // „>0,1“ im Zahlenformat des Profils
     if (typ === "status") return `<th><select data-f="status" title="${esc(STATUS_HILFE)}" aria-label="Filter ${STATUS_TITEL} (Zustand)"><option value="">alle</option>
-      ${[["aktiv", "aktiv"], ["deaktiviert", "deaktiviert"], ["verwaist", "nicht in HA (alle)"], ["verwaist_geloescht", "gelöscht"]].map(([w, l]) => `<option value="${w}" ${S.f.status === w ? "selected" : ""}>${l}</option>`).join("")}</select></th>`;
+      ${[["aktiv", "aktiv"], ["deaktiviert", "deaktiviert"], ["verwaist", "nicht in HA (alle)"], ["verwaist_geloescht", "gelöscht"], ["recex", "RecEx (nicht aufgezeichnet)"]].map(([w, l]) => `<option value="${w}" ${S.f.status === w ? "selected" : ""}>${l}</option>`).join("")}</select></th>`;
     if (typ === "wert" || typ === "klasse") return `<th><select data-f="${k}" aria-label="Filter ${esc(t)}"><option value="">alle</option></select></th>`;
     // Hinweise (!) und Schutz (🔒) der Entität als Auswahl über dem Textfeld
     // Label als Auswahl (Werte kommen mit der Antwort) über dem Textfeld
@@ -3844,6 +3843,7 @@ $("#tEntRumpf").addEventListener("click", ev => {
   if (ha) { S.geraetName = ""; setzeFilter("device_id", "", false); return setzeFilter("herkunft_art", ha.dataset.herkunftArt, true); }
   const lb = ev.target.closest("[data-label]");
   if (lb) { setzeFilter("labels", "", false); return setzeFilter("label", lb.dataset.label, true); }   // genau dieses Label statt Textsuche
+  if (ev.target.closest("[data-recex]")) return ev.shiftKey ? springeHilfe("h-recex") : setzeFilter("status", "recex", true);
   const rc = ev.target.closest("[data-regel]");   // in den Spalten der Vorhaltezeiten filtert der Chip, Umschalt+Klick öffnet die Regel
   if (rc && rc.dataset.wart && !ev.shiftKey) return setzeFilter(rc.dataset.wart, "regel:" + rc.dataset.regel, true);
   if (rc) return oeffneRegel(rc.dataset.regel);
@@ -5569,7 +5569,7 @@ function oeffneEntitaet(e) {
   const infoRegeln = `${e.herkunft ? `<div class="sub">Herkunft: ${esc(e.herkunft)}${e.herkunft_info ? " – " + esc(e.herkunft_info) : ""}</div>` : ""}
     ${verwaist ? "" : `<div class="knopfreihe" id="eRegelFuer"><span class="sub">Alternative Gruppenregeln:</span><button type="button" class="hilfeknopf" title="Alternative Vorschläge für Gruppenregeln (statt einer Regel nur für diese Einzelentität). Jeder Knopf legt eine neue Regel für alle gleichartigen Entitäten an – gleiches Namensmuster oder gleiche Geräteklasse; die Zahl in Klammern ist die Anzahl der betroffenen Entitäten (ohne Zähler). Ein Klick öffnet die Regelmaske mit dem Muster; erst „Speichern“ legt die Regel an. Eine Einzelregel dagegen entsteht über die Felder darunter." aria-label="Erläuterung: Alternative Gruppenregeln">ⓘ</button></div>`}
     ${[...e.hinweise, ...e.geschuetzt.map(g => "Zähler-Schutz: Regel " + g + " greift nicht")].map(h => `<div class="chip warn">${esc(h)}</div>`).join(" ")}
-    ${e.nicht_aufgezeichnet ? RECEX_CHIP : ""}`;
+    ${e.nicht_aufgezeichnet ? RECEX_CHIP_DIALOG : ""}`;
   // Verwaiste: eigene Vorhaltezeiten (E:-Regel) gelten weiter – mit Vorrang vor Regeln vom Typ verwaist
   const deaktiviert = e.status === "deaktiviert";   // in der Registry, abgeschaltet, ohne Zustand
   const hinweisVerwaist = verwaist ? `<p class="chip warn" style="display:block">Entität verwaist – eigene Vorhaltezeiten gelten nur noch für die Altdaten.
@@ -8334,13 +8334,6 @@ document.querySelector(".hilfe")?.addEventListener("click", ev => {
   ev.preventDefault();
   springeHilfe(a.getAttribute("href").slice(1));
 });
-// Vor den Klick-Handlern der Tabelle, sonst öffnet sich die Entität
-document.addEventListener("click", ev => {
-  if (!ev.target.closest(".recex")) return;
-  ev.preventDefault(); ev.stopPropagation();
-  if ($("#dlg").open) $("#dlg").close();
-  springeHilfe("h-recex");
-}, true);
 $("#tabs").addEventListener("click", ev => {
   const b = ev.target.closest("button[data-tab]"); if (!b) return;
   document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("an", x === b));

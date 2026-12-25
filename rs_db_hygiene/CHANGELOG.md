@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b2 (Beta) – nur App, Integration bleibt 0.7.4
+- **RecEx im Statusfilter (Punkt 521):** Der Filter für vom Recorder ausgeschlossene Entitäten steht jetzt über der Spalte Entitäts-Status, direkt beim Chip, statt in „alle Hinweise“. Mit der Trefferzahl ist er auch in der Mehrfachauswahl wählbar.
+- **Tooltip des Chips genauer:** Er nennt `exclude` als Ursache und die fehlende Nennung in einer `include`-Liste als zweite Möglichkeit.
+- **Klick auf den Chip filtert:** wie bei den anderen Chips der Tabelle; Umschalt+Klick öffnet die Hilfe.
+
 ## 0.7.5b1 (Beta) – nur App, Integration bleibt 0.7.4
 - **Neu: Kennzeichen „RecEx“ (Recorder Exclusion, Punkt 521).** Entitäten, die ein Eintrag in der `configuration.yaml` (`recorder:` mit include/exclude) von der Aufzeichnung ausschließt, tragen im Reiter Entitäten einen grauen Chip neben dem Status. Der Tooltip nennt die Ursache, ein Klick öffnet die Hilfe. Über die Auswahl „alle Hinweise“ lassen sie sich filtern, der CSV-Export hat dafür eine eigene Spalte am Ende. Die App fragt HA bei jeder Analyse danach; nach dem Update also einmal die Analyse starten. Es ist nur eine Anzeige: Aufzeichnung, Regeln und Löschläufe bleiben unverändert.
 

@@ -3544,7 +3544,6 @@
  "Zuwachs-Statistik aus einer älteren Kopie der Recorder-Datenbank nachtragen": "Backfill growth statistics from an older copy of the Recorder database",
  "__alle, __ohne oder eine Hinweisart ({x}) erwartet": "__alle, __ohne or a notice type ({x}) expected",
  "abgebrochen (HA löscht ggf. weiter)": "aborted (HA may continue deleting)",
- "aktiv, deaktiviert, verwaist oder verwaist_geloescht erwartet": "aktiv, deaktiviert, verwaist or verwaist_geloescht expected",
  "ausgenommen: Entitäten mit eigenem Attribut-Wert in einer Regel und Schutz-Regeln mit „Attribute mitschützen“": "excluded: entities with their own attribute value in a rule, and protection rules with “Also protect attributes”",
  "automatisch (auto_purge ist an)": "automatically (auto_purge is on)",
  "bei jedem Aufruf von recorder.purge ohne keep_days (auto_purge ist aus)": "on every call of recorder.purge without keep_days (auto_purge is off)",
@@ -4079,11 +4078,13 @@
  "(oder einer eingebundenen Datei) steht sie, ihre Domain oder ein passendes Muster bei": "(or an included file), the entity, its domain or a matching pattern is listed under",
  ", oder es gibt eine": ", or there is an",
  "-Liste, in der sie fehlt. Ohne solche Einträge zeichnet HA alles auf.": "-list that does not contain it. Without such entries HA records everything.",
- "Ist das nicht gewollt, den Eintrag ändern und HA neu starten. Vorhandene Daten bleiben bis zur Vorhaltezeit in der DB. Die App zeigt den Ausschluss nur an und ändert nichts daran. Die Auswahl „alle Hinweise“ über der Spalte Entität filtert danach; der Stand stammt aus der letzten Analyse.": "If this is not intended, change the entry and restart HA. Existing data stays in the DB until its retention time. The app only displays the exclusion and does not change it. The “all notes” selection above the Entity column filters by it; the information comes from the last analysis.",
- "Ein Eintrag in der configuration.yaml (recorder: include/exclude) verhindert, dass neue Daten dieser Entität aufgezeichnet werden. Klick: Hilfe": "An entry in configuration.yaml (recorder: include/exclude) prevents new data of this entity from being recorded. Click: help",
+ "Ist das nicht gewollt, den Eintrag ändern und HA neu starten. Vorhandene Daten bleiben bis zur Vorhaltezeit in der DB. Die App zeigt den Ausschluss nur an und ändert nichts daran. Der Filter über der Spalte Entitäts-Status hat dafür den Eintrag „RecEx“; der Stand stammt aus der letzten Analyse.": "If this is not intended, change the entry and restart HA. Existing data stays in the DB until its retention time. The app only displays the exclusion and does not change it. The filter above the Entity status column has the entry “RecEx” for this; the information comes from the last analysis.",
  "RecEx (Recorder Exclusion):": "RecEx (Recorder Exclusion):",
  "RecEx": "RecEx",
- "RecEx – vom Recorder ausgeschlossen": "RecEx – excluded from the recorder",
  "include": "include",
- "exclude": "exclude"
+ "exclude": "exclude",
+ "RecEx (nicht aufgezeichnet)": "RecEx (not recorded)",
+ "aktiv, deaktiviert, verwaist, verwaist_geloescht oder recex erwartet": "aktiv, deaktiviert, verwaist, verwaist_geloescht or recex expected",
+ "Keine neuen Daten: In der configuration.yaml ist diese Entität unter recorder: per exclude ausgeschlossen (oder sie fehlt in einer include-Liste).": "No new data: in configuration.yaml this entity is excluded under recorder: via exclude (or missing from an include list).",
+ "Klick: danach filtern, Umschalt+Klick: Hilfe": "Click: filter by this, Shift+click: help"
 }

@@ -85,12 +85,23 @@ def test_lade_ohne_datei(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("ausdruck", "erwartet"), [
-    pytest.param("nicht_aufgez", [AUS], id="nur"),
-    pytest.param("!nicht_aufgez", [AN], id="ohne"),
-    pytest.param("__ohne", [AN], id="ohne_hinweis"),
+    pytest.param("recex", [AUS], id="nur"),
+    pytest.param("!recex", [AN], id="ohne"),
+    pytest.param("aktiv", [AN, AUS], id="aktiv"),
 ])
 def test_spaltenfilter(ausdruck: str, erwartet: list[str]) -> None:
-    ents = [{"entity_id": AN, "nicht_aufgezeichnet": False}, {"entity_id": AUS, "nicht_aufgezeichnet": True}]
-    passt, fehler, _ = spaltenfilter.baue({"f_hinweis": ausdruck})
+    ents = [{"entity_id": AN, "status": "aktiv", "nicht_aufgezeichnet": False}, {"entity_id": AUS, "status": "aktiv", "nicht_aufgezeichnet": True}]
+    passt, fehler, _ = spaltenfilter.baue({"f_status": ausdruck})
     assert not fehler
     assert [e["entity_id"] for e in ents if passt(e)] == erwartet
+
+
+@pytest.mark.parametrize(("status", "erwartet"), [
+    pytest.param("aktiv", {"aktiv"}, id="aktiv"),
+    pytest.param("deaktiviert", {"deaktiviert"}, id="deaktiviert"),
+    pytest.param("verwaist", {"verwaist"}, id="verwaist"),
+    pytest.param("verwaist_geloescht", {"verwaist", "verwaist_geloescht"}, id="geloescht"),
+])
+def test_statusfilter_unveraendert(status: str, erwartet: set[str]) -> None:
+    werte = ("aktiv", "deaktiviert", "verwaist", "verwaist_geloescht", "recex")
+    assert {w for w in werte if spaltenfilter.baue({"f_status": w})[0]({"status": status})} == erwartet
