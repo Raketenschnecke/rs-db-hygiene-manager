@@ -237,7 +237,7 @@ This project is released under the MIT license, so forks are permitted. Derived 
 - Each run has limits for the number of rows and is recorded in a log. Protected entities are left out, and the app shows the risks before a manual run.
 - The app never writes to the database itself. Deleting and adding values happens inside Home Assistant, through the recorder and the integration.
 - The web interface is only reachable through Home Assistant (Ingress). The integration connects to the app with a random key created on your system.
-- The app talks only to Home Assistant and its Supervisor. It sends no data to the internet.
+- While running, the app talks only to Home Assistant and its Supervisor. It sends no data to the internet and fetches none from it. Only during installation and updates does Home Assistant download the app and its components.
 
 **Permissions of the app**
 
@@ -251,7 +251,9 @@ This project is released under the MIT license, so forks are permitted. Derived 
 
 **About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list, details and download are blocked in the code, and an automatic test checks this with every change.
 
-**When reading a backup,** the app extracts only the database into its own data folder. The copy is not encrypted there, just like the running database. It is excluded from Home Assistant backups and deleted 2 hours after its last use or when the app restarts. The encryption key of the backup is neither stored nor logged.
+**When reading a backup,** the app extracts only the database into its own data folder. The copy is not encrypted there, just like the running database. It is excluded from Home Assistant backups and deleted 2 hours after its last use or when the app restarts. The encryption key of the backup is not saved to disk and not logged. Only the open browser tab remembers it, until you click “Done” or reload the page.
+
+**Libraries used:** `aiohttp` (web server and connection to Home Assistant), `securetar` (from the Home Assistant ecosystem, for reading backups), and `cryptography` and `PyNaCl`, which `securetar` requires. The web interface uses no third-party libraries and loads nothing from external sources.
 
 ## License
 
