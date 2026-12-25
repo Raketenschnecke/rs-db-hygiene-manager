@@ -8,10 +8,10 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.rs_db_hygiene import DOMAIN, SERVICE, SERVICE_IMPORT, SERVICE_STATES, async_unload_entry
+from custom_components.rs_db_hygiene import DOMAIN, SERVICE, SERVICE_STATES, async_unload_entry
 from custom_components.rs_db_hygiene.coordinator import DbhDaten
 
-ALLE = (SERVICE, SERVICE_IMPORT, SERVICE_STATES, "loeschlauf_starten", "analyse_starten", "attribut_analyse_starten", "bericht_erstellen")
+ALLE = (SERVICE, SERVICE_STATES, "loeschlauf_starten", "analyse_starten", "attribut_analyse_starten", "bericht_erstellen")
 
 
 async def test_aktionen_ohne_eintrag(hass):

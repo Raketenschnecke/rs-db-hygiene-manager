@@ -1,10 +1,14 @@
 """Wiederherstellung und Datenumzug: fehlende Stunden der Langzeitstatistik aus einer Quelle in eine vorhandene Entität übernehmen.
 
 Quelle ist die laufende Datenbank (Umzug von einer anderen Entität) oder eine aus einem Backup herausgezogene (backupquelle.py).
-Vorhandene Stunden bleiben immer unverändert. Die App liest nur; geschrieben wird über die Aktion import_statistics der Integration.
+Vorhandene Stunden bleiben immer unverändert. Die App liest nur; Home Assistant schreibt selbst, über den WebSocket-Befehl
+recorder/import_statistics. Er würde vorhandene Stunden überschreiben und eine fremde Einheit übernehmen, deshalb schickt die App nur
+fehlende Stunden und immer die Metadaten des Ziels.
 """
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime, timezone
 import json
 import logging
 import math
@@ -12,20 +16,25 @@ import os
 import sqlite3
 import time
 from typing import Any, Callable
-import urllib.request
+
+import aiohttp
 
 import analyse
+import aufzeichnung
 import bericht
 
 _LOG = logging.getLogger("wiederherstellung")
 
-DIENST_URL = "http://supervisor/core/api/services/rs_db_hygiene/import_statistics?return_response"
 STUNDE = 3600
-PAKET = 5000            # Stunden je Aufruf (Obergrenze der Integration)
+PAKET = 5000            # Stunden je Aufruf: rund 0,6 MB, HA nimmt höchstens 4 MB je Nachricht an
+TIMEOUT_S = 60          # Antwort auf einen Aufruf; geschrieben wird erst danach in der Warteschlange des Recorders
+WARTEN_S = 900          # So lange darf der Recorder zum Schreiben brauchen (z. B. während eines Repack)
 PAARE_MAX = 500
 SUCHE_MAX = 50
 PUNKTE = 400
 SPERRE_ZAEHLER = "Zähler (Strom, Gas, Wasser …) werden noch nicht unterstützt: Alte und neue Zählerstände passen nicht zusammen."
+SPERRE_WINKEL = "Winkel wie die Windrichtung werden nicht unterstützt: Home Assistant nimmt ihre Gewichtung beim Import nicht an."
+ARITHMETISCH = 1        # mean_type: 0 = ohne Mittelwert, 1 = normaler Mittelwert, 2 = Winkel
 
 
 class QuelleFehler(Exception):
@@ -63,10 +72,9 @@ def _stunden(con: sqlite3.Connection, meta_id: int) -> list[int]:
 
 
 def _werte(con: sqlite3.Connection, meta_id: int, von: float, bis: float) -> list[list[float | None]]:
-    """Übernehmbare Stunden [Beginn, Mittel, Minimum, Maximum, Gewicht] von `von` bis `bis` (Beginn der letzten Stunde)."""
-    gewicht = "mean_weight" if "mean_weight" in _spalten(con, "statistics") else "NULL"
+    """Übernehmbare Stunden [Beginn, Mittel, Minimum, Maximum] von `von` bis `bis` (Beginn der letzten Stunde)."""
     return [list(z) for z in con.execute(
-        f"SELECT start_ts, mean, min, max, {gewicht} FROM statistics WHERE metadata_id = ? AND start_ts BETWEEN ? AND ? ORDER BY start_ts",
+        "SELECT start_ts, mean, min, max FROM statistics WHERE metadata_id = ? AND start_ts BETWEEN ? AND ? ORDER BY start_ts",
         (meta_id, von, bis)) if z[1] is not None and z[0] % STUNDE == 0 and all(v is None or math.isfinite(v) for v in z)]
 
 
@@ -74,8 +82,8 @@ def suche(con: sqlite3.Connection, text: str) -> list[dict[str, Any]]:
     """Entitäten der Quelle mit Mittelwerten, deren ID den Text enthält (höchstens SUCHE_MAX)."""
     art = "mean_type" if "mean_type" in _spalten(con, "statistics_meta") else "has_mean"
     out = []
-    for mid, sid, einheit in con.execute(f"SELECT id, statistic_id, unit_of_measurement FROM statistics_meta WHERE source = 'recorder' AND {art} > 0 "
-                                         "AND instr(statistic_id, ?) > 0 ORDER BY statistic_id LIMIT ?", (text.strip().lower(), SUCHE_MAX)).fetchall():
+    for mid, sid, einheit in con.execute(f"SELECT id, statistic_id, unit_of_measurement FROM statistics_meta WHERE source = 'recorder' AND {art} = ? "
+                                         "AND instr(statistic_id, ?) > 0 ORDER BY statistic_id LIMIT ?", (ARITHMETISCH, text.strip().lower(), SUCHE_MAX)).fetchall():
         von, bis = (con.execute(f"SELECT {f}(start_ts) FROM statistics WHERE metadata_id = ?", (mid,)).fetchone()[0] for f in ("MIN", "MAX"))
         if von is not None:
             out.append({"entity_id": sid, "einheit": einheit, "von": von, "bis": bis})
@@ -83,7 +91,7 @@ def suche(con: sqlite3.Connection, text: str) -> list[dict[str, Any]]:
 
 
 def einheit_gleich(a: str | None, b: str | None) -> bool:
-    """Wie kern.einheit_gleich der Integration: zwei Unicode-Formen des Mikro-Zeichens gelten als gleich."""
+    """Gleiche Einheit? Das Mikro-Zeichen gibt es zweimal in Unicode, ältere Statistiken nutzen die andere Form."""
     return (a or "").replace("\u00b5", "\u03bc") == (b or "").replace("\u00b5", "\u03bc")
 
 
@@ -103,8 +111,8 @@ def _sperre(q: dict[str, Any] | None, z: dict[str, Any] | None, ziel_da: bool) -
         return "In der Quelle gibt es zu dieser Entität keine Langzeitdaten."
     if q["zaehler"] or z["zaehler"]:
         return SPERRE_ZAEHLER
-    if q["mittelwertart"] != z["mittelwertart"]:
-        return "Quelle und Ziel bilden den Mittelwert verschieden (Winkel wie Windrichtung oder normaler Mittelwert)."
+    if q["mittelwertart"] != ARITHMETISCH or z["mittelwertart"] != ARITHMETISCH:
+        return SPERRE_WINKEL
     if not einheit_gleich(q["einheit"], z["einheit"]):
         return f"Die Einheiten passen nicht zusammen: Quelle {q['einheit'] or 'ohne'}, Ziel {z['einheit'] or 'ohne'}."
     return None
@@ -167,12 +175,33 @@ def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str
     return {"einheit": z["einheit"], "von": von, "bis": bis, "fenster": fenster, "alt": reihe(alt), "neu": reihe(neu), "naht": naht}
 
 
-def rufe_import(daten: dict[str, Any], token: str, url: str = DIENST_URL) -> dict[str, Any]:
-    """Ein Aufruf der Aktion import_statistics; liefert {ergaenzt, vorhanden}."""
-    req = urllib.request.Request(url, data=json.dumps(daten).encode(), method="POST",
-                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=960) as r:
-        return json.load(r)["service_response"]
+async def importiere(ws: Any, token: str, ziel: str, einheit: str | None, werte: list[list[float | None]]) -> None:
+    """Übergibt fehlende Stunden an HA. Die Metadaten des Ziels kommen frisch von HA und gehen unverändert zurück."""
+    async def befehl(nr: int, art: str, **daten: Any) -> Any:
+        await ws.send_json({"id": nr, "type": art, **daten})
+        antwort = await ws.receive_json()
+        if not antwort["success"]:
+            raise QuelleFehler(f"Home Assistant hat die Übernahme abgelehnt: {antwort['error']['message']}")
+        return antwort["result"]
+
+    await aufzeichnung.melde_an(ws, token)
+    meta = next((m for m in await befehl(1, "recorder/get_statistics_metadata", statistic_ids=[ziel]) if m["statistic_id"] == ziel), None)
+    if (meta is None or meta["source"] != "recorder" or meta["has_sum"] or meta["mean_type"] != ARITHMETISCH
+            or not einheit_gleich(meta["statistics_unit_of_measurement"], einheit)):
+        raise QuelleFehler(f"Die Statistik von {ziel} hat sich seit der Prüfung geändert. Bitte neu prüfen.")
+    await befehl(2, "recorder/import_statistics",
+                 metadata={**{k: meta[k] for k in ("statistic_id", "source", "name", "has_sum", "mean_type", "unit_class")},
+                           "unit_of_measurement": meta["statistics_unit_of_measurement"]},
+                 stats=[{"start": datetime.fromtimestamp(w[0], tz=timezone.utc).isoformat(),
+                         **{k: v for k, v in zip(("mean", "min", "max"), w[1:], strict=True) if v is not None}} for w in werte])
+
+
+def rufe_import(token: str, ziel: str, einheit: str | None, werte: list[list[float | None]]) -> None:
+    """Ein Aufruf an HA. Läuft in einem Arbeitsthread ohne Event-Loop."""
+    async def rufe() -> None:
+        async with asyncio.timeout(TIMEOUT_S), aiohttp.ClientSession() as sitzung, sitzung.ws_connect(aufzeichnung.URL) as ws:
+            await importiere(ws, token, ziel, einheit, werte)
+    asyncio.run(rufe())
 
 
 def lade(pfad: str) -> dict[str, Any]:
@@ -188,7 +217,7 @@ class Uebernahme:
     weil immer nur fehlende Stunden dazukommen."""
 
     def __init__(self, paare: list[dict[str, Any]], oeffne_quelle: Callable[[], sqlite3.Connection], db_pfad: str, protokoll: str, token: str,
-                 herkunft: dict[str, Any], dienst: Callable[..., dict[str, Any]] = rufe_import) -> None:
+                 herkunft: dict[str, Any], dienst: Callable[..., None] = rufe_import) -> None:
         self.paare, self.oeffne_quelle, self.db, self.protokoll, self.token, self.dienst = paare, oeffne_quelle, db_pfad, protokoll, token, dienst
         self.abbruch = False
         self.lauf = {"start": time.time(), "ende": None, "status": "läuft", "fehler": None, **herkunft, "paare": []}
@@ -225,6 +254,14 @@ class Uebernahme:
         finally:
             con.close()
 
+    def _warte(self, ziel: str, stunden: set[int]) -> None:
+        """Wartet, bis der Recorder alle Stunden geschrieben hat: HA bestätigt nur die Annahme, nicht das Schreiben."""
+        ende = time.monotonic() + WARTEN_S
+        while fehlt := stunden - self._vorhanden(ziel):
+            if time.monotonic() > ende:
+                raise QuelleFehler(f"Nach der Übernahme fehlen bei {ziel} noch {len(fehlt)} Stunden. Bitte die Übernahme wiederholen.")
+            time.sleep(.5)
+
     def _ein_paar(self, q_con: sqlite3.Connection, p: dict[str, Any]) -> None:
         self.fortschritt["aktuell"] = p["ziel"]
         q = _meta(q_con, p["quelle"])
@@ -235,12 +272,12 @@ class Uebernahme:
         for i in range(0, len(werte), PAKET):
             if self.abbruch:
                 return
-            teil = werte[i:i + PAKET]
-            antwort = self.dienst({"statistic_id": p["ziel"], "einheit": q["einheit"], "mittelwertart": q["mittelwertart"], "werte": teil}, self.token)
-            eintrag["ergaenzt"] += antwort["ergaenzt"]
-            self.fortschritt["stunden"] += antwort["ergaenzt"]
-        fehlt = {int(w[0]) for w in werte} - self._vorhanden(p["ziel"])
-        if fehlt:
-            raise QuelleFehler(f"Nach der Übernahme fehlen bei {p['ziel']} noch {len(fehlt)} Stunden. Bitte die Übernahme wiederholen.")
+            da = self._vorhanden(p["ziel"])         # unmittelbar vor dem Schreiben, HA würde Vorhandenes überschreiben
+            teil = [w for w in werte[i:i + PAKET] if w[0] not in da]
+            if teil:
+                self.dienst(self.token, p["ziel"], q["einheit"], teil)
+                self._warte(p["ziel"], {int(w[0]) for w in teil})
+            eintrag["ergaenzt"] += len(teil)
+            self.fortschritt["stunden"] += len(teil)
         eintrag["geprueft"] = True
         _LOG.info("Übernahme %s → %s: %d Stunden ergänzt", p["quelle"], p["ziel"], eintrag["ergaenzt"])

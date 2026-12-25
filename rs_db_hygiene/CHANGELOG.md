@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b4 (Beta) – nur App, Integration bleibt 0.7.4
+- **Wiederherstellung und Datenumzug ohne neue Integration (Punkt 520):** Die App übergibt die fehlenden Stunden jetzt direkt an Home Assistant (WebSocket-Befehl `recorder/import_statistics`), geschrieben wird weiterhin vom Recorder. Ein Update der Integration und ein Neustart von Home Assistant sind dafür nicht nötig.
+- **Aktion `rs_db_hygiene.import_statistics` wieder entfernt.** Es gab sie nur in der Integration 0.7.5b3. Wer diese Fassung installiert hat, kann sie behalten oder auf 0.7.4 zurückgehen.
+- **Winkel wie die Windrichtung** werden nicht mehr übernommen, weil Home Assistant ihre Gewichtung auf diesem Weg nicht annimmt.
+
 ## 0.7.5b3 (Beta) – App und Integration
 - **Neu: Wiederherstellung und Datenumzug (Punkt 520).** Im Reiter Entitäten anhaken, dann „Wiederherstellung …“. Die App ergänzt fehlende Stundenwerte der Langzeitstatistik, entweder aus einem HA-Backup (auch verschlüsselt) oder von einer anderen Entität, z. B. nach dem Tausch eines Sensors. Vorhandene Werte bleiben unverändert. Eine Vorschau zeigt vorher, was dazukommt, danach zählt die App in der Datenbank nach.
 - **Prüfungen vor der Übernahme:** Einheit und Art des Mittelwerts müssen passen, eine andere Geräteklasse muss eigens bestätigt werden. Stunden, die die Regel der Entität gleich wieder löschen würde, bleiben weg. Zähler und Kurzzeitdaten werden nicht unterstützt.

@@ -27,12 +27,17 @@ class AufzeichnungFehler(Exception):
     """HA hat die Abfrage nicht beantwortet."""
 
 
-async def frage(ws: Any, token: str, ids: list[str]) -> list[str]:
-    """Meldet sich an der offenen WebSocket-Verbindung an und liefert die nicht aufgezeichneten entity_ids, sortiert."""
+async def melde_an(ws: Any, token: str) -> None:
+    """Meldet sich an der offenen WebSocket-Verbindung an."""
     await ws.receive_json()
     await ws.send_json({"type": "auth", "access_token": token})
     if (await ws.receive_json())["type"] != "auth_ok":
         raise AufzeichnungFehler("Anmeldung an der WebSocket-API abgelehnt")
+
+
+async def frage(ws: Any, token: str, ids: list[str]) -> list[str]:
+    """Meldet sich an und liefert die nicht aufgezeichneten entity_ids, sortiert."""
+    await melde_an(ws, token)
     nicht = []
     for start in range(0, len(ids), PAKET):
         offen = dict(enumerate(ids[start:start + PAKET], start + 1))

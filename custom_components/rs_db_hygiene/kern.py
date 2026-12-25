@@ -1,4 +1,4 @@
-"""Kern der Mini-Integration (Löschen, Stundenwerte ergänzen) – ohne Abhängigkeit von Home Assistant.
+"""Löschkern der Mini-Integration – reines SQL, ohne Abhängigkeit von Home Assistant.
 
 Läuft in HA in der Warteschlange des Recorders (siehe __init__.py) und ist außerhalb von HA mit sqlite3 testbar.
 `db` ist ein Adapter mit:
@@ -12,72 +12,13 @@ Tabellen:
     states_attribute                    States bleiben, ihr Verweis auf die Attribute wird getrennt
 Gelöscht wird paketweise (BATCH Zeilen je DELETE, Commit je Paket) bis höchstens max_zeilen.
 """
-from datetime import datetime, timezone
-import math
-
 BATCH = 5000
 IN_CHUNK = 900          # Größe der IN-Listen beim Prüfen der event_data
 TABELLEN = ("statistics", "statistics_short_term", "events", "states_attribute")
-IMPORT_MAX = 5000       # Stunden je Aufruf von import_statistics (weniger als 1 s Arbeit im Recorder)
-STUNDE = 3600
-# mean_type der Statistik: 1 = Mittelwert, 2 = Winkel (z. B. Windrichtung). Ohne Mittelwert (0) wird nichts übernommen
-MITTELWERTARTEN = (1, 2)
 
 
 class KernFehler(Exception):
     pass
-
-
-class ImportFehler(Exception):
-    """Übernahme abgelehnt; grund ist der Übersetzungsschlüssel der Meldung."""
-
-    def __init__(self, grund, **werte):
-        super().__init__(grund)
-        self.grund, self.werte = grund, werte
-
-
-def einheit_gleich(a, b):
-    """Gleiche Einheit? Das Mikro-Zeichen gibt es zweimal in Unicode, ältere Statistiken nutzen die andere Form."""
-    return (a or "").replace("\u00b5", "\u03bc") == (b or "").replace("\u00b5", "\u03bc")
-
-
-def pruefe_stunden(werte, jetzt):
-    """Nur volle Stunden ohne Doppelte und nur endliche Werte. Die letzten beiden Stunden schreibt HA selbst."""
-    zeiten = [w[0] for w in werte]
-    if any(t % STUNDE or t < 0 for t in zeiten) or len(set(zeiten)) != len(zeiten):
-        raise ImportFehler("import_stunden")
-    if max(zeiten) + 2 * STUNDE > jetzt:
-        raise ImportFehler("import_zu_neu")
-    if any(v is not None and not math.isfinite(v) for w in werte for v in w[1:]):
-        raise ImportFehler("import_werte")
-
-
-def pruefe_import(meta, einheit, mittelwertart):
-    """Passt die Quelle zur Statistik des Ziels? HA prüft das beim Import nicht."""
-    if meta is None:
-        raise ImportFehler("ziel_ohne_statistik")
-    if meta["has_sum"]:
-        raise ImportFehler("ziel_zaehler")
-    if int(meta["mean_type"]) != mittelwertart:
-        raise ImportFehler("import_mittelwertart")
-    if not einheit_gleich(meta["unit_of_measurement"], einheit):
-        raise ImportFehler("import_einheit", quelle=einheit or "–", ziel=meta["unit_of_measurement"] or "–")
-
-
-def fehlende_stunden(db, metadata_id, werte):
-    """Die Zeilen aus werte, für deren Stunde die Langzeitstatistik noch keinen Eintrag hat."""
-    zeiten = [w[0] for w in werte]
-    da = {t for (t,) in db.query("SELECT start_ts FROM statistics WHERE metadata_id = :m AND start_ts BETWEEN :von AND :bis",
-                                 {"m": metadata_id, "von": min(zeiten), "bis": max(zeiten)})}
-    return [w for w in werte if w[0] not in da]
-
-
-def statistik_zeile(w):
-    """Zeile [Beginn, Mittel, Minimum, Maximum, Gewicht] in der Form, die der Recorder erwartet."""
-    zeile = {"start": datetime.fromtimestamp(w[0], tz=timezone.utc), "mean": w[1], "min": w[2], "max": w[3]}
-    if w[4] is not None:
-        zeile["mean_weight"] = w[4]
-    return zeile
 
 
 def _ids_text(ids):

@@ -61,7 +61,8 @@ def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
     (_reihe([]), _reihe(range(20, 30)), True, "In der Quelle gibt es"),
     (_reihe(range(9), art=0, zaehler=1), _reihe(range(20, 30)), True, "Zähler"),
     (_reihe(range(9)), _reihe(range(20, 30), art=0, zaehler=1), True, "Zähler"),
-    (_reihe(range(9), art=2), _reihe(range(20, 30)), True, "Mittelwert verschieden"),
+    (_reihe(range(9), art=2), _reihe(range(20, 30)), True, "Winkel wie die Windrichtung"),
+    (_reihe(range(9), art=2), _reihe(range(20, 30), art=2), True, "Winkel wie die Windrichtung"),
     (_reihe(range(9), einheit="°F"), _reihe(range(20, 30)), True, "Quelle °F, Ziel °C"),
     (_reihe(range(9), einheit=None), _reihe(range(20, 30)), True, "Quelle ohne, Ziel °C"),
     (_reihe(range(9)), _reihe(range(30)), True, "Es fehlt nichts"),
@@ -119,20 +120,20 @@ def test_vorschau_langer_zeitraum_in_ganzen_tagen(tmp_path):
 
 
 class _Dienst:
-    """Ersetzt die Integration: schreibt wie sie nur fehlende Stunden."""
+    """Ersetzt HA: schreibt wie dessen Import und überschreibt dabei auch vorhandene Stunden."""
 
     def __init__(self, pfad, verliert=0):
         self.pfad, self.verliert, self.pakete = pfad, verliert, []
 
-    def __call__(self, daten, _token):
-        self.pakete.append(len(daten["werte"]))
+    def __call__(self, _token, ziel, _einheit, werte):
+        self.pakete.append(len(werte))
         con = sqlite3.connect(self.pfad)
-        mid = con.execute("SELECT id FROM statistics_meta WHERE statistic_id = ?", (daten["statistic_id"],)).fetchone()[0]
-        werte = daten["werte"][self.verliert:]
-        con.executemany("INSERT INTO statistics (metadata_id, start_ts, mean, min, max, mean_weight) VALUES (?, ?, ?, ?, ?, ?)", [(mid, *w) for w in werte])
+        mid = con.execute("SELECT id FROM statistics_meta WHERE statistic_id = ?", (ziel,)).fetchone()[0]
+        for w in werte[self.verliert:]:
+            con.execute("DELETE FROM statistics WHERE metadata_id = ? AND start_ts = ?", (mid, w[0]))
+            con.execute("INSERT INTO statistics (metadata_id, start_ts, mean, min, max) VALUES (?, ?, ?, ?, ?)", (mid, *w))
         con.commit()
         con.close()
-        return {"ergaenzt": len(werte), "vorhanden": 0}
 
 
 def _uebernahme(tmp_path, dienst_args=None):
@@ -158,7 +159,8 @@ def test_uebernahme_in_paketen_mit_protokoll(tmp_path, monkeypatch):
                                                    "geplant": 40, "ergaenzt": 40, "geprueft": True}
 
 
-def test_nachzaehlen_meldet_verluste(tmp_path):
+def test_nachzaehlen_meldet_verluste(tmp_path, monkeypatch):
+    monkeypatch.setattr(wh, "WARTEN_S", 0)
     _, _, lauf = _uebernahme(tmp_path, {"verliert": 3})
     with pytest.raises(wh.QuelleFehler, match="noch 3 Stunden"):
         lauf.fuehre_aus()
@@ -170,9 +172,9 @@ def test_abbruch_zwischen_paketen(tmp_path, monkeypatch):
     monkeypatch.setattr(wh, "PAKET", 15)
     _, dienst, lauf = _uebernahme(tmp_path)
 
-    def einmal(daten, token):
+    def einmal(*daten):
         lauf.abbruch = True
-        return dienst(daten, token)
+        dienst(*daten)
     lauf.dienst = einmal
     lauf.fuehre_aus()
     gespeichert = wh.lade(str(tmp_path / "p.json"))["laeufe"][0]
@@ -185,3 +187,28 @@ def test_neue_entitaet_ohne_eigene_stunden(tmp_path):
     assert (erg["sperre"], erg["fehlend"], erg["z"]) == (None, 50, None)
     v = wh.vorschau(con, con, erg)
     assert (len(v["neu"]), v["alt"], v["naht"]) == (50, [], None)
+
+
+def test_inzwischen_vorhandene_stunden_bleiben(tmp_path, monkeypatch):
+    """Kommt während des Laufs eine Stunde von anderer Seite dazu, geht sie nicht mehr an HA."""
+    monkeypatch.setattr(wh, "PAKET", 15)
+    pfad, dienst, lauf = _uebernahme(tmp_path)
+
+    def mit_fremder_stunde(*daten):
+        if not dienst.pakete:
+            con = sqlite3.connect(pfad)
+            con.execute("INSERT INTO statistics (metadata_id, start_ts, mean) VALUES (2, ?, 99.0)", (T0 + 20 * H,))
+            con.commit()
+        dienst(*daten)
+    lauf.dienst = mit_fremder_stunde
+    assert lauf.fuehre_aus()["stunden"] == 39 and dienst.pakete == [15, 14, 10]
+    assert sqlite3.connect(pfad).execute("SELECT mean FROM statistics WHERE metadata_id = 2 AND start_ts = ?", (T0 + 20 * H,)).fetchall() == [(99.0,)]
+
+
+def test_wartet_auf_den_recorder(tmp_path, monkeypatch):
+    """HA bestätigt nur die Annahme; fertig ist ein Paket erst, wenn die Stunden in der Datenbank stehen."""
+    _, dienst, lauf = _uebernahme(tmp_path)
+    auftrag = []
+    lauf.dienst = lambda *daten: auftrag.append(daten)
+    monkeypatch.setattr(wh.time, "sleep", lambda _s: dienst(*auftrag.pop()))
+    assert lauf.fuehre_aus()["stunden"] == 40 and not auftrag

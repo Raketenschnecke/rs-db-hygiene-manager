@@ -1799,9 +1799,9 @@ def _wh_oeffne(art):
 
 
 async def wh_stand(_request):
-    """Stand für das Pop-up: gelesenes Backup, Integration, bisherige Übernahmen."""
+    """Stand für das Pop-up: gelesenes Backup, bisherige Übernahmen."""
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
-    return web.json_response({"auszug": {k: v for k, v in Z.auszug.items() if k != "abbruch"}, "integration": await asyncio.to_thread(_integration_importiert),
+    return web.json_response({"auszug": {k: v for k, v in Z.auszug.items() if k != "abbruch"},
                               "laeufe": stand["laeufe"][:20]})
 
 
@@ -1929,8 +1929,6 @@ async def wh_start(request):
     gruende = []
     if Z.job:
         gruende.append(f"Es läuft bereits: {JOBNAMEN.get(Z.job.get('art'), Z.job.get('art'))}.")
-    if not await asyncio.to_thread(_integration_importiert):
-        gruende.append("Die Integration RS DB Hygiene Manager fehlt oder ist zu alt. Bitte aktualisieren und Home Assistant neu starten.")
     schema = await asyncio.to_thread(_schema_befund)
     if schema["befund"]:
         gruende.append(schema["befund"]["text"])
@@ -2680,7 +2678,7 @@ def _protokoll_aufraeumen():
         _LOG.exception("Löschprotokoll aufräumen fehlgeschlagen")
 
 
-_INTEGRATION = {"zeit": 0, "da": False, "exakt": False, "importiert": False, "version": None, "version_zeit": 0,   # Version meldet die Integration im Kopf ihrer Anfragen
+_INTEGRATION = {"zeit": 0, "da": False, "exakt": False, "version": None, "version_zeit": 0,   # Version meldet die Integration im Kopf ihrer Anfragen
                 "schema": None}           # Bereich freigegebener Schemas der Integration (im Kopf)
 INTEGRATION_FRISCH_S = 300
 _HA_VERSION = {"zeit": 0, "wert": None, "befund": ""}
@@ -2727,7 +2725,7 @@ def _schema_befund():
 def _integration_abfragen():
     if time.time() - _INTEGRATION["zeit"] > 60:
         d = loeschen.integration_dienste(os.environ.get("SUPERVISOR_TOKEN"))
-        _INTEGRATION.update(zeit=time.time(), da="purge" in d, exakt="purge_states" in d, importiert="import_statistics" in d)
+        _INTEGRATION.update(zeit=time.time(), da="purge" in d, exakt="purge_states" in d)
 
 
 def _integration_da():
@@ -2740,12 +2738,6 @@ def _integration_exakt():
     """Bietet die Integration purge_states – Löschen bis zur lokalen Mitternacht?"""
     _integration_abfragen()
     return _INTEGRATION["exakt"]
-
-
-def _integration_importiert():
-    """Bietet die Integration import_statistics – Wiederherstellung und Datenumzug?"""
-    _integration_abfragen()
-    return _INTEGRATION["importiert"]
 
 
 def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):

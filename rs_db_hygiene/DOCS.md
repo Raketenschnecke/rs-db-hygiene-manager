@@ -51,9 +51,9 @@ Example automations for the nightly deletion run, the repack and the weekly stat
 
 Select entities in the tab “Entitäten” (entities) and choose **Restore …**. The app adds missing hourly values (long-term statistics) to
 an existing entity, either from a Home Assistant backup or from another entity in the running database, for example after
-replacing a sensor. Existing values are never changed. Meters (energy, gas, water …) and short-term states are not supported.
+replacing a sensor. Existing values are never changed. Meters (energy, gas, water …), angles such as wind direction and short-term states are not supported.
+Home Assistant writes the values itself; the app only hands them over.
 
-- Needs the integration in version 0.7.5b3 or later.
 - The entity must exist in Home Assistant, and Home Assistant must already keep statistics for it (a few minutes after its first values).
 - **Backups on a NAS:** network storage with the usage “Backup” is not visible to apps. Add the same folder a second time
   under Settings → System → Storage with the usage “Share”. The app only reads it.

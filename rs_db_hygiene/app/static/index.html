@@ -1489,7 +1489,7 @@ actions:
           <li><b>Von einer anderen Entität:</b> zum Beispiel nach dem Tausch eines Sensors. Die neue Entität anhaken und unter „Daten von“ die alte suchen.</li>
         </ul>
         <p>Die Entität muss es in Home Assistant geben, und Home Assistant muss für sie schon eine Statistik führen. Ist sie gelöscht, richte sie zuerst wieder ein und warte ein paar Minuten. Die Vorschau zeigt, was dazukommt; dort lässt sich der Zeitraum eingrenzen.</p>
-        <p>Nicht übernommen werden Zähler (Strom, Gas, Wasser …), Werte mit anderer Einheit und die einzelnen Zustände der Kurzzeit. Stunden, die älter sind, als die Regel der Entität erlaubt, lässt die App weg, weil der nächste Löschlauf sie wieder entfernen würde.</p>
+        <p>Nicht übernommen werden Zähler (Strom, Gas, Wasser …), Winkel wie die Windrichtung, Werte mit anderer Einheit und die einzelnen Zustände der Kurzzeit. Stunden, die älter sind, als die Regel der Entität erlaubt, lässt die App weg, weil der nächste Löschlauf sie wieder entfernen würde.</p>
         <p>Ein Rückgängig gibt es nicht. Mach vorher ein Backup.</p>
       </details>
     </div>
@@ -4841,7 +4841,6 @@ async function whDialog(ids) {
   WT_AUS.clear();
   dialog("Wiederherstellung", `
     <p class="sub">Ergänzt fehlende Stundenwerte (Langzeitstatistik) bei ${mzahl(ids.length, "ausgewählter Entität", "ausgewählten Entitäten")}. Vorhandene Werte bleiben unverändert.</p>
-    ${stand.integration ? "" : `<p class="fehler">Die Integration RS DB Hygiene Manager fehlt oder ist zu alt. Prüfen geht, übernehmen erst nach einem Update der Integration und einem Neustart von Home Assistant.</p>`}
     <div class="wh-woher">
       <label><input type="radio" name="whArt" value="backup" ${w.art === "backup" ? "checked" : ""}><span><b>Aus einem Backup</b><br><span class="sub">gelöschte Daten zurückholen</span></span></label>
       <label><input type="radio" name="whArt" value="live" ${w.art === "live" ? "checked" : ""}><span><b>Von einer anderen Entität</b><br><span class="sub">z. B. Daten des alten Geräts auf das neue übernehmen</span></span></label>

@@ -192,7 +192,6 @@ The integration provides these actions. All of them require an administrator; au
 | `rs_db_hygiene.bericht_erstellen` | Returns the status report as response data, see [Status report](#status-report-weekly-mail). |
 | `rs_db_hygiene.purge` | Deletes rows of the 5-minute statistics, the long-term statistics or events for the names given in `namen`. Called by the app during a deletion run. |
 | `rs_db_hygiene.purge_states` | Deletes the states of the given entities before an exact point in time (`vor_ts`). Called by the app during a deletion run. |
-| `rs_db_hygiene.import_statistics` | Adds missing hours to the long-term statistics of an existing entity; existing hours stay unchanged. Called by the app when you restore or move data. |
 
 > **Caution:** `purge` and `purge_states` delete immediately and permanently, without the rules, limits and locks of the app. Calling them yourself is not needed for normal use; with `purge`, `nur_zaehlen: true` only counts the rows.
 
@@ -209,7 +208,7 @@ The integration provides these actions. All of them require an administrator; au
 2. **App:** stop it in Settings → Apps → RS DB Hygiene Manager, then uninstall it. The app keeps its own data (for example your rules in `regeln.json`) in its data folder; Home Assistant removes that folder when you uninstall the app, so export or note down your rules first if you want to keep them.
 3. **Optional:** delete the file `rs_db_hygiene_kompatibilitaet.json` in the Home Assistant configuration folder if you created it.
 
-Rows already deleted from the recorder database cannot be restored by removing the app or the integration. Restore them from a backup if needed; long-term statistics of single entities can be restored in the app (from 0.7.5b3, tab “Entitäten” (entities) → “Restore …”).
+Rows already deleted from the recorder database cannot be restored by removing the app or the integration. Restore them from a backup if needed; long-term statistics of single entities can be restored in the app (from 0.7.5b4, tab “Entitäten” (entities) → “Restore …”).
 
 ## Notes
 

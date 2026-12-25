@@ -7,9 +7,7 @@ loeschlauf_starten / analyse_starten / attribut_analyse_starten und das Event rs
 Stellt den Dienst rs_db_hygiene.purge bereit. Er löscht in 5-Min-Statistik, Langzeitstatistik und Events (mit
 tabelle states_attribute zusätzlich: Attribute alter States abtrennen, die States bleiben),
 wofür HA keinen eigenen Dienst je Entität bzw. Event-Typ hat. Dazu rs_db_hygiene.purge_states:
-States einzelner Entitäten vor einem exakten Zeitpunkt (z. B. lokale Mitternacht) über HAs PurgeEntitiesTask.
-rs_db_hygiene.import_statistics ergänzt fehlende Stunden der Langzeitstatistik einer vorhandenen Entität
-(Wiederherstellung aus einem Backup, Datenumzug von einer anderen Entität). Die Arbeit läuft als Aufgabe in der Warteschlange
+States einzelner Entitäten vor einem exakten Zeitpunkt (z. B. lokale Mitternacht) über HAs PurgeEntitiesTask. Die Arbeit läuft als Aufgabe in der Warteschlange
 des Recorders – wie HAs eigener Purge –, damit es keine Sperrkonflikte gibt und die Caches des Recorders stimmen.
 
 Schutz: Die Integration arbeitet nur mit SQLite und nur bei Recorder-Schemas, die in kompatibilitaet.json freigegeben sind.
@@ -29,7 +27,7 @@ from sqlalchemy import text
 
 from homeassistant.components.recorder import statistics as rec_statistics
 from homeassistant.components.recorder.const import SupportedDialect
-from homeassistant.components.recorder.db_schema import SCHEMA_VERSION, Statistics
+from homeassistant.components.recorder.db_schema import SCHEMA_VERSION
 from homeassistant.components.recorder.tasks import RecorderTask
 from homeassistant.components.recorder.util import get_instance, session_scope
 
@@ -41,7 +39,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
@@ -55,7 +53,6 @@ from .coordinator import DbhCoordinator, DbhDaten
 _LOGGER = logging.getLogger(__name__)
 SERVICE = "purge"
 SERVICE_STATES = "purge_states"
-SERVICE_IMPORT = "import_statistics"
 PLATTFORMEN = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 SCHEMA_START = vol.Schema({vol.Optional("regel"): cv.string})
@@ -80,8 +77,6 @@ TAG = 86400
 WARTEN_S = 900
 _stichtag_gewarnt = False
 
-ZAHL_ODER_LEER = vol.Any(None, vol.Coerce(float))
-
 SCHEMA = vol.Schema({
     vol.Required("tabelle"): vol.In(kern.TABELLEN),
     vol.Required("namen"): vol.All(cv.ensure_list, [cv.string], vol.Length(min=1)),
@@ -98,15 +93,6 @@ SCHEMA = vol.Schema({
 SCHEMA_STATES = vol.Schema({
     vol.Required("entity_id"): vol.All(cv.ensure_list, [cv.entity_id], vol.Length(min=1)),
     vol.Required("vor_ts"): vol.All(vol.Coerce(float), vol.Range(min=0)),
-})
-# Stundenwerte für eine vorhandene Entität. einheit und mittelwertart beschreiben die Quelle und müssen zum Ziel passen.
-SCHEMA_IMPORT = vol.Schema({
-    vol.Required("statistic_id"): cv.entity_id,
-    vol.Required("einheit"): vol.Any(None, cv.string),
-    vol.Required("mittelwertart"): vol.In(kern.MITTELWERTARTEN),
-    # Je Stunde [Beginn als Unix-Zeit, Mittel, Minimum, Maximum, Gewicht]; Gewicht nur bei Winkeln, sonst null
-    vol.Required("werte"): vol.All([vol.ExactSequence([vol.Coerce(float), vol.Coerce(float), ZAHL_ODER_LEER, ZAHL_ODER_LEER, ZAHL_ODER_LEER])],
-                                   vol.Length(min=1, max=kern.IMPORT_MAX)),
 })
 
 
@@ -167,36 +153,6 @@ class PurgeTask(RecorderTask):
             self.hass.loop.call_soon_threadsafe(_setze, self.future, erg, None)
         except Exception as e:  # noqa: BLE001 – Fehler an den Dienstaufruf zurückgeben
             _LOGGER.exception("Purge %s fehlgeschlagen", a["tabelle"])
-            self.hass.loop.call_soon_threadsafe(_setze, self.future, None, e)
-
-
-@dataclass(slots=True)
-class ImportTask(RecorderTask):
-    """Ergänzt fehlende Stunden der Langzeitstatistik. Prüfen, Filtern und Schreiben laufen zusammen im Thread des Recorders,
-    dazwischen kann also keine neue Statistik entstehen."""
-
-    hass: HomeAssistant
-    auftrag: dict[str, Any]
-    future: asyncio.Future
-
-    def run(self, instance) -> None:
-        a = self.auftrag
-        try:
-            with session_scope(session=instance.get_session(), read_only=True) as session:
-                gefunden = instance.statistics_meta_manager.get_many(session, statistic_ids={a["statistic_id"]}).get(a["statistic_id"])
-                meta = gefunden[1] if gefunden else None
-                kern.pruefe_import(meta, a["einheit"], a["mittelwertart"])
-                neu = kern.fehlende_stunden(_Db(session), gefunden[0], a["werte"])
-            # Immer die Metadaten des Ziels: abweichende würde HA übernehmen und damit die Einheit der Entität ändern
-            if neu and not rec_statistics.import_statistics(instance, meta, [kern.statistik_zeile(w) for w in neu], Statistics):
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="import_unterbrochen")
-            _LOGGER.info("Import %s: %d Stunden ergänzt, %d schon vorhanden", a["statistic_id"], len(neu), len(a["werte"]) - len(neu))
-            self.hass.loop.call_soon_threadsafe(_setze, self.future, {"ergaenzt": len(neu), "vorhanden": len(a["werte"]) - len(neu)}, None)
-        except kern.ImportFehler as e:
-            fehler = ServiceValidationError(translation_domain=DOMAIN, translation_key=e.grund, translation_placeholders=e.werte)
-            self.hass.loop.call_soon_threadsafe(_setze, self.future, None, fehler)
-        except Exception as e:  # noqa: BLE001 – Fehler an den Dienstaufruf zurückgeben
-            _LOGGER.exception("Import %s fehlgeschlagen", a["statistic_id"])
             self.hass.loop.call_soon_threadsafe(_setze, self.future, None, e)
 
 
@@ -265,31 +221,13 @@ async def _purge(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     if a["mit_meta"] and not (a["alle"] and a["tabelle"] == "statistics"):
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="mit_meta")
     instance = await _pruefe_recorder(hass)
-    return await _im_recorder(hass, instance, PurgeTask, a)
-
-
-async def _im_recorder(hass: HomeAssistant, instance, aufgabe: type[PurgeTask | ImportTask], auftrag: dict[str, Any]) -> ServiceResponse:
-    """Aufgabe in die Warteschlange des Recorders stellen und auf ihr Ergebnis warten."""
     future = hass.loop.create_future()
-    instance.queue_task(aufgabe(hass, auftrag, future))
+    instance.queue_task(PurgeTask(hass, a, future))
     try:
         return await asyncio.wait_for(future, WARTEN_S)
     except TimeoutError as e:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recorder_timeout",
                                  translation_placeholders={"sekunden": str(WARTEN_S)}) from e
-
-
-async def _import(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
-    a = dict(call.data)
-    eid = a["statistic_id"]
-    if hass.states.get(eid) is None and er.async_get(hass).async_get(eid) is None:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="ziel_fehlt", translation_placeholders={"entitaet": eid})
-    try:
-        kern.pruefe_stunden(a["werte"], time.time())
-    except kern.ImportFehler as e:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key=e.grund, translation_placeholders=e.werte) from e
-    instance = await _pruefe_recorder(hass)
-    return await _im_recorder(hass, instance, ImportTask, a)
 
 
 async def _purge_states(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
@@ -354,9 +292,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def purge(call: ServiceCall) -> ServiceResponse:
         return await _purge(hass, call)
 
-    async def importieren(call: ServiceCall) -> ServiceResponse:
-        return await _import(hass, call)
-
     async def starten(call: ServiceCall) -> ServiceResponse:
         return await _starten(hass, call)
 
@@ -370,7 +305,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return await _bericht(hass, call)
 
     async_register_admin_service(hass, DOMAIN, SERVICE, purge, schema=SCHEMA, supports_response=SupportsResponse.ONLY)
-    async_register_admin_service(hass, DOMAIN, SERVICE_IMPORT, importieren, schema=SCHEMA_IMPORT, supports_response=SupportsResponse.ONLY)
     if PurgeEntitiesTask is not None:
         async def purge_states(call: ServiceCall) -> ServiceResponse:
             return await _purge_states(hass, call)
