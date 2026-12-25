@@ -9,6 +9,8 @@
 
 Retention times per entity for the Home Assistant recorder database.
 
+<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with RS DB Hygiene Manager every entity can have its own retention times" width="100%"></a>
+
 The repository consists of two parts that share one version number:
 
 - **App** `rs_db_hygiene/`: web interface (Ingress) with analysis, rules, dry run and deletion run.
