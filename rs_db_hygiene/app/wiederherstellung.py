@@ -17,7 +17,7 @@ import math
 import os
 import sqlite3
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Collection
 
 import aiohttp
 
@@ -39,6 +39,7 @@ PUNKTE = 400
 LAEUFE_MAX = 20         # so viele Übernahmen zeigt die Oberfläche; so lange bleiben auch die gesicherten Werte
 SPERRE_ZAEHLER = "Zähler (Strom, Gas, Wasser …) werden noch nicht unterstützt: Alte und neue Zählerstände passen nicht zusammen."
 SPERRE_WINKEL = "Winkel wie die Windrichtung werden nicht unterstützt: Home Assistant nimmt ihre Gewichtung beim Import nicht an."
+SPERRE_OHNE_MITTEL = "Zu dieser Entität gibt es nur Statistik ohne Mittelwerte. Übernehmen lassen sich nur Mittelwerte."
 ARITHMETISCH = 1        # mean_type: 0 = ohne Mittelwert, 1 = normaler Mittelwert, 2 = Winkel
 
 
@@ -100,37 +101,74 @@ def _spanne(meta: dict[str, Any] | None, stunden: list[int]) -> dict[str, Any] |
     return {"von": stunden[0], "bis": stunden[-1], "stunden": len(stunden), "einheit": meta["einheit"]}
 
 
-def ziel_sperre(z: dict[str, Any] | None, ziel_da: bool) -> str | None:
-    """Warum für dieses Ziel keine Quelle passen kann, egal welche."""
-    if not ziel_da:
+def _art_sperre(meta: dict[str, Any]) -> str | None:
+    """Warum sich diese Art Statistik nicht übernehmen lässt."""
+    if meta["zaehler"]:
+        return SPERRE_ZAEHLER
+    if meta["mittelwertart"] == ARITHMETISCH:
+        return None
+    return SPERRE_WINKEL if meta["mittelwertart"] else SPERRE_OHNE_MITTEL
+
+
+def _ist_zahl(zustand: str | None) -> bool:
+    try:
+        return math.isfinite(float(zustand))
+    except (TypeError, ValueError):
+        return False
+
+
+def _ohne_statistik(ziel: str, ha: dict[str, Any], aufgezeichnet: bool) -> str:
+    """Warum HA zu dieser Entität keine Langzeitdaten führt. Zuerst das, was sich durch Abwarten nicht ändert."""
+    if ha.get("deaktiviert"):
+        return "Die Entität ist in Home Assistant deaktiviert und hat keine Langzeitdaten. Aktiviere sie zuerst."
+    klasse, zustand = ha.get("state_class"), ha.get("zustand")
+    if not ziel.startswith("sensor.") or (zustand is not None and not klasse):
+        return "Langzeitdaten führt Home Assistant nur für Sensoren mit Messwerten (Attribut state_class). Diese Entität gehört nicht dazu."
+    if klasse in ("total", "total_increasing"):
+        return SPERRE_ZAEHLER
+    if klasse == "measurement_angle":
+        return SPERRE_WINKEL
+    if not aufgezeichnet:
+        grund = "Die Entität ist von der Aufzeichnung ausgeschlossen. Deshalb führt Home Assistant keine Langzeitdaten für sie."
+    elif zustand is None:
+        grund = "Die Entität hat gerade keinen Zustand. Deshalb führt Home Assistant noch keine Langzeitdaten für sie."
+    elif not _ist_zahl(zustand):
+        grund = f"Die Entität liefert gerade keinen Messwert (Zustand „{zustand}“). Deshalb führt Home Assistant noch keine Langzeitdaten für sie."
+    else:
+        grund = "Die Entität liefert Werte, hat aber noch keine Langzeitdaten. Home Assistant legt sie normalerweise nach wenigen Minuten an, versuche es dann noch einmal."
+    # Die Einheit steht schon fest, bevor es Langzeitdaten gibt; passt sie nicht, wäre das gleich die nächste Sperre
+    return f"{grund}\nEingestellte Einheit: {ha['einheit']}. Sie muss zur Importquelle passen." if ha.get("einheit") else grund
+
+
+def ziel_sperre(ziel: str, z: dict[str, Any] | None, ha: dict[str, Any] | None, aufgezeichnet: bool = True) -> str | None:
+    """Warum für dieses Ziel keine Quelle passen kann, egal welche. ha: Stand der Entität in HA, None = gibt es dort nicht."""
+    if ha is None:
         return "Diese Entität gibt es in Home Assistant nicht. Lege sie zuerst wieder an, dann lassen sich ihre Daten übernehmen."
-    if z is None:
-        return "Für diese Entität führt Home Assistant keine Langzeitdaten (z. B. Schalter, Texte oder ganz neue Sensoren). Eine Übernahme ist nicht möglich."
-    if z["zaehler"]:
-        return SPERRE_ZAEHLER
-    if z["mittelwertart"] != ARITHMETISCH:
-        return SPERRE_WINKEL
-    return None
+    return _ohne_statistik(ziel, ha, aufgezeichnet) if z is None else _art_sperre(z)
 
 
-def _sperre(q: dict[str, Any] | None, z: dict[str, Any] | None, ziel_da: bool) -> str | None:
+def _kennt(con: sqlite3.Connection, entity_id: str) -> bool:
+    """Hat die Datenbank zu dieser Entität wenigstens einzelne Zustände?"""
+    return bool(_spalten(con, "states_meta")) and con.execute("SELECT 1 FROM states_meta WHERE entity_id = ?", (entity_id,)).fetchone() is not None
+
+
+def _sperre(q: dict[str, Any] | None, z: dict[str, Any] | None, ziel_grund: str | None, bekannt: bool) -> str | None:
     """Erster Grund, der die Übernahme ausschließt. HA prüft das beim Import nicht und übernähme sogar die fremde Einheit."""
-    if grund := ziel_sperre(z, ziel_da):
-        return grund
+    if ziel_grund:
+        return ziel_grund
     if q is None:
-        return "In der Importquelle gibt es zu dieser Entität keine Langzeitdaten."
-    if q["zaehler"]:
-        return SPERRE_ZAEHLER
-    if q["mittelwertart"] != ARITHMETISCH:
-        return SPERRE_WINKEL
+        return ("Die Importquelle kennt diese Entität, hat aber keine Stundenwerte von ihr." if bekannt
+                else "Diese Entität kommt in der Importquelle nicht vor.")
+    if grund := _art_sperre(q):
+        return grund
     if not einheit_gleich(q["einheit"], z["einheit"]):
         return f"Die Einheiten passen nicht zusammen: Importquelle {q['einheit'] or 'ohne'}, Ziel {z['einheit'] or 'ohne'}."
     return None
 
 
-def ziele(con: sqlite3.Connection, ids: list[str], in_ha: set[str]) -> dict[str, str | None]:
-    """{Entität: Grund, warum sie als Ziel ausscheidet, oder None}"""
-    return {i: ziel_sperre(_meta(con, i), i in in_ha) for i in ids}
+def ziele(con: sqlite3.Connection, ids: list[str], in_ha: dict[str, dict[str, Any]], ausgeschlossen: Collection[str] = ()) -> dict[str, str | None]:
+    """{Entität: Grund, warum sie als Ziel ausscheidet, oder None}. ausgeschlossen: zeichnet der Recorder nicht auf."""
+    return {i: ziel_sperre(i, _meta(con, i), in_ha.get(i), i not in ausgeschlossen) for i in ids}
 
 
 def _aehnlich(a: str, b: str) -> float:
@@ -180,17 +218,18 @@ def aehnliche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str) -
     return [sid for wert, sid, mid in nah[:10] if wert >= AEHNLICH and _zeitraum(q_con, mid)[0] is not None][:3]
 
 
-def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[str, Any], ziel_da: bool, grenze_ts: float | None,
-               klassen: dict[str, str], jetzt: float) -> dict[str, Any]:
+def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[str, Any], ha: dict[str, Any] | None, grenze_ts: float | None,
+               klassen: dict[str, str], jetzt: float, aufgezeichnet: bool = True) -> dict[str, Any]:
     """Was die Quelle für das Ziel hat, was davon fehlt und was dagegen spricht.
 
-    paar: {ziel, quelle, von?, bis?, ersetzen?}. grenze_ts: ältere Stunden löscht die geltende Regel gleich wieder, sie werden ausgelassen.
+    paar: {ziel, quelle, von?, bis?, ersetzen?}. ha: Stand des Ziels in HA, None = gibt es dort nicht. grenze_ts: ältere Stunden löscht die geltende Regel gleich wieder, sie werden ausgelassen.
     rahmen: erste und letzte Stunde, die sich aus der Quelle überhaupt übernehmen lässt, unabhängig vom gewählten Zeitraum."""
     ziel, quelle = paar["ziel"], paar["quelle"]
     q, z = _meta(q_con, quelle), _meta(z_con, ziel)
     qs, zs = _stunden(q_con, q["id"]) if q else [], _stunden(z_con, z["id"]) if z else []
     erg = {"ziel": ziel, "quelle": quelle, "q": _spanne(q, qs), "z": _spanne(z, zs), "fehlend": 0, "von": None, "bis": None, "zu_alt": 0,
-           "parallel": 0, "ersetzt": 0, "rahmen": None, "klassen": None, "sperre": _sperre(q if qs else None, z, ziel_da)}
+           "parallel": 0, "ersetzt": 0, "rahmen": None, "klassen": None,
+           "sperre": _sperre(q if qs else None, z, ziel_sperre(ziel, z, ha, aufgezeichnet), q is not None or _kennt(q_con, quelle))}
     if erg["sperre"]:
         return erg
     da, spaet = set(zs), jetzt - 2 * STUNDE           # die letzten beiden Stunden schreibt HA selbst
@@ -205,6 +244,11 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
         erg["rahmen"] = [uebrig[0], uebrig[-1]]
     if neu or ersetzt:
         erg.update(von=min(neu[:1] + ersetzt[:1]), bis=max(neu[-1:] + ersetzt[-1:]))
+    elif not alle:
+        erg["sperre"] = ("Die Importquelle hat nur Werte der letzten beiden Stunden. Diese schreibt Home Assistant noch selbst." if qs[0] > spaet
+                         else "Die Stunden der Importquelle enthalten keine Mittelwerte, die sich übernehmen lassen.")
+    elif not wahl:
+        erg["sperre"] = "Die Importquelle hat in diesem Zeitraum keine Werte."
     else:
         erg["vollstaendig"] = not erg["zu_alt"]
         erg["sperre"] = ("Alle fehlenden Stunden sind älter, als die Regel dieser Entität erlaubt. Der nächste Löschlauf würde sie gleich wieder entfernen."

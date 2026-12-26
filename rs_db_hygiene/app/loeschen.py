@@ -384,16 +384,28 @@ def leere_huellen_db(db_pfad):
 def entitaeten_in_ha(token, registry_pfad="/homeassistant/.storage/core.entity_registry", url="http://supervisor/core/api/states"):
     """entity_ids, die es in HA gibt (Registry aktiv oder deaktiviert, dazu jeder aktuelle Zustand); None, wenn eine der
     beiden Quellen nicht lesbar ist – dann wird nichts samt statistics_meta gelöscht."""
-    da = vorhandene_entitaeten(token, url)
+    da = stand_in_ha(token, registry_pfad, url)
+    return None if da is None else set(da)
+
+
+def stand_in_ha(token, registry_pfad="/homeassistant/.storage/core.entity_registry", url="http://supervisor/core/api/states"):
+    """{entity_id: {deaktiviert, zustand, state_class, einheit}} für alles, was es in HA gibt; ohne aktuellen Zustand ist zustand None.
+    None, wenn Zustände oder Registry nicht lesbar sind."""
+    da = zustaende(token, url)
     if da is None:
         return None
     try:
         with open(registry_pfad, encoding="utf-8") as f:
-            reg = {e["entity_id"] for e in json.load(f)["data"].get("entities", [])}
+            reg = {e["entity_id"]: bool(e.get("disabled_by")) for e in json.load(f)["data"].get("entities", [])}
     except (OSError, ValueError, KeyError, TypeError):
         _LOG.warning("Entity-Registry nicht lesbar – Statistik-Einträge werden nicht gelöscht")
         return None
-    return da | reg
+    out = {}
+    for eid in da.keys() | reg.keys():
+        s = da.get(eid) or {}
+        attr = s.get("attributes") or {}
+        out[eid] = {"deaktiviert": reg.get(eid, False), "zustand": s.get("state"), "state_class": attr.get("state_class"), "einheit": attr.get("unit_of_measurement")}
+    return out
 
 
 def plan_statistik(namen, zeilen, pkd, analyse_zeit, grenze_b, kurz=None):
@@ -750,15 +762,21 @@ def integration_da(token, url="http://supervisor/core/api/services"):
     return "purge" in integration_dienste(token, url)
 
 
-def vorhandene_entitaeten(token, url="http://supervisor/core/api/states"):
-    """entity_ids, die HA jetzt als Zustand kennt; None, wenn die Abfrage scheitert."""
+def zustaende(token, url="http://supervisor/core/api/states"):
+    """{entity_id: Zustand samt Attributen}, wie HA sie jetzt kennt; None, wenn die Abfrage scheitert."""
     try:
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=60) as r:
-            return {s["entity_id"] for s in json.load(r)}
+            return {s["entity_id"]: s for s in json.load(r)}
     except Exception:  # noqa: BLE001 – der Lauf überspringt die Verwaisten dann vorsichtshalber
         _LOG.warning("Zustände aus HA nicht abrufbar – Verwaiste werden in diesem Paket übersprungen")
         return None
+
+
+def vorhandene_entitaeten(token, url="http://supervisor/core/api/states"):
+    """entity_ids, die HA jetzt als Zustand kennt; None, wenn die Abfrage scheitert."""
+    da = zustaende(token, url)
+    return None if da is None else set(da)
 
 
 class Lauf:

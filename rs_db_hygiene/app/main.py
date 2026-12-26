@@ -1895,7 +1895,7 @@ def _wh_entitaeten():
 
 
 def _wh_in_ha():
-    in_ha = loeschen.entitaeten_in_ha(os.environ.get("SUPERVISOR_TOKEN"), ENTITY_REGISTRY)
+    in_ha = loeschen.stand_in_ha(os.environ.get("SUPERVISOR_TOKEN"), ENTITY_REGISTRY)
     if in_ha is None:
         raise wh.QuelleFehler("Home Assistant antwortet nicht. Ob es die Entitäten gibt, lässt sich gerade nicht prüfen.")
     return in_ha
@@ -1910,7 +1910,7 @@ async def wh_ziele(request):
     def pruefe():
         in_ha = _wh_in_ha()
         with contextlib.closing(_wh_oeffne("live")) as con:
-            return {"sperren": wh.ziele(con, ids, in_ha), "fehlen": [i for i in ids if i not in in_ha]}
+            return {"sperren": wh.ziele(con, ids, in_ha, aufzeichnung.lade(AUFZEICHNUNG)), "fehlen": [i for i in ids if i not in in_ha]}
     try:
         return web.json_response(await asyncio.to_thread(pruefe))
     except wh.QuelleFehler as e:
@@ -1934,14 +1934,14 @@ async def wh_suche(request):
 def _wh_vergleiche(art, paare):
     """Paare {ziel, quelle, von?, bis?, ersetzen?} gegen die laufende Datenbank, HA und die geltenden Regeln prüfen."""
     ents, klassen = _wh_entitaeten()
-    in_ha = _wh_in_ha()
+    in_ha, ausgeschlossen = _wh_in_ha(), aufzeichnung.lade(AUFZEICHNUNG)
     out = []
     with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
         for p in paare:
             lz = ((ents.get(p["ziel"]) or {}).get("werte") or {}).get("langzeit") or {}
             tage = None if lz.get("wert") in (None, "unbegrenzt") else 0 if lz["wert"] == "keine" else rg.in_tagen(lz["wert"])
             grenze = None if tage is None else loeschen.mitternacht(tage)
-            erg = wh.vergleiche(q, z, p, p["ziel"] in in_ha, grenze, klassen, time.time())
+            erg = wh.vergleiche(q, z, p, in_ha.get(p["ziel"]), grenze, klassen, time.time(), p["ziel"] not in ausgeschlossen)
             if art == "backup" and erg["q"] is None and erg["z"] and len(paare) <= AEHNLICH_MAX:
                 erg["aehnlich"] = wh.aehnliche(q, z, p["ziel"])
             out.append({**erg, "regel": None if tage is None else {"id": lz.get("regel"), "wert": rg.anzeige(lz["wert"])}})

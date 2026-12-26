@@ -619,6 +619,7 @@ textarea { width: 100%; min-height: 90px; font-family: var(--mono); font-size: 1
 .lauf { margin: 0 20px 12px; padding: 10px 14px; border-radius: 8px; background: var(--accent-weak); border: 1px solid var(--accent); display: grid; gap: 6px; }
 .lauf.fehlerbox { background: var(--warn-bg); border-color: var(--bad); color: var(--bad); }
 .lauf b { font-weight: 600; }
+.lauf div:has(> button) + .balken { margin-top: 8px; }     /* der Knopf wirft Schatten, sonst liegt er auf dem Balken */
 .balken { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .balken > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
 .balken.offen > i { width: 30%; animation: pendeln 1.6s ease-in-out infinite alternate; }
@@ -706,6 +707,9 @@ button.gefahr:disabled { opacity: .45; }
 .wh-ersetzen { display: flex; gap: 8px; align-items: flex-start; }
 .wh-ersetzen input { flex: none; margin: 1px 0 0; }
 .wh-ersetzt { color: var(--accent); }
+.wh-lauf { display: grid; gap: 14px; margin: 4px 0 10px; }
+.wh-lauf p { margin: 0; }
+#whAnalyse:empty { display: none; }
 #whFenster .dlg-inhalt { max-height: 82vh; }
 #whChart svg { overflow: visible; margin-top: 24px; }      /* Platz für die Datumsfähnchen der Griffe */
 #whChart .griff { cursor: ew-resize; touch-action: none; }
@@ -1033,6 +1037,8 @@ html.rs-aura input[type=radio]:checked::before { content: ""; width: 7px; height
 html.rs-aura input[type=checkbox]:focus-visible, html.rs-aura input[type=radio]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 html.rs-aura input[type=checkbox]:disabled, html.rs-aura input[type=radio]:disabled { opacity: .5; cursor: default; }
 html.rs-aura .mf-pop.aus input[type=checkbox] { color: var(--aus); }
+/* einziger Schalter, der vorhandene Werte überschreibt: eingeschaltet in der Farbe der Fläche „wird ersetzt“ */
+html.rs-aura #whErsetzen:checked { background: var(--accent); color: #fff; }
 html.rs-aura button.primaer { color: var(--accent); font-weight: 600; }
 html.rs-aura button.primaer.laeuft::before { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
 html.rs-aura button.gefahr { color: var(--bad); font-weight: 600; }
@@ -2540,6 +2546,7 @@ function zeigeLauf(s) {
   $("#btnAnalyse").title = (gesperrt ? (j?.art === "loeschen" ? "gesperrt, solange der Löschlauf läuft" : "gesperrt, solange eine Analyse läuft")
     : "liest die Kennzahlen neu ein (ca. 1 min) und danach alle States für die Attribute (ca. 4–10 min) – beides nur lesend") + "\n\n" + standTip;
   box.classList.remove("fehlerbox");
+  let imFenster = "";       // das Fenster „Wiederherstellung“ verdeckt die Anzeige hier oben
   if (j && j.art === "loeschen") {
     const f = j.fortschritt || {}, lief = Date.now() / 1000 - j.start;
     // live gezählt; die genau gezählte Menge ersetzt die Schätzung, sobald sie größer ist
@@ -2574,9 +2581,11 @@ function zeigeLauf(s) {
       : j.art === "attribute" || j.art === "beide"
         ? "Die Anzeige zeigt bis dahin den bisherigen Stand; danach werden die Attribute genau statt geschätzt gerechnet."
         : "Die Anzeige zeigt bis dahin den bisherigen Stand.";
+    const balken = `<div class="balken ${lief > erwartet ? "offen" : ""}"><i style="width:${lief > erwartet ? "" : anteil + "%"}"></i></div>`;
+    imFenster = `<div><span class="spinner"></span><b>${JOBNAME[j.art] || j.art} läuft</b></div>${balken}`;
     box.innerHTML = `<div><span class="spinner"></span><b>${JOBNAME[j.art] || j.art} läuft</b>${schritt} seit ${dauerText(lief)} – erwartet ca. ${dauerText(erwartet)}.
       Die Seite aktualisiert sich danach von selbst; „Analyse starten“ ist solange gesperrt.</div>
-      <div class="balken ${lief > erwartet ? "offen" : ""}"><i style="width:${lief > erwartet ? "" : anteil + "%"}"></i></div>
+      ${balken}
       <div class="sub">${folge} Es wird nur gelesen.</div>`;
     box.hidden = false;
   } else if (s.auszug.status === "liest" || (s.auszug.status === "bereit" && !s.auszug.fertig)) {
@@ -2596,12 +2605,13 @@ function zeigeLauf(s) {
     box.hidden = true;
     box.innerHTML = "";
   }
+  if ($("#whAnalyse")) $("#whAnalyse").innerHTML = imFenster;
 }
 let jobWar = false, takt;
 async function pruefe() {
   const s = await ladeStatus();
   const laeuft = !!(s && (s.job || !s.analyse?.analyse_zeit));
-  if (jobWar && s && !s.job) ladeAlles();
+  if (jobWar && s && !s.job) ladeAlles().then(whZurueck);
   jobWar = laeuft;
   clearTimeout(takt);
   takt = setTimeout(pruefe, verbindungWeg ? 5000 : laeuft || s?.auszug.status === "liest" ? 2000 : 15000);   // ohne Verbindung öfter
@@ -4908,11 +4918,12 @@ async function regelErweiternDialog(ids) {
 // Wiederherstellung und Datenumzug: fehlende Stundenwerte aus einem Backup oder von einer anderen Entität übernehmen.
 // S.wh hält Auswahl und Ergebnisse, damit das Pop-up während des Lesens geschlossen und wieder geöffnet werden kann.
 const WH_MAX = 500;
-const WH_REIHEN = [["neu", "kommt dazu"], ["alt", "in Home Assistant vorhanden"], ["weg", "bisherige Werte, werden ersetzt"]];
+const WH_REIHEN = [["neu", "kommt dazu"], ["weg", "bisherige Werte, werden ersetzt"], ["alt", "in Home Assistant vorhanden"]];
 const whPost = (pfad, daten = {}) => api("wiederherstellung/" + pfad, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(daten) });
 const whSpanne = s => s ? `${datum(s.von)} – ${datum(s.bis)}<div class="sub">${zahl(s.stunden)} Stunden${s.einheit ? ` · ${esc(s.einheit)}` : ""}</div>` : "–";
 const whListe = w => w.art === "live" || (w.art === "backup" && whFrei(w));       // Liste statt Auswahl der Importquelle
 const whStunden = e => e.fehlend + e.ersetzt;
+const whZeilen = t => esc(t).replaceAll("\n", "<br>");
 const whLeer = p => Object.assign(p, { erg: null, von: null, bis: null, ersetzen: false });       // Zeitraum und Ergebnis verwerfen, das Häkchen bleibt
 const whFrei = w => w.auszug.status === "bereit" && !w.wechsel;     // Datenbank da und nicht gerade in der Auswahl eines anderen Backups
 const whOffene = w => w.ids.filter(id => !w.sperren[id]);
@@ -4942,7 +4953,7 @@ async function whDialog(ids) {
       <label><input type="radio" name="whArt" value="backup" ${w.art === "backup" ? "checked" : ""}><span><b>Aus einem Backup</b><br><span class="sub">gelöschte Daten zurückholen</span></span></label>
       <label><input type="radio" name="whArt" value="live" ${w.art === "live" ? "checked" : ""}><span><b>Von einer anderen Entität</b><br><span class="sub">z. B. Daten des alten Geräts auf das neue übernehmen</span></span></label>
     </div>`}
-    <div id="whBackup"></div><div id="whTab"></div><div id="whListe" popover="manual" role="listbox" aria-label="Passende Entitäten"></div>
+    <div id="whAnalyse" class="wh-lauf"></div><div id="whBackup"></div><div id="whTab"></div><div id="whListe" popover="manual" role="listbox" aria-label="Passende Entitäten"></div>
     <div id="dlgFehler" class="fehler"></div>
     ${stand.laeufe.length ? `<details><summary>Bisherige Übernahmen</summary><div class="wh-tab" id="whFrueher">${whProtokoll(stand.laeufe)}</div></details>` : ""}`, [
     ["Schließen", whSchliessen], ["Übernehmen", whUebernehmen, true]]);
@@ -5007,8 +5018,8 @@ function whKnoepfe(w) {
 async function whZeigeBackup(w) {
   const box = $("#whBackup"), a = w.auszug;
   if (a.status === "liest") {
-    box.innerHTML = `<div><span class="spinner"></span><b id="whLiest">Backup wird gelesen</b>: ${esc(a.backup.name)} <button id="whStopp" style="margin-left:8px">Abbrechen</button></div>
-      <div class="balken"><i id="whBalken"></i></div><p class="sub">Das kann einige Minuten dauern. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.</p>`;
+    box.innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b id="whLiest">Backup wird gelesen</b>: ${esc(a.backup.name)} <button id="whStopp" style="margin-left:8px">Abbrechen</button></div>
+      <div class="balken"><i id="whBalken"></i></div><p class="sub">Das kann einige Minuten dauern. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.</p></div>`;
     $("#whStopp").onclick = () => whPost("abbrechen").catch(e => whFehler(e.message));
     return whWarte(w);
   }
@@ -5198,9 +5209,9 @@ function whErgebnis(id, p, quelle) {
   const regel = e.zu_alt && e.regel.id ? `<button data-wh-regel="${esc(e.regel.id)}">Regel ${esc(e.regel.id)} ansehen</button>` : "";
   const vorschau = e.rahmen ? `<button data-wh-vorschau="${esc(id)}">Vorschau</button>` : "";
   const reihe = knoepfe => knoepfe ? `<div class="wh-knoepfe">${knoepfe}</div>` : "";
-  if (e.aehnlich?.length) return `<span class="sperre">Unter diesem Namen steht nichts im Backup. Vielleicht hieß die Entität damals anders:</span>
+  if (e.aehnlich?.length) return `<span class="sperre">Unter diesem Namen hat das Backup keine Stundenwerte. Vielleicht hieß die Entität damals anders:</span>
     <div class="wh-aehnlich">${e.aehnlich.map(q => `<button data-wh-fuer="${esc(id)}" data-wh-nimm="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
-  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${esc(e.sperre)}</span>${reihe(vorschau + regel)}`;
+  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${whZeilen(e.sperre)}</span>${reihe(vorschau + regel)}`;
   return `<b>${e.fehlend ? mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen") : `<span class="wh-ersetzt">${mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt")}</span>`}</b><div>${datum(e.von)} – ${datum(e.bis)}</div>
     ${e.ersetzt ? (e.fehlend ? `<div class="wh-ersetzt">${mzahl(e.ersetzt, "wird ersetzt", "werden ersetzt")}</div>` : "") : e.parallel ? `<div class="sub" title="Für diese Stunden gibt es schon Werte. Sie bleiben unverändert.">${zahl(e.parallel)} schon vorhanden</div>` : ""}
     ${e.zu_alt ? `<div class="sub" title="Der nächste Löschlauf würde sie nach der Regel dieser Entität wieder entfernen.">${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, ausgelassen</div>` : ""}
@@ -5214,7 +5225,7 @@ function whZeigeTabelle(w) {
   box.innerHTML = `<div class="wh-tab"><table class="wh-paare"><thead><tr><th><input type="checkbox" class="wahl" id="whAlle" title="Alle auswählen, bei denen Stunden fehlen" aria-label="Alle auswählen"></th>${WH_SPALTEN.map(sp =>
     `<th data-sort="${sp.k}" title="${esc(sp.tip || sp.t)}${SORT_TIP}">${esc(sp.t)}<span class="pfeil">${pfeilText(WH_SORT, sp.k)}</span></th>`).join("")}</tr></thead><tbody>${(w.reihe ??= whReihe(w)).map(id => {
     const p = w.paare[id], e = p.erg, frei = e && !e.sperre;
-    if (w.sperren[id]) return `<tr><td></td><td class="mono">${esc(id)}</td><td class="wh-leer">–</td><td class="wh-leer">–</td><td><span class="sperre">${esc(w.sperren[id])}</span></td></tr>`;
+    if (w.sperren[id]) return `<tr><td></td><td class="mono">${esc(id)}</td><td class="wh-leer">–</td><td class="wh-leer">–</td><td><span class="sperre">${whZeilen(w.sperren[id])}</span></td></tr>`;
     return `<tr class="${w.offen === id ? "offen" : ""}"><td><input type="checkbox" class="wahl" data-wh-an="${esc(id)}" ${frei && p.an ? "checked" : ""} ${frei ? "" : "disabled"} aria-label="${esc(id)} übernehmen"></td>
       <td><div class="mono">${esc(id)}</div><div class="wh-von"><span class="sub">Daten von</span><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(p.quelle[art])}" placeholder="Entität suchen" aria-label="Importquelle für ${esc(id)}"></div></td>
       <td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Importquelle</span>${whSpanne(e?.q)}</td><td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Heute in HA</span>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art])}</td></tr>`;
@@ -5313,7 +5324,7 @@ async function whVorschau(w) {
   const e = p.erg = r.paar, c = r.chart;
   whKnoepfe(w);
   if (!hier()) { if (whHier(w)) whZeigeTabelle(w); return; }        // Fenster inzwischen geschlossen
-  if (!c) { box.innerHTML = `<p class="sperre">${esc(e.sperre)}</p>`; return; }
+  if (!c) { box.innerHTML = `<p class="sperre">${whZeilen(e.sperre)}</p>`; return; }
   const naht = c.naht, wert = v => `${I18N.zahl(v, { maximumFractionDigits: 2 })}${c.einheit ? " " + c.einheit : ""}`;
   const von = p.von ?? e.von ?? e.rahmen[0], bis = p.bis ?? e.bis ?? e.rahmen[1];
   const zeilen = [e.fehlend && mzahl(e.fehlend, "Stunde kommt dazu", "Stunden kommen dazu"), e.ersetzt && mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt"),
@@ -5393,12 +5404,25 @@ function whGriffe(m, c, rahmen, von, bis, fertig) {
   };
 }
 
+const whReiter = () => $("#tabs button.an")?.dataset.tab;
+// Nach Analyse und Schließen des Fensters zurück an die alte Stelle der Liste, außer der Nutzer ist inzwischen woanders
+function whZurueck() {
+  const r = S.whRueck;
+  if (!r || $("#dlg").open || S.status?.job) return;
+  S.whRueck = null;
+  if (!S.status?.fehler && !window.scrollY && whReiter() === r.reiter) window.scrollTo({ top: r.y, behavior: "instant" });
+}
+$("#dlg").addEventListener("close", whZurueck);
+document.addEventListener("pointerdown", ev => { if (S.whRueck && !ev.target.closest("dialog")) S.whRueck = null; });
+
 // Laufende Übernahme im Fenster zeigen; liefert den Status danach oder null, wenn das Fenster inzwischen zu ist
 async function whJob(w, titel) {
   pruefe();
+  // Nach dem Lauf startet die Analyse; ihr Balken steht ganz oben auf der Seite
+  if (window.scrollY) { S.whRueck = { y: window.scrollY, reiter: whReiter() }; window.scrollTo({ top: 0, behavior: "instant" }); }
   w.offen = null;
   $("#whBackup").innerHTML = "";
-  $("#whTab").innerHTML = `<div><span class="spinner"></span><b>${titel}</b> <button id="whStopp" style="margin-left:8px">Abbrechen</button></div><div class="balken"><i id="whBalken"></i></div><p class="sub" id="whAktuell"></p>`;
+  $("#whTab").innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b>${titel}</b> <button id="whStopp" style="margin-left:8px">Abbrechen</button></div><div class="balken"><i id="whBalken"></i></div><p class="sub" id="whAktuell"></p></div>`;
   $("#whTab").onchange = $("#whTab").oninput = $("#whTab").onclick = null;
   $("#dlgFuss").children[1].disabled = true;
   $("#whStopp").onclick = () => whPost("abbrechen").catch(e => whFehler(e.message));
@@ -5427,6 +5451,7 @@ async function whUebernehmen() {
   const lauf = (await api("wiederherstellung")).laeufe[0], anzahl = lauf.paare.reduce((s, p) => s + p.ergaenzt + p.ersetzt, 0);
   Object.values(w.paare).forEach(whLeer);
   await whDialog(w.ids);
+  pruefe();
   meldung(lauf.status === "fertig" ? "Übernahme fertig" : "Übernahme nicht vollständig",
     `${mzahl(anzahl, "Stunde", "Stunden")} bei ${mzahl(lauf.paare.length, "Entität", "Entitäten")} übernommen.` +
     (lauf.status === "fertig" ? " Die Werte sind in der Datenbank nachgezählt." : `\n\n${lauf.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst die Übernahme einfach wiederholen.`));
@@ -5440,6 +5465,7 @@ async function whRueckgaengig(w, start, ziel) {
   const p = (await api("wiederherstellung")).laeufe.find(l => l.start === start)?.paare.find(p => p.ziel === ziel);
   Object.values(w.paare).forEach(whLeer);
   await whDialog(w.ids);
+  pruefe();
   meldung("Übernahme rückgängig machen", p?.zurueck ? "Die alten Werte sind wieder da." : `Nicht vollständig: ${s.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst es einfach wiederholen.`);
 }
 // Auswahl aus einer festen Entitätenliste (Regel) nehmen – z. B. 6 AirQ-Entitäten aus einer Regel mit ~300 Einträgen

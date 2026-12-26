@@ -5,6 +5,7 @@ import sqlite3
 import pytest
 
 import db_pruefung
+import loeschen
 import wiederherstellung as wh
 
 H = wh.STUNDE
@@ -21,7 +22,7 @@ def _db(pfad, reihen, alt=False):
     for i, (sid, (einheit, mittel, zaehler, werte)) in enumerate(reihen.items(), 1):
         con.execute("INSERT INTO statistics_meta VALUES (?, ?, 'recorder', ?, ?, ?)", (i, sid, einheit, zaehler, mittel))
         con.executemany("INSERT INTO statistics (metadata_id, start_ts, mean, min, max) VALUES (?, ?, ?, ?, ?)",
-                        [(i, T0 + h * H, w, w - 1, w + 1) for h, w in werte.items()])
+                        [(i, T0 + h * H, w, *((None, None) if w is None else (w - 1, w + 1))) for h, w in werte.items()])
     con.commit()
     return con
 
@@ -30,8 +31,11 @@ def _reihe(stunden, wert=20.0, einheit="°C", art=1, zaehler=0):
     return einheit, art, zaehler, {h: wert for h in stunden}
 
 
-def _vergleiche(q, z, paar=None, ziel_da=True, grenze=None, klassen=None):
-    return wh.vergleiche(q, z, paar or {"ziel": "sensor.neu", "quelle": "sensor.alt"}, ziel_da, grenze, klassen or {}, JETZT)
+HA = {"deaktiviert": False, "zustand": "20.5", "state_class": "measurement", "einheit": "°C"}
+
+
+def _vergleiche(q, z, paar=None, ha=HA, grenze=None, klassen=None):
+    return wh.vergleiche(q, z, paar or {"ziel": "sensor.neu", "quelle": "sensor.alt"}, ha, grenze, klassen or {}, JETZT)
 
 
 def test_nur_fehlende_stunden(tmp_path):
@@ -57,9 +61,13 @@ def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
 
 @pytest.mark.parametrize(("quelle", "ziel", "ziel_da", "text"), [
     (_reihe(range(9)), _reihe(range(20, 30)), False, "gibt es in Home Assistant nicht"),
-    (_reihe(range(9)), None, True, "führt Home Assistant keine Langzeitdaten"),
-    (None, _reihe(range(20, 30)), True, "keine Langzeitdaten"),
-    (_reihe([]), _reihe(range(20, 30)), True, "In der Importquelle gibt es"),
+    (_reihe(range(9)), None, True, "hat aber noch keine Langzeitdaten"),
+    (None, _reihe(range(20, 30)), True, "kommt in der Importquelle nicht vor"),
+    (_reihe([]), _reihe(range(20, 30)), True, "hat aber keine Stundenwerte"),
+    (_reihe(range(9), art=0), _reihe(range(20, 30)), True, "ohne Mittelwerte"),
+    (_reihe(range(9)), _reihe(range(20, 30), art=0), True, "ohne Mittelwerte"),
+    (_reihe(range(99, 101)), _reihe(range(20, 30)), True, "nur Werte der letzten beiden Stunden"),
+    (("°C", 1, 0, {3: None}), _reihe(range(20, 30)), True, "keine Mittelwerte, die sich"),
     (_reihe(range(9), art=0, zaehler=1), _reihe(range(20, 30)), True, "Zähler"),
     (_reihe(range(9)), _reihe(range(20, 30), art=0, zaehler=1), True, "Zähler"),
     (_reihe(range(9), art=2), _reihe(range(20, 30)), True, "Winkel wie die Windrichtung"),
@@ -70,7 +78,7 @@ def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
 ])
 def test_sperren(tmp_path, quelle, ziel, ziel_da, text):
     con = _db(tmp_path / "a.db", {k: v for k, v in (("sensor.alt", quelle), ("sensor.neu", ziel)) if v})
-    erg = _vergleiche(con, con, ziel_da=ziel_da)
+    erg = _vergleiche(con, con, ha=HA if ziel_da else None)
     assert text in erg["sperre"] and erg["fehlend"] == 0
     assert bool(erg.get("vollstaendig")) == (text == "Es fehlt nichts")
 
@@ -138,12 +146,61 @@ def test_anderer_name_im_backup(tmp_path):
     assert wh.aehnliche(q, z, "sensor.rs_db_hygiene_db_groesse") == ["sensor.rs_db_hygiene_db_grosse"]
 
 
+@pytest.mark.parametrize(("ziel", "ha", "text"), [
+    ("sensor.neu", {"zustand": "unknown", "einheit": "mA"}, "keinen Messwert (Zustand „unknown“)"),
+    ("sensor.neu", {"zustand": "unavailable"}, "keinen Messwert (Zustand „unavailable“)"),
+    ("sensor.neu", {"zustand": "nan"}, "keinen Messwert (Zustand „nan“)"),
+    ("sensor.neu", {"zustand": None, "state_class": None}, "gerade keinen Zustand"),
+    ("sensor.neu", {"deaktiviert": True, "zustand": None, "state_class": None}, "deaktiviert"),
+    ("sensor.neu", {"state_class": None}, "nur für Sensoren mit Messwerten"),
+    ("switch.neu", {"zustand": "on", "state_class": None}, "nur für Sensoren mit Messwerten"),
+    ("switch.neu", {"zustand": None, "state_class": None}, "nur für Sensoren mit Messwerten"),
+    ("sensor.neu", {"zustand": "unknown", "state_class": "total_increasing"}, "Zähler"),
+    ("sensor.neu", {"state_class": "measurement_angle"}, "Winkel"),
+    ("sensor.neu", {}, "liefert Werte, hat aber noch keine"),
+])
+def test_grund_ohne_langzeitdaten(tmp_path, ziel, ha, text):
+    con, stand = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(9))}), {**HA, **ha}
+    grund = wh.ziele(con, [ziel], {ziel: stand})[ziel]
+    assert text in grund
+    assert (f"Eingestellte Einheit: {stand['einheit']}." in grund) == any(t in text for t in ("keinen Messwert", "keinen Zustand", "liefert Werte"))
+
+
+def test_ausgeschlossene_entitaet(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.neu": _reihe([]), "sensor.alt": _reihe(range(9))})
+    assert "von der Aufzeichnung ausgeschlossen" in wh.ziele(con, ["sensor.x"], {"sensor.x": {**HA, "zustand": "unknown"}}, {"sensor.x"})["sensor.x"]
+    assert wh.ziele(con, ["sensor.neu"], {"sensor.neu": HA}, {"sensor.neu"})["sensor.neu"] is None      # Langzeitdaten sind da, der Filter ist egal
+
+
+def test_quelle_nur_mit_einzelnen_zustaenden(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.neu": _reihe(range(20, 30))})
+    con.executescript("CREATE TABLE states_meta (metadata_id INTEGER PRIMARY KEY, entity_id TEXT); INSERT INTO states_meta VALUES (1, 'sensor.alt');")
+    assert "hat aber keine Stundenwerte" in _vergleiche(con, con)["sperre"]
+
+
+def test_zeitraum_ohne_werte_der_quelle(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(9)), "sensor.neu": _reihe(range(20, 30))})
+    erg = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": T0 + 12 * H, "bis": T0 + 15 * H})
+    assert "in diesem Zeitraum keine Werte" in erg["sperre"] and not erg.get("vollstaendig")
+
+
+def test_stand_in_ha(tmp_path, monkeypatch):
+    reg = tmp_path / "reg"
+    reg.write_text(json.dumps({"data": {"entities": [{"entity_id": "sensor.aus", "disabled_by": "user"}, {"entity_id": "sensor.a", "disabled_by": None}]}}))
+    monkeypatch.setattr(loeschen, "zustaende", lambda *_: {"sensor.a": {"state": "unknown", "attributes": {"state_class": "measurement", "unit_of_measurement": "mA"}}, "sun.sun": {"state": "x"}})
+    da = loeschen.stand_in_ha("t", str(reg))
+    assert da["sensor.a"] == {"deaktiviert": False, "zustand": "unknown", "state_class": "measurement", "einheit": "mA"}
+    assert da["sensor.aus"]["deaktiviert"] and da["sensor.aus"]["zustand"] is None
+    assert loeschen.entitaeten_in_ha("t", str(reg)) == {"sensor.a", "sensor.aus", "sun.sun"}
+    assert loeschen.entitaeten_in_ha("t", str(tmp_path / "fehlt")) is None
+
+
 def test_ungeeignete_ziele(tmp_path):
     con = _db(tmp_path / "a.db", {"sensor.gut": _reihe(range(3)), "sensor.zaehler": _reihe(range(3), art=0, zaehler=1), "sensor.wind": _reihe(range(3), art=2),
                                   "sensor.weg": _reihe(range(3))})
-    sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], {"sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"})
+    sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"), HA))
     assert sperren["sensor.gut"] is None
-    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "keine Langzeitdaten"))] == [True] * 4
+    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "noch keine Langzeitdaten"))] == [True] * 4
 
 
 def test_vorschau_mit_uebergang(tmp_path):
@@ -346,7 +403,7 @@ def test_vorschau_ohne_ausreisser_am_rand_des_zeitraums(tmp_path, monkeypatch):
             con.executemany("INSERT INTO statistics (metadata_id, start_ts, mean) VALUES (?, ?, ?)",
                             [(mid, t, 20 + 10 * wh.math.sin(t % 86400 / 86400 * 6.283)) for t in range(int(wh.datetime(2026, 1, 1).timestamp()), int(jetzt), H)])
         paar = {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": wh.datetime(2026, 7, 7).timestamp(), "bis": wh.datetime(2026, 11, 8).timestamp() - H, "ersetzen": True}
-        v = wh.vorschau(con, con, wh.vergleiche(con, con, paar, True, None, {}, jetzt))
+        v = wh.vorschau(con, con, wh.vergleiche(con, con, paar, HA, None, {}, jetzt))
         assert v["weg"] and all(abs(w - 20) < .5 for k in ("alt", "neu", "weg") for _, w in v[k][:-1])
     finally:
         monkeypatch.undo()

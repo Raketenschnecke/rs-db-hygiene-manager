@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b9 (Beta) – nur App, Integration bleibt 0.7.4
+- **Genaue Gründe in der Spalte „Ergebnis“ (Punkt 549):** Führt Home Assistant zu einer Entität keine Langzeitdaten, steht jetzt da, woran es liegt: deaktiviert, kein Sensor mit Messwerten, von der Aufzeichnung ausgeschlossen, gerade ohne Messwert (mit Zustand, z. B. „unknown“) oder ganz neu. Die eingestellte Einheit steht dabei, weil sie zur Importquelle passen muss. Bei der Importquelle unterscheidet die App, ob die Entität dort fehlt oder nur keine Stundenwerte hat.
+- **„Es fehlt nichts“ und „Winkel“ nur noch, wenn es stimmt:** Hat die Importquelle keine passenden Werte oder eine Statistik keine Mittelwerte, sagt die App das.
+- **Analyse nach einer Übernahme sichtbar (Punkt 547):** Die Seite rollt vor dem Start nach oben zum Fortschrittsbalken, und das Fenster „Wiederherstellung“ zeigt die laufende Analyse ebenfalls. Danach geht es an die alte Stelle der Liste zurück, sobald das Fenster zu ist.
+- **Vorschau:** Legende in der Reihenfolge des Diagramms (Punkt 545). Der Schalter „Vorhandene Werte in diesem Zeitraum ersetzen“ ist eingeschaltet farbig hervorgehoben (Punkt 546).
+- Mehr Abstand zwischen Knopf und Fortschrittsbalken (Punkt 548).
+
 ## 0.7.5b8 (Beta) – nur App, Integration bleibt 0.7.4
 - **Fehlerhafte Werte ersetzen (Punkt 541):** In der Vorschau lässt sich der Zeitraum mit zwei Griffen im Diagramm ziehen. Der Schalter „Vorhandene Werte in diesem Zeitraum ersetzen“ überschreibt dort auch, was schon da ist, immer nur für eine einzelne Entität. Die App sichert die alten Werte vorher; „Rückgängig …“ unter „Bisherige Übernahmen“ schreibt sie zurück.
 - **Prüfung auf Schäden vor jedem Lauf (Punkt 518):** Vor einem Löschlauf und vor einer Übernahme prüft die App die Datenbankdatei von Home Assistant, nur lesend. Bei einem Schaden ändert sie nichts und meldet ihn. Ein gutes Ergebnis gilt 7 Tage.
