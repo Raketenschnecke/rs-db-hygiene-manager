@@ -13,7 +13,7 @@ Retention times per entity for the Home Assistant recorder database.
 
 The repository consists of two parts that share one version number:
 
-- **App** `rs_db_hygiene/`: web interface (Ingress) with analysis, rules, dry run and deletion run.
+- **App** `rs_db_hygiene/`: web interface (Ingress) with analysis, rules, dry run and deletion run. From 0.7.5 it also restores long-term data from a backup or moves it to a new sensor.
 - **Integration** `custom_components/rs_db_hygiene/`: device “RS DB Hygiene” with sensors, buttons and services. It deletes statistics and events through the recorder queue.
 
 > **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
@@ -47,7 +47,7 @@ Click an image to open it in full size. The version shown is noted under each im
 
 ## Themes
 
-New in 0.7.4: **`rs-aura`**, a calm soft UI in shades of grey with a single accent colour, inspired by [Aura domu](https://github.com/krystianokris/aura-domu) (MIT). The previous look is called `rs-classic` and remains the default.
+**`rs-aura`** (from 0.7.4), a calm soft UI in shades of grey with a single accent colour, inspired by [Aura domu](https://github.com/krystianokris/aura-domu) (MIT). The previous look is called `rs-classic` and remains the default.
 
 To switch, open Settings → Apps → RS DB Hygiene Manager → Configuration, set the option `design` to `rs-aura` and restart the app. Light or dark follows the system setting of your device in both themes.
 
@@ -169,6 +169,21 @@ Example YAML: [`docs/example_automation_repack.yaml`](docs/example_automation_re
 - A repack locks the recorder for a few minutes, with large databases also longer. The recorder buffers new values during this time and writes them afterwards.
 - It temporarily needs free space the size of the database. Do not run it at the same time as a backup.
 
+## Restore and move long-term data
+
+New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? The app adds the missing hours without restoring the whole backup.
+
+<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif" alt="Restore in six steps: select entities, read a backup, check the missing hours, preview, add the data, done" width="800"></a>
+
+- **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system.
+- **Move to a new sensor:** the new sensor takes over the long-term data of the old one. If that data is still in Home Assistant, no backup is needed.
+- **Replace faulty values:** existing values stay unchanged unless you choose to replace them for a period in the preview. The app saves the old values first, so you can undo this for the last 20 restores.
+- **Check before changes:** before every deletion run and every restore the app checks the database for damage. If it finds any, it changes nothing and tells you.
+
+**What it cannot do:** meters (energy, gas, water), angles such as wind direction, and short-term data such as “light on/off”. It restores the hourly values (mean, minimum, maximum) of sensors with measurements. The entity must exist in Home Assistant. Added hours cannot be undone, so make a backup first.
+
+The app needs access to your backups for this, see [Security and permissions](#security-and-permissions). Details: [documentation of the app](rs_db_hygiene/DOCS.md#restore-and-move-long-term-data).
+
 ## Status report (weekly mail)
 
 From version 0.6.2 the app can summarise how well your rules still work while entities change: a traffic light (green/yellow/red) with reasons, coverage (entities with their own rule, new entities without one), drift (dead rule patterns, suspected renames, write-rate jumps), effect (database size, growth versus forecast, deleted rows), runs and recommendations. From 0.7.1 red always means that the rules may let the manager delete data unintentionally (for example a rule that keeps data shorter overrules the one you meant to apply); everything else that needs your attention is yellow, a request for maintenance with no impending data loss. The app computes it after every analysis and never sends anything to the network. Home Assistant sends the mail itself through the [SMTP integration](https://www.home-assistant.io/integrations/smtp/) (action `smtp.send_message`).
@@ -216,7 +231,7 @@ The integration provides these actions. All of them require an administrator; au
 2. **App:** stop it in Settings → Apps → RS DB Hygiene Manager, then uninstall it. The app keeps its own data (for example your rules in `regeln.json`) in its data folder; Home Assistant removes that folder when you uninstall the app, so export or note down your rules first if you want to keep them.
 3. **Optional:** delete the file `rs_db_hygiene_kompatibilitaet.json` in the Home Assistant configuration folder if you created it.
 
-Rows already deleted from the recorder database cannot be restored by removing the app or the integration. Restore them from a backup if needed; long-term statistics of single entities can be restored in the app (from 0.7.5b4, tab “Entitäten” (entities) → “Restore …”).
+Rows already deleted from the recorder database cannot be restored by removing the app or the integration. Restore them from a backup if needed; long-term statistics of single entities can be restored in the app, see [Restore and move long-term data](#restore-and-move-long-term-data).
 
 ## Notes
 
@@ -253,7 +268,7 @@ This project is released under the MIT license, so forks are permitted. Derived 
 |---|---|
 | Home Assistant API (`homeassistant_api`) | Read states and statistics, call the actions of the recorder and the integration |
 | Supervisor API (`hassio_api`) | Information about the system, running backups and the app itself; connection to the integration |
-| Supervisor role `backup` (from 0.7.5b5) | List your backups and read the one you select, for restoring long-term data |
+| Supervisor role `backup` (from 0.7.5) | List your backups and read the one you select, for restoring long-term data |
 | Home Assistant configuration folder, read-only | The database, the entity list and the check where entities are used |
 | `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files to restore from |
 

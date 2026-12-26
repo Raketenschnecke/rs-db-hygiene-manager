@@ -4,6 +4,18 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5 – App und Integration 0.7.5
+Release mit den Betas 0.7.5b1 bis 0.7.5b13; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer; nach ihrem Update Home Assistant neu starten.
+- **Neu: Langzeitdaten wiederherstellen.** Im Reiter Entitäten anhaken, „Wiederherstellung …“ wählen: Die App ergänzt fehlende Stundenwerte aus einem Backup (auch verschlüsselt) oder aus einer einzelnen Datenbankdatei. Eine Vorschau zeigt vorher, was dazukommt. Vorhandene Werte bleiben, außer sie sollen ersetzt werden; das lässt sich rückgängig machen.
+- **Neu: Daten des alten Geräts übernehmen.** Der neue Sensor bekommt die Langzeitdaten des alten, ohne Backup, solange sie noch in Home Assistant sind.
+- **Neu: Prüfung auf Schäden** vor jedem Löschlauf und jeder Übernahme. Bei einem Schaden ändert die App nichts und meldet ihn.
+- **Neue Berechtigung: Zugriff auf Backups** (`hassio_role: backup`, dazu `/share` nur lesend). Die Rolle erlaubt technisch auch Anlegen, Löschen und Wiederherstellen von Backups; eine reine Leserolle bietet Home Assistant nicht an. Die App listet Backups nur auf und liest das ausgewählte.
+- **Neu: Kennzeichen „RecEx“** für Entitäten, die Home Assistant wegen eines Filters nicht aufzeichnet, mit Filter in der Spalte Entitäts-Status.
+- **Behoben: Rang von Geräteregeln** wurde falsch angezeigt. Welche Regel gewinnt, war immer richtig.
+- **Hilfe und README:** neue Abschnitte zur Wiederherstellung und zu den Rechten der App, Warnung vor der Deinstallation, fehlende englische Texte ergänzt.
+- Nicht unterstützt: Zähler, Winkel wie die Windrichtung und Kurzzeitdaten.
+- Recorder-Schema 53, geprüft bis HA 2026.12.3.
+
 ## 0.7.5b13 (Beta) – nur App, Integration bleibt 0.7.4
 - **Rang von Geräteregeln richtig angezeigt (Punkt 569):** Regeln vom Typ „gerät“ standen mit Rang 50 ohne Namen in der Tabelle, obwohl sie zwischen „entity“ und „glob“ wirken. Sie haben jetzt Stufe 3, die Stufen danach rücken um eins weiter. Hilfe und Tooltips nennen den Typ in der Rangfolge. Welche Regel gewinnt, hat sich nicht geändert.
 - **Warnung vor der Deinstallation in README und DOCS (Punkt 516):** Ohne die Zeilen `purge_keep_days` und `auto_purge: false` löscht Home Assistant wieder alles, was älter als 10 Tage ist.
