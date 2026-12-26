@@ -273,7 +273,7 @@ def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str
     """Drei Reihen für das Diagramm, je Zeitfenster gemittelt: bleibende (alt), zu übernehmende (neu) und zu ersetzende Werte (weg).
     Dazu die Mittelwerte 24 h vor und nach der Nahtstelle, damit ein Versatz zwischen altem und neuem Sensor auffällt.
     Die Zeitachse umfasst immer alles, was die Quelle hergibt, damit sie beim Verschieben des Zeitraums stehen bleibt.
-    ausschnitt: (von, bis) beim Hineinzoomen; dann feinere Zeitfenster und zusätzlich der ganze Verlauf als grobe Übersicht."""
+    ausschnitt: (von, bis) beim Hineinzoomen; dann feinere Zeitfenster und zusätzlich dieselben Reihen grob über den ganzen Verlauf."""
     q = _meta(q_con, erg["quelle"])
     z = _meta(z_con, erg["ziel"]) or {"id": None, "einheit": q["einheit"]}
     bestand, da = _werte(z_con, z["id"], 0, time.time()), set(_stunden(z_con, z["id"]))
@@ -311,6 +311,7 @@ def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str
         """Beim Ausschnitt mit zwei Zeitfenstern Rand, damit die Linien bis zur Kante reichen."""
         return reihe([w for w in werte if von - 2 * fenster <= w[0] <= bis + 2 * fenster] if ausschnitt else werte, fenster)
 
+    ganz = fenster_fuer(gesamt[1] - gesamt[0])
     danach = [w for w in alt if neu and w[0] > neu[-1][0]]
     naht = None
     if danach and danach[0][0] - neu[-1][0] <= 7 * 86400:      # weit auseinander sagt der Vergleich nichts
@@ -318,7 +319,8 @@ def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str
                 "nachher": _mittel([w for w in danach if w[0] < danach[0][0] + 86400])}
     return {"einheit": z["einheit"], "von": von, "bis": bis, "gesamt": list(gesamt), "fenster": fenster,
             "alt": sichtbar(alt), "neu": sichtbar(neu), "weg": sichtbar(weg), "naht": naht,
-            "uebersicht": reihe(sorted(alt + neu), fenster_fuer(gesamt[1] - gesamt[0])) if ausschnitt else None}
+            "uebersicht": reihe(sorted(alt + neu), ganz) if ausschnitt else None,
+            "grob": {"fenster": ganz, "alt": reihe(alt, ganz), "neu": reihe(neu, ganz), "weg": reihe(weg, ganz)} if ausschnitt else None}
 
 
 async def importiere(ws: Any, token: str, ziel: str, einheit: str | None, werte: list[list[float | None]]) -> None:

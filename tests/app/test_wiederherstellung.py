@@ -231,6 +231,7 @@ def test_vorschau_ausschnitt(tmp_path):
     v = wh.vorschau(con, con, erg, (ab, ab + 24 * 10 * H))
     assert (v["von"], v["bis"], v["fenster"], v["gesamt"]) == (ab, ab + 24 * 10 * H, H, ganz["gesamt"])
     assert v["neu"][0][0] < ab and v["neu"][-1][0] > v["bis"] and len(v["neu"]) <= 24 * 10 + 5      # Rand, damit die Linie bis zur Kante reicht
+    assert v["grob"] == {k: ganz[k] for k in ("fenster", "alt", "neu", "weg")} and ganz["grob"] is None
     assert len(v["uebersicht"]) > 100 and ganz["uebersicht"] is None
     # über den Rand hinaus oder zu klein: bleibt im Verlauf und zeigt mindestens zwei Tage
     for a, b in ((0, 5), (ganz["bis"], ganz["bis"] + 5), (ab, ab)):

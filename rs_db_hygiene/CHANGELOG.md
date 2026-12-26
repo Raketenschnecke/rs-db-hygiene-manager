@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b11 (Beta) – nur App, Integration bleibt 0.7.4
+- **Filter in der Liste der Wiederherstellung (Punkt 558):** Jede Spalte hat ein Filterfeld wie in der Tabelle der Entitäten, bei „Ergebnis“ zusätzlich eine Auswahl mit Häkchen und „alle außer“. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Angehakte, aber ausgefilterte Entitäten werden mit übernommen; ihre Zahl steht neben dem Knopf.
+- **Entitäten, die nicht infrage kommen, sind bei großer Auswahl ausgeblendet (Punkt 557):** Über der Liste steht ihre Zahl, „anzeigen“ blendet sie mit dem Grund ein.
+- **Vorschau:** Beim Ziehen in der Leiste unter dem Diagramm verschwindet das Diagramm nicht mehr (Punkt 560), und beim ersten Zoomen springt das Fenster nicht mehr (Punkt 556). „kommt dazu“ und „wird ersetzt“ stehen jetzt in einem Streifen über dem Diagramm (Punkt 554).
+- Die Spalte „Importquelle“ heißt „Importzeitraum“ (Punkt 559). Bei einer Datenbankdatei spricht die Anzeige auf der Hauptseite nicht mehr von einem Backup (Punkt 555).
+
 ## 0.7.5b10 (Beta) – nur App, Integration bleibt 0.7.4
 - **Einzelne Datenbankdatei als Importquelle (Punkt 550):** Eine home-assistant_v2.db im Ordner „share“ steht neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur, prüft sie auf Schäden und arbeitet mit einer Kopie. Liegt die Datei mit der Endung „-wal“ daneben, übernimmt sie auch die Änderungen daraus.
 - **Übernahme ohne vorhandene Langzeitdaten (Punkt 551):** Bei Sensoren mit Messwerten legt Home Assistant die Statistik bei der Übernahme selbst an, auch wenn der Sensor gerade „unknown“ oder „unavailable“ meldet. Die Einheit muss weiterhin zur Importquelle passen.
