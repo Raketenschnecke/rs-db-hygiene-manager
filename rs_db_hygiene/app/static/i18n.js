@@ -64,7 +64,7 @@
     }).sort((a, b) => b.laenge - a.laenge);
   }
   let vorlagen = [];
-  const DE_WOERTER = "[äöüßÄÖÜ]|\\b(?:der|die|das|den|dem|des|und|oder|mit|von|bei|für|nicht|ist|sind|wird|werden|ein|eine|einer|auf|aus|nach|im|zu|zur|zum|am|letzten|vollen|noch|nur|alle|keine?|Zeilen|Tage|Tagen|Regel|Regeln|Muster|Lauf|Kurzzeit|Langzeit|Stand|bleibt|wie|als|sich|oder|bzw)\\b";
+  const DE_WOERTER = "[äöüßÄÖÜ]|\\b(?:der|die|das|den|dem|des|und|oder|mit|von|bei|für|nicht|fehlt|ist|sind|wird|werden|ein|eine|einer|auf|aus|nach|im|zu|zur|zum|am|letzten|vollen|noch|nur|alle|keine?|Zeilen|Tage|Tagen|Regel|Regeln|Muster|Lauf|Kurzzeit|Langzeit|Stand|bleibt|wie|als|sich|oder|bzw)\\b";
   const DEUTSCH = new RegExp(DE_WOERTER), DEUTSCH_G = new RegExp(DE_WOERTER, "g");
 
   // Satzweise Rückfallstufe. Manche Texte zerlegt die Seite selbst (z. B. Kachel-Tooltips nur mit ihrem Teil
@@ -428,7 +428,8 @@
     get sprache() { return sprache; },
     // Zahlenformat (Locale für toLocaleString); folgt dem Zahlenformat im HA-Profil
     get loc() { return formate().zahl; },
-    zahl: (n, opt) => Number(n).toLocaleString(formate().zahl, formate().ohneGruppen ? { ...(opt || {}), useGrouping: false } : opt),
+    zahl: (n, opt) => Number(n).toLocaleString(formate().zahl, formate().ohneGruppen ? { ...(opt || {}), useGrouping: false } : opt)
+      .replace(/^[-−](?=[0.,]+$)/, ""),      // gerundet null: „0,0“ statt „-0,0“
     datum: (d, opt) => datumText(d, opt, "datum"),
     zeit: (d, opt) => datumText(d, opt, "zeit"),
     uhr: (d, opt) => datumText(d, opt, "uhr"),

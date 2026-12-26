@@ -47,12 +47,56 @@ Each option is also explained in the configuration tab of the app.
 Example automations for the nightly deletion run, the repack and the weekly status report are in the
 [`docs/` folder on GitHub](https://github.com/Raketenschnecke/rs-db-hygiene-manager/tree/main/docs).
 
+## Restore and move long-term data
+
+Select entities in the tab “Entitäten” (entities) and choose **Restore …**. The app adds missing hourly values (long-term statistics) to
+an existing entity, either from a Home Assistant backup, from a single database file or from another entity in the running database, for example after
+replacing a sensor. Existing values stay unchanged unless you choose to replace them in the preview of a single entity. Meters (energy, gas, water …), angles such as wind direction and short-term states are not supported.
+Home Assistant writes the values itself; the app only hands them over.
+
+- The entity must exist in Home Assistant. It does not need long-term data yet: for a sensor with measurements (`state_class: measurement`)
+  Home Assistant creates the statistics during the restore, even while the sensor reports `unknown`.
+- **Backups:** the app lists all backups with a database that Home Assistant knows, local or on network storage. Backups that exist only in the
+  cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
+- **Database file:** put `home-assistant_v2.db` into the `share` folder and it is listed next to the backups. The app only reads it and works on a
+  copy. The name may have additions, such as `home-assistant_v2.db.old`. Files the app cannot use are listed with the reason. Copy the file while Home Assistant is stopped, or add the file ending in `-wal` as well; it holds the latest changes.
+- **Disk space:** the app puts a copy of the database into its data folder. This needs as much free space as the database is large plus 1 GB; in a
+  backup the database is larger than the packed file. If the space is clearly not enough, the selection says so. The copy is deleted 2 hours after its
+  last use, when the app restarts or when you read another backup, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
+  browser tab remembers it until you choose “Done” or reload the page.
+- “Data from” offers only entities that fit: same unit, no meters, no angles.
+- **Preview:** the mouse wheel or “+” and “−” zoom into the chart. This only changes the view, not the period of the restore.
+- **Replacing faulty values:** choose the period in the preview and switch on “Replace existing values in this period”. The app saves the old values
+  first; “Undo …” writes them back: in the message after the restore, or later under “Previous restores and undo” (the last 20).
+- If the app stops during a restore, the hours already added stay. Just repeat the restore; only the missing hours are added.
+- Added hours cannot be undone. Make a backup first.
+
+## Check for a damaged database
+
+Before each delete run and each restore, the app checks the Home Assistant database file for damage (`PRAGMA quick_check`, read-only). If it finds
+any, it changes nothing and shows a message. A good result is valid for 7 days. A database extracted from a backup is checked right after reading.
+The check covers the file only, not whether the values make sense, and the app does not repair anything.
+
 ## Security
 
 - The web interface is only reachable through Home Assistant (Ingress).
 - The Home Assistant configuration folder is mounted read-only; the app deletes only through the recorder of Home Assistant.
+- The app has the Supervisor role `backup` to list and read your backups. This role would also allow deleting and restoring them; Home Assistant
+  offers no read-only role. The app only uses the list (and has it refreshed), the details and the download, and an automatic test guards this.
+- `/share` is mounted read-only, only for restoring data. The app opens `.tar` files and SQLite files there to find
+  backups and databases of the recorder.
 
 ## Removal
+
+**Before you remove the app, check `recorder:` in `configuration.yaml`.** Removing the app does not change this file:
+
+- If you remove `purge_keep_days` and `auto_purge: false`, the default of Home Assistant applies after the next restart: every night at 04:12 it
+  permanently deletes all states, 5-minute statistics and events older than **10 days**, including everything your rules kept for longer.
+- If you leave both lines as they are, nothing is deleted any more and the database keeps growing.
+- If Home Assistant should clean up but keep more than 10 days, set your own value first, for example `purge_keep_days: 90` with `auto_purge: true`
+  and `auto_repack: true`.
+
+Long-term statistics are not affected; Home Assistant never deletes them on its own.
 
 Stop and uninstall the app under Settings → Apps. Home Assistant also removes the data folder of the app with your rules,
 so export your rules first if you want to keep them. Remove the integration under Settings → Devices & services.
