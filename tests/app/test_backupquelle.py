@@ -103,6 +103,15 @@ def test_zu_wenig_platz(tmp_path, ziel, monkeypatch):
     assert _leer(ziel)
 
 
+def test_freier_platz_zaehlt_die_alte_kopie_mit(ziel, monkeypatch):
+    monkeypatch.setattr(bq.shutil, "disk_usage", lambda _p: type("U", (), {"free": 5_000_000_000}))
+    assert bq.freier_platz(ziel) == 4_000_000_000        # 1 GB bleibt frei
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    with open(ziel, "wb") as f:
+        f.truncate(3_000_000)
+    assert bq.freier_platz(ziel) == 4_003_000_000
+
+
 def test_abbruch(tmp_path, ziel):
     pfad, aufrufe = _backup(tmp_path / "a.tar", schluessel=SCHLUESSEL, version=3), []
     with pytest.raises(bq.Abgebrochen):
@@ -129,10 +138,17 @@ def test_finde_datenbankdateien(tmp_path):
         _recorder_db(ort / name).close()
     sqlite3.connect(ort / "fremd.db").execute("CREATE TABLE statistics (id)").connection.close()
     (ort / "text.db").write_text("kein SQLite")
+    (ort / "leer.db").touch()
+    (ort / "kaputt.db").write_bytes(b"SQLite format 3\0" + b"\xff" * 5000)
     for name in ("home-assistant_v2.db-wal", "home-assistant_v2.db-shm", "film.mkv"):
         (ort / name).write_bytes(b"SQLite format 3\0")
     vorher = sorted(os.listdir(ort))
     liste = bq.finde((str(ort),))[str(ort)]
+    assert {a["datei"]: a["grund"] for a in liste[4:]} == {
+        "fremd.db": "keine Datenbank von Home Assistant", "text.db": "keine SQLite-Datenbank oder Dateianfang beschädigt",
+        "leer.db": "die Datei ist leer", "kaputt.db": "die Datenbank ist beschädigt"}
+    liste = liste[:4]           # die brauchbaren zuerst
+    assert not any("grund" in a for a in liste)
     assert {a["datei"] for a in liste} == {"home-assistant_v2.db", "home-assistant_v2.db.bak", "kopie.sqlite3", "alt #1?.db"}
     assert all(a["db"] and not a["geschuetzt"] and a["datum"] == "2023-11-14T23:00:00+00:00" for a in liste)
     assert sorted(os.listdir(ort)) == vorher        # keine Hilfsdateien neben der Quelle

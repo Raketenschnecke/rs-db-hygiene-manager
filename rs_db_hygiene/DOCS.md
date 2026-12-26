@@ -59,14 +59,16 @@ Home Assistant writes the values itself; the app only hands them over.
 - **Backups:** the app lists all backups with a database that Home Assistant knows, local or on network storage. Backups that exist only in the
   cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
 - **Database file:** put `home-assistant_v2.db` into the `share` folder and it is listed next to the backups. The app only reads it and works on a
-  copy. Copy the file while Home Assistant is stopped, or add the file ending in `-wal` as well; it holds the latest changes.
-- The app extracts only the database, which needs as much free space as the database is large plus 1 GB. The copy is deleted 2 hours after its
+  copy. The name may have additions, such as `home-assistant_v2.db.old`. Files the app cannot use are listed with the reason. Copy the file while Home Assistant is stopped, or add the file ending in `-wal` as well; it holds the latest changes.
+- **Disk space:** the app puts a copy of the database into its data folder. This needs as much free space as the database is large plus 1 GB; in a
+  backup the database is larger than the packed file. If the space is clearly not enough, the selection says so. The copy is deleted 2 hours after its
   last use, when the app restarts or when you read another backup, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
   browser tab remembers it until you choose “Done” or reload the page.
 - “Data from” offers only entities that fit: same unit, no meters, no angles.
 - **Preview:** the mouse wheel or “+” and “−” zoom into the chart. This only changes the view, not the period of the restore.
 - **Replacing faulty values:** choose the period in the preview and switch on “Replace existing values in this period”. The app saves the old values
-  first; “Undo …” under “Previous restores” writes them back as long as the restore is listed there (the last 20).
+  first; “Undo …” writes them back: in the message after the restore, or later under “Previous restores and undo” (the last 20).
+- If the app stops during a restore, the hours already added stay. Just repeat the restore; only the missing hours are added.
 - Added hours cannot be undone. Make a backup first.
 
 ## Check for a damaged database

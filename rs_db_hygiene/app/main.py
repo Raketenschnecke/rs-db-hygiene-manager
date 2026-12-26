@@ -1823,7 +1823,7 @@ async def wh_stand(_request):
     """Stand für das Pop-up: gelesenes Backup, bisherige Übernahmen."""
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     return web.json_response({"auszug": {k: v for k, v in Z.auszug.items() if k != "abbruch"},
-                              "laeufe": stand["laeufe"][:wh.LAEUFE_MAX]})
+                              "laeufe": wh.laeufe(stand, Z.uebernahme.lauf["start"] if _uebernahme_laeuft() and isinstance(Z.uebernahme, wh.Uebernahme) else None)})
 
 
 async def wh_backups(_request):
@@ -1837,9 +1837,10 @@ async def wh_backups(_request):
     ordner = {**(ha or {}), **frei}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     gemerkt = stand["ordner"]
-    wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ordner[o][0]["datum"], default=None)
+    wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ("grund" not in ordner[o][0], ordner[o][0]["datum"]), default=None)
     return web.json_response({"ordner": [{"pfad": o, "backups": b} for o, b in ordner.items()], "gewaehlt": wahl, "datei": stand.get("datei") if wahl == gemerkt else None, "supervisor": ha is not None,
-                              "gemerkt_fehlt": gemerkt if gemerkt and gemerkt not in ordner else None})
+                              "gemerkt_fehlt": gemerkt if gemerkt and gemerkt not in ordner else None,
+                              "platz": await asyncio.to_thread(backupquelle.freier_platz, AUSZUG)})
 
 
 async def wh_lesen(request):
@@ -1857,6 +1858,8 @@ async def wh_lesen(request):
     b = next((x for x in (gefunden or {}).get(ort, []) if x["datei"] == datei), None)
     if b is None:
         return web.json_response({"fehler": "Dieses Backup ist nicht mehr da. Bitte neu auswählen."}, status=404)
+    if b.get("grund"):
+        return web.json_response({"fehler": f"Diese Datei lässt sich nicht verwenden: {b['grund']}."}, status=409)
     schluessel = (body.get("schluessel") or "").strip() or None
     if b["geschuetzt"] and not schluessel:
         return web.json_response({"fehler": "Dieses Backup ist verschlüsselt. Bitte den Schlüssel eingeben."}, status=400)

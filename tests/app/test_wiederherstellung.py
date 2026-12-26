@@ -148,9 +148,9 @@ def test_anderer_name_im_backup(tmp_path):
 @pytest.mark.parametrize(("ziel", "ha", "text"), [
     ("sensor.neu", {"zustand": None, "state_class": None}, "gerade keinen Zustand"),
     ("sensor.neu", {"deaktiviert": True, "zustand": None, "state_class": None}, "deaktiviert"),
-    ("sensor.neu", {"state_class": None}, "nur für Sensoren mit Messwerten"),
-    ("switch.neu", {"zustand": "on", "state_class": None}, "nur für Sensoren mit Messwerten"),
-    ("switch.neu", {"zustand": None, "state_class": None}, "nur für Sensoren mit Messwerten"),
+    ("sensor.neu", {"state_class": None}, "nur bei Sensoren mit Messwerten"),
+    ("switch.neu", {"zustand": "on", "state_class": None}, "nur bei Sensoren mit Messwerten"),
+    ("switch.neu", {"zustand": None, "state_class": None}, "nur bei Sensoren mit Messwerten"),
     ("sensor.neu", {"zustand": "unknown", "state_class": "total_increasing"}, "Zähler"),
     ("sensor.neu", {"state_class": "measurement_angle"}, "Winkel"),
 ])
@@ -177,6 +177,14 @@ def test_ausgeschlossene_entitaet(tmp_path):
     con = _db(tmp_path / "a.db", {"sensor.neu": _reihe([]), "sensor.alt": _reihe(range(9))})
     assert "von der Aufzeichnung ausgeschlossen" in wh.ziele(con, ["sensor.x"], {"sensor.x": {**HA, "zustand": "unknown"}}, {"sensor.x"})["sensor.x"]
     assert wh.ziele(con, ["sensor.neu"], {"sensor.neu": HA}, {"sensor.neu"})["sensor.neu"] is None      # Langzeitdaten sind da, der Filter ist egal
+
+
+def test_ausgeschlossen_und_ohne_messwerte_nennt_beide_gruende(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(9))})
+    ha = {"switch.x": {**HA, "zustand": "on", "state_class": None}}
+    beide, einer = (wh.ziele(con, ["switch.x"], ha, aus)["switch.x"] for aus in ({"switch.x"}, set()))
+    assert "nur bei Sensoren mit Messwerten" in beide and "Außerdem ist sie von der Aufzeichnung ausgeschlossen" in beide
+    assert "Aufzeichnung" not in einer
 
 
 def test_quelle_nur_mit_einzelnen_zustaenden(tmp_path):
@@ -207,7 +215,7 @@ def test_ungeeignete_ziele(tmp_path):
                                   "sensor.weg": _reihe(range(3))})
     sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"), {**HA, "state_class": None}))
     assert sperren["sensor.gut"] is None
-    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "nur für Sensoren mit Messwerten"))] == [True] * 4
+    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "nur bei Sensoren mit Messwerten"))] == [True] * 4
 
 
 def test_vorschau_mit_uebergang(tmp_path):
@@ -395,6 +403,32 @@ def test_ersetzen_und_rueckgaengig(tmp_path, monkeypatch):
     assert {t: w for t, w in jetzt.items() if t in vorher} == {t: w for t, w in vorher.items() if t != T0 + 41 * H}
     assert jetzt[T0] == 18.0            # Ergänztes bleibt
     assert wh.finde_eintrag(wh.lade(lauf.protokoll), start, "sensor.neu") is None and not list((tmp_path / "alt").iterdir())
+
+
+def test_protokoll_nach_absturz(tmp_path):
+    """Schon vor dem ersten Schreiben stehen alle Entitäten da; ohne laufenden Job gilt der Lauf als unterbrochen."""
+    pfad = str(tmp_path / "a.db")
+    con = _db(pfad, {"sensor.alt": _reihe(range(50)), "sensor.neu": _reihe(range(40, 60)), "sensor.neu2": _reihe(range(30, 60))})
+    paare = [_vergleiche(con, con, {"ziel": z, "quelle": "sensor.alt"}) for z in ("sensor.neu", "sensor.neu2")]
+    gesehen = []
+
+    def dienst(*_daten):
+        gesehen.append(wh.lade(lauf.protokoll))
+        raise RuntimeError
+
+    lauf = wh.Uebernahme(paare, lambda: sqlite3.connect(pfad), pfad, str(tmp_path / "p.json"), str(tmp_path / "alt"), "t",
+                         {"art": "live", "backup": None}, lambda _abbruch: None, dienst)
+    with pytest.raises(RuntimeError):
+        lauf.fuehre_aus()
+    stand = gesehen[0]
+    assert [(p["ziel"], p["geplant"], p["ergaenzt"], p["geprueft"]) for p in stand["laeufe"][0]["paare"]] == [("sensor.neu", 40, 0, False), ("sensor.neu2", 30, 0, False)]
+    assert wh.laeufe(stand)[0]["status"] == "unterbrochen" and wh.laeufe(stand, lauf.lauf["start"])[0]["status"] == "läuft"
+    assert wh.laeufe(wh.lade(lauf.protokoll))[0]["status"] == "Fehler"
+
+
+def test_vorschau_nennt_luecken_der_quelle(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe([*range(20), 21, *range(70, 90)]), "sensor.neu": _reihe(range(90, 95))})
+    assert wh.vorschau(con, con, _vergleiche(con, con))["luecken"] == [[T0 + 22 * H, T0 + 70 * H]]        # die eine fehlende Stunde zählt nicht
 
 
 def test_sicherung_steht_vor_dem_ersten_schreiben(tmp_path):

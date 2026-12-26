@@ -4,6 +4,16 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b12 (Beta) – nur App, Integration bleibt 0.7.4
+- **Eigener Hilfe-Abschnitt „Wiederherstellung“ (Punkt 568):** was geht und was nicht, Voraussetzung, Ablauf und Einzelheiten.
+- **Rückgängig ist leichter zu finden (Punkt 567):** Nach einer Übernahme mit ersetzten Werten steht „Rückgängig …“ gleich in der Fertig-Meldung. Die Liste im Fenster heißt jetzt „Bisherige Übernahmen und Rückgängig“.
+- **Unterbrochene Übernahmen sind erkennbar (Punkt 566):** Wird die App mittendrin beendet, steht der Lauf danach als „unterbrochen“ in der Liste, mit allen Entitäten und dem Hinweis, ihn zu wiederholen.
+- **Unbrauchbare Datenbankdateien stehen mit Grund in der Auswahl (Punkt 564),** zum Beispiel beschädigt, leer oder nicht von Home Assistant. Wählen lassen sie sich nicht. Bisher fehlten sie ohne Hinweis.
+- **Speicherplatz (Punkt 561):** Reicht der freie Platz für die Kopie der Datenbank erkennbar nicht, steht das schon in der Auswahl. Hilfe und README nennen den Bedarf.
+- **Vorschau (Punkt 562):** Größere Lücken der Importquelle sind mit „keine Daten in der Importquelle“ beschriftet.
+- Ist eine Entität kein Sensor mit Messwerten und zusätzlich von der Aufzeichnung ausgeschlossen, nennt „Ergebnis“ beide Gründe (Punkt 565).
+- Der Hinweis auf der Hauptseite sagt, dass die gelesene Datenbank eine Kopie ist und wann sie gelöscht wird (Punkt 563).
+
 ## 0.7.5b11 (Beta) – nur App, Integration bleibt 0.7.4
 - **Filter in der Liste der Wiederherstellung (Punkt 558):** Jede Spalte hat ein Filterfeld wie in der Tabelle der Entitäten, bei „Ergebnis“ zusätzlich eine Auswahl mit Häkchen und „alle außer“. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Angehakte, aber ausgefilterte Entitäten werden mit übernommen; ihre Zahl steht neben dem Knopf.
 - **Entitäten, die nicht infrage kommen, sind bei großer Auswahl ausgeblendet (Punkt 557):** Über der Liste steht ihre Zahl, „anzeigen“ blendet sie mit dem Grund ein.

@@ -33,11 +33,12 @@ STUNDE = 3600
 PAKET = 5000            # Stunden je Aufruf: rund 0,6 MB, HA nimmt höchstens 4 MB je Nachricht an
 TIMEOUT_S = 60          # Antwort auf einen Aufruf; geschrieben wird erst danach in der Warteschlange des Recorders
 WARTEN_S = 900          # So lange darf der Recorder zum Schreiben brauchen (z. B. während eines Repack)
-PROTOKOLL_S = 10        # so oft kommt der Stand einer laufenden Übernahme höchstens ins Protokoll
+PROTOKOLL_S = 2         # so oft kommt der Stand einer laufenden Übernahme höchstens ins Protokoll
 SUCHE_MAX = 50
 AEHNLICH = 0.75         # ab dieser Ähnlichkeit (0 bis 1) schlägt die App einen anderen Namen vor
 PUNKTE = 400
 AUSSCHNITT_MIN = 2 * 86400     # weiter hinein lässt sich die Vorschau nicht zoomen
+LUECKE_ANTEIL = .1      # kürzere Lücken der Quelle beschriftet die Vorschau nicht, gemessen am gezeigten Ausschnitt
 LAEUFE_MAX = 20         # so viele Übernahmen zeigt die Oberfläche; so lange bleiben auch die gesicherten Werte
 SPERRE_ZAEHLER = "Zähler (Strom, Gas, Wasser …) werden noch nicht unterstützt: Alte und neue Zählerstände passen nicht zusammen."
 SPERRE_WINKEL = "Winkel wie die Windrichtung werden nicht unterstützt: Home Assistant nimmt ihre Gewichtung beim Import nicht an."
@@ -130,7 +131,10 @@ def _ohne_statistik(ziel: str, ha: dict[str, Any], aufgezeichnet: bool) -> str |
         return "Die Entität ist in Home Assistant deaktiviert und hat keine Langzeitdaten. Aktiviere sie zuerst."
     klasse, zustand = ha.get("state_class"), ha.get("zustand")
     if not ziel.startswith("sensor.") or (zustand is not None and not klasse):
-        return "Langzeitdaten führt Home Assistant nur für Sensoren mit Messwerten (Attribut state_class). Diese Entität gehört nicht dazu."
+        if not aufgezeichnet:
+            return ("Für diese Entität führt Home Assistant keine Langzeitdaten, das gibt es nur bei Sensoren mit Messwerten (Attribut state_class). "
+                    "Außerdem ist sie von der Aufzeichnung ausgeschlossen.")
+        return "Für diese Entität führt Home Assistant keine Langzeitdaten, das gibt es nur bei Sensoren mit Messwerten (Attribut state_class)."
     if klasse in ("total", "total_increasing"):
         return SPERRE_ZAEHLER
     if klasse == "measurement_angle":
@@ -278,6 +282,7 @@ def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str
     z = _meta(z_con, erg["ziel"]) or {"id": None, "einheit": q["einheit"]}
     bestand, da = _werte(z_con, z["id"], 0, time.time()), set(_stunden(z_con, z["id"]))
     neu = [w for w in _werte(q_con, q["id"], erg["von"], erg["bis"]) if erg["ersetzt"] or w[0] not in da] if erg["von"] else []
+    stunden_q = [w[0] for w in _werte(q_con, q["id"], *erg["rahmen"])]
     ersetzt = {w[0] for w in neu} & da
     alt, weg = [w for w in bestand if w[0] not in ersetzt], [w for w in bestand if w[0] in ersetzt]
     alle = [w[0] for w in bestand[:1] + bestand[-1:]] + erg["rahmen"]
@@ -317,7 +322,8 @@ def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str
     if danach and danach[0][0] - neu[-1][0] <= 7 * 86400:      # weit auseinander sagt der Vergleich nichts
         naht = {"zeit": danach[0][0], "vorher": _mittel([w for w in neu if w[0] > neu[-1][0] - 86400]),
                 "nachher": _mittel([w for w in danach if w[0] < danach[0][0] + 86400])}
-    return {"einheit": z["einheit"], "von": von, "bis": bis, "gesamt": list(gesamt), "fenster": fenster,
+    luecken = [[a + STUNDE, b] for a, b in zip(stunden_q, stunden_q[1:]) if b - a - STUNDE >= (bis - von) * LUECKE_ANTEIL]
+    return {"einheit": z["einheit"], "luecken": luecken, "von": von, "bis": bis, "gesamt": list(gesamt), "fenster": fenster,
             "alt": sichtbar(alt), "neu": sichtbar(neu), "weg": sichtbar(weg), "naht": naht,
             "uebersicht": reihe(sorted(alt + neu), ganz) if ausschnitt else None,
             "grob": {"fenster": ganz, "alt": reihe(alt, ganz), "neu": reihe(neu, ganz), "weg": reihe(weg, ganz)} if ausschnitt else None}
@@ -358,6 +364,11 @@ def lade(pfad: str) -> dict[str, Any]:
         return {"ordner": None, "datei": None, "laeufe": []}
     with open(pfad, encoding="utf-8") as f:
         return json.load(f)
+
+
+def laeufe(stand: dict[str, Any], aktuell: float | None = None) -> list[dict[str, Any]]:
+    """Die letzten Übernahmen für die Oberfläche. aktuell: Beginn der laufenden; jede andere ohne Ende hat ein Neustart der App unterbrochen."""
+    return [{**lauf, "status": "unterbrochen"} if lauf["status"] == "läuft" and lauf["start"] != aktuell else lauf for lauf in stand["laeufe"][:LAEUFE_MAX]]
 
 
 class _Schreiber:
@@ -405,7 +416,9 @@ class Uebernahme(_Schreiber):
                  herkunft: dict[str, Any], pruefe_db: Callable[[Callable[[], bool]], None], dienst: Callable[..., None] = rufe_import) -> None:
         super().__init__(db_pfad, protokoll, sicherungen, token, sum(p["fehlend"] + p["ersetzt"] for p in paare), pruefe_db, dienst)
         self.paare, self.oeffne_quelle = paare, oeffne_quelle
-        self.lauf = {"start": time.time(), "ende": None, "status": "läuft", "fehler": None, **herkunft, "paare": []}
+        self.lauf = {"start": time.time(), "ende": None, "status": "läuft", "fehler": None, **herkunft,
+                     "paare": [{"ziel": p["ziel"], "quelle": p["quelle"], "von": p["von"], "bis": p["bis"], "geplant": p["fehlend"] + p["ersetzt"],
+                                "ergaenzt": 0, "ersetzt": 0, "geprueft": False} for p in paare]}
         self.gespeichert = -math.inf
 
     def _speichere(self) -> None:
@@ -417,11 +430,12 @@ class Uebernahme(_Schreiber):
     def fuehre_aus(self) -> dict[str, Any]:
         q_con = self.oeffne_quelle()
         try:
+            self._speichere()       # nach einem Absturz steht so auch da, was noch gar nicht an der Reihe war
             self._pruefe()
-            for p in self.paare:
+            for nr, p in enumerate(self.paare):
                 if self.abbruch:
                     break
-                self._ein_paar(q_con, p)
+                self._ein_paar(q_con, p, nr)
             self.lauf["status"] = "abgebrochen" if self.abbruch else "fertig"
         except db_pruefung.Abgebrochen:
             self.lauf["status"] = "abgebrochen"
@@ -434,11 +448,11 @@ class Uebernahme(_Schreiber):
             self.lauf["ende"] = time.time()
             self._speichere()
             raeume_sicherungen_auf(self.protokoll, self.sicherungen)
-        return {"stunden": self.fortschritt["stunden"], "entitaeten": len(self.lauf["paare"])}
+        return {"stunden": self.fortschritt["stunden"], "entitaeten": sum(p["geprueft"] for p in self.lauf["paare"])}
 
-    def _sichere(self, ziel: str, einheit: str | None, alte: dict[int, tuple[float | None, ...]]) -> str:
+    def _sichere(self, nr: int, ziel: str, einheit: str | None, alte: dict[int, tuple[float | None, ...]]) -> str:
         """Bisherige Werte festhalten, bevor HA sie überschreibt."""
-        name = "_".join((str(int(self.lauf["start"] * 1000)), str(len(self.lauf["paare"])))) + ".json.gz"
+        name = "_".join((str(int(self.lauf["start"] * 1000)), str(nr))) + ".json.gz"
         os.makedirs(self.sicherungen, exist_ok=True)
         pfad = os.path.join(self.sicherungen, name)
         with open(pfad + ".teil", "wb") as roh:
@@ -449,19 +463,18 @@ class Uebernahme(_Schreiber):
         os.replace(pfad + ".teil", pfad)
         return name
 
-    def _ein_paar(self, q_con: sqlite3.Connection, p: dict[str, Any]) -> None:
+    def _ein_paar(self, q_con: sqlite3.Connection, p: dict[str, Any], nr: int) -> None:
         self.fortschritt["aktuell"] = p["ziel"]
         q = _meta(q_con, p["quelle"])
         werte = _werte(q_con, q["id"], p["von"], p["bis"])
         da = self._bestand(p["ziel"], p["von"], p["bis"])
         alte = {int(w[0]): da[int(w[0])] for w in werte if w[0] in da} if p["ersetzt"] else {}
         werte = [w for w in werte if w[0] in alte or w[0] not in da]
-        eintrag = {"ziel": p["ziel"], "quelle": p["quelle"], "von": p["von"], "bis": p["bis"], "geplant": len(werte), "ergaenzt": 0, "ersetzt": 0, "geprueft": False}
+        eintrag = self.lauf["paare"][nr]
+        eintrag["geplant"] = len(werte)
         if alte:
-            eintrag["sicherung"] = self._sichere(p["ziel"], q["einheit"], alte)
-        self.lauf["paare"].append(eintrag)
-        if alte or time.monotonic() - self.gespeichert > PROTOKOLL_S:      # die Sicherung muss auch nach einem Absturz auffindbar sein
-            self._speichere()
+            eintrag["sicherung"] = self._sichere(nr, p["ziel"], q["einheit"], alte)
+            self._speichere()       # die Sicherung muss auch nach einem Absturz auffindbar sein
         for i in range(0, len(werte), PAKET):
             if self.abbruch:
                 return
@@ -472,6 +485,8 @@ class Uebernahme(_Schreiber):
             ersetzt = sum(w[0] in alte for w in teil)
             eintrag["ersetzt"] += ersetzt
             eintrag["ergaenzt"] += len(teil) - ersetzt
+            if time.monotonic() - self.gespeichert > PROTOKOLL_S:
+                self._speichere()
         eintrag["geprueft"] = True
         _LOG.info("Übernahme %s → %s: %d Stunden ergänzt, %d ersetzt", p["quelle"], p["ziel"], eintrag["ergaenzt"], eintrag["ersetzt"])
 

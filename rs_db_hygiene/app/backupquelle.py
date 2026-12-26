@@ -49,6 +49,7 @@ DB_KOPF = b"SQLite format 3\0"
 _GELESEN: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}     # Pfad → (Größe und Zeit der Datei, Angaben)
 
 
+KEIN_ZUGRIFF = "die Datei lässt sich nicht öffnen"
 _OHNE_DB: dict[str, bool] = {}      # Kennung eines Backups beim Supervisor → ohne Datenbank
 
 
@@ -76,24 +77,34 @@ def _angaben(pfad: str) -> dict[str, Any] | None:
         return None
 
 
-def _angaben_db(pfad: str) -> dict[str, Any] | None:
-    """Name und Datum einer einzelnen Datenbankdatei; None, wenn es keine Recorder-Datenbank ist. Geöffnet wird sie nur lesend und ohne
-    Hilfsdateien daneben anzulegen. Als Datum zählt die letzte Stunde darin, denn die Dateizeit ist oft nur die der Kopie."""
+def _angaben_db(pfad: str) -> dict[str, Any]:
+    """Name und Datum einer einzelnen Datenbankdatei; ist sie nicht zu gebrauchen, steht in „grund“, warum. Geöffnet wird sie nur lesend und
+    ohne Hilfsdateien daneben anzulegen. Als Datum zählt die letzte Stunde darin, denn die Dateizeit ist oft nur die der Kopie."""
+    name = os.path.basename(pfad)
+
+    def unbrauchbar(grund: str) -> dict[str, Any]:
+        _LOG.info("Datenbankdatei nicht zu gebrauchen: %s (%s)", pfad, grund)
+        return {"name": name, "datum": datetime.fromtimestamp(0, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True, "grund": grund}
+
     try:
         with open(pfad, "rb") as f:
-            if f.read(len(DB_KOPF)) != DB_KOPF:
-                return None
+            kopf = f.read(len(DB_KOPF))
+        if not kopf:
+            return unbrauchbar("die Datei ist leer")
+        if kopf != DB_KOPF:
+            return unbrauchbar("keine SQLite-Datenbank oder Dateianfang beschädigt")
         with contextlib.closing(sqlite3.connect(f"file:{quote(pfad)}?mode=ro&immutable=1", uri=True)) as con:
             namen = {z[0] for z in con.execute("SELECT name FROM sqlite_master")}
             if not {"statistics", "statistics_meta"} <= namen:
-                return None
+                return unbrauchbar("keine Datenbank von Home Assistant")
             # ohne diesen Index läse SQLite über das Netzlaufwerk die ganze Tabelle
             stand = con.execute("SELECT MAX(start_ts) FROM statistics").fetchone()[0] if "ix_statistics_start_ts" in namen else None
         zeit = stand + 3600 if stand else os.path.getmtime(pfad)
-        return {"name": os.path.basename(pfad), "datum": datetime.fromtimestamp(zeit, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True}
-    except (OSError, sqlite3.Error, ValueError) as e:
-        _LOG.info("Keine lesbare Datenbank: %s (%s)", pfad, type(e).__name__)
-        return None
+        return {"name": name, "datum": datetime.fromtimestamp(zeit, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True}
+    except OSError:
+        return unbrauchbar(KEIN_ZUGRIFF)
+    except (sqlite3.Error, ValueError, OverflowError):
+        return unbrauchbar("die Datenbank ist beschädigt")
 
 
 def _wal(pfad: str) -> int:
@@ -111,7 +122,7 @@ def _lies(pfad: str) -> dict[str, Any] | None:
     except OSError:
         return None
     stempel = (st.st_size, st.st_mtime_ns)
-    if _GELESEN.get(pfad, (None,))[0] != stempel:
+    if _GELESEN.get(pfad, (None,))[0] != stempel or (_GELESEN[pfad][1] or {}).get("grund") == KEIN_ZUGRIFF:
         _GELESEN[pfad] = (stempel, _angaben(pfad) if pfad.endswith(".tar") else _angaben_db(pfad))
     a = _GELESEN[pfad][1]
     return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size + (_wal(pfad) if a.get("db") else 0)}
@@ -130,7 +141,8 @@ def _dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
 
 
 def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
-    """{Ordner: [Backups mit Datenbank und Datenbankdateien, neueste zuerst]}, nur Ordner mit mindestens einem Eintrag."""
+    """{Ordner: [Backups mit Datenbank und Datenbankdateien, neueste zuerst]}, nur Ordner mit mindestens einem Eintrag.
+    Datenbankdateien, die nicht zu gebrauchen sind, stehen am Ende und tragen einen „grund“."""
     je_ordner = _dateien(orte)
     pfade = [p for liste in je_ordner.values() for p in liste]
     with ThreadPoolExecutor(8) as pool:         # über ein Netzlaufwerk zählt vor allem die Wartezeit je Datei
@@ -138,7 +150,7 @@ def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
     out = {}
     for ordner, liste in je_ordner.items():
         if mit_db := [a for p in liste if (a := angaben[p]) and a["mit_db"]]:
-            out[ordner] = sorted(mit_db, key=lambda a: a["datum"], reverse=True)
+            out[ordner] = sorted(mit_db, key=lambda a: ("grund" not in a, a["datum"]), reverse=True)
     return out
 
 
@@ -274,6 +286,15 @@ class _Zaehlend:
 
     def tell(self) -> int:
         return self._datei.tell()
+
+
+def freier_platz(ziel: str) -> int:
+    """Wie groß eine Datenbank höchstens sein darf, damit sie nach `ziel` passt. Die Datei, die dort schon liegt, macht vorher Platz."""
+    ordner = os.path.dirname(ziel)
+    while not os.path.isdir(ordner):
+        ordner = os.path.dirname(ordner)
+    alt = os.path.getsize(ziel) if os.path.exists(ziel) else 0
+    return max(0, shutil.disk_usage(ordner).free + alt - RESERVE_BYTES)
 
 
 def _pruefe_platz(ziel: str, bedarf: int) -> None:

@@ -728,6 +728,7 @@ button.gefahr:disabled { opacity: .45; }
 #whChart .flaeche.weg { fill: var(--wh-weg); opacity: .13; }
 #whChart .band { fill: var(--zw-neu); opacity: .2; }
 #whChart .band.weg { fill: var(--wh-weg); }
+#whChart text.luecke-text { fill: currentColor; opacity: .6; }
 #whChart text.flaeche-text { fill: currentColor; font-weight: 600; }
 #whChart.gezoomt svg { cursor: grab; touch-action: none; }
 #whChart.gezoomt.zieht svg { cursor: grabbing; }
@@ -1254,7 +1255,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <b>Inhalt:</b>
         <a href="#h-worum">Worum geht es?</a> · <a href="#h-start">Erste Schritte</a> · <a href="#h-daten">Datenarten</a> ·
         <a href="#h-werte">Werte einer Vorhaltezeit</a> · <a href="#h-regeln">Regeln und Rangfolge</a> · <a href="#h-reiter">Die Reiter</a> ·
-        <a href="#h-lauf">Der Löschlauf</a> · <a href="#h-sicher">Sicherheit</a> · <a href="#h-fragen">FAQ</a>
+        <a href="#h-lauf">Der Löschlauf</a> · <a href="#h-wiederherstellung">Wiederherstellung</a> · <a href="#h-sicher">Sicherheit</a> · <a href="#h-fragen">FAQ</a>
       </nav>
 
       <details open id="h-worum"><summary>1. Worum geht es?</summary>
@@ -1405,18 +1406,64 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </ul>
       </details>
 
-      <details id="h-sicher"><summary>8. Sicherheit</summary>
+      <details id="h-wiederherstellung"><summary>8. Wiederherstellung</summary>
+        <p>Die Wiederherstellung holt Langzeitdaten zurück, die in Home Assistant fehlen. Sie hilft in drei Fällen:</p>
+        <ul>
+          <li>Daten wurden versehentlich gelöscht.</li>
+          <li>Ein Gerät wurde getauscht, und das neue soll die Daten des alten übernehmen.</li>
+          <li>Ein Sensor hat falsche Werte geliefert, die du durch richtige ersetzen willst.</li>
+        </ul>
+        <h3>Was geht, was nicht</h3>
+        <ul>
+          <li><b>Nur Langzeitdaten:</b> Übernommen werden die Stundenwerte (Mittel, Minimum, Maximum) von Sensoren mit Messwerten, zum Beispiel Temperatur oder Feuchte.</li>
+          <li><b>Keine Kurzzeitdaten:</b> Einzelne Zustände wie „Licht an/aus“ und 5-Minuten-Werte lassen sich nicht zurückholen.</li>
+          <li><b>Keine Zähler und keine Winkel,</b> also kein Strom, Gas oder Wasser und keine Windrichtung.</li>
+          <li><b>Die Entität muss es in Home Assistant geben,</b> und die Einheit muss passen. Ist die Entität gelöscht, richte sie zuerst wieder ein. Langzeitdaten muss sie noch nicht haben.</li>
+          <li><b>Die Regeln gelten weiter:</b> Stunden, die der nächste Löschlauf wieder entfernen würde, lässt die App weg.</li>
+        </ul>
+        <h3>Voraussetzung</h3>
+        <p>Home Assistant muss auf den Ort zugreifen können, an dem die Importquelle liegt: auf einen Backup-Speicherort (lokal oder NAS) oder auf den Ordner „share“. Liegt ein Backup nur in der Cloud, lade es herunter und lege es in den Ordner „share“.</p>
+        <h3>So gehst du vor</h3>
+        <ol>
+          <li><b>Aktuelles Backup machen.</b> Ergänzte Stunden lassen sich nicht rückgängig machen.</li>
+          <li><b>Entitäten auswählen:</b> im Reiter Entitäten anhaken und „Wiederherstellung …“ wählen.</li>
+          <li><b>Importquelle wählen:</b> ein Backup oder eine einzelne Datenbankdatei. Sie muss älter sein als der Datenverlust.</li>
+          <li><b>Ergebnis prüfen:</b> Die Liste zeigt je Entität, wie viele Stunden fehlen oder warum nichts übernommen werden kann.</li>
+          <li><b>Vorschau ansehen:</b> Das Diagramm zeigt, was dazukommt. Dort grenzt du den Zeitraum ein und kannst vorhandene Werte ersetzen lassen.</li>
+          <li><b>Übernehmen.</b> Danach prüft die App, ob alle Werte in der Datenbank stehen.</li>
+        </ol>
+        <h3>Daten des alten Geräts übernehmen</h3>
+        <p>Sind die Daten des alten Geräts noch in Home Assistant, brauchst du kein Backup als Quelle: die neue Entität anhaken, „Von einer anderen Entität“ wählen und unter „Daten von“ die alte angeben. Angeboten wird nur, was zur Einheit passt, die wahrscheinlichsten zuerst.</p>
+        <h3>Gut zu wissen</h3>
+        <ul>
+          <li><b>Vorhandene Werte bleiben,</b> außer du lässt sie ersetzen. Das stellst du für jede Entität einzeln in der Vorschau ein („Vorhandene Werte in diesem Zeitraum ersetzen“). Übernehmen kannst du danach mehrere Entitäten zusammen.</li>
+          <li><b>Rückgängig:</b> „Rückgängig …“ schreibt ersetzte Werte zurück, direkt in der Meldung nach der Übernahme oder später unten im Fenster unter „Bisherige Übernahmen und Rückgängig“. Das geht für die letzten 20 Übernahmen. So lange bewahrt die App die alten Werte in ihrem Datenordner auf, das braucht rund 0,1 MB je Entität und Jahr.</li>
+          <li><b>Speicherplatz:</b> Die App legt eine Kopie der Datenbank in ihren Datenordner. Dafür muss so viel Platz frei sein, wie die Datenbank groß ist, plus 1 GB. Bei einem Backup ist sie größer als die gepackte Datei. Reicht der Platz erkennbar nicht, steht das schon in der Auswahl.</li>
+          <li><b>Beschädigte Datenbanken</b> erkennt die App und verweigert dann die Arbeit. Das gilt für die Importquelle und für die laufende Datenbank.</li>
+          <li><b>App beendet oder abgebrochen?</b> Schon übernommene Stunden bleiben. Wiederhole die Übernahme einfach, es kommen nur die fehlenden dazu.</li>
+        </ul>
+        <h3>Einzelheiten</h3>
+        <ul>
+          <li><b>Aus einer Datenbankdatei:</b> Lege die Datei home-assistant_v2.db in den Ordner „share“, dann steht sie neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur und arbeitet mit einer Kopie. Kopiere die Datei am besten, während Home Assistant gestoppt ist. Ging das nicht, lege die Datei mit der Endung „-wal“ dazu, darin stehen die letzten Änderungen. Der Name darf Zusätze haben, zum Beispiel home-assistant_v2.db.alt. Dateien, mit denen die App nichts anfangen kann, stehen mit dem Grund in der Liste, lassen sich aber nicht wählen.</li>
+          <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter.</li>
+          <li><b>Schlüssel des Backups:</b> Die App hat ihn nur im Arbeitsspeicher (RAM), solange sie das Backup liest. Der offene Browser-Tab merkt ihn sich ebenfalls nur im Arbeitsspeicher, bis du „Fertig“ klickst oder die Seite neu lädst. Die App schreibt ihn nie auf die Platte: in keine Datei, kein Protokoll und keine Einstellung. Bietet dein Browser an, ihn als Passwort zu speichern, lehne das ab.</li>
+          <li><b>Filter:</b> Die Liste lässt sich in den Spaltenköpfen filtern wie die Tabelle der Entitäten. Ein Filter ändert nur die Anzeige: Angehakte Zeilen, die er ausblendet, werden trotzdem übernommen, ihre Zahl steht neben dem Knopf. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Entitäten, die nicht infrage kommen, nennt die Liste bei großer Auswahl nur als Zahl; „anzeigen“ blendet sie mit dem Grund ein.</li>
+          <li><b>Zoom in der Vorschau:</b> Mit dem Mausrad oder „+“ und „−“ siehst du einen Ausschnitt genauer. Das ändert nur die Ansicht, nicht den Zeitraum der Übernahme.</li>
+        </ul>
+      </details>
+
+      <details id="h-sicher"><summary>9. Sicherheit</summary>
         <ul>
           <li>Ohne aktivierten Hauptschalter (App-Konfiguration → „Löschen freigegeben“) wird nichts gelöscht.</li>
           <li>Vor dem Lauf zeigt der Tab Löschen <b>Risiken</b>: Energie-Dashboard, Zähler, sehr kurze Kurzzeit, Quellen von Helfern (history_stats, statistics …), System-Events.</li>
           <li><b>Backups:</b> Ein HA-Backup sperrt die Datenbank. Ein laufender Löschlauf wartet so lange (höchstens 2 Stunden) und macht danach von selbst weiter, das Backup bleibt in Ordnung. Ein neuer Lauf startet erst nach dem Backup (siehe <a class="hverweis" href="#h-faq-backup">FAQ: Backup während eines Löschlaufs</a>).</li>
           <li>Gelöschte Daten lassen sich nicht wiederherstellen – nur aus einem Backup mit Datenbank.</li>
-          <li><a class="hverweis" href="#h-faq-wiederherstellung">So holst du gelöschte Langzeitdaten aus einem Backup zurück</a></li>
+          <li><a class="hverweis" href="#h-wiederherstellung">So holst du gelöschte Langzeitdaten aus einem Backup zurück</a></li>
           <li><a class="hverweis" href="#h-faq-rechte">Welche Rechte die App hat, und wofür</a></li>
         </ul>
       </details>
 
-      <details id="h-fragen"><summary>9. FAQ</summary>
+      <details id="h-fragen"><summary>10. FAQ</summary>
         <!-- erste FAQ – Ziel des Warnbanners „Recorder nicht für die App eingerichtet“ -->
         <h3 id="h-faq-erstinbetrieb">Wie richte ich die App beim ersten Mal ein? (Erstinbetriebnahme)</h3>
         <p>Drei Schritte. Schritt 1 und 2 sind Pflicht, Schritt 3 nur, wenn Löschen und Verdichten automatisch laufen sollen.</p>
@@ -1571,19 +1618,7 @@ actions:
         <p>Reiter Regeln → <b>Regeln verwalten …</b> → <b>Exportieren</b> lädt die Regeln als JSON-Datei herunter. In der anderen Installation dort <b>Importieren …</b> wählen: Die App prüft die Datei, zeigt, wie viele Regeln (davon aktiv) sie enthält, und ersetzt die Regeln erst nach Rückfrage – vorher mit Sicherung. Regeln für Entitäten, die es dort nicht gibt, treffen einfach nichts.</p>
 
         <h3 id="h-faq-wiederherstellung">Wie hole ich gelöschte Daten zurück oder übernehme sie vom alten Gerät?</h3>
-        <p>Beides geht im Reiter Entitäten: Entitäten anhaken und <b>Wiederherstellung …</b> wählen. Übernommen werden die Stundenwerte der Langzeitstatistik, und nur die Stunden, die fehlen. Vorhandene Werte bleiben unverändert, die Importquelle auch. Ersetzt wird nur, was du in der Vorschau ausdrücklich ersetzen lässt.</p>
-        <p>Die Liste lässt sich in den Spaltenköpfen filtern wie die Tabelle der Entitäten. Ein Filter ändert nur die Anzeige: Angehakte Zeilen, die er ausblendet, werden trotzdem übernommen, ihre Zahl steht neben dem Knopf. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Entitäten, die nicht infrage kommen, nennt die Liste bei großer Auswahl nur als Zahl; „anzeigen“ blendet sie mit dem Grund ein.</p>
-        <ul>
-          <li><b>Aus einem Backup:</b> Speicherort und Backup wählen, Schlüssel eingeben, „Backup lesen“. Zur Wahl stehen die Backups, die Home Assistant kennt, auch auf dem NAS, dazu Backup-Dateien im Ordner „share“. Die App holt nur die Datenbank heraus. Sie braucht dafür so viel freien Platz, wie die Datenbank groß ist, plus 1 GB.</li>
-          <li><b>Aus einer Datenbankdatei:</b> Lege die Datei home-assistant_v2.db in den Ordner „share“, dann steht sie neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur und arbeitet mit einer Kopie. Kopiere die Datei am besten, während Home Assistant gestoppt ist. Ging das nicht, lege die Datei mit der Endung „-wal“ dazu, darin stehen die letzten Änderungen.</li>
-          <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter.</li>
-          <li><b>Schlüssel des Backups:</b> Die App hat ihn nur im Arbeitsspeicher (RAM), solange sie das Backup liest. Der offene Browser-Tab merkt ihn sich ebenfalls nur im Arbeitsspeicher, bis du „Fertig“ klickst oder die Seite neu lädst. Die App schreibt ihn nie auf die Platte: in keine Datei, kein Protokoll und keine Einstellung. Bietet dein Browser an, ihn als Passwort zu speichern, lehne das ab.</li>
-          <li><b>Von einer anderen Entität:</b> zum Beispiel nach dem Tausch eines Sensors. Die neue Entität anhaken und unter „Daten von“ die alte wählen. Angeboten wird nur, was zur Einheit passt, die wahrscheinlichsten zuerst.</li>
-        </ul>
-        <p>Die Entität muss es in Home Assistant geben. Ist sie gelöscht, richte sie zuerst wieder ein. Langzeitdaten muss sie noch nicht haben: Bei einem Sensor mit Messwerten legt Home Assistant sie bei der Übernahme an, auch wenn er gerade „unknown“ meldet. Die Vorschau zeigt, was dazukommt; dort lässt sich der Zeitraum eingrenzen, über die Datumsfelder oder die beiden Griffe im Diagramm. Mit dem Mausrad oder „+“ und „−“ siehst du einen Ausschnitt genauer; das ändert nur die Ansicht, nicht den Zeitraum der Übernahme.</p>
-        <p><b>Fehlerhafte Werte ersetzen:</b> In der Vorschau den Zeitraum wählen und „Vorhandene Werte in diesem Zeitraum ersetzen“ einschalten. Das geht nur für jede Entität einzeln. Die App sichert die alten Werte vorher. Unter „Bisherige Übernahmen“ schreibt „Rückgängig …“ sie zurück, solange die Übernahme dort steht; die Liste zeigt die letzten 20.</p>
-        <p>Nicht übernommen werden Zähler (Strom, Gas, Wasser …), Winkel wie die Windrichtung, Werte mit anderer Einheit und die einzelnen Zustände der Kurzzeit. Stunden, die älter sind, als die Regel der Entität erlaubt, lässt die App weg, weil der nächste Löschlauf sie wieder entfernen würde.</p>
-        <p>Ergänzte Stunden lassen sich nicht rückgängig machen. Mach vorher ein Backup.</p>
+        <p>Im Reiter Entitäten mit <b>Wiederherstellung …</b>. Wie das geht und was möglich ist, steht unter <a class="hverweis" href="#h-wiederherstellung">Wiederherstellung</a>.</p>
 
         <h3 id="h-faq-schaden">Prüft die App, ob die Datenbank beschädigt ist?</h3>
         <p>Ja. Vor einem Löschlauf und vor einer Übernahme prüft sie die Datenbankdatei von Home Assistant auf Schäden, zum Beispiel nach einem Stromausfall. Findet sie einen, ändert sie nichts und zeigt eine Meldung. Ein gutes Ergebnis gilt 7 Tage, danach prüft die App vor dem nächsten Lauf neu. Je nach Größe und Speicher dauert das Sekunden bis Minuten. Die Datenbank aus einem Backup oder einer Datei prüft sie gleich nach dem Lesen.</p>
@@ -2624,6 +2659,7 @@ function zeigeLauf(s) {
   } else if (s.auszug.status === "liest" || (s.auszug.status === "bereit" && !s.auszug.fertig)) {
     const a = s.auszug, liest = a.status === "liest", tut = a.prueft ? "Datenbank wird auf Schäden geprüft" : a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
     box.innerHTML = `<div>${liest ? `<span class="spinner"></span>` : ""}<b>${liest ? tut : a.backup.db ? "Datenbankdatei ist gelesen" : "Backup ist gelesen"}</b>: ${esc(a.backup.name)}
+      ${liest ? "" : `<span class="sub">Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht.</span>`}
       <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken"><i style="width:${100 * a.gelesen / a.bytes}%"></i></div>` : ""}`;
     box.hidden = false;
     $("#lWeiter").onclick = () => whDialog(S.wh?.ids || [...S.auswahlEnt].sort());
@@ -4995,7 +5031,7 @@ async function whDialog(ids) {
     </div>`}
     <div id="whAnalyse" class="wh-lauf"></div><div id="whBackup"></div><div id="whTab"></div><div id="whListe" popover="manual" role="listbox" aria-label="Passende Entitäten"></div>
     <div id="dlgFehler" class="fehler"></div>
-    ${stand.laeufe.length ? `<details><summary>Bisherige Übernahmen</summary><div class="wh-tab" id="whFrueher">${whProtokoll(stand.laeufe)}</div></details>` : ""}`, [
+    ${stand.laeufe.length ? `<details><summary>Bisherige Übernahmen und Rückgängig</summary>${stand.laeufe[0].status === "unterbrochen" ? `<p class="sperre">Bei der letzten Übernahme wurde die App beendet. Wiederhole sie einfach, es kommen nur die fehlenden Stunden dazu.</p>` : ""}<div class="wh-tab" id="whFrueher">${whProtokoll(stand.laeufe)}</div></details>` : ""}`, [
     ["Schließen", whSchliessen], ["Übernehmen", whUebernehmen, true]]);
   $("#dlg").classList.add("breit");
   whFelder(w);
@@ -5006,16 +5042,17 @@ async function whDialog(ids) {
 const whHier = w => S.wh === w && $("#dlg").open && !!$("#whTab");
 const whFehler = text => { const f = $("#dlgFehler"); if (f) f.textContent = text; };
 
+const whZeit = l => zeit(l.start) + (l.status === "unterbrochen" ? `<div class="sperre">unterbrochen</div>` : "");
 function whSammelzeile(l) {
   if (l.paare.length <= WH_EINZELN) return "";
   const offen = l.paare.filter(p => !p.geprueft).length;
-  return `<tr><td>${zeit(l.start)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td>${mzahl(l.paare.length, "Entität", "Entitäten")}${offen ? ` <span class="sperre">davon ${zahl(offen)} nicht fertig</span>` : ""}</td>
+  return `<tr><td>${whZeit(l)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td>${mzahl(l.paare.length, "Entität", "Entitäten")}${offen ? ` <span class="sperre">davon ${zahl(offen)} nicht fertig</span>` : ""}</td>
     <td>${datum(Math.min(...l.paare.map(p => p.von)))} – ${datum(Math.max(...l.paare.map(p => p.bis)))}</td><td>${zahl(l.paare.reduce((s, p) => s + p.ergaenzt + (p.ersetzt || 0), 0))}</td></tr>`;
 }
 function whProtokoll(laeufe) {
   return `<table><thead><tr><th>Zeit</th><th>Woher</th><th>Entität</th><th>Zeitraum</th><th>Stunden</th></tr></thead><tbody>${laeufe.flatMap(l => [whSammelzeile(l), ...l.paare.filter(p => l.paare.length <= WH_EINZELN || p.sicherung).map(p =>
-    `<tr><td>${zeit(l.start)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td class="mono">${esc(p.ziel)}${p.quelle === p.ziel ? "" : `<div class="sub">von ${esc(p.quelle)}</div>`}</td>
-      <td>${datum(p.von)} – ${datum(p.bis)}</td><td>${zahl(p.ergaenzt + (p.ersetzt || 0))}${p.geprueft ? "" : ` von ${zahl(p.geplant)} <span class="sperre">nicht fertig</span>`}${p.ersetzt ? `<div class="sub">davon ${zahl(p.ersetzt)} ersetzt</div>` : ""}
+    `<tr><td>${whZeit(l)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td class="mono">${esc(p.ziel)}${p.quelle === p.ziel ? "" : `<div class="sub">von ${esc(p.quelle)}</div>`}</td>
+      <td>${datum(p.von)} – ${datum(p.bis)}</td><td>${l.status === "unterbrochen" && !p.geprueft ? "mindestens " : ""}${zahl(p.ergaenzt + (p.ersetzt || 0))}${p.geprueft ? "" : ` von ${zahl(p.geplant)} <span class="sperre">nicht fertig</span>`}${p.ersetzt ? `<div class="sub">davon ${zahl(p.ersetzt)} ersetzt</div>` : ""}
       ${p.zurueck ? `<div class="sub">rückgängig gemacht: ${zeit(p.zurueck)}</div>` : p.sicherung ? `<div class="wh-knoepfe"><button data-wh-zurueck="${l.start}" data-wh-ziel="${esc(p.ziel)}">Rückgängig …</button></div>` : ""}</td></tr>`)]).join("")}</tbody></table>`;
 }
 // „Fertig“ beendet die Sitzung und vergisst den Schlüssel, das ✕ schließt nur das Pop-up
@@ -5078,7 +5115,7 @@ async function whZeigeBackup(w) {
   let r;
   try { r = await api("wiederherstellung/backups"); } catch (e) { box.innerHTML = ""; return whFehler(e.message); }
   if (!whHier(w) || w.art !== "backup") return;
-  if (!r.ordner.length) return whEinrichten(w, r.supervisor);
+  if (!r.ordner.some(o => o.backups.some(b => !b.grund))) return whEinrichten(w, r.supervisor, r.ordner);
   const schon = b => a.status === "bereit" && a.backup.ordner === $("#whOrdner").value && a.backup.datei === b.datei;
   const wahl = [w.ordner, a.backup?.ordner].find(p => r.ordner.some(o => o.pfad === p)) || r.gewaehlt;
   box.innerHTML = `${r.gemerkt_fehlt ? `<p class="sperre">Der zuletzt benutzte Speicherort ist nicht da: ${esc(whOrt(r.gemerkt_fehlt))}. Bitte prüfe die Auswahl.</p>` : ""}
@@ -5089,17 +5126,26 @@ async function whZeigeBackup(w) {
       <label class="feld" id="whSchluesselFeld">Schlüssel des Backups<input type="password" id="whSchluessel" autocomplete="off" value="${esc(WH_SCHLUESSEL)}"></label>
       <button id="whLies">Backup lesen</button>
     </div>
+    <p class="sperre" id="whPlatz" hidden></p>
     <p class="sub">Die Importquelle muss älter sein als der Datenverlust. Der Schlüssel eines Backups wird nicht gespeichert; bis „Fertig“ oder zum Neuladen der Seite merkt ihn sich nur dieser Browser-Tab.</p>`;
   const backups = () => r.ordner.find(o => o.pfad === $("#whOrdner").value).backups;
   const gewaehlt = () => backups()[$("#whDatei").selectedIndex];
+  const groesse = n => n < 1e9 ? mb(n) : gb(n);
   const schluessel = () => {
-    const da = schon(gewaehlt());
-    $("#whSchluesselFeld").hidden = da || !gewaehlt().geschuetzt;
-    $("#whLies").textContent = gewaehlt().db ? (da ? "Weiter mit dieser Datei" : "Datei lesen") : da ? "Weiter mit diesem Backup" : "Backup lesen";
+    const b = gewaehlt(), da = !!b && schon(b), eng = !!b && !da && b.bytes > r.platz;
+    $("#whLies").disabled = !b;
+    // Im Backup ist die Datenbank gepackt, ihre wahre Größe kennt die App erst beim Lesen
+    $("#whPlatz").hidden = !eng;
+    if (eng) $("#whPlatz").textContent = b.db ? `Der freie Speicherplatz reicht nicht: Die Datei hat ${groesse(b.bytes)}, Platz ist für höchstens ${groesse(r.platz)}. 1 GB muss frei bleiben.`
+      : `Der freie Speicherplatz reicht voraussichtlich nicht: Schon gepackt hat das Backup ${groesse(b.bytes)}, Platz ist für eine Datenbank bis ${groesse(r.platz)}. 1 GB muss frei bleiben.`;
+    if (!b) { $("#whSchluesselFeld").hidden = true; $("#whLies").textContent = "Datei lesen"; return; }
+    $("#whSchluesselFeld").hidden = da || !b.geschuetzt;
+    $("#whLies").textContent = b.db ? (da ? "Weiter mit dieser Datei" : "Datei lesen") : da ? "Weiter mit diesem Backup" : "Backup lesen";
   };
   const fuelle = () => {
     const letztes = [w.versuch, a.backup, { ordner: r.gewaehlt, datei: r.datei }].find(b => b?.ordner === $("#whOrdner").value)?.datei;
-    $("#whDatei").innerHTML = backups().map(b => `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${b.db ? "Datenbankdatei bis " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${b.bytes < 1e9 ? mb(b.bytes) : gb(b.bytes)}</option>`).join("");
+    $("#whDatei").innerHTML = backups().map(b => b.grund ? `<option disabled>${esc(b.name)} · nicht verwendbar: ${esc(I18N.t(b.grund))}</option>` : `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${b.db ? "Datenbankdatei bis " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${groesse(b.bytes)}</option>`).join("");
+    if (!backups().some(b => !b.grund)) $("#whDatei").selectedIndex = -1;
     schluessel();
   };
   $("#whOrdner").onchange = () => { w.ordner = $("#whOrdner").value; fuelle(); };
@@ -5131,19 +5177,22 @@ async function whWarte(w) {
   if (whHier(w) && w.art === "backup") whZeige(w);
 }
 const whOrt = pfad => pfad === "ha:.local" ? "Home Assistant (lokal)" : pfad.startsWith("ha:") ? `Netzwerkspeicher ${pfad.slice(3)}` : `Ordner ${pfad}`;
-function whAnzahl(liste) {
-  const db = liste.filter(b => b.db).length, tag = datum(Date.parse(liste[0].datum) / 1000);
-  return [liste.length > db && mzahl(liste.length - db, "Backup", "Backups"), db && mzahl(db, "Datenbankdatei", "Datenbankdateien"), `neueste Daten vom ${tag}`].filter(Boolean).join(" · ");
+function whAnzahl(alle) {
+  const liste = alle.filter(b => !b.grund), weg = alle.length - liste.length, db = liste.filter(b => b.db).length;
+  return [liste.length > db && mzahl(liste.length - db, "Backup", "Backups"), db && mzahl(db, "Datenbankdatei", "Datenbankdateien"),
+    liste.length && `neueste Daten vom ${datum(Date.parse(liste[0].datum) / 1000)}`, weg && `${zahl(weg)} nicht verwendbar`].filter(Boolean).join(" · ");
 }
 // Nur wenn kein Backup zu finden ist
-function whEinrichten(w, supervisor) {
+function whEinrichten(w, supervisor, ordner) {
+  const weg = ordner.flatMap(o => o.backups.map(b => `<li><span class="mono">${esc(`${o.pfad}/${b.name}`)}</span>: ${esc(I18N.t(b.grund))}</li>`));
   dialog("Kein Backup gefunden", `
     <p>${supervisor ? "Home Assistant kennt kein Backup, das die Datenbank enthält." : "Der Supervisor hat die Backups nicht herausgegeben. Einzelheiten stehen im Protokoll der App."}</p>
     <p>Liegt das Backup woanders, zum Beispiel nur in der Cloud oder auf einem anderen NAS? Dann mach es für die App sichtbar:</p>
     <ul><li>Lade das Backup herunter und lege die Datei in den Ordner „share“ von Home Assistant.</li>
       <li>Eine einzelne Datenbankdatei (home-assistant_v2.db) geht auch, ebenfalls im Ordner „share“.</li>
       <li>Oder binde das Netzlaufwerk ein: „Speicher in HA öffnen“, „Speicher hinzufügen“, Verwendung „Freigabe“, am besten schreibgeschützt.</li></ul>
-    <p>Danach hier „Erneut suchen“. Die App liest dort nur.</p>`, [
+    <p>Danach hier „Erneut suchen“. Die App liest dort nur.</p>
+    ${weg.length ? `<p class="sperre">Gefunden, aber nicht verwendbar:</p><ul>${weg.join("")}</ul>` : ""}`, [
     ["Speicher in HA öffnen ↗", () => window.open("/config/storage", "_blank", "noopener")],
     ["Zurück", () => { w.art = null; w.auszug = { status: "leer" }; whDialog(w.ids); }],
     ["Erneut suchen", () => { w.art = "backup"; return whDialog(w.ids); }, true]]);
@@ -5464,7 +5513,7 @@ async function whVorschau(w, nurChart = false) {
       <label class="feld">bis einschließlich<input type="date" id="whBis" value="${whTag(bis)}"></label>
       <button id="whAlles" ${von <= e.rahmen[0] && bis >= e.rahmen[1] ? "disabled" : ""}>Ganzer Zeitraum</button></div>
     ${e.parallel ? `<label class="wh-ersetzen"><input type="checkbox" class="wahl" id="whErsetzen" ${p.ersetzen ? "checked" : ""}><span><b>Vorhandene Werte in diesem Zeitraum ersetzen</b><br>
-      <span class="sub">Die App sichert die alten Werte vorher. Unter „Bisherige Übernahmen“ lässt sich das rückgängig machen.</span></span></label>` : ""}
+      <span class="sub">Die App sichert die alten Werte vorher. Unter „Bisherige Übernahmen und Rückgängig“ lässt sich das rückgängig machen.</span></span></label>` : ""}
     <div class="wh-kopf"><div>${text}</div><div class="wh-zoom"><span class="sub" id="whZoomText"></span><button id="whKleiner" aria-label="Herauszoomen">−</button><button id="whGroesser" aria-label="Hineinzoomen">+</button><button id="whZoomWeg">Zoom zurücksetzen</button></div></div>
     <div id="whChart"></div>`;
   const neu = () => {
@@ -5496,7 +5545,7 @@ function whZeichne(w, e, c, von, bis) {
   werteZeichnen(box, w.offen, { einheit: c.einheit, von: ab, bis: ende, fenster,
     reihen: { alt: reihe((e.z?.stunden ?? 0) - e.ersetzt, "alt"), neu: reihe(whStunden(e), "neu"), weg: reihe(e.ersetzt, "weg") } },
   { quellen: WH_REIHEN.filter(([k]) => k !== "weg" || grob.weg.length), werte: [...grob.alt, ...grob.neu].map(p => p[1]), luecke: 1.5, hoehe: 300, gezoomt: !!w.zoom,
-    danach: m => { whGriffe(m, stuecke, e.rahmen, von, bis + 3600, [ab, ende], w.geaendert); whUebersicht(w, m, c); } });
+    danach: m => { whGriffe(m, stuecke, c.luecken, e.rahmen, von, bis + 3600, [ab, ende], w.geaendert); whUebersicht(w, m, c); } });
   const tage = c.fenster / 86400, stunden = c.fenster / 3600;
   $("#whZoomText").textContent = !w.zoom ? "Mausrad zoomt, Ziehen verschiebt"
     : `${datum(ab)} – ${datum(ende)}, ${stunden === 1 ? "Stundenwerte" : tage < 1 ? `Mittel über ${stunden} Stunden` : tage === 1 ? "Tageswerte" : `Mittel über ${tage} Tage`}`;
@@ -5558,7 +5607,7 @@ function whUebersicht(w, m, c) {
 // Flächen „kommt dazu“ und „wird ersetzt“ sowie zwei ziehbare Griffe, die auf ganze Tage einrasten und die Datumsfelder mitnehmen
 const WH_BAND = 20;        // Höhe des Streifens über dem Diagramm, der die Flächen beschriftet
 // sicht: gezeigter Ausschnitt; liegt ein Griff außerhalb, bleibt am Rand ein Fähnchen mit seinem Datum
-function whGriffe(m, stuecke, rahmen, von, bis, sicht, fertig) {
+function whGriffe(m, stuecke, luecken, rahmen, von, bis, sicht, fertig) {
   const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), box = $("#whChart"), hoehe = m.unten - m.oben, mitte = (m.oben + m.unten) / 2;
   const grenze = t => Math.max(rahmen[0], Math.min(rahmen[1] + 3600, t)), lage = [grenze(von), grenze(bis)];
   const flaechen = [], kante = t => Math.max(sicht[0], Math.min(sicht[1], t));
@@ -5574,7 +5623,9 @@ function whGriffe(m, stuecke, rahmen, von, bis, sicht, fertig) {
     const x = m.x(f.a), breite = m.x(f.b) - x;
     return `<rect class="flaeche ${f.art}" x="${x}" y="${m.oben}" width="${breite}" height="${hoehe}"/><rect class="band ${f.art}" x="${x}" y="${m.oben - WH_BAND}" width="${breite}" height="${WH_BAND}"/>${breite > 84 ? `<text class="flaeche-text" x="${x + breite / 2}" y="${m.oben - 6}" text-anchor="middle">${f.art ? "wird ersetzt" : "kommt dazu"}</text>` : ""}`;
   }).join("");
-  m.svg.insertAdjacentHTML("afterbegin", hinten);
+  const leer = luecken.map(([a, b]) => [m.x(kante(Math.max(lage[0], a))), m.x(kante(Math.min(lage[1], b)))]).filter(([a, b]) => b - a > 200)
+    .map(([a, b]) => `<text class="luecke-text" x="${(a + b) / 2}" y="${m.oben - 6}" text-anchor="middle">keine Daten in der Importquelle</text>`).join("");
+  m.svg.insertAdjacentHTML("afterbegin", hinten + leer);
   const tagVon = i => whTag(i ? lage[1] - 3600 : lage[0]);
   g.innerHTML = [0, 1].map(i => `<g class="griff" data-griff="${i}"><rect class="fang" x="-12" y="${m.oben - WH_BAND - 22}" width="24" height="${hoehe + WH_BAND + 22}"/><line y1="${m.oben - WH_BAND - 4}" y2="${m.unten}"/>
     <rect class="fahne" y="${m.oben - WH_BAND - 23}" width="72" height="18" rx="6"/><text y="${m.oben - WH_BAND - 10}" text-anchor="middle"></text>
@@ -5663,7 +5714,7 @@ async function whUebernehmen() {
   const w = S.wh, ids = w.ids.filter(id => whBereit(w.paare[id])), summe = k => ids.reduce((s, id) => s + w.paare[id].erg[k], 0), ersetzt = summe("ersetzt");
   const wo = mzahl(ids.length, "Entität", "Entitäten");
   if (!await frage("Daten übernehmen", ersetzt
-    ? `${summe("fehlend") ? `${mzahl(summe("fehlend"), "Stunde", "Stunden")} ergänzen und ${zahl(ersetzt)} ersetzen, bei ${wo}.` : `${mzahl(ersetzt, "Stunde", "Stunden")} ersetzen, bei ${wo}.`}\n\nDie ersetzten Werte sichert die App vorher, das lässt sich unter „Bisherige Übernahmen“ rückgängig machen. Ergänzte Stunden bleiben, lege vorher am besten ein Backup an.`
+    ? `${summe("fehlend") ? `${mzahl(summe("fehlend"), "Stunde", "Stunden")} ergänzen und ${zahl(ersetzt)} ersetzen, bei ${wo}.` : `${mzahl(ersetzt, "Stunde", "Stunden")} ersetzen, bei ${wo}.`}\n\nDie ersetzten Werte sichert die App vorher, das lässt sich unter „Bisherige Übernahmen und Rückgängig“ rückgängig machen. Ergänzte Stunden bleiben, lege vorher am besten ein Backup an.`
     : `${mzahl(summe("fehlend"), "Stunde", "Stunden")} bei ${wo} ergänzen.\n\nVorhandene Werte bleiben unverändert. Ein Rückgängig gibt es nicht, lege vorher am besten ein Backup an.`, "Übernehmen")) return;
   whFehler("");
   const los = $("#dlgFuss").children[1];
@@ -5673,16 +5724,31 @@ async function whUebernehmen() {
       paare: ids.map(id => ({ ziel: id, quelle: w.paare[id].quelle[w.art], von: w.paare[id].erg.von, bis: w.paare[id].erg.bis, ersetzen: w.paare[id].erg.ersetzt > 0 })) });
   } catch (e) { whKnoepfe(w); return whFehler(e.message); }
   if (!await whJob(w, "Daten werden übernommen")) return;
-  const lauf = (await api("wiederherstellung")).laeufe[0], anzahl = lauf.paare.reduce((s, p) => s + p.ergaenzt + p.ersetzt, 0);
+  const lauf = (await api("wiederherstellung")).laeufe[0], alte = lauf.paare.filter(p => p.sicherung), anzahl = lauf.paare.reduce((s, p) => s + p.ergaenzt + p.ersetzt, 0);
   Object.values(w.paare).forEach(whLeer);
   await whDialog(w.ids);
   pruefe();
-  meldung(lauf.status === "fertig" ? "Übernahme fertig" : "Übernahme nicht vollständig",
-    `${mzahl(anzahl, "Stunde", "Stunden")} bei ${mzahl(lauf.paare.length, "Entität", "Entitäten")} übernommen.` +
-    (lauf.status === "fertig" ? " Die Werte sind in der Datenbank nachgezählt." : `\n\n${lauf.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst die Übernahme einfach wiederholen.`));
+  const titel = lauf.status === "fertig" ? "Übernahme fertig" : "Übernahme nicht vollständig";
+  const text = `${mzahl(anzahl, "Stunde", "Stunden")} bei ${mzahl(lauf.paare.filter(p => p.ergaenzt + p.ersetzt).length, "Entität", "Entitäten")} übernommen.` +
+    (lauf.status === "fertig" ? " Die Werte sind in der Datenbank nachgezählt." : `\n\n${lauf.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst die Übernahme einfach wiederholen.`);
+  if (!alte.length) return meldung(titel, text);
+  const antwort = frageWahl(titel, text, "OK", "Rückgängig …");
+  $("#frageNein").hidden = true;
+  if (await antwort !== "extra" || !whHier(w)) return;
+  if (alte.length === 1) return whRueckgaengig(w, lauf.start, alte[0].ziel);
+  const liste = $("#whFrueher").closest("details");       // bei mehreren wählt man dort aus
+  liste.open = true;
+  liste.scrollIntoView({ block: "start" });
 }
 async function whRueckgaengig(w, start, ziel) {
   if (!await frage("Übernahme rückgängig machen", `Die App schreibt bei ${ziel} die Werte zurück, die vor dem Ersetzen da waren.\n\nStunden, die bei der Übernahme dazugekommen sind, bleiben.`, "Zurückschreiben")) return;
+  whFehler("");
+  // Nach jeder Übernahme rechnet die App neu; so lange nimmt sie keinen Schreibauftrag an
+  for (let s = await api("status"); s.job?.art === "analyse"; s = await api("status")) {
+    whFehler("Die Analyse läuft noch. Danach werden die alten Werte zurückgeschrieben …");
+    await new Promise(ok => setTimeout(ok, 1000));
+    if (!whHier(w)) return meldung("Übernahme rückgängig machen", "Das Fenster wurde geschlossen, bevor es losging. Es wurde nichts zurückgeschrieben.");
+  }
   whFehler("");
   try { await whPost("rueckgaengig", { start, ziel }); } catch (e) { return whFehler(e.message); }
   const s = await whJob(w, "Alte Werte werden zurückgeschrieben");
