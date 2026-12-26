@@ -4,6 +4,104 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5 – App und Integration 0.7.5
+Release mit den Betas 0.7.5b1 bis 0.7.5b13; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer; nach ihrem Update Home Assistant neu starten.
+- **Neu: Langzeitdaten wiederherstellen.** Im Reiter Entitäten anhaken, „Wiederherstellung …“ wählen: Die App ergänzt fehlende Stundenwerte aus einem Backup (auch verschlüsselt) oder aus einer einzelnen Datenbankdatei. Eine Vorschau zeigt vorher, was dazukommt. Vorhandene Werte bleiben, außer sie sollen ersetzt werden; das lässt sich rückgängig machen.
+- **Neu: Daten des alten Geräts übernehmen.** Der neue Sensor bekommt die Langzeitdaten des alten, ohne Backup, solange sie noch in Home Assistant sind.
+- **Neu: Prüfung auf Schäden** vor jedem Löschlauf und jeder Übernahme. Bei einem Schaden ändert die App nichts und meldet ihn.
+- **Neue Berechtigung: Zugriff auf Backups** (`hassio_role: backup`, dazu `/share` nur lesend). Die Rolle erlaubt technisch auch Anlegen, Löschen und Wiederherstellen von Backups; eine reine Leserolle bietet Home Assistant nicht an. Die App listet Backups nur auf und liest das ausgewählte.
+- **Neu: Kennzeichen „RecEx“** für Entitäten, die Home Assistant wegen eines Filters nicht aufzeichnet, mit Filter in der Spalte Entitäts-Status.
+- **Behoben: Rang von Geräteregeln** wurde falsch angezeigt. Welche Regel gewinnt, war immer richtig.
+- **Hilfe und README:** neue Abschnitte zur Wiederherstellung und zu den Rechten der App, Warnung vor der Deinstallation, fehlende englische Texte ergänzt.
+- Nicht unterstützt: Zähler, Winkel wie die Windrichtung und Kurzzeitdaten.
+- Recorder-Schema 53, geprüft bis HA 2026.12.3.
+
+## 0.7.5b13 (Beta) – nur App, Integration bleibt 0.7.4
+- **Rang von Geräteregeln richtig angezeigt (Punkt 569):** Regeln vom Typ „gerät“ standen mit Rang 50 ohne Namen in der Tabelle, obwohl sie zwischen „entity“ und „glob“ wirken. Sie haben jetzt Stufe 3, die Stufen danach rücken um eins weiter. Hilfe und Tooltips nennen den Typ in der Rangfolge. Welche Regel gewinnt, hat sich nicht geändert.
+- **Warnung vor der Deinstallation in README und DOCS (Punkt 516):** Ohne die Zeilen `purge_keep_days` und `auto_purge: false` löscht Home Assistant wieder alles, was älter als 10 Tage ist.
+- **Englische Oberfläche (Punkt 570):** rund 15 Texte, die ganz oder teilweise deutsch blieben, sind übersetzt.
+- Kleinigkeiten (Punkt 571): „0,0“ statt „-0,0“, „1 Entität“ statt „1 Entitäten“ in den Diagrammen, zwei Ungenauigkeiten in der Hilfe zu den Vorhaltezeiten.
+
+## 0.7.5b12 (Beta) – nur App, Integration bleibt 0.7.4
+- **Eigener Hilfe-Abschnitt „Wiederherstellung“ (Punkt 568):** was geht und was nicht, Voraussetzung, Ablauf und Einzelheiten.
+- **Rückgängig ist leichter zu finden (Punkt 567):** Nach einer Übernahme mit ersetzten Werten steht „Rückgängig …“ gleich in der Fertig-Meldung. Die Liste im Fenster heißt jetzt „Bisherige Übernahmen und Rückgängig“.
+- **Unterbrochene Übernahmen sind erkennbar (Punkt 566):** Wird die App mittendrin beendet, steht der Lauf danach als „unterbrochen“ in der Liste, mit allen Entitäten und dem Hinweis, ihn zu wiederholen.
+- **Unbrauchbare Datenbankdateien stehen mit Grund in der Auswahl (Punkt 564),** zum Beispiel beschädigt, leer oder nicht von Home Assistant. Wählen lassen sie sich nicht. Bisher fehlten sie ohne Hinweis.
+- **Speicherplatz (Punkt 561):** Reicht der freie Platz für die Kopie der Datenbank erkennbar nicht, steht das schon in der Auswahl. Hilfe und README nennen den Bedarf.
+- **Vorschau (Punkt 562):** Größere Lücken der Importquelle sind mit „keine Daten in der Importquelle“ beschriftet.
+- Ist eine Entität kein Sensor mit Messwerten und zusätzlich von der Aufzeichnung ausgeschlossen, nennt „Ergebnis“ beide Gründe (Punkt 565).
+- Der Hinweis auf der Hauptseite sagt, dass die gelesene Datenbank eine Kopie ist und wann sie gelöscht wird (Punkt 563).
+
+## 0.7.5b11 (Beta) – nur App, Integration bleibt 0.7.4
+- **Filter in der Liste der Wiederherstellung (Punkt 558):** Jede Spalte hat ein Filterfeld wie in der Tabelle der Entitäten, bei „Ergebnis“ zusätzlich eine Auswahl mit Häkchen und „alle außer“. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Angehakte, aber ausgefilterte Entitäten werden mit übernommen; ihre Zahl steht neben dem Knopf.
+- **Entitäten, die nicht infrage kommen, sind bei großer Auswahl ausgeblendet (Punkt 557):** Über der Liste steht ihre Zahl, „anzeigen“ blendet sie mit dem Grund ein.
+- **Vorschau:** Beim Ziehen in der Leiste unter dem Diagramm verschwindet das Diagramm nicht mehr (Punkt 560), und beim ersten Zoomen springt das Fenster nicht mehr (Punkt 556). „kommt dazu“ und „wird ersetzt“ stehen jetzt in einem Streifen über dem Diagramm (Punkt 554).
+- Die Spalte „Importquelle“ heißt „Importzeitraum“ (Punkt 559). Bei einer Datenbankdatei spricht die Anzeige auf der Hauptseite nicht mehr von einem Backup (Punkt 555).
+
+## 0.7.5b10 (Beta) – nur App, Integration bleibt 0.7.4
+- **Einzelne Datenbankdatei als Importquelle (Punkt 550):** Eine home-assistant_v2.db im Ordner „share“ steht neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur, prüft sie auf Schäden und arbeitet mit einer Kopie. Liegt die Datei mit der Endung „-wal“ daneben, übernimmt sie auch die Änderungen daraus.
+- **Übernahme ohne vorhandene Langzeitdaten (Punkt 551):** Bei Sensoren mit Messwerten legt Home Assistant die Statistik bei der Übernahme selbst an, auch wenn der Sensor gerade „unknown“ oder „unavailable“ meldet. Die Einheit muss weiterhin zur Importquelle passen.
+- **Vorschau mit Zoom und ruhigeren Farben (Punkt 552):** Mausrad, „+“ und „−“ vergrößern einen Ausschnitt mit feineren Werten, Ziehen verschiebt ihn, „Zoom zurücksetzen“ zeigt wieder alles. Eine schmale Leiste darunter zeigt, wo der Ausschnitt liegt. Der gewählte Zeitraum bleibt dabei unverändert. Der Import ist petrol, die Griffe sind grau; die Warnfarbe steht nur noch für Werte, die ersetzt werden.
+- **Keine Grenze von 500 Entitäten mehr (Punkt 553):** Die Prüfung zeigt bei großer Auswahl ihren Fortschritt, und die Übernahme vieler Entitäten mit wenigen Stunden läuft deutlich schneller. Übernahmen mit mehr als 20 Entitäten stehen unter „Bisherige Übernahmen“ in einer Zeile.
+
+## 0.7.5b9 (Beta) – nur App, Integration bleibt 0.7.4
+- **Genaue Gründe in der Spalte „Ergebnis“ (Punkt 549):** Führt Home Assistant zu einer Entität keine Langzeitdaten, steht jetzt da, woran es liegt: deaktiviert, kein Sensor mit Messwerten, von der Aufzeichnung ausgeschlossen, gerade ohne Messwert (mit Zustand, z. B. „unknown“) oder ganz neu. Die eingestellte Einheit steht dabei, weil sie zur Importquelle passen muss. Bei der Importquelle unterscheidet die App, ob die Entität dort fehlt oder nur keine Stundenwerte hat.
+- **„Es fehlt nichts“ und „Winkel“ nur noch, wenn es stimmt:** Hat die Importquelle keine passenden Werte oder eine Statistik keine Mittelwerte, sagt die App das.
+- **Analyse nach einer Übernahme sichtbar (Punkt 547):** Die Seite rollt vor dem Start nach oben zum Fortschrittsbalken, und das Fenster „Wiederherstellung“ zeigt die laufende Analyse ebenfalls. Danach geht es an die alte Stelle der Liste zurück, sobald das Fenster zu ist.
+- **Vorschau:** Legende in der Reihenfolge des Diagramms (Punkt 545). Der Schalter „Vorhandene Werte in diesem Zeitraum ersetzen“ ist eingeschaltet farbig hervorgehoben (Punkt 546).
+- Mehr Abstand zwischen Knopf und Fortschrittsbalken (Punkt 548).
+
+## 0.7.5b8 (Beta) – nur App, Integration bleibt 0.7.4
+- **Fehlerhafte Werte ersetzen (Punkt 541):** In der Vorschau lässt sich der Zeitraum mit zwei Griffen im Diagramm ziehen. Der Schalter „Vorhandene Werte in diesem Zeitraum ersetzen“ überschreibt dort auch, was schon da ist, immer nur für eine einzelne Entität. Die App sichert die alten Werte vorher; „Rückgängig …“ unter „Bisherige Übernahmen“ schreibt sie zurück.
+- **Prüfung auf Schäden vor jedem Lauf (Punkt 518):** Vor einem Löschlauf und vor einer Übernahme prüft die App die Datenbankdatei von Home Assistant, nur lesend. Bei einem Schaden ändert sie nichts und meldet ihn. Ein gutes Ergebnis gilt 7 Tage.
+- **Auch die Datenbank aus einem Backup wird geprüft (Punkt 539),** bevor die Liste erscheint.
+- **Vorschau als eigenes Fenster (Punkt 542):** Sie liegt über der Liste, mit dem Namen der Entität als Titel. „Schließen“ führt an dieselbe Stelle der Liste zurück.
+- **Auswahl und Liste getrennt (Punkt 543):** Nach der Wahl der Importquelle steht nur noch die Liste da. „Importquelle ändern“ führt zur Auswahl zurück; bei demselben Backup bleiben Häkchen und Zeiträume erhalten.
+- **Kein Hinweis mehr auf gelöschte Entitäten (Punkt 540).** Nur wenn alle ausgewählten gelöscht sind, erscheint eine kurze Meldung.
+
+## 0.7.5b7 (Beta) – nur App, Integration bleibt 0.7.4
+- **Fenster „Wiederherstellung“ für viele Entitäten (Punkt 535):** Die Tabelle lässt sich nach jeder Spalte sortieren (mit Umschalt+Klick nach mehreren), die Zeilen sind abwechselnd hinterlegt, und das Häkchen im Tabellenkopf wählt alle Entitäten mit fehlenden Stunden an oder ab. Die Überschriften sehen aus wie in der Entitätentabelle. Der Knopf zum Übernehmen nennt auch die Zahl der Entitäten.
+- **Gelöschte Entitäten stehen nicht mehr in der Tabelle:** Eine Zeile darüber nennt ihre Zahl und klappt die Namen auf. Ihre Daten lassen sich erst übernehmen, wenn es die Entität in Home Assistant wieder gibt.
+- **Spalte „Ergebnis“ aufgeräumt (Punkt 534):** Angaben immer in derselben Reihenfolge, Knöpfe in einer Reihe darunter.
+- **Regel ansehen, ohne die Wiederherstellung zu verlassen (Punkt 538):** Die Regel öffnet sich als reine Anzeige über dem Fenster. Auswahl und Eingaben bleiben stehen.
+- **„Importquelle“ statt „Quelle“ (Punkt 536):** Damit ist klar, dass nicht die laufende Datenbank gemeint ist.
+- Veralteten aiohttp-Aufruf ersetzt, der beim Lesen eines Backups eine Warnung ins Protokoll schrieb (Punkt 537).
+
+## 0.7.5b6 (Beta) – nur App, Integration bleibt 0.7.4
+- **Fenster „Wiederherstellung“ ohne waagerechten Rollbalken (Punkt 531):** „Daten von“ steht jetzt unter dem Namen der Entität, der Knopf „Vorschau“ unter dem Ergebnis. Lange Namen brechen um, auf dem Handy stehen die Angaben untereinander.
+- **Von Hand kopierte Backups erscheinen sofort:** Beim Öffnen der Backup-Auswahl lässt die App den Supervisor seine Liste neu einlesen. Er selbst sucht nur beim Start und alle 20 Stunden. An den Backups ändert das nichts.
+- **Voriges Backup bleibt, bis das neue geprüft ist:** Bei falschem Schlüssel oder Abbruch vor dem Entpacken geht es ohne neues Lesen mit dem vorigen Backup weiter.
+- **Hilfe:** eigener Punkt zum Schlüssel des Backups. Er steht nur im Arbeitsspeicher, die App schreibt ihn nie auf die Platte.
+- „Es fehlt nichts“ erscheint nicht mehr in der Farbe einer Warnung.
+
+## 0.7.5b5 (Beta) – nur App, Integration bleibt 0.7.4
+- **Backups direkt von Home Assistant (Punkt 530):** Die App zeigt jetzt alle Backups mit Datenbank, die Home Assistant kennt, auch auf dem NAS. Das zweite Einbinden als „Freigabe“ entfällt. Backup-Dateien unter `/share` findet sie weiterhin.
+- **Neue Berechtigung `hassio_role: backup`.** Die App braucht sie, um Backups aufzulisten und zu lesen. Die Rolle würde auch Löschen und Wiederherstellen erlauben, eine reine Leserolle bietet Home Assistant nicht an. Die App ruft nur Liste, Angaben und Download ab, ein automatischer Test wacht darüber. Der direkte Zugriff auf den Backup-Ordner entfällt dafür. Die Hilfe erklärt alle Rechte der App unter „Welche Rechte hat die App, und wofür?“.
+- **Dasselbe Backup ohne neues Lesen öffnen (Punkt 527):** Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen. Das zuletzt gelesene Backup ist vorausgewählt und als „schon gelesen“ markiert. Den Schlüssel merkt sich nur der offene Browser-Tab, bis „Fertig“ oder zum Neuladen.
+- **„Daten von“ bietet nur Passendes an (Punkte 525 und 529):** gleiche Einheit, normaler Mittelwert, kein Zähler; gleiche Geräteklasse und ähnliche Namen zuerst, schon beim Anklicken. Entitäten, für die keine Übernahme möglich ist, sind sofort mit Grund gekennzeichnet. Hieß eine Entität im Backup anders, schlägt die App ähnliche Namen vor.
+- **Vorschlagsliste im Design der App (Punkt 524)** statt der Liste des Browsers, mit Pfeiltasten, Enter und Esc bedienbar.
+- **Vorschau:** Die Linie überbrückt keine Lücken mehr (Punkt 528), „kommt dazu“ steht vor „in Home Assistant vorhanden“ (Punkt 526).
+
+## 0.7.5b4 (Beta) – nur App, Integration bleibt 0.7.4
+- **Wiederherstellung und Datenumzug ohne neue Integration (Punkt 520):** Die App übergibt die fehlenden Stunden jetzt direkt an Home Assistant (WebSocket-Befehl `recorder/import_statistics`), geschrieben wird weiterhin vom Recorder. Ein Update der Integration und ein Neustart von Home Assistant sind dafür nicht nötig.
+- **Aktion `rs_db_hygiene.import_statistics` wieder entfernt.** Es gab sie nur in der Integration 0.7.5b3. Wer diese Fassung installiert hat, kann sie behalten oder auf 0.7.4 zurückgehen.
+- **Winkel wie die Windrichtung** werden nicht mehr übernommen, weil Home Assistant ihre Gewichtung auf diesem Weg nicht annimmt.
+
+## 0.7.5b3 (Beta) – App und Integration
+- **Neu: Wiederherstellung und Datenumzug (Punkt 520).** Im Reiter Entitäten anhaken, dann „Wiederherstellung …“. Die App ergänzt fehlende Stundenwerte der Langzeitstatistik, entweder aus einem HA-Backup (auch verschlüsselt) oder von einer anderen Entität, z. B. nach dem Tausch eines Sensors. Vorhandene Werte bleiben unverändert. Eine Vorschau zeigt vorher, was dazukommt, danach zählt die App in der Datenbank nach.
+- **Prüfungen vor der Übernahme:** Einheit und Art des Mittelwerts müssen passen, eine andere Geräteklasse muss eigens bestätigt werden. Stunden, die die Regel der Entität gleich wieder löschen würde, bleiben weg. Zähler und Kurzzeitdaten werden nicht unterstützt.
+- **Neue Leserechte der App:** Backup-Ordner und `/share`, beide nur lesend. Backups auf einem NAS müssen dafür zusätzlich als „Freigabe“ eingebunden sein. Die Datenbank aus dem Backup liegt nur vorübergehend im Datenordner der App, der Schlüssel wird nicht gespeichert.
+- **Neue Pakete im App-Image:** `cryptography`, `pynacl` und `securetar` (die Bibliothek, mit der HA seine Backups schreibt).
+- **Integration:** neue Aktion `rs_db_hygiene.import_statistics`, die die App dafür aufruft. App und Integration zusammen aktualisieren, danach Home Assistant neu starten.
+
+## 0.7.5b2 (Beta) – nur App, Integration bleibt 0.7.4
+- **RecEx im Statusfilter (Punkt 521):** Der Filter für vom Recorder ausgeschlossene Entitäten steht jetzt über der Spalte Entitäts-Status, direkt beim Chip, statt in „alle Hinweise“. Mit der Trefferzahl ist er auch in der Mehrfachauswahl wählbar.
+- **Tooltip des Chips genauer:** Er nennt `exclude` als Ursache und die fehlende Nennung in einer `include`-Liste als zweite Möglichkeit.
+- **Klick auf den Chip filtert:** wie bei den anderen Chips der Tabelle; Umschalt+Klick öffnet die Hilfe.
+
+## 0.7.5b1 (Beta) – nur App, Integration bleibt 0.7.4
+- **Neu: Kennzeichen „RecEx“ (Recorder Exclusion, Punkt 521).** Entitäten, die ein Eintrag in der `configuration.yaml` (`recorder:` mit include/exclude) von der Aufzeichnung ausschließt, tragen im Reiter Entitäten einen grauen Chip neben dem Status. Der Tooltip nennt die Ursache, ein Klick öffnet die Hilfe. Über die Auswahl „alle Hinweise“ lassen sie sich filtern, der CSV-Export hat dafür eine eigene Spalte am Ende. Die App fragt HA bei jeder Analyse danach; nach dem Update also einmal die Analyse starten. Es ist nur eine Anzeige: Aufzeichnung, Regeln und Löschläufe bleiben unverändert.
+
 ## 0.7.4 – App und Integration 0.7.4
 Release mit den Betas 0.7.4b1 bis 0.7.4b9; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer und die Angabe der geprüften HA-Version; nach ihrem Update Home Assistant neu starten.
 - **Neu: Design „rs-aura“.** Wählbar über die App-Option `design` (`rs-classic` oder `rs-aura`, Vorgabe `rs-classic`): ruhiges Soft-UI in Graustufen mit einem Akzent in Kupfer, hell oder dunkel nach dem System. Die Änderung wirkt beim nächsten Neuladen der Seite. Angelehnt an [Aura domu](https://github.com/krystianokris/aura-domu) von krystianokris (MIT-Lizenz).

@@ -240,9 +240,15 @@ main { padding: 0 20px 24px; }
   font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vl svg.vl-strich { display: inline-block; width: 40px; height: 6px; margin-right: 6px; vertical-align: middle; }
 /* Zuwachs-Chart (Zeilen pro Tag je Entität) im Entitäten-Dialog; Rahmen und Achsen wie .vl */
+/* Vorschau der Wiederherstellung: Import in Petrol, Vorhandenes grau, Bedienelemente neutral; die Warnfarbe steht nur für „wird ersetzt“ */
+.zw, #whFenster { --zw-neu: #43788c; --zw-alt: #4a4f55; --zw-weg: #4a4f55; --wh-weg: #c2571f; --griff: #7c838b; --griff-fl: #eceff2; --griff-tx: #4a4f55; }
+.zw .linie.weg { stroke-dasharray: 4 4; opacity: .7; filter: none; }
+.wh-strich { display: inline-block; width: 16px; margin-right: 7px; border-top: 2.4px solid var(--c); vertical-align: middle; }
+.wh-strich.weg { border-top-style: dashed; }
 .zw { --zw-states: #2f7fd1; --zw-kurz: #d4a72c; --zw-lts: #3f9a5c; --zw-attr: #8e5bc4; --zw-events: #d9622b;
   --ev-0: #2f7fd1; --ev-1: #3f9a5c; --ev-2: #8e5bc4; --ev-3: #c9a227; --ev-4: #c2188a; --ev-5: #17a2b8; --ev-6: #7a8290; --ev-7: #e0529c; --ev-8: #6c8e23; --ev-9: #b5651d; --ev-10: #3949ab; --ev-11: #c62828; margin-top: 8px; }
-@media (prefers-color-scheme: dark) { .zw { --zw-states: #5aa2ee; --zw-kurz: #d9b13a; --zw-lts: #4fb873; --zw-attr: #a985e0; --zw-events: #f08a5d;
+@media (prefers-color-scheme: dark) { .zw, #whFenster { --zw-neu: #7fb2c5; --zw-alt: #c3c7cb; --zw-weg: #c3c7cb; --wh-weg: #f08a5d; --griff: #8f959b; --griff-fl: #3a3d40; --griff-tx: #dfe2e5; }
+  .zw { --zw-states: #5aa2ee; --zw-kurz: #d9b13a; --zw-lts: #4fb873; --zw-attr: #a985e0; --zw-events: #f08a5d;
   --ev-0: #5aa2ee; --ev-1: #4fb873; --ev-2: #a985e0; --ev-3: #e0bd45; --ev-4: #f06bc4; --ev-5: #3fc8dd; --ev-6: #a0a7b3; --ev-7: #ff7ab8; --ev-8: #9ec44b; --ev-9: #e0954a; --ev-10: #7c8ae0; --ev-11: #ff6b6b; } }
 #eZuwachs > summary, #eRegeln > summary, #rEvZuwachs > summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
 #eZuwachs { margin-bottom: 14px; }
@@ -617,6 +623,7 @@ textarea { width: 100%; min-height: 90px; font-family: var(--mono); font-size: 1
 .lauf { margin: 0 20px 12px; padding: 10px 14px; border-radius: 8px; background: var(--accent-weak); border: 1px solid var(--accent); display: grid; gap: 6px; }
 .lauf.fehlerbox { background: var(--warn-bg); border-color: var(--bad); color: var(--bad); }
 .lauf b { font-weight: 600; }
+.lauf div:has(> button) + .balken { margin-top: 8px; }     /* der Knopf wirft Schatten, sonst liegt er auf dem Balken */
 .balken { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .balken > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
 .balken.offen > i { width: 30%; animation: pendeln 1.6s ease-in-out infinite alternate; }
@@ -690,6 +697,102 @@ button.gefahr:disabled { opacity: .45; }
 #frageText { white-space: pre-line; max-height: 60vh; overflow: auto; overflow-x: hidden; overflow-wrap: anywhere; }
 .risiko { color: var(--warn); }
 .risiko.schwer { color: var(--bad); font-weight: 600; }
+/* Pop-up „Wiederherstellung“ */
+.wh-woher { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+.wh-woher label { display: flex; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.wh-woher label:has(:checked) { border-color: var(--accent); }
+#whBackup, #whTab { min-width: 0; }
+.wh-wahl { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.wh-wahl label.feld { flex: 1 1 220px; min-width: 0; }
+.wh-wahl label.feld :is(select, input) { width: 100%; min-width: 0; }
+#dlg.wh-liste .dlg-inhalt { max-height: 82vh; }
+#dlg.wh-liste #whTab .wh-tab { max-height: calc(82vh - 170px); }        /* die Liste bekommt den Platz, daneben bleiben nur drei Zeilen */
+.wh-quelle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.wh-ersetzen { display: flex; gap: 8px; align-items: flex-start; }
+.wh-ersetzen input { flex: none; margin: 1px 0 0; }
+.wh-ersetzt { color: var(--accent); }
+.wh-lauf { display: grid; gap: 14px; margin: 4px 0 10px; }
+.wh-lauf p { margin: 0; }
+#whAnalyse:empty { display: none; }
+#whFenster .dlg-inhalt { max-height: 82vh; }
+#whChart svg { overflow: visible; margin-top: 44px; }      /* Platz für die Datumsfähnchen der Griffe und die Beschriftung der Flächen */
+#whChart .griff { cursor: ew-resize; touch-action: none; }
+#whChart .griff line { stroke: var(--griff); stroke-width: 1.4; }
+#whChart .griff .fahne { fill: var(--griff-fl); stroke: var(--griff); }
+#whChart .griff text { fill: var(--griff-tx); font-weight: 600; }
+#whChart .griff .knauf { fill: var(--griff-fl); stroke: var(--griff); stroke-width: 1.4; }
+#whChart .griff .rille { fill: none; stroke: var(--griff); stroke-width: 1.4; }
+#whChart .griff .fang { fill: transparent; }
+#whChart .griff.rand { pointer-events: none; }
+#whChart .flaeche { fill: var(--zw-neu); opacity: .09; }
+#whChart .flaeche.weg { fill: var(--wh-weg); opacity: .13; }
+#whChart .band { fill: var(--zw-neu); opacity: .2; }
+#whChart .band.weg { fill: var(--wh-weg); }
+#whChart text.luecke-text { fill: currentColor; opacity: .6; }
+#whChart text.flaeche-text { fill: currentColor; font-weight: 600; }
+#whChart.gezoomt svg { cursor: grab; touch-action: none; }
+#whChart.gezoomt.zieht svg { cursor: grabbing; }
+.wh-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 16px; }
+.wh-kopf p { margin: 0; }
+.wh-zoom { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.wh-zoom button { padding: 4px 11px; }
+#whUebersicht { cursor: pointer; touch-action: none; }
+#whUebersicht.platz { visibility: hidden; }
+#whUebersicht svg { display: block; width: 100%; margin-top: 6px; }
+#whUebersicht .grund { fill: var(--zw-alt); opacity: .06; }
+#whUebersicht polyline { fill: none; stroke: var(--muted); opacity: .75; }
+#whUebersicht .sicht { fill: var(--zw-neu); fill-opacity: .16; stroke: var(--griff); stroke-width: 1.3; }
+#whChart.zieht { user-select: none; }
+#whChart.zieht .vl-tip { display: none; }
+.wh-tab { max-height: max(40vh, 70vh - 260px); overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.wh-tab table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.wh-tab th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-size: 14.5px; font-weight: 700; color: var(--text); }   /* wie .tk in der Entitätentabelle */
+.wh-tab th, .wh-tab td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wh-tab :is(th, td) { white-space: normal; overflow-wrap: anywhere; }   /* alles passt in die Fensterbreite, kein Rollbalken quer */
+.wh-tab th { overflow-wrap: normal; }
+.wh-tab tbody tr:nth-child(odd) { background: var(--zeile-hell); }
+.wh-tab tbody tr:nth-child(even) { background: var(--zeile-dunkel); }
+.wh-paare { table-layout: fixed; }
+.wh-paare thead { position: sticky; top: 0; z-index: 1; }       /* Titel und Filter bleiben zusammen stehen */
+.wh-paare thead th { position: static; }
+.wh-paare thead tr:first-child th { border-bottom: 0; }
+.wh-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-left: auto; }
+.wh-filter button { padding: 2px 9px; font-size: 12.5px; }
+#whWeg { order: -1; align-self: center; color: var(--muted); }
+.wh-paare th:nth-child(1) { width: 38px; }
+.wh-paare th:nth-child(2) { width: 36%; }
+.wh-paare th:is(:nth-child(3), :nth-child(4)) { width: 17%; }
+.wh-paare .wh-von { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.wh-paare .wh-von .sub { flex: none; margin: 0; }
+.wh-paare .wh-von input { flex: 1; min-width: 0; padding-top: 2px; padding-bottom: 2px; }
+.wh-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin: 5px 0 3px; }
+.wh-knoepfe button { padding-top: 2px; padding-bottom: 2px; }
+.wh-klasse { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.wh-klasse input { flex: none; margin: 1px 0 0; }
+.wh-paare td { line-height: 1.4; }
+.wh-schmal { display: none; }
+.wh-fehlen { max-height: 160px; overflow: auto; overflow-wrap: anywhere; font-size: 12px; margin-top: 4px; }
+/* schmales Fenster: je Entität ein Block untereinander statt Spalten */
+@media (max-width: 760px) {
+  .wh-tab { max-height: 55vh; }
+  .wh-paare, .wh-paare tbody { display: block; }
+  .wh-paare thead { display: block; }          /* Alle-Häkchen und Sortierung bleiben erreichbar */
+  .wh-paare thead tr { display: flex; flex-wrap: wrap; align-items: center; background: var(--panel); }
+  .wh-paare thead th:nth-child(n) { position: static; width: auto; padding: 3px 6px; border: 0; }
+  .wh-paare tr { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .wh-paare td { grid-column: 2; padding: 3px 4px; border: 0; }
+  .wh-paare td:first-child { grid-column: 1; }
+  .wh-paare td.wh-leer { display: none; }
+  .wh-schmal { display: block; }
+}
+.wh-tab .wh-aehnlich button { font-family: var(--mono, monospace); font-size: 12px; margin: 4px 4px 0 0; }
+#whListe { position: fixed; inset: auto; margin: 0; width: max-content; min-width: 260px; max-width: min(520px, 92vw); max-height: 320px; overflow: auto; padding: 5px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.35); font-size: 12.5px; }
+#whListe [role=option] { padding: 5px 8px; border-radius: 7px; cursor: pointer; overflow-wrap: anywhere; }
+#whListe [role=option]:is(:hover, [aria-selected=true]) { background: var(--accent-weak); }
+#whListe p { margin: 0; padding: 5px 8px; }
+.wh-tab tbody tr.offen { background: var(--accent-weak); }
+#dlgInhalt .sperre { color: var(--warn); }
 .laeufe-titel { margin: 18px 0 6px; font-size: 14px; }
 .stufeb { font-size: 11px; color: var(--warn); margin-top: 3px; }
 @media (max-width: 600px) { header, main { padding-left: 16px; padding-right: 16px; } header { --kopf-h: calc(20px * 1.2); --logo-h: 44px; } .kopf-fehler { margin-left: 16px; margin-right: 16px; } .banner { margin: 0 16px 8px; } .lauf { margin: 0 16px 12px; } }
@@ -959,6 +1062,8 @@ html.rs-aura input[type=radio]:checked::before { content: ""; width: 7px; height
 html.rs-aura input[type=checkbox]:focus-visible, html.rs-aura input[type=radio]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 html.rs-aura input[type=checkbox]:disabled, html.rs-aura input[type=radio]:disabled { opacity: .5; cursor: default; }
 html.rs-aura .mf-pop.aus input[type=checkbox] { color: var(--aus); }
+/* einziger Schalter, der vorhandene Werte überschreibt: eingeschaltet in der Farbe der Fläche „wird ersetzt“ */
+html.rs-aura #whErsetzen:checked { background: var(--accent); color: #fff; }
 html.rs-aura button.primaer { color: var(--accent); font-weight: 600; }
 html.rs-aura button.primaer.laeuft::before { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
 html.rs-aura button.gefahr { color: var(--bad); font-weight: 600; }
@@ -1024,6 +1129,7 @@ html.rs-aura .vl { --vl-hist: #3d434a; --vl-ohne: #6b7178; --vl-ha: #a9aeb4; --v
 html.rs-aura .vl, html.rs-aura .zw { --ph-mit: color-mix(in srgb, var(--muted) 8%, transparent); --ph-blau: #6b7178; }
 html.rs-aura .zw { --zw-states: #3d434a; --zw-kurz: #8d939a; --zw-lts: #555b62; --zw-attr: #a9aeb4; --zw-events: #6b7178;
   --ev-0:#3d434a; --ev-1:#8d939a; --ev-2:#555b62; --ev-3:#a9aeb4; --ev-4:#6b7178; --ev-5:#bcc0c5; --ev-6:#4a5057; --ev-7:#9aa0a6; --ev-8:#60666d; --ev-9:#b0b5ba; --ev-10:#73797f; --ev-11:#c8cbcf; }
+html.rs-aura #whFenster, html.rs-aura .zw { --wh-weg: var(--accent); }
 html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; stroke: #ffffff99; }
 @media (prefers-color-scheme: dark) {
   html.rs-aura .dd { --dd-s1:#6e6e6e; --dd-s2:#494b4e; --dd-s3:#5f5f5f; --dd-s4:#45474a; --dd-s5:#7c7c7c; --dd-s6:#515151; --dd-s7:#414346; --dd-s8:#686868; --dd-grau:#434548; --dd-kante:#626468; --dd-hl:#ffffff14; }
@@ -1109,7 +1215,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
   </div>
   <section id="tab-ent" hidden>
     <div class="leiste" data-leiste="ent" hidden>
-      <select id="fDomain"><option value="">alle Domains</option></select>
+      <select id="fDomain" aria-label="Domain"><option value="">alle Domains</option></select>
       <!-- eigene Regel wie im Statusbericht – maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel -->
       <select id="fRegel" title="Maßgeblich ist die Kurzzeit (wie im Statusbericht); der HA-Standard zählt nicht als eigene Regel"><option value="">mit und ohne eigene Regel</option><option value="mit">mit eigener Regel</option><option value="ohne">ohne eigene Regel</option></select>
       <!-- nur Entitäten, die in keinem Tagesstand bis zum gewählten Tag aktiv waren (wie „Neu seit …“ im Statusbericht) -->
@@ -1149,7 +1255,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <b>Inhalt:</b>
         <a href="#h-worum">Worum geht es?</a> · <a href="#h-start">Erste Schritte</a> · <a href="#h-daten">Datenarten</a> ·
         <a href="#h-werte">Werte einer Vorhaltezeit</a> · <a href="#h-regeln">Regeln und Rangfolge</a> · <a href="#h-reiter">Die Reiter</a> ·
-        <a href="#h-lauf">Der Löschlauf</a> · <a href="#h-sicher">Sicherheit</a> · <a href="#h-fragen">FAQ</a>
+        <a href="#h-lauf">Der Löschlauf</a> · <a href="#h-wiederherstellung">Wiederherstellung</a> · <a href="#h-sicher">Sicherheit</a> · <a href="#h-fragen">FAQ</a>
       </nav>
 
       <details open id="h-worum"><summary>1. Worum geht es?</summary>
@@ -1187,13 +1293,13 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <thead><tr><th>Datenart</th><th>Tabelle</th><th>Was ist das?</th><th>Vorhaltezeit</th></tr></thead>
           <tbody>
             <tr><td><b>States</b></td><td><code>states</code></td><td>Jeder Zustandswechsel einer Entität, z. B. 21,3 °C → 21,4 °C verursacht eine neue Datenzeile in der DB. Grundlage für den Verlauf (History). Meist der größte Posten.</td><td>Kurzzeit</td></tr>
-            <tr><td><b>Attribute</b></td><td><code>state_attributes</code></td><td>Zusatzangaben zu einem State, z. B. Einheit, Vorhersagen, Farben, Metadaten. Gleiche Attribute werden nur einmal gespeichert.</td><td>keine eigene – sie verschwinden mit den States, die sie benutzen (folgen der Kurzzeit)</td></tr>
+            <tr><td><b>Attribute</b></td><td><code>state_attributes</code></td><td>Zusatzangaben zu einem State, z. B. Einheit, Vorhersagen, Farben, Metadaten. Gleiche Attribute werden nur einmal gespeichert.</td><td>wie die Kurzzeit, auf Wunsch kürzer (eigene Frist)</td></tr>
             <tr><td><b>5-Min-Statistik</b></td><td><code>statistics_short_term</code></td><td>Mittel-, Min- und Max-Werte bzw. Zählerstände alle 5 Minuten, nur für Entitäten mit definierter <code>state_class</code>.</td><td>Kurzzeit</td></tr>
             <tr><td><b>Langzeitstatistik</b></td><td><code>statistics</code></td><td>Dieselben Werte stündlich zusammengefasst. Grundlage für Energie-Dashboard und Statistik-Diagramme über Monate und Jahre.</td><td>Langzeit</td></tr>
             <tr><td><b>Events</b></td><td><code>events</code></td><td>Ereignisse wie „Automation ausgelöst“, „Dienst aufgerufen“. Grundlage für das <b>Logbuch</b>.</td><td>Vorhaltezeit (Events) je Event-Typ</td></tr>
           </tbody>
         </table>
-        <p>Zusammengefasst gibt es also drei Gruppen von Vorhaltezeiträumen, die unabhängig voneinander verwaltet werden können:</p>
+        <p>Zusammengefasst gibt es also vier Gruppen von Vorhaltezeiträumen, die unabhängig voneinander verwaltet werden können:</p>
         <ol>
           <li><b>Kurzzeit</b> (States und 5-Min-Statistik gemeinsam),</li>
           <li><b>Attribute</b> (eigene Frist, Voreinstellung „wie Kurzzeit“ – mit einem Wert wie 30 Tage werden sie danach von den States getrennt, die States bleiben bis zu ihrer Kurzzeit),</li>
@@ -1237,9 +1343,9 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </table>
         <h3 id="h-rang">Rangfolge – wer gewinnt?</h3>
         <p>Treffen mehrere aktive Regeln dieselbe Entität, gewinnt je Wert (Kurzzeit und Langzeit getrennt) die mit dem höchsten Rang:</p>
-        <p class="hilfe-rang">Schutz › E: › entity › glob › klasse › integration › unbenutzt › vielschreiber › verwaist › event › HA-Standard</p>
+        <p class="hilfe-rang">Schutz › E: › entity › gerät › glob › klasse › integration › unbenutzt › vielschreiber › verwaist › event › HA-Standard</p>
         <p>Die Typen <b>integration</b>, <b>unbenutzt</b> und <b>vielschreiber</b> sind Sammelregeln für „den Rest“: Alles, was eine genauere Regel hat, bleibt davon unberührt. Eine <b>unbenutzt</b>-Regel wirkt ebenfalls dynamisch: Sie trifft Entitäten, die 7 Tage durchgehend nirgends verwendet wurden; bei erneuter Verwendung scheiden sie mit der nächsten Berechnung (spätestens der nächsten Analyse) wieder aus (im Reiter Regeln stehen Zu- und Abgänge seit der vorigen Analyse und die Entitäten in Karenz). Erfasst wird nur die Verwendung innerhalb von Home Assistant (auch über Geräte-, Bereichs- und Label-Ziele, ESPHome, Blueprints und Python-Skripte) – Auswertungen außerhalb (z. B. Grafana oder Node-RED) und Custom-Integrationen erkennt die App nicht; solche Entitäten gehören in eine Schutz- oder entity-Regel. Lässt sich die Konfiguration nicht vollständig lesen oder bricht die Zahl der verwendeten Entitäten stark ein, trifft die Regel vorübergehend nichts. Ein Vielschreiber wirkt dynamisch – wer nach einer Analyse die Schwelle erreicht, fällt darunter; wer schon dazugehört, bleibt, bis sein Zuwachs unter 80 % der Schwelle sinkt (Hysterese, damit Entitäten nahe der Schwelle nicht zwischen kurzer und langer Kurzzeit pendeln). Grundlage ist der Zuwachs je Tag aus der letzten Analyse (Spalte Zuwachs im Tab Entitäten).</p>
-        <p id="h-rangnummer"><b>Rangnummer:</b> Im Reiter Regeln und in der Löschtabelle steht neben jeder Regel ihr Rang als <b>Stufe.Position</b> – die Stufe nach dem Typ (0 Schutz, 1 E:, 2 entity, 3 glob, 4 klasse, 5 integration, 6 unbenutzt, 7 vielschreiber, 8 verwaist, 9 event, 99 HA-Standard), die Position innerhalb der Stufe nach der Reihenfolge der Liste. Kleinere Zahl = höherer Rang; <code>3.2</code> ist die zweite glob-Regel. Der Tooltip in der Löschtabelle zeigt, gegen welche Regeln eine Regel bei dieser Entität gewonnen hat (je Wert getrennt).</p>
+        <p id="h-rangnummer"><b>Rangnummer:</b> Im Reiter Regeln und in der Löschtabelle steht neben jeder Regel ihr Rang als <b>Stufe.Position</b> – die Stufe nach dem Typ (0 Schutz, 1 E:, 2 entity, 3 gerät, 4 glob, 5 klasse, 6 integration, 7 unbenutzt, 8 vielschreiber, 9 verwaist, 10 event, 99 HA-Standard), die Position innerhalb der Stufe nach der Reihenfolge der Liste. Kleinere Zahl = höherer Rang; <code>4.2</code> ist die zweite glob-Regel. Der Tooltip in der Löschtabelle zeigt, gegen welche Regeln eine Regel bei dieser Entität gewonnen hat (je Wert getrennt).</p>
         <p>Innerhalb desselben Typs gewinnt die Regel, die <b>weiter oben in der Liste</b> steht. Die Reihenfolge änderst du im Tab Regeln mit den Pfeilen.</p>
         <p>Beispiel: <code>sensor.uv_uptime</code> wird von R05 (glob <code>sensor.*_uptime*</code>, Kurzzeit 1 Woche) und R22 (entity, Kurzzeit 60 Tage) getroffen. Es gilt <b>R22</b>, weil entity vor glob kommt.</p>
         <ul id="h-wichtig">
@@ -1254,6 +1360,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <h3 id="h-verwaist">Verwaiste Entitäten</h3>
         <p>Verwaist ist eine Entität, die Daten in der DB hat, in HA aber nicht mehr existiert, meist nach Umbenennen oder Entfernen. <b>Empfehlung:</b> Regel vom Typ <i>verwaist</i> mit <b>30 Tagen</b> statt „keine“. So lässt sich eine versehentlich umbenannte Entität noch zurückholen. Taucht eine Entität beim Löschlauf wieder auf (z. B. Wetterwarnungen), wird sie übersprungen.</p>
         <p><b>Deaktiviert</b> ist eine Entität, die in der Registry steht, aber abgeschaltet ist und deshalb keinen Zustand mehr hat. Sie gilt nicht als verwaist: Die Art <code>alle</code> trifft sie nicht, dafür gibt es in der Regel vom Typ <i>verwaist</i> die Art <code>deaktiviert</code>. Musterregeln (Gerät, glob, klasse, Integration, unbenutzt, Vielschreiber) gelten für sie nicht, nur Schutz- und Entity-Regeln, die Art-Regel und HA-Standard. Ihre Langzeitstatistik bleibt auch bei Langzeit „keine“ mit dem Statistik-Eintrag erhalten, damit nach dem Wiedereinschalten nichts fehlt.</p>
+        <p id="h-recex"><b>RecEx (Recorder Exclusion):</b> Der graue Chip hinter dem Status bedeutet: Home Assistant zeichnet diese Entität nicht auf, weil ein Filter in deiner Konfiguration sie ausschließt. Unter <code>recorder:</code> in der <code>configuration.yaml</code> (oder einer eingebundenen Datei) steht sie, ihre Domain oder ein passendes Muster bei <code>exclude</code>, oder es gibt eine <code>include</code>-Liste, in der sie fehlt. Ohne solche Einträge zeichnet HA alles auf.<br>Ist das nicht gewollt, den Eintrag ändern und HA neu starten. Vorhandene Daten bleiben bis zur Vorhaltezeit in der DB. Die App zeigt den Ausschluss nur an und ändert nichts daran. Der Filter über der Spalte Entitäts-Status hat dafür den Eintrag „RecEx“; der Stand stammt aus der letzten Analyse.</p>
         <p><b>Status und Statistik (ab 0.7.1b20):</b> Die Spalte Status nennt verwaiste Entitäten <b>gelöscht</b> (HA führt sie noch unter den gelöschten Registry-Einträgen) oder <b>nicht mehr in HA</b> (keine Spur mehr). Hat eine Entität keine States mehr, aber noch Statistik, bleibt sie im Reiter Entitäten, solange es sie in HA gibt (auch deaktiviert); sonst steht sie im Reiter <a data-zu="lts">Statistik ohne Entität</a>. Vor dem Löschen samt <code>statistics_meta</code> (Langzeit „keine“) prüft jeder Lauf live, ob es die Entität in HA wieder gibt; Quellen des Energie-Dashboards und von Helfern sind davon ausgenommen. Am Ende jedes vollständigen Laufs entfernt er leere Statistik-Einträge (0 Zeilen) von Entitäten, die es in HA nicht mehr gibt.</p>
         <h3 id="h-regelcheck">Regelwerk-Check</h3>
         <p>Der Kasten <b>Regelwerk-Check</b> über der Tabelle im Reiter Regeln prüft das bestehende Regelwerk – das Gegenstück zu den Empfehlungen, die neue Regeln vorschlagen. Die Befunde stehen als Chips in der Spalte „Empfehlung“:</p>
@@ -1271,7 +1378,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <table>
           <thead><tr><th>Reiter</th><th>Wofür</th></tr></thead>
           <tbody>
-            <tr><td><b>Entitäten</b></td><td>alle Entitäten mit Zeilen, Zuwachs, wirksamen Vorhaltezeiten und Löschmenge; Filter, Mehrfachauswahl („Regel aus Auswahl anlegen“, „Regel erweitern …“, „Aus Regel entfernen …“, „Schutz aus Auswahl anlegen“, CSV). Die Spalte <b>Labels</b> zeigt die HA-Labels der Entität und ihres Geräts; Klick auf ein Label filtert danach, dann „alle gefilterten auswählen“ und eine Regel anlegen. Die Spalten sind in vier Gruppen geordnet (Stammdaten, Vorhaltezeiten, Aktuell, Löschmenge sofort), jede Gruppe im Tabellenkopf abgesetzt. Die Spaltenköpfe sind zweizeilig: oben der Titel, darunter Zusatz bzw. Einheit. Die Spalte <b>Entitäts-Status</b> (aktiv/verwaist) zeigt den Zustand der Entität in HA. In den Spalten Kurzzeit und Langzeit öffnet ein Klick auf den Regel-Chip (z. B. „R32“) die Maske dieser Regel; nach einer Regel filtern geht über das Auswahlfeld der Filterzeile. Die Spalte „Entität“ bleibt beim Scrollen nach rechts stehen.</td></tr>
+            <tr><td><b>Entitäten</b></td><td>alle Entitäten mit Zeilen, Zuwachs, wirksamen Vorhaltezeiten und Löschmenge; Filter, Mehrfachauswahl („Regel aus Auswahl anlegen“, „Regel erweitern …“, „Aus Regel entfernen …“, „Schutz aus Auswahl anlegen“, „Wiederherstellung …“, CSV). Die Spalte <b>Labels</b> zeigt die HA-Labels der Entität und ihres Geräts; Klick auf ein Label filtert danach, dann „alle gefilterten auswählen“ und eine Regel anlegen. Die Spalten sind in vier Gruppen geordnet (Stammdaten, Vorhaltezeiten, Aktuell, Löschmenge sofort), jede Gruppe im Tabellenkopf abgesetzt. Die Spaltenköpfe sind zweizeilig: oben der Titel, darunter Zusatz bzw. Einheit. Die Spalte <b>Entitäts-Status</b> (aktiv/verwaist) zeigt den Zustand der Entität in HA. In den Spalten Kurzzeit und Langzeit öffnet ein Klick auf den Regel-Chip (z. B. „R32“) die Maske dieser Regel; nach einer Regel filtern geht über das Auswahlfeld der Filterzeile. Die Spalte „Entität“ bleibt beim Scrollen nach rechts stehen.</td></tr>
             <tr><td><b>Events</b></td><td>je Event-Typ Menge, Zuwachs und Vorhaltezeit; Klick legt eine Event-Regel an</td></tr>
             <tr><td><b>Statistik ohne Entität</b></td><td>Statistiken, deren Entität es in HA nicht mehr gibt (gelöscht oder keine Spur mehr); auswählen und endgültig löschen, Quellen des Energie-Dashboards und von Helfern gesperrt</td></tr>
             <tr><td><b>Empfehlungen</b></td><td>Regelvorschläge aus der letzten Analyse: gleichartige Entitäten als ein Muster, als eine Klasse oder als eine Regel je Integration, Vielschreiber, große Attribute, nirgends verwendete (außer Automationen und Skripten) und deaktivierte Entitäten, Uhrzeit-Sensoren, verwaiste ohne Regel, Event-Typen ohne Event-Regel – je mit Treffern, Löschmenge sofort und Ersparnis. Passt eine klasse- oder integration-Regel nicht (zu viele der Entitäten werden verwendet oder die Regel würde etwas verlängern), empfiehlt die App stattdessen eine dynamische Regel vom Typ <b>unbenutzt</b>, die auch künftige Entitäten erfasst (<a class="hverweis" href="#h-unbenutzt">Beschreibung</a>); bestehende statische Sammelregeln gelten weiter und können danach entfernt werden. Solange diese dynamische Regel empfohlen wird oder besteht, schlagen die Empfehlungen keine Einzelregeln und Bündel mehr vor, deren einziger Grund „nirgends verwendet“ ist (Vorschläge mit weiterem Grund wie Vielschreiber oder große Attribute bleiben). „Übernehmen …“ öffnet die Regelmaske ausgefüllt und passiv; „In R… aufnehmen“ trägt den Vorschlag in eine bestehende Regel gleichen Typs ein, statt eine neue anzulegen; „passiv: R…“ zeigt eine vorhandene passive Regel, die die Daten schon abdeckt. Der Kasten <b>Wer schreibt am meisten?</b> zeigt die größten Schreiber mit ihrem Anteil am Zuwachs und hilft, die Schwelle einer Vielschreiber-Regel zu bestimmen. Nie für Zähler, geschützte Entitäten oder Quellen von Energie-Dashboard und Helfern. Die Langzeit rühren die Empfehlungen nur in einer eigenen Art an: Die Empfehlung <b>Langzeit</b> ist eine Sammelregel mit 1 Jahr Langzeit für alle nirgends verwendeten Entitäten (ohne Kurzzeit). Die Spalte „Wirkt auf“ zeigt, ob ein Vorschlag die Kurzzeit, die Langzeit oder beide setzt; „Treffer“ lassen sich nicht summieren, weil dieselbe Entität in mehreren Vorschlägen stehen kann.</td></tr>
@@ -1299,16 +1406,64 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </ul>
       </details>
 
-      <details id="h-sicher"><summary>8. Sicherheit</summary>
+      <details id="h-wiederherstellung"><summary>8. Wiederherstellung</summary>
+        <p>Die Wiederherstellung holt Langzeitdaten zurück, die in Home Assistant fehlen. Sie hilft in drei Fällen:</p>
+        <ul>
+          <li>Daten wurden versehentlich gelöscht.</li>
+          <li>Ein Gerät wurde getauscht, und das neue soll die Daten des alten übernehmen.</li>
+          <li>Ein Sensor hat falsche Werte geliefert, die du durch richtige ersetzen willst.</li>
+        </ul>
+        <h3>Was geht, was nicht</h3>
+        <ul>
+          <li><b>Nur Langzeitdaten:</b> Übernommen werden die Stundenwerte (Mittel, Minimum, Maximum) von Sensoren mit Messwerten, zum Beispiel Temperatur oder Feuchte.</li>
+          <li><b>Keine Kurzzeitdaten:</b> Einzelne Zustände wie „Licht an/aus“ und 5-Minuten-Werte lassen sich nicht zurückholen.</li>
+          <li><b>Keine Zähler und keine Winkel,</b> also kein Strom, Gas oder Wasser und keine Windrichtung.</li>
+          <li><b>Die Entität muss es in Home Assistant geben,</b> und die Einheit muss passen. Ist die Entität gelöscht, richte sie zuerst wieder ein. Langzeitdaten muss sie noch nicht haben.</li>
+          <li><b>Die Regeln gelten weiter:</b> Stunden, die der nächste Löschlauf wieder entfernen würde, lässt die App weg.</li>
+        </ul>
+        <h3>Voraussetzung</h3>
+        <p>Home Assistant muss auf den Ort zugreifen können, an dem die Importquelle liegt: auf einen Backup-Speicherort (lokal oder NAS) oder auf den Ordner „share“. Liegt ein Backup nur in der Cloud, lade es herunter und lege es in den Ordner „share“.</p>
+        <h3>So gehst du vor</h3>
+        <ol>
+          <li><b>Aktuelles Backup machen.</b> Ergänzte Stunden lassen sich nicht rückgängig machen.</li>
+          <li><b>Entitäten auswählen:</b> im Reiter Entitäten anhaken und „Wiederherstellung …“ wählen.</li>
+          <li><b>Importquelle wählen:</b> ein Backup oder eine einzelne Datenbankdatei. Sie muss älter sein als der Datenverlust.</li>
+          <li><b>Ergebnis prüfen:</b> Die Liste zeigt je Entität, wie viele Stunden fehlen oder warum nichts übernommen werden kann.</li>
+          <li><b>Vorschau ansehen:</b> Das Diagramm zeigt, was dazukommt. Dort grenzt du den Zeitraum ein und kannst vorhandene Werte ersetzen lassen.</li>
+          <li><b>Übernehmen.</b> Danach prüft die App, ob alle Werte in der Datenbank stehen.</li>
+        </ol>
+        <h3>Daten des alten Geräts übernehmen</h3>
+        <p>Sind die Daten des alten Geräts noch in Home Assistant, brauchst du kein Backup als Quelle: die neue Entität anhaken, „Von einer anderen Entität“ wählen und unter „Daten von“ die alte angeben. Angeboten wird nur, was zur Einheit passt, die wahrscheinlichsten zuerst.</p>
+        <h3>Gut zu wissen</h3>
+        <ul>
+          <li><b>Vorhandene Werte bleiben,</b> außer du lässt sie ersetzen. Das stellst du für jede Entität einzeln in der Vorschau ein („Vorhandene Werte in diesem Zeitraum ersetzen“). Übernehmen kannst du danach mehrere Entitäten zusammen.</li>
+          <li><b>Rückgängig:</b> „Rückgängig …“ schreibt ersetzte Werte zurück, direkt in der Meldung nach der Übernahme oder später unten im Fenster unter „Bisherige Übernahmen und Rückgängig“. Das geht für die letzten 20 Übernahmen. So lange bewahrt die App die alten Werte in ihrem Datenordner auf, das braucht rund 0,1 MB je Entität und Jahr.</li>
+          <li><b>Speicherplatz:</b> Die App legt eine Kopie der Datenbank in ihren Datenordner. Dafür muss so viel Platz frei sein, wie die Datenbank groß ist, plus 1 GB. Bei einem Backup ist sie größer als die gepackte Datei. Reicht der Platz erkennbar nicht, steht das schon in der Auswahl.</li>
+          <li><b>Beschädigte Datenbanken</b> erkennt die App und verweigert dann die Arbeit. Das gilt für die Importquelle und für die laufende Datenbank.</li>
+          <li><b>App beendet oder abgebrochen?</b> Schon übernommene Stunden bleiben. Wiederhole die Übernahme einfach, es kommen nur die fehlenden dazu.</li>
+        </ul>
+        <h3>Einzelheiten</h3>
+        <ul>
+          <li><b>Aus einer Datenbankdatei:</b> Lege die Datei home-assistant_v2.db in den Ordner „share“, dann steht sie neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur und arbeitet mit einer Kopie. Kopiere die Datei am besten, während Home Assistant gestoppt ist. Ging das nicht, lege die Datei mit der Endung „-wal“ dazu, darin stehen die letzten Änderungen. Der Name darf Zusätze haben, zum Beispiel home-assistant_v2.db.alt. Dateien, mit denen die App nichts anfangen kann, stehen mit dem Grund in der Liste, lassen sich aber nicht wählen.</li>
+          <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter.</li>
+          <li><b>Schlüssel des Backups:</b> Die App hat ihn nur im Arbeitsspeicher (RAM), solange sie das Backup liest. Der offene Browser-Tab merkt ihn sich ebenfalls nur im Arbeitsspeicher, bis du „Fertig“ klickst oder die Seite neu lädst. Die App schreibt ihn nie auf die Platte: in keine Datei, kein Protokoll und keine Einstellung. Bietet dein Browser an, ihn als Passwort zu speichern, lehne das ab.</li>
+          <li><b>Filter:</b> Die Liste lässt sich in den Spaltenköpfen filtern wie die Tabelle der Entitäten. Ein Filter ändert nur die Anzeige: Angehakte Zeilen, die er ausblendet, werden trotzdem übernommen, ihre Zahl steht neben dem Knopf. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Entitäten, die nicht infrage kommen, nennt die Liste bei großer Auswahl nur als Zahl; „anzeigen“ blendet sie mit dem Grund ein.</li>
+          <li><b>Zoom in der Vorschau:</b> Mit dem Mausrad oder „+“ und „−“ siehst du einen Ausschnitt genauer. Das ändert nur die Ansicht, nicht den Zeitraum der Übernahme.</li>
+        </ul>
+      </details>
+
+      <details id="h-sicher"><summary>9. Sicherheit</summary>
         <ul>
           <li>Ohne aktivierten Hauptschalter (App-Konfiguration → „Löschen freigegeben“) wird nichts gelöscht.</li>
           <li>Vor dem Lauf zeigt der Tab Löschen <b>Risiken</b>: Energie-Dashboard, Zähler, sehr kurze Kurzzeit, Quellen von Helfern (history_stats, statistics …), System-Events.</li>
           <li><b>Backups:</b> Ein HA-Backup sperrt die Datenbank. Ein laufender Löschlauf wartet so lange (höchstens 2 Stunden) und macht danach von selbst weiter, das Backup bleibt in Ordnung. Ein neuer Lauf startet erst nach dem Backup (siehe <a class="hverweis" href="#h-faq-backup">FAQ: Backup während eines Löschlaufs</a>).</li>
           <li>Gelöschte Daten lassen sich nicht wiederherstellen – nur aus einem Backup mit Datenbank.</li>
+          <li><a class="hverweis" href="#h-wiederherstellung">So holst du gelöschte Langzeitdaten aus einem Backup zurück</a></li>
+          <li><a class="hverweis" href="#h-faq-rechte">Welche Rechte die App hat, und wofür</a></li>
         </ul>
       </details>
 
-      <details id="h-fragen"><summary>9. FAQ</summary>
+      <details id="h-fragen"><summary>10. FAQ</summary>
         <!-- erste FAQ – Ziel des Warnbanners „Recorder nicht für die App eingerichtet“ -->
         <h3 id="h-faq-erstinbetrieb">Wie richte ich die App beim ersten Mal ein? (Erstinbetriebnahme)</h3>
         <p>Drei Schritte. Schritt 1 und 2 sind Pflicht, Schritt 3 nur, wenn Löschen und Verdichten automatisch laufen sollen.</p>
@@ -1461,6 +1616,21 @@ actions:
         <p>Der Rang gilt je Wert getrennt: Eine gezielte Regel mit längerer Langzeit gewinnt gegen das Auffangnetz. Als Auffangnetz keine glob-Regel <code>*</code> anlegen – sie steht im Rang vor klasse- und integration-Regeln und überstimmt deren Langzeit.</p>
         <h3 id="h-faq-export">Wie nehme ich meine Regeln auf eine andere Installation mit?</h3>
         <p>Reiter Regeln → <b>Regeln verwalten …</b> → <b>Exportieren</b> lädt die Regeln als JSON-Datei herunter. In der anderen Installation dort <b>Importieren …</b> wählen: Die App prüft die Datei, zeigt, wie viele Regeln (davon aktiv) sie enthält, und ersetzt die Regeln erst nach Rückfrage – vorher mit Sicherung. Regeln für Entitäten, die es dort nicht gibt, treffen einfach nichts.</p>
+
+        <h3 id="h-faq-wiederherstellung">Wie hole ich gelöschte Daten zurück oder übernehme sie vom alten Gerät?</h3>
+        <p>Im Reiter Entitäten mit <b>Wiederherstellung …</b>. Wie das geht und was möglich ist, steht unter <a class="hverweis" href="#h-wiederherstellung">Wiederherstellung</a>.</p>
+
+        <h3 id="h-faq-schaden">Prüft die App, ob die Datenbank beschädigt ist?</h3>
+        <p>Ja. Vor einem Löschlauf und vor einer Übernahme prüft sie die Datenbankdatei von Home Assistant auf Schäden, zum Beispiel nach einem Stromausfall. Findet sie einen, ändert sie nichts und zeigt eine Meldung. Ein gutes Ergebnis gilt 7 Tage, danach prüft die App vor dem nächsten Lauf neu. Je nach Größe und Speicher dauert das Sekunden bis Minuten. Die Datenbank aus einem Backup oder einer Datei prüft sie gleich nach dem Lesen.</p>
+        <p>Geprüft wird nur die Datei, nicht der Inhalt: Ob ein Messwert plausibel ist, sagt die Prüfung nicht. Die App repariert auch nichts. Bei einem Schaden ist ein Backup der sicherste Weg.</p>
+
+        <h3 id="h-faq-rechte">Welche Rechte hat die App, und wofür?</h3>
+        <ul>
+          <li><b>Backups (Rolle „backup“ beim Supervisor):</b> für die Wiederherstellung. Die App lässt die Liste deiner Backups neu einlesen und liest das Backup, das du auswählst. Die Rolle erlaubt technisch auch, Backups anzulegen, zu löschen und wiederherzustellen, denn eine reine Leserolle bietet Home Assistant nicht an. Die App nutzt das nicht: Alle anderen Abrufe sind im Code gesperrt, ein automatischer Test prüft das bei jeder Änderung.</li>
+          <li><b>Home Assistant:</b> Zustände, Statistik und Aktionen abfragen und aufrufen. Darüber lässt die App den Recorder löschen und fehlende Stundenwerte eintragen. Sie schreibt nie selbst in die Datenbank.</li>
+          <li><b>Konfigurationsordner:</b> nur lesend, für die Datenbank, die Entitätenliste und die Prüfung, wo Entitäten verwendet werden.</li>
+          <li><b>Ordner „share“:</b> nur lesend, für Backup-Dateien, die Home Assistant nicht selbst kennt, und für einzelne Datenbankdateien.</li>
+        </ul>
       </details>
     </div>
   </section>
@@ -1658,6 +1828,16 @@ actions:
     <div class="sub" id="kalVorschau"></div>
   </div>
   <div class="dlg-fuss"><button id="kalLeeren">Leeren</button><button id="kalAbbr">Abbrechen</button><button id="kalOk" class="primaer">Übernehmen</button></div>
+</dialog>
+<dialog id="whFenster" class="breit">
+  <div class="dlg-kopf"><span id="whFensterTitel"></span><button id="whFensterX" aria-label="schließen">✕</button></div>
+  <div class="dlg-inhalt" id="whVorschau"></div>
+  <div class="dlg-fuss"><button id="whFensterZu" class="primaer">Schließen</button></div>
+</dialog>
+<dialog id="regelInfo" style="width:min(529px,92vw)">
+  <div class="dlg-kopf"><span id="regelInfoTitel"></span><button id="regelInfoX" aria-label="schließen">✕</button></div>
+  <div class="dlg-inhalt" id="regelInfoText"></div>
+  <div class="dlg-fuss"><button id="regelInfoZu" class="primaer">Schließen</button></div>
 </dialog>
 <dialog id="frage" style="width:min(529px,92vw)">
   <div class="dlg-kopf" id="frageTitel"></div>
@@ -1963,6 +2143,14 @@ function ladeCsv(name, kopf, zeilen) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
+// „a|b“ = a oder b, „!a|b“ = weder a noch b; bauer(teil) liefert den Test für einen Einzelwert – wie spaltenfilter.mehrfach
+function jsMehrfach(bauer, ausdruck) {
+  const a = ausdruck.trim(), nicht = a.startsWith("!"), teile = (nicht ? a.slice(1) : a).split("|").map(t => t.trim());
+  if (teile.some(t => !t)) throw new Error("leerer Wert neben ! oder |");
+  const tests = teile.map(bauer);
+  return v => tests.some(t => t(v)) !== nicht;
+}
+
 // Tabelle mit Sortierung, Spaltenfiltern, Summen, Breiten und CSV im Browser
 // Spalte: { k, titel, typ: text|zahl|gb|auswahl|keine, n (rechtsbündig), breite, wert(r), zelle(r), csv(r),
 //           summe(gefiltert, alle) -> [oben, unten], optionen(alle) -> [[wert, text]], passt(r, wahl), kopf (HTML statt Titel), mitte }
@@ -2238,7 +2426,7 @@ const gbSumme = (feld) => (g, a) => [gb(g.reduce((x, r) => x + (feld(r) || 0), 0
 const zaehle = (bed) => (g, a) => [zahl(g.filter(bed).length), zahl(a.filter(bed).length)];
 
 // Status, Laufhinweis, Stand der Analysen
-const JOBNAME = { analyse: "Analyse", attribute: "Attribut-Analyse", beide: "Analyse", loeschen: "Löschlauf" };
+const JOBNAME = { analyse: "Analyse", attribute: "Attribut-Analyse", beide: "Analyse", loeschen: "Löschlauf", wiederherstellung: "Datenübernahme" };
 const dauerText = sek => sek < 60 ? `${Math.round(sek)} s` : `${Math.floor(sek / 60)}:${String(Math.round(sek % 60)).padStart(2, "0")} min`;
 const alterText = ts => {
   const s = Date.now() / 1000 - ts;
@@ -2426,6 +2614,7 @@ function zeigeLauf(s) {
   $("#btnAnalyse").title = (gesperrt ? (j?.art === "loeschen" ? "gesperrt, solange der Löschlauf läuft" : "gesperrt, solange eine Analyse läuft")
     : "liest die Kennzahlen neu ein (ca. 1 min) und danach alle States für die Attribute (ca. 4–10 min) – beides nur lesend") + "\n\n" + standTip;
   box.classList.remove("fehlerbox");
+  let imFenster = "";       // das Fenster „Wiederherstellung“ verdeckt die Anzeige hier oben
   if (j && j.art === "loeschen") {
     const f = j.fortschritt || {}, lief = Date.now() / 1000 - j.start;
     // live gezählt; die genau gezählte Menge ersetzt die Schätzung, sobald sie größer ist
@@ -2442,6 +2631,12 @@ function zeigeLauf(s) {
       if (await frage("Löschlauf abbrechen", "Der Lauf endet, sobald das laufende Paket fertig ist bzw. nicht mehr gewartet wird. Was HA bereits übernommen hat, löscht HA trotzdem zu Ende.", "Abbrechen"))
         api("loeschen/abbrechen", { method: "POST" }).catch(e => meldung("Abbruch", e.message));
     };
+  } else if (j && j.art === "wiederherstellung") {
+    const f = j.fortschritt;
+    box.innerHTML = `<div><span class="spinner"></span><b>Datenübernahme läuft</b> seit ${dauerText(Date.now() / 1000 - j.start)}:
+      ${zahl(f.stunden)} von ${zahl(f.geplant)} Stunden · ${esc(f.aktuell)}</div>
+      <div class="balken"><i style="width:${100 * f.stunden / f.geplant}%"></i></div>`;
+    box.hidden = false;
   } else if (j) {
     const lief = Date.now() / 1000 - j.start;
     const dAna = +s.analyse?.analyse_dauer_s || 60, dAttr = +s.attribute?.analyse_dauer_s || 600;
@@ -2454,11 +2649,20 @@ function zeigeLauf(s) {
       : j.art === "attribute" || j.art === "beide"
         ? "Die Anzeige zeigt bis dahin den bisherigen Stand; danach werden die Attribute genau statt geschätzt gerechnet."
         : "Die Anzeige zeigt bis dahin den bisherigen Stand.";
+    const balken = `<div class="balken ${lief > erwartet ? "offen" : ""}"><i style="width:${lief > erwartet ? "" : anteil + "%"}"></i></div>`;
+    imFenster = `<div><span class="spinner"></span><b>${JOBNAME[j.art] || j.art} läuft</b></div>${balken}`;
     box.innerHTML = `<div><span class="spinner"></span><b>${JOBNAME[j.art] || j.art} läuft</b>${schritt} seit ${dauerText(lief)} – erwartet ca. ${dauerText(erwartet)}.
       Die Seite aktualisiert sich danach von selbst; „Analyse starten“ ist solange gesperrt.</div>
-      <div class="balken ${lief > erwartet ? "offen" : ""}"><i style="width:${lief > erwartet ? "" : anteil + "%"}"></i></div>
+      ${balken}
       <div class="sub">${folge} Es wird nur gelesen.</div>`;
     box.hidden = false;
+  } else if (s.auszug.status === "liest" || (s.auszug.status === "bereit" && !s.auszug.fertig)) {
+    const a = s.auszug, liest = a.status === "liest", tut = a.prueft ? "Datenbank wird auf Schäden geprüft" : a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
+    box.innerHTML = `<div>${liest ? `<span class="spinner"></span>` : ""}<b>${liest ? tut : a.backup.db ? "Datenbankdatei ist gelesen" : "Backup ist gelesen"}</b>: ${esc(a.backup.name)}
+      ${liest ? "" : ` · <span class="sub">Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht.</span>`}
+      <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken"><i style="width:${100 * a.gelesen / a.bytes}%"></i></div>` : ""}`;
+    box.hidden = false;
+    $("#lWeiter").onclick = () => whDialog(S.wh?.ids || [...S.auswahlEnt].sort());
   } else if (s.fehler) {
     box.classList.add("fehlerbox");
     box.innerHTML = `<div><b>Letzter Lauf fehlgeschlagen:</b> ${esc(s.fehler)}</div><div class="sub">Details im Protokoll der App. Mit „Analyse starten“ erneut versuchen.</div>`;
@@ -2470,15 +2674,16 @@ function zeigeLauf(s) {
     box.hidden = true;
     box.innerHTML = "";
   }
+  if ($("#whAnalyse")) $("#whAnalyse").innerHTML = imFenster;
 }
 let jobWar = false, takt;
 async function pruefe() {
   const s = await ladeStatus();
   const laeuft = !!(s && (s.job || !s.analyse?.analyse_zeit));
-  if (jobWar && s && !s.job) ladeAlles();
+  if (jobWar && s && !s.job) ladeAlles().then(whZurueck);
   jobWar = laeuft;
   clearTimeout(takt);
-  takt = setTimeout(pruefe, verbindungWeg ? 5000 : laeuft ? 2000 : 15000);   // ohne Verbindung öfter
+  takt = setTimeout(pruefe, verbindungWeg ? 5000 : laeuft || s?.auszug.status === "liest" ? 2000 : 15000);   // ohne Verbindung öfter
 }
 
 // Kacheln mit Erläuterung
@@ -3012,20 +3217,23 @@ async function werteLaden(box, eid) {
   werteZeichnen(box, eid, r);
 }
 
-function werteZeichnen(box, eid, r) {
-  const { W, H, R, O, U } = ZW_MASS, da = WT_QUELLEN.filter(([k]) => r.reihen[k].punkte.length), sicht = da.filter(([k]) => !WT_AUS.has(k));
-  const bereich = `<div class="zw-bereich">${ZW_BEREICHE.map(([t, name]) => `<button type="button" data-zwb="${t}" class="${t === zwTage ? "an" : ""}">${name}</button>`).join("")}</div>`;
+// o (Vorschau der Wiederherstellung): eigene Reihen und Beschriftung, auch als Ausschnitt (gezoomt); dann ohne Text und Zeitraum-Knöpfe
+function werteZeichnen(box, eid, r, o = null) {
+  const quellen = o ? o.quellen : WT_QUELLEN;
+  const { W, R, O, U } = ZW_MASS, H = o?.hoehe ?? ZW_MASS.H, da = quellen.filter(([k]) => r.reihen[k].punkte.length), sicht = da.filter(([k]) => !WT_AUS.has(k));
+  const bereich = o ? "" : `<div class="zw-bereich">${ZW_BEREICHE.map(([t, name]) => `<button type="button" data-zwb="${t}" class="${t === zwTage ? "an" : ""}">${name}</button>`).join("")}</div>`;
   const nochmal = () => { box.querySelectorAll("[data-zwb]").forEach(b => b.onclick = () => { zwTage = +b.dataset.zwb; werteLaden(box, eid); }); };
-  if (!da.length) {
+  if (!da.length && !o?.gezoomt) {
     box.innerHTML = `<div class="vl zw">${bereich}<p class="sub">Im gewählten Zeitraum hat die Datenbank für diese Entität keine Zahlenwerte (States, 5-Min-Statistik oder Langzeit) – nicht numerisch, ohne Statistik oder bereits gelöscht.</p></div>`;
     return nochmal();
   }
-  const alle = sicht.flatMap(([k]) => r.reihen[k].punkte.map(p => p[1]));
+  let alle = sicht.flatMap(([k]) => r.reihen[k].punkte.map(p => p[1]));
+  if (!alle.length && o?.gezoomt) alle = o.werte;        // Lücke im Verlauf: Diagramm bleibt stehen, nur ohne Linie
   let lo = Math.min(...alle), hi = Math.max(...alle);
   if (lo === hi) { lo -= 1; hi += 1; }
   const rohSchritt = (hi - lo) / 4, pot = 10 ** Math.floor(Math.log10(rohSchritt)), schritt = [1, 2, 2.5, 5, 10].map(m => m * pot).find(s => s >= rohSchritt);
   const unten = Math.floor(lo / schritt) * schritt, oben = Math.ceil(hi / schritt) * schritt;
-  const t0 = Math.min(...sicht.map(([k]) => r.reihen[k].punkte[0][0]), r.von), t1 = r.bis;
+  const t0 = o?.gezoomt ? r.von : Math.min(...sicht.map(([k]) => r.reihen[k].punkte[0][0]), r.von), t1 = r.bis;
   const dez = schritt >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(schritt)) + 1), fmt = v => I18N.zahl(v, { maximumFractionDigits: dez });
   const ein = r.einheit ? " " + r.einheit : "";   // Einheit an der Y-Achse und im Tooltip; der linke Rand wächst mit der längsten Beschriftung
   const L = Math.max(ZW_MASS.L, Math.round(14 + 6.4 * Math.max(...[unten, oben].map(v => (fmt(v) + ein).length))));
@@ -3038,28 +3246,30 @@ function werteZeichnen(box, eid, r) {
     const t = t0 + (t1 - t0) * i / 6, d = dt(t);
     svg += `<text x="${x(t)}" y="${H - U + 16}" text-anchor="${i === 6 ? "end" : i === 0 ? "start" : "middle"}">${kurz ? I18N.zeit(d, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : zwDatum(d.toISOString().slice(0, 10))}</text>`;
   }
-  for (const [k] of sicht) {   // Lücken (mehr als 3 Fenster ohne Wert) unterbrechen die Linie
+  if (o?.gezoomt) svg += `<clipPath id="zwRand"><rect x="${L}" y="0" width="${W - L - R}" height="${H}"/></clipPath><g clip-path="url(#zwRand)">`;
+  for (const [k] of sicht) {   // Lücken (mehr als 3 Fenster ohne Wert, in der Vorschau schon eins) unterbrechen die Linie
     let teil = [], zuletzt = null;
-    const ende = () => { if (teil.length) svg += `<polyline class="linie" style="stroke: var(--zw-${k}); stroke-width: 1.8" points="${teil.join(" ")}"/>${teil.length === 1 ? `<circle cx="${teil[0].split(",")[0]}" cy="${teil[0].split(",")[1]}" r="2.5" style="fill: var(--zw-${k})"/>` : ""}`; teil = []; };
-    for (const [t, v] of r.reihen[k].punkte) { if (zuletzt != null && t - zuletzt > r.fenster * 3) ende(); teil.push(`${x(t).toFixed(1)},${y(v).toFixed(1)}`); zuletzt = t; }
+    const ende = () => { if (teil.length) svg += `<polyline class="linie ${k}" style="stroke: var(--zw-${k}); stroke-width: 1.8" points="${teil.join(" ")}"/>${teil.length === 1 ? `<circle cx="${teil[0].split(",")[0]}" cy="${teil[0].split(",")[1]}" r="2.5" style="fill: var(--zw-${k})"/>` : ""}`; teil = []; };
+    for (const [t, v] of r.reihen[k].punkte) { if (zuletzt != null && t - zuletzt > r.fenster * (o?.luecke ?? 3)) ende(); teil.push(`${x(t).toFixed(1)},${y(v).toFixed(1)}`); zuletzt = t; }
     ende();
   }
+  if (o?.gezoomt) svg += "</g>";
   svg += `<line class="kreuz" id="zwKreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>`;
-  const leg = WT_QUELLEN.map(([k, name]) => {
+  const leg = quellen.map(([k, name]) => {
     const hat = da.some(([j]) => j === k), n = r.reihen[k].zeilen;
     return `<button type="button" data-zw="${k}" class="${WT_AUS.has(k) || !hat ? "aus" : ""}" style="--c: var(--zw-${k})" ${hat ? "" : "disabled"}
-      title="${hat ? `${zahl(n)} Zeilen im Zeitraum – Klick: Linie ein-/ausblenden` : "Keine Zahlenwerte im Zeitraum"}">${esc(name)}</button>`;
+      title="${hat ? `${zahl(n)} Zeilen im Zeitraum – Klick: Linie ein-/ausblenden` : "Keine Zahlenwerte im Zeitraum"}">${o ? `<i class="wh-strich ${k}"></i>` : ""}${esc(name)}</button>`;
   }).join("");
   const fenster = r.fenster >= 86400 ? `${zahl(Math.round(r.fenster / 86400))} Tag(e)` : r.fenster >= 3600 ? `${zahl(Math.round(r.fenster / 3600))} Std.` : `${zahl(Math.round(r.fenster / 60))} Min.`;
   box.innerHTML = `<div class="vl zw">${bereich}
-    <p class="sub">Werte${r.einheit ? ` in ${esc(r.einheit)}` : ""} (Mittel je Zeitfenster von ${fenster}); States reichen nur so weit zurück wie die Kurzzeit-Vorhaltezeit, 5-Min-Statistik so weit wie deren Vorhaltezeit, die Langzeit am weitesten.
-      Bei Zählern steht der Zählerstand, sonst der Mittelwert.</p>
-    <div style="position:relative"><svg id="zwSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gespeicherte Werte">${svg}</svg><div class="vl-tip" id="zwTip" hidden></div></div>
+    ${o ? "" : `<p class="sub">Werte${r.einheit ? ` in ${esc(r.einheit)}` : ""} (Mittel je Zeitfenster von ${fenster}); States reichen nur so weit zurück wie die Kurzzeit-Vorhaltezeit, 5-Min-Statistik so weit wie deren Vorhaltezeit, die Langzeit am weitesten.
+      Bei Zählern steht der Zählerstand, sonst der Mittelwert.</p>`}
+    <div style="position:relative"><svg id="zwSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o ? "Vorschau der Übernahme" : "Gespeicherte Werte"}">${svg}</svg><div class="vl-tip" id="zwTip" hidden></div></div>
     <div class="vl-leg">${leg}</div></div>`;
   nochmal();
   box.querySelectorAll("[data-zw]").forEach(b => b.onclick = () => {
     const k = b.dataset.zw; if (WT_AUS.has(k)) WT_AUS.delete(k); else if (sicht.length > 1) WT_AUS.add(k);
-    werteZeichnen(box, eid, r);
+    werteZeichnen(box, eid, r, o);
   });
   const svgEl = $("#zwSvg"), tip = $("#zwTip"), kreuz = $("#zwKreuz");
   svgEl.addEventListener("mousemove", ev => {
@@ -3079,6 +3289,7 @@ function werteZeichnen(box, eid, r) {
   });
   const fmt2 = v => I18N.zahl(v, { maximumFractionDigits: Math.max(dez, 3) });
   svgEl.addEventListener("mouseleave", () => { tip.hidden = true; kreuz.setAttribute("visibility", "hidden"); });
+  o?.danach({ svg: svgEl, x, zeit: px => t0 + (px - L) / (W - L - R) * (t1 - t0), breite: W, links: L, rechts: W - R, oben: O, unten: H - U });
 }
 
 // Kachel Bestand / Datenzeilen gesamt – neue Zeilen pro Tag über alle Entitäten (derselbe Chart wie je Entität)
@@ -3278,6 +3489,9 @@ const HERKUNFT_ART = { geraet: "Gerät", integration: "UI", ui_helfer: "Helfer",
 const HINWEIS_OPT = [["__alle", "mit Hinweis oder Schutz"], ["__ohne", "ohne Hinweis"], ["schutz", "🔒 geschützt"], ["lz_kurz", "Langzeit kürzer als Kurzzeit"],
   ["attr_lang", "Attribute länger als Kurzzeit"], ["kz_pkd", "Kurzzeit wirkt erst bei höherem purge_keep_days"], ["ueberstimmt", "Entitätsregel überstimmt"],
   ["zaehler", "Zähler-Schutz greift nicht"], ["sonst", "sonstiger Hinweis"]];
+const RECEX_TIP = "Keine neuen Daten: In der configuration.yaml ist diese Entität unter recorder: per exclude ausgeschlossen (oder sie fehlt in einer include-Liste).";
+const RECEX_CHIP = `<span class="chip rklick" data-recex title="${esc(RECEX_TIP + "\nKlick: danach filtern, Umschalt+Klick: Hilfe")}">RecEx</span>`;
+const RECEX_CHIP_DIALOG = `<span class="chip" title="${esc(RECEX_TIP)}">RecEx</span>`;   // ohne Klick, sonst gingen Eingaben im Dialog verloren
 const HINWEIS_HILFE = "Hinweise (!) und Schutz (🔒) der Entität: nach Art filtern, z. B. „Entitätsregel überstimmt“";
 const HERKUNFT_LANG = { geraet: "Gerät", integration: "Integration (UI)", ui_helfer: "UI-Helfer", yaml: "YAML-Datei",
                         ohne_uid: "ohne unique_id", nicht_gefunden: "Definition nicht gefunden", verwaist: "verwaist / gelöscht" };
@@ -3360,7 +3574,7 @@ function baueKopf() {
     const alt = esc(S.f[k] || "");
     if (typeof ph === "string") ph = ph.replace(/(\d+),(\d+)/, (_, a, b) => I18N.zahl(+(a + "." + b)));   // „>0,1“ im Zahlenformat des Profils
     if (typ === "status") return `<th><select data-f="status" title="${esc(STATUS_HILFE)}" aria-label="Filter ${STATUS_TITEL} (Zustand)"><option value="">alle</option>
-      ${[["aktiv", "aktiv"], ["deaktiviert", "deaktiviert"], ["verwaist", "nicht in HA (alle)"], ["verwaist_geloescht", "gelöscht"]].map(([w, l]) => `<option value="${w}" ${S.f.status === w ? "selected" : ""}>${l}</option>`).join("")}</select></th>`;
+      ${[["aktiv", "aktiv"], ["deaktiviert", "deaktiviert"], ["verwaist", "nicht in HA (alle)"], ["verwaist_geloescht", "gelöscht"], ["recex", "RecEx (nicht aufgezeichnet)"]].map(([w, l]) => `<option value="${w}" ${S.f.status === w ? "selected" : ""}>${l}</option>`).join("")}</select></th>`;
     if (typ === "wert" || typ === "klasse") return `<th><select data-f="${k}" aria-label="Filter ${esc(t)}"><option value="">alle</option></select></th>`;
     // Hinweise (!) und Schutz (🔒) der Entität als Auswahl über dem Textfeld
     // Label als Auswahl (Werte kommen mit der Antwort) über dem Textfeld
@@ -3539,15 +3753,15 @@ const MF_HILFE = "Klick: Werte wählen – mehrere Häkchen = oder; „alle auß
 const mfAus = v => String(v || "").trim().startsWith("!");
 const mfWerte = v => { const a = String(v || "").trim().replace(/^!/, "").trim(); return a ? a.split("|").map(x => x.trim()).filter(Boolean) : []; };
 const mfOptionen = sel => [...sel.querySelectorAll("option")].filter(o => o.value).map(o => ({ w: o.value, t: o.textContent, g: o.parentElement.localName === "optgroup" ? o.parentElement.label : "" }));
-function zeigeMf() {
-  $("#tEntKopf").querySelectorAll("select[data-f]").forEach(sel => {
+function zeigeMf(kopf = $("#tEntKopf"), filter = S.f, alleFehler = S.filterFehler || {}) {
+  kopf.querySelectorAll("select[data-f]").forEach(sel => {
     sel.classList.add("mf-quelle"); sel.tabIndex = -1;
     let b = sel.nextElementSibling?.classList.contains("mf") ? sel.nextElementSibling : null;
     if (!b) {
       b = document.createElement("button"); b.type = "button"; b.className = "mf"; b.dataset.mf = sel.dataset.f;
       b.setAttribute("aria-haspopup", "dialog"); sel.after(b);
     }
-    const f = sel.dataset.f, v = S.f[f] || "", werte = mfWerte(v), opt = mfOptionen(sel), fehler = (S.filterFehler || {})[f];
+    const f = sel.dataset.f, v = filter[f] || "", werte = mfWerte(v), opt = mfOptionen(sel), fehler = alleFehler[f];
     const text = w => opt.find(o => o.w === w)?.t ?? w;
     b.innerHTML = `<span class="mf-t">${werte.length ? werte.map(w => `<span>${esc(text(w))}</span>`).join(", ") : esc(sel.options[0]?.textContent || "alle")}</span>`;
     b.classList.toggle("aus", !!werte.length && mfAus(v) && !fehler);
@@ -3558,11 +3772,12 @@ function zeigeMf() {
   });
 }
 function mfSchliessen() { document.querySelector(".mf-pop")?.remove(); }
-function mfOeffnen(b) {
+// filter, anzahl, setze: Stand, Trefferzahl je Wert und Übernehmen; ohne Angabe die Tabelle Entitäten
+function mfOeffnen(b, filter = S.f, anzahl = S.optionen?.anzahl, setze = null) {
   const offen = document.querySelector(".mf-pop"); mfSchliessen();
   if (offen?.dataset.mf === b.dataset.mf) return;   // zweiter Klick auf denselben Knopf schließt nur
-  const f = b.dataset.mf, sel = b.previousElementSibling, opt = mfOptionen(sel), anz = S.optionen?.anzahl?.[f] || {};
-  const v = S.f[f] || "", gewaehlt = new Set(mfWerte(v));
+  const f = b.dataset.mf, sel = b.previousElementSibling, opt = mfOptionen(sel), anz = anzahl?.[f] || {};
+  const v = filter[f] || "", gewaehlt = new Set(mfWerte(v));
   let modus = mfAus(v) ? "aus" : "nur";   // Vorgabe „nur diese“
   // unbekannte Werte (z. B. aus einem Link, im Bestand nicht mehr vorhanden) bleiben wählbar
   gewaehlt.forEach(w => { if (!opt.some(o => o.w === w)) opt.unshift({ w, t: w, g: "" }); });
@@ -3579,7 +3794,7 @@ function mfOeffnen(b) {
     <div class="mf-liste">${liste || `<span class="sub">keine Werte</span>`}</div>
     <div class="mf-fuss"><button type="button" data-mf-aktion="keine" title="Alle Häkchen entfernen">keine</button><button type="button" data-mf-aktion="umkehren" title="Häkchen umkehren">umkehren</button><button type="button" class="primaer" data-mf-aktion="ok">Übernehmen</button></div>
     <div class="mf-hinweis">Mehrere Häkchen gelten als oder. Ohne Häkchen ist der Filter aus.</div>`;
-  document.body.append(pop);
+  (b.closest("dialog") || document.body).append(pop);       // über einem offenen Fenster nur, wenn die Liste darin steht
   const zeigeModus = () => {
     pop.classList.toggle("aus", modus === "aus");
     pop.querySelectorAll("[data-modus]").forEach(x => { x.classList.toggle("an", x.dataset.modus === modus); x.setAttribute("aria-pressed", x.dataset.modus === modus); });
@@ -3596,10 +3811,11 @@ function mfOeffnen(b) {
     if (a === "keine") kaesten().forEach(c => c.checked = false);
     if (a === "umkehren") kaesten().forEach(c => { if (!c.closest("label").hidden) c.checked = !c.checked; });
     if (a === "ok") {
-      const w = kaesten().filter(c => c.checked).map(c => c.value);
+      const w = kaesten().filter(c => c.checked).map(c => c.value), wert = w.length ? (modus === "aus" ? "!" : "") + w.join("|") : "";
       mfSchliessen();
+      if (setze) return setze(f, wert);
       if (f === "device_id" || f === "herkunft_art") S.geraetName = "";
-      setzeFilter(f, w.length ? (modus === "aus" ? "!" : "") + w.join("|") : "", true);
+      setzeFilter(f, wert, true);
       b.focus();
     }
   });
@@ -3608,7 +3824,7 @@ function mfOeffnen(b) {
     pop.querySelectorAll(".mf-liste label").forEach(l => l.hidden = !!t && !l.textContent.toLowerCase().includes(t));
   });
   pop.addEventListener("keydown", ev => {
-    if (ev.key === "Escape") { ev.stopPropagation(); mfSchliessen(); b.focus(); }
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); mfSchliessen(); b.focus(); }
     if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); pop.querySelector('[data-mf-aktion="ok"]').click(); }
   });
   (pop.querySelector(".mf-suche") || kaesten()[0] || pop.querySelector("[data-modus]")).focus();
@@ -3719,7 +3935,7 @@ const ZELLEN = {
   plattform: e => e.plattform ? `<td title="${esc("Integration (Plattform): " + e.plattform)}">${esc(e.plattform)}</td>` : `<td class="sub">–</td>`,
   device_class: e => e.device_class ? `<td title="${esc(`device_class: ${e.device_class}\nklasse-Muster: ${e.domain}|${e.device_class}`)}">${esc(e.device_class)}</td>` : `<td class="sub">–</td>`,
   labels: labelsZelle,
-  status: e => `<td class="status-${e.status}" title="Entität ${esc(STATUS_TEXT[e.status] || e.status)}">${esc(STATUS_TEXT[e.status] || e.status)}</td>`,
+  status: e => `<td class="status-${e.status}" title="Entität ${esc(STATUS_TEXT[e.status] || e.status)}">${esc(STATUS_TEXT[e.status] || e.status)}${e.nicht_aufgezeichnet ? RECEX_CHIP : ""}</td>`,
   rows: e => `<td class="n">${trendPfeil(e)}${zahl(e.rows)}</td>`,     // Trendpfeil am linken Rand
   rows_24h: e => `<td class="n">${zahl(e.rows_24h)}</td>`,
   kz_first_ts: e => `<td title="${esc(zeitTip(e))}">${datum(e.kz_first_ts)}</td>`,
@@ -3839,6 +4055,7 @@ $("#tEntRumpf").addEventListener("click", ev => {
   if (ha) { S.geraetName = ""; setzeFilter("device_id", "", false); return setzeFilter("herkunft_art", ha.dataset.herkunftArt, true); }
   const lb = ev.target.closest("[data-label]");
   if (lb) { setzeFilter("labels", "", false); return setzeFilter("label", lb.dataset.label, true); }   // genau dieses Label statt Textsuche
+  if (ev.target.closest("[data-recex]")) return ev.shiftKey ? springeHilfe("h-recex") : setzeFilter("status", "recex", true);
   const rc = ev.target.closest("[data-regel]");   // in den Spalten der Vorhaltezeiten filtert der Chip, Umschalt+Klick öffnet die Regel
   if (rc && rc.dataset.wart && !ev.shiftKey) return setzeFilter(rc.dataset.wart, "regel:" + rc.dataset.regel, true);
   if (rc) return oeffneRegel(rc.dataset.regel);
@@ -3864,11 +4081,10 @@ function spaltenEnt() {
 
 // Regeln, Regel, Statistik ohne Entität
 const regelIndex = r => S.regeln.regeln.indexOf(r);
-// Rang „Stufe.Position“ – Stufe nach Typ (Schutz 0, E: 1, entity 2 … verwaist 8, event 9, HA-Standard 99; seitdem mit unbenutzt 6),
+// Rang „Stufe.Position“ – Stufe nach Typ (Schutz 0, E: 1, entity 2 … event 10, HA-Standard 99), gleiche Reihenfolge wie TYP_RANG in regeln.py,
 // Position innerhalb der Stufe in der Reihenfolge der Regelliste (aktive und passive, damit die Nummer beim Umschalten bleibt)
-// unbenutzt steht hinter integration und vor vielschreiber (6), danach verwaist 8 und event 9
-const RANG_STUFE = { schutz: 0, entity: 2, glob: 3, klasse: 4, herkunft: 5, unbenutzt: 6, vielschreiber: 7, verwaist: 8, event: 9, ha_standard: 99 };
-const RANG_NAME = { 0: "Schutz", 1: "eigene Vorhaltezeit (E:)", 2: "entity", 3: "glob", 4: "klasse", 5: "integration", 6: "unbenutzt", 7: "vielschreiber", 8: "verwaist", 9: "event", 99: "HA-Standard" };
+const RANG_STUFE = { schutz: 0, entity: 2, geraet: 3, glob: 4, klasse: 5, herkunft: 6, unbenutzt: 7, vielschreiber: 8, verwaist: 9, event: 10, ha_standard: 99 };
+const RANG_NAME = { 0: "Schutz", 1: "eigene Vorhaltezeit (E:)", 2: "entity", 3: "gerät", 4: "glob", 5: "klasse", 6: "integration", 7: "unbenutzt", 8: "vielschreiber", 9: "verwaist", 10: "event", 99: "HA-Standard" };
 const rangStufe = r => r.typ === "schutz" ? 0 : String(r.id).startsWith("E:") ? 1 : RANG_STUFE[r.typ] ?? 50;
 const RANG_CACHE = new WeakMap();
 function regelRang(id) {
@@ -3885,7 +4101,7 @@ function regelRang(id) {
   return m.get(id) || null;
 }
 const rangTip = g => g.stufe === 99 ? "Rang 99: HA-Standard – immer der niedrigste Rang"
-  : `Rang ${g.text}: Stufe ${g.stufe} (${I18N.t(RANG_NAME[g.stufe])}), ${g.pos}. Regel dieser Stufe in der Liste` + (g.stufe === 9 ? " – bei Event-Regeln geht ein genauer Name vor Platzhaltern" : "");
+  : `Rang ${g.text}: Stufe ${g.stufe} (${I18N.t(RANG_NAME[g.stufe])}), ${g.pos}. Regel dieser Stufe in der Liste` + (g.stufe === RANG_STUFE.event ? " – bei Event-Regeln geht ein genauer Name vor Platzhaltern" : "");
 const rangChip = id => { const g = regelRang(id); return g ? `<span class="rang" title="${esc(rangTip(g))}">${g.text}</span>` : ""; };
 const trefferVon = r => { const x = (S.probe?.regeln || []).find(p => p.regel === r.id); return x ? x.entitaeten : (r.aktiv || S.probe?.stand?.mit_vorgemerkten ? 0 : null); };
 // Regeln vom Typ unbenutzt – Zu-/Abgänge seit der vorigen Analyse und Entitäten in Karenz (Block „unbenutzt“ des Probelaufs,
@@ -3949,7 +4165,7 @@ T.regeln = new LokaleTabelle({
       // Filter auf die Stufe (Zahl vor dem Punkt): nur die Stufen, die in der Regelliste vorkommen
       optionen: l => [...new Set(l.map(r => regelRang(r.id)?.stufe).filter(s => s != null))].sort((a, b) => a - b).map(s => [String(s), `${s} – ${I18N.t(RANG_NAME[s] ?? "?")}`]),
       passt: (r, w) => String(regelRang(r.id)?.stufe) === w,
-      hilfe: "Stufe.Position: Stufe nach Typ (0 Schutz, 1 E:, 2 entity, 3 glob, 4 klasse, 5 integration, 6 unbenutzt, 7 vielschreiber, 8 verwaist, 9 event, 99 HA-Standard), Position innerhalb der Stufe. Kleinere Zahl = höherer Rang. Je Wert gewinnt unter den passenden aktiven Regeln die mit dem höchsten Rang.",
+      hilfe: "Stufe.Position: Stufe nach Typ (0 Schutz, 1 E:, 2 entity, 3 gerät, 4 glob, 5 klasse, 6 integration, 7 unbenutzt, 8 vielschreiber, 9 verwaist, 10 event, 99 HA-Standard), Position innerhalb der Stufe. Kleinere Zahl = höherer Rang. Je Wert gewinnt unter den passenden aktiven Regeln die mit dem höchsten Rang.",
       zelle: r => {
         const g = regelRang(r.id) || {}, chip = rangChip(r.id);
         if (r.id.startsWith("E:") || r.typ === "ha_standard") return chip;   // E: und HA-Standard: Position ohne Bedeutung bzw. fest
@@ -4449,7 +4665,7 @@ function zeigeEvHinweis() {
   const gilt = haStandardAktiv() ? `HA-Standard (${wertAnzeige(haStdKurzzeit())})` : "global (purge_keep_days)";
   const namen = l.map(e => e.event_type), kurz = namen.slice(0, 6).join(", ") + (namen.length > 6 ? ` … (+${namen.length - 6})` : "");
   box.innerHTML = `<b>${mzahl(l.length, "Event-Typ", "Event-Typen")} ohne eigene Event-Regel:</b> Für ${l.length === 1 ? "ihn" : "sie"} gilt ${esc(gilt)}.
-    <span class="mono" title="${esc("Ohne eigene Event-Regel\n" + namen.join("\n"))}">${esc(kurz)}</span>
+    <span class="mono" title="${esc(I18N.t("Ohne eigene Event-Regel") + "\n" + namen.join("\n"))}">${esc(kurz)}</span>
     <button id="evHinweisRegel" style="margin-left:8px" title="Regelmaske ausgefüllt öffnen: eine Event-Regel mit diesen Typen, passiv, 14 Tage – Werte in der Maske änderbar">Event-Regel für diese anlegen …</button>`;
 }
 $("#evHinweis").addEventListener("click", ev => {
@@ -4629,7 +4845,7 @@ function zeigeAuswahlEnt() {
   if (!auf) return;
   if (!n) { leiste.innerHTML = weg; return; }
   leiste.innerHTML = `<b>${mzahl(n, "Entität", "Entitäten")} ausgewählt</b>${anderswo ? `, davon ${zahl(anderswo)} auf anderen Seiten` : ""}${weg ? ` · ${weg}` : ""}
-    <button data-masse-ent="regel">Regel aus Auswahl anlegen</button><button data-masse-ent="erweitern" title="Die ausgewählten Entitäten in eine bestehende Regel mit Entitätenliste aufnehmen">Regel erweitern …</button><button data-masse-ent="ausregel" title="Die ausgewählten Entitäten aus einer festen Entitätenliste (Regel) nehmen">Aus Regel entfernen …</button><button data-masse-ent="schutz" title="Diese Entitäten nie kürzen (Regeltyp schutz)">🔒 Schutz aus Auswahl anlegen</button><button data-masse-ent="csv">Auswahl als CSV</button>
+    <button data-masse-ent="regel">Regel aus Auswahl anlegen</button><button data-masse-ent="erweitern" title="Die ausgewählten Entitäten in eine bestehende Regel mit Entitätenliste aufnehmen">Regel erweitern …</button><button data-masse-ent="ausregel" title="Die ausgewählten Entitäten aus einer festen Entitätenliste (Regel) nehmen">Aus Regel entfernen …</button><button data-masse-ent="schutz" title="Diese Entitäten nie kürzen (Regeltyp schutz)">🔒 Schutz aus Auswahl anlegen</button><button data-masse-ent="wiederherstellung" title="Fehlende Langzeitdaten der ausgewählten Entitäten aus einem Backup oder von einer anderen Entität übernehmen">Wiederherstellung …</button><button data-masse-ent="csv">Auswahl als CSV</button>
     ${S.entGesamt > seite.length && n < S.entGesamt ? `<button data-masse-ent="alle">alle ${zahl(S.entGesamt)} gefilterten auswählen</button>` : ""}
     ${anderswo ? `<button data-masse-ent="weg">Auswahl aufheben</button>` : ""}`;
 }
@@ -4673,6 +4889,7 @@ $("#massenEnt").addEventListener("click", async ev => {
     return bearbeiteRegel(-1, { typ: "entity", muster: ids, name: ids.length === 1 ? ids[0] : `Auswahl ${zahl(ids.length)} Entitäten` });
   if (b.dataset.masseEnt === "erweitern") return regelErweiternDialog(ids);
   if (b.dataset.masseEnt === "ausregel") return ausRegelDialog(ids);
+  if (b.dataset.masseEnt === "wiederherstellung") return whDialog(ids);
   if (b.dataset.masseEnt === "csv") {
     try {
       const antwort = await fetch("api/export.csv?" + par(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
@@ -4770,6 +4987,776 @@ async function regelErweiternDialog(ids) {
   $("#dlg").classList.add("breit");
   tab.binde();
   $("#erwAlle").addEventListener("change", ev => tab.neu(liste(ev.target.checked)));
+}
+// Wiederherstellung und Datenumzug: fehlende Stundenwerte aus einem Backup oder von einer anderen Entität übernehmen.
+// S.wh hält Auswahl und Ergebnisse, damit das Pop-up während des Lesens geschlossen und wieder geöffnet werden kann.
+const WH_PAKET = 100;       // Entitäten je Anfrage beim Prüfen, damit bei großer Auswahl der Fortschritt sichtbar ist
+const WH_EINZELN = 20;      // längere Übernahmen stehen in der Liste als eine Zeile
+const WH_REIHEN = [["neu", "kommt dazu"], ["weg", "bisherige Werte, werden ersetzt"], ["alt", "in Home Assistant vorhanden"]];
+const whPost = (pfad, daten = {}) => api("wiederherstellung/" + pfad, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(daten) });
+const whSpanne = s => s ? `${datum(s.von)} – ${datum(s.bis)}<div class="sub">${zahl(s.stunden)} Stunden${s.einheit ? ` · ${esc(s.einheit)}` : ""}</div>` : "–";
+const whListe = w => w.art === "live" || (w.art === "backup" && whFrei(w));       // Liste statt Auswahl der Importquelle
+const whStunden = e => e.fehlend + e.ersetzt;
+const whZeilen = t => esc(t).replaceAll("\n", "<br>");
+const whLeer = p => Object.assign(p, { erg: null, von: null, bis: null, ersetzen: false });       // Zeitraum und Ergebnis verwerfen, das Häkchen bleibt
+const whQuelleName = b => b.db ? `Datei ${esc(b.name)}` : `Backup ${esc(b.name)}`;
+const whFrei = w => w.auszug.status === "bereit" && !w.wechsel;     // Datenbank da und nicht gerade in der Auswahl eines anderen Backups
+const whOffene = w => w.ids.filter(id => !w.sperren[id]);
+let WH_SCHLUESSEL = "";     // nur im Speicher dieses Tabs, bis „Fertig“ oder zum Neuladen
+const whBereit = p => !!p.erg && !p.erg.sperre && p.an && (!p.erg.klassen || p.klasseOk);
+
+async function whDialog(ids) {
+  if (!ids.length) return meldung("Wiederherstellung", "Bitte in der Tabelle mindestens eine Entität anhaken.");
+  let stand;
+  let sperren, fehlen;
+  try { [stand, { sperren, fehlen }] = await Promise.all([api("wiederherstellung"), whPost("ziele", { ids })]); }
+  catch (e) { return meldung("Wiederherstellung", e.message); }
+  if (fehlen.length === ids.length)
+    return meldung("Wiederherstellung", "Keine der ausgewählten Entitäten gibt es in Home Assistant. Lege sie dort zuerst wieder an, dann lassen sich ihre Daten übernehmen.");
+  // Quelle je Herkunft getrennt: im Backup dieselbe Entität, in der laufenden DB muss eine andere gewählt werden
+  if (S.wh?.ids.join() !== ids.join()) S.wh = { ids, art: null, offen: null, ordner: null, f: {}, ausAuf: null,
+    paare: Object.fromEntries(ids.map(id => [id, { quelle: { backup: id, live: "" }, von: null, bis: null, ersetzen: false, an: true, klasseOk: false, erg: null }])) };
+  const w = S.wh;
+  Object.assign(w, { sperren, fehlen, reihe: null, auszug: stand.auszug, wechsel: !!stand.auszug.meldung });
+  const keine = !whOffene(w).length;
+  if (keine) w.art = null;
+  else if (stand.auszug.status !== "leer" && !stand.auszug.fertig) w.art = "backup";
+  WT_AUS.clear();
+  dialog("Wiederherstellung", `
+    <p class="sub">Ergänzt fehlende Stundenwerte (Langzeitstatistik) bei ${mzahl(ids.length - fehlen.length, "ausgewählter Entität", "ausgewählten Entitäten")}. Vorhandene Werte bleiben unverändert, außer du lässt sie in der Vorschau ersetzen.</p>
+    ${keine ? `<p class="sperre">Für diese Auswahl ist keine Übernahme möglich. Die Gründe stehen in der Tabelle.</p>` : `<div class="wh-woher">
+      <label><input type="radio" name="whArt" value="backup" ${w.art === "backup" ? "checked" : ""}><span><b>Aus einem Backup oder einer Datenbankdatei</b><br><span class="sub">gelöschte Daten zurückholen</span></span></label>
+      <label><input type="radio" name="whArt" value="live" ${w.art === "live" ? "checked" : ""}><span><b>Von einer anderen Entität</b><br><span class="sub">z. B. Daten des alten Geräts auf das neue übernehmen</span></span></label>
+    </div>`}
+    <div id="whAnalyse" class="wh-lauf"></div><div id="whBackup"></div><div id="whTab"></div><div id="whListe" popover="manual" role="listbox" aria-label="Passende Entitäten"></div>
+    <div id="dlgFehler" class="fehler"></div>
+    ${stand.laeufe.length ? `<details><summary>Bisherige Übernahmen und Rückgängig</summary>${stand.laeufe[0].status === "unterbrochen" ? `<p class="sperre">Bei der letzten Übernahme wurde die App beendet. Wiederhole sie einfach, es kommen nur die fehlenden Stunden dazu.</p>` : ""}<div class="wh-tab" id="whFrueher">${whProtokoll(stand.laeufe)}</div></details>` : ""}`, [
+    ["Schließen", whSchliessen], ["Übernehmen", whUebernehmen, true]]);
+  $("#dlg").classList.add("breit");
+  whFelder(w);
+  $("#dlgInhalt").querySelectorAll("[name=whArt]").forEach(r => r.onchange = () => { if (document.activeElement !== r) document.activeElement?.blur(); w.art = r.value; w.wechsel = true; whZeige(w); });
+  if (stand.laeufe.length) $("#whFrueher").onclick = ev => { const d = ev.target.dataset; if (d.whZurueck) whRueckgaengig(w, +d.whZurueck, d.whZiel); };
+  whZeige(w);
+}
+const whHier = w => S.wh === w && $("#dlg").open && !!$("#whTab");
+const whFehler = text => { const f = $("#dlgFehler"); if (f) f.textContent = text; };
+
+const whZeit = l => zeit(l.start) + (l.status === "unterbrochen" ? `<div class="sperre">unterbrochen</div>` : "");
+function whSammelzeile(l) {
+  if (l.paare.length <= WH_EINZELN) return "";
+  const offen = l.paare.filter(p => !p.geprueft).length;
+  return `<tr><td>${whZeit(l)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td>${mzahl(l.paare.length, "Entität", "Entitäten")}${offen ? ` <span class="sperre">davon ${zahl(offen)} nicht fertig</span>` : ""}</td>
+    <td>${datum(Math.min(...l.paare.map(p => p.von)))} – ${datum(Math.max(...l.paare.map(p => p.bis)))}</td><td>${zahl(l.paare.reduce((s, p) => s + p.ergaenzt + (p.ersetzt || 0), 0))}</td></tr>`;
+}
+function whProtokoll(laeufe) {
+  return `<table><thead><tr><th>Zeit</th><th>Woher</th><th>Entität</th><th>Zeitraum</th><th>Stunden</th></tr></thead><tbody>${laeufe.flatMap(l => [whSammelzeile(l), ...l.paare.filter(p => l.paare.length <= WH_EINZELN || p.sicherung).map(p =>
+    `<tr><td>${whZeit(l)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td class="mono">${esc(p.ziel)}${p.quelle === p.ziel ? "" : `<div class="sub">von ${esc(p.quelle)}</div>`}</td>
+      <td>${datum(p.von)} – ${datum(p.bis)}</td><td>${l.status === "unterbrochen" && !p.geprueft ? "mindestens " : ""}${zahl(p.ergaenzt + (p.ersetzt || 0))}${p.geprueft ? "" : ` von ${zahl(p.geplant)} <span class="sperre">nicht fertig</span>`}${p.ersetzt ? `<div class="sub">davon ${zahl(p.ersetzt)} ersetzt</div>` : ""}
+      ${p.zurueck ? `<div class="sub">rückgängig gemacht: ${zeit(p.zurueck)}</div>` : p.sicherung ? `<div class="wh-knoepfe"><button data-wh-zurueck="${l.start}" data-wh-ziel="${esc(p.ziel)}">Rückgängig …</button></div>` : ""}</td></tr>`)]).join("")}</tbody></table>`;
+}
+// „Fertig“ beendet die Sitzung und vergisst den Schlüssel, das ✕ schließt nur das Pop-up
+async function whSchliessen() {
+  if (S.wh.art === "backup" && whFrei(S.wh)) {
+    try { await whPost("fertig"); } catch (e) { return whFehler(e.message); }
+    S.wh = null; WH_SCHLUESSEL = ""; ladeStatus();
+  }
+  $("#dlg").close();
+}
+// Zwei Ansichten: erst die Importquelle auswählen, danach nur noch die Liste
+function whZeige(w) {
+  whFehler("");
+  whListeZu();
+  const liste = whListe(w), woher = $("#dlgInhalt .wh-woher");
+  $("#dlg").classList.toggle("wh-liste", liste);
+  if (woher) woher.hidden = liste;
+  $("#dlgInhalt").querySelectorAll("[name=whArt]").forEach(r => r.checked = r.value === w.art);
+  $("#whBackup").innerHTML = $("#whTab").innerHTML = "";
+  if (liste) {
+    const b = w.auszug.backup, schl = w.art === "live" ? "live" : `${b.ordner}|${b.datei}`;
+    if (w.schl !== schl) {        // andere Importquelle: Ergebnisse und Zeiträume gelten nicht mehr
+      Object.values(w.paare).forEach(whLeer);
+      Object.assign(w, { schl, reihe: null, offen: null, f: {}, ausAuf: null });
+    }
+    $("#whBackup").innerHTML = `<div class="wh-quelle"><span>Importquelle: <b>${w.art === "live" ? "andere Entität in Home Assistant" : whQuelleName(b)}</b>${w.art === "live" ? "" : `, ${zeit(Date.parse(b.datum) / 1000)}`}</span><button id="whAndere">Importquelle ändern</button><span class="sub" id="whStand"></span><span class="sub wh-filter" id="whFilter"></span></div>`;
+    $("#whAndere").onclick = () => { if (w.art === "live") w.art = null; else w.wechsel = true; whZeige(w); };
+  } else if (w.art === "backup") whZeigeBackup(w);
+  whKnoepfe(w);
+  if (liste) whVergleiche(w);
+  else if (!whOffene(w).length) whZeigeTabelle(w);
+}
+function whKnoepfe(w) {
+  const [zu, los] = $("#dlgFuss").children, fertig = w.art === "backup" && whFrei(w);
+  const bereit = whListe(w) ? Object.values(w.paare).filter(whBereit) : [], ersetzt = bereit.reduce((s, p) => s + p.erg.ersetzt, 0);
+  zu.textContent = fertig ? "Fertig" : "Schließen";
+  zu.title = fertig ? "Schließt das Pop-up. Die gelesene Datenbank bleibt noch 2 Stunden für ein erneutes Öffnen liegen, dann löscht die App sie." : "";
+  los.disabled = !bereit.length;
+  const was = mzahl(bereit.reduce((s, p) => s + whStunden(p.erg), 0), "Stunde", "Stunden"), wo = mzahl(bereit.length, "Entität", "Entitäten");
+  los.textContent = !bereit.length ? "Übernehmen" : ersetzt ? `${was} bei ${wo} übernehmen, davon ${zahl(ersetzt)} ersetzen` : `${was} bei ${wo} übernehmen`;
+  // Weggefilterte Zeilen mit Häkchen werden mit übernommen, deshalb steht ihre Zahl neben dem Knopf
+  const sicht = new Set(whListe(w) ? w.sichtbar : []), weg = bereit.length - [...sicht].filter(id => whBereit(w.paare[id])).length;
+  if (!$("#whWeg")) $("#dlgFuss").insertAdjacentHTML("beforeend", `<span id="whWeg"></span>`);
+  $("#whWeg").textContent = weg ? `${zahl(weg)} davon gerade ausgefiltert` : "";
+  const alle = $("#whAlle"), frei = [...sicht].map(id => w.paare[id]).filter(p => p.erg && !p.erg.sperre), an = frei.filter(p => p.an).length;
+  if (alle) Object.assign(alle, { disabled: !frei.length, checked: !!an && an === frei.length, indeterminate: !!an && an < frei.length });
+}
+
+// Backup wählen, lesen lassen, Fortschritt
+async function whZeigeBackup(w) {
+  const box = $("#whBackup"), a = w.auszug;
+  if (a.status === "liest") {
+    box.innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b id="whLiest">${a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen"}</b>: ${esc(a.backup.name)} <button id="whStopp" style="margin-left:8px">Abbrechen</button></div>
+      <div class="balken"><i id="whBalken"></i></div><p class="sub">Das kann einige Minuten dauern. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.</p></div>`;
+    $("#whStopp").onclick = () => whPost("abbrechen").catch(e => whFehler(e.message));
+    return whWarte(w);
+  }
+  if (a.fehler || a.meldung) whFehler(a.fehler || a.meldung);
+  box.innerHTML = `<p class="sub"><span class="spinner"></span> Backups werden gesucht …</p>`;
+  let r;
+  try { r = await api("wiederherstellung/backups"); } catch (e) { box.innerHTML = ""; return whFehler(e.message); }
+  if (!whHier(w) || w.art !== "backup") return;
+  if (!r.ordner.some(o => o.backups.some(b => !b.grund))) return whEinrichten(w, r.supervisor, r.ordner);
+  const schon = b => a.status === "bereit" && a.backup.ordner === $("#whOrdner").value && a.backup.datei === b.datei;
+  const wahl = [w.ordner, a.backup?.ordner].find(p => r.ordner.some(o => o.pfad === p)) || r.gewaehlt;
+  box.innerHTML = `${r.gemerkt_fehlt ? `<p class="sperre">Der zuletzt benutzte Speicherort ist nicht da: ${esc(whOrt(r.gemerkt_fehlt))}. Bitte prüfe die Auswahl.</p>` : ""}
+    ${r.supervisor ? "" : `<p class="sperre">Der Supervisor antwortet nicht. Die Backups, die Home Assistant kennt, fehlen deshalb in der Auswahl.</p>`}
+    <div class="wh-wahl">
+      <label class="feld">Speicherort<select id="whOrdner">${r.ordner.map(o => `<option value="${esc(o.pfad)}" ${o.pfad === wahl ? "selected" : ""}>${esc(whOrt(o.pfad))} · ${whAnzahl(o.backups)}</option>`).join("")}</select></label>
+      <label class="feld">Backup oder Datenbankdatei<select id="whDatei"></select></label>
+      <label class="feld" id="whSchluesselFeld">Schlüssel des Backups<input type="password" id="whSchluessel" autocomplete="off" value="${esc(WH_SCHLUESSEL)}"></label>
+      <button id="whLies">Backup lesen</button>
+    </div>
+    <p class="sperre" id="whPlatz" hidden></p>
+    <p class="sub">Die Importquelle muss älter sein als der Datenverlust. Der Schlüssel eines Backups wird nicht gespeichert; bis „Fertig“ oder zum Neuladen der Seite merkt ihn sich nur dieser Browser-Tab.</p>`;
+  const backups = () => r.ordner.find(o => o.pfad === $("#whOrdner").value).backups;
+  const gewaehlt = () => backups()[$("#whDatei").selectedIndex];
+  const groesse = n => n < 1e9 ? mb(n) : gb(n);
+  const schluessel = () => {
+    const b = gewaehlt(), da = !!b && schon(b), eng = !!b && !da && b.bytes > r.platz;
+    $("#whLies").disabled = !b;
+    // Im Backup ist die Datenbank gepackt, ihre wahre Größe kennt die App erst beim Lesen
+    $("#whPlatz").hidden = !eng;
+    if (eng) $("#whPlatz").textContent = b.db ? `Der freie Speicherplatz reicht nicht: Die Datei hat ${groesse(b.bytes)}, Platz ist für höchstens ${groesse(r.platz)}. 1 GB muss frei bleiben.`
+      : `Der freie Speicherplatz reicht voraussichtlich nicht: Schon gepackt hat das Backup ${groesse(b.bytes)}, Platz ist für eine Datenbank bis ${groesse(r.platz)}. 1 GB muss frei bleiben.`;
+    if (!b) { $("#whSchluesselFeld").hidden = true; $("#whLies").textContent = "Datei lesen"; return; }
+    $("#whSchluesselFeld").hidden = da || !b.geschuetzt;
+    $("#whLies").textContent = b.db ? (da ? "Weiter mit dieser Datei" : "Datei lesen") : da ? "Weiter mit diesem Backup" : "Backup lesen";
+  };
+  const fuelle = () => {
+    const letztes = [w.versuch, a.backup, { ordner: r.gewaehlt, datei: r.datei }].find(b => b?.ordner === $("#whOrdner").value)?.datei;
+    $("#whDatei").innerHTML = backups().map(b => b.grund ? `<option disabled>${esc(b.name)} · nicht verwendbar: ${esc(I18N.t(b.grund))}</option>` : `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${b.db ? "Datenbankdatei bis " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${groesse(b.bytes)}</option>`).join("");
+    if (!backups().some(b => !b.grund)) $("#whDatei").selectedIndex = -1;
+    schluessel();
+  };
+  $("#whOrdner").onchange = () => { w.ordner = $("#whOrdner").value; fuelle(); };
+  $("#whDatei").onchange = schluessel;
+  $("#whLies").onclick = async () => {
+    whFehler("");
+    try {
+      const eingabe = $("#whSchluessel").value, antwort = await whPost("lesen", { ordner: $("#whOrdner").value, datei: gewaehlt().datei, schluessel: eingabe });
+      w.versuch = { ordner: $("#whOrdner").value, datei: gewaehlt().datei };
+      w.ordner = w.versuch.ordner;
+      if (!antwort.bereit) { WH_SCHLUESSEL = eingabe; }
+      w.wechsel = false;
+      w.auszug = (await api("wiederherstellung")).auszug;
+      if (whHier(w)) whZeige(w);
+      pruefe();
+    } catch (e) { whFehler(e.message); }
+  };
+  fuelle();
+}
+async function whWarte(w) {
+  const datei = w.auszug.backup.datei;
+  while (whHier(w) && w.art === "backup" && w.auszug.status === "liest") {
+    $("#whBalken").style.width = `${100 * w.auszug.gelesen / w.auszug.bytes}%`;
+    if (w.auszug.prueft) $("#whLiest").textContent = "Datenbank wird auf Schäden geprüft";
+    await new Promise(ok => setTimeout(ok, 1000));
+    try { w.auszug = (await api("status")).auszug; } catch { /* der Verbindungswächter zeigt es an */ }
+  }
+  if (w.auszug.status === "bereit" && w.auszug.backup.datei !== datei) w.wechsel = true;     // nicht gelesen, das vorige ist noch da
+  if (whHier(w) && w.art === "backup") whZeige(w);
+}
+const whOrt = pfad => pfad === "ha:.local" ? "Home Assistant (lokal)" : pfad.startsWith("ha:") ? `Netzwerkspeicher ${pfad.slice(3)}` : `Ordner ${pfad}`;
+function whAnzahl(alle) {
+  const liste = alle.filter(b => !b.grund), weg = alle.length - liste.length, db = liste.filter(b => b.db).length;
+  return [liste.length > db && mzahl(liste.length - db, "Backup", "Backups"), db && mzahl(db, "Datenbankdatei", "Datenbankdateien"),
+    liste.length && `neueste Daten vom ${datum(Date.parse(liste[0].datum) / 1000)}`, weg && `${zahl(weg)} nicht verwendbar`].filter(Boolean).join(" · ");
+}
+// Nur wenn kein Backup zu finden ist
+function whEinrichten(w, supervisor, ordner) {
+  const weg = ordner.flatMap(o => o.backups.map(b => `<li><span class="mono">${esc(`${o.pfad}/${b.name}`)}</span>: ${esc(I18N.t(b.grund))}</li>`));
+  dialog("Kein Backup gefunden", `
+    <p>${supervisor ? "Home Assistant kennt kein Backup, das die Datenbank enthält." : "Der Supervisor hat die Backups nicht herausgegeben. Einzelheiten stehen im Protokoll der App."}</p>
+    <p>Liegt das Backup woanders, zum Beispiel nur in der Cloud oder auf einem anderen NAS? Dann mach es für die App sichtbar:</p>
+    <ul><li>Lade das Backup herunter und lege die Datei in den Ordner „share“ von Home Assistant.</li>
+      <li>Eine einzelne Datenbankdatei (home-assistant_v2.db) geht auch, ebenfalls im Ordner „share“.</li>
+      <li>Oder binde das Netzlaufwerk ein: „Speicher in HA öffnen“, „Speicher hinzufügen“, Verwendung „Freigabe“, am besten schreibgeschützt.</li></ul>
+    <p>Danach hier „Erneut suchen“. Die App liest dort nur.</p>
+    ${weg.length ? `<p class="sperre">Gefunden, aber nicht verwendbar:</p><ul>${weg.join("")}</ul>` : ""}`, [
+    ["Speicher in HA öffnen ↗", () => window.open("/config/storage", "_blank", "noopener")],
+    ["Zurück", () => { w.art = null; w.auszug = { status: "leer" }; whDialog(w.ids); }],
+    ["Erneut suchen", () => { w.art = "backup"; return whDialog(w.ids); }, true]]);
+}
+
+// Vorschlagsliste für „Daten von“: nur passende Entitäten, beste zuerst. Sie hängt an der Entität, nicht am Feld,
+// weil die Tabelle nach jeder Prüfung neu gezeichnet wird.
+const WHL = { id: null, treffer: [], nr: -1, lauf: 0, warten: null, ruhig: false };
+const whFeld = id => $("#whTab")?.querySelector(`[data-wh-quelle="${CSS.escape(id)}"]`);
+function whListeZu() {
+  clearTimeout(WHL.warten); WHL.lauf++; WHL.id = null;
+  const l = $("#whListe"); if (l?.matches(":popover-open")) l.hidePopover();
+  $("#whTab")?.querySelectorAll("[aria-expanded=true]").forEach(f => { f.setAttribute("aria-expanded", "false"); f.removeAttribute("aria-activedescendant"); });
+}
+function whListeOrt() {
+  const l = $("#whListe"), f = whFeld(WHL.id); if (!f) return whListeZu();
+  const r = f.getBoundingClientRect(), h = l.offsetHeight;
+  l.style.left = Math.max(8, Math.min(r.left, innerWidth - l.offsetWidth - 8)) + "px";
+  l.style.top = (r.bottom + 4 + h > innerHeight && r.top - 4 - h > 0 ? r.top - 4 - h : r.bottom + 4) + "px";
+}
+function whListeMarke(nr) {
+  const opt = [...$("#whListe").querySelectorAll("[role=option]")];
+  WHL.nr = opt.length ? (nr + opt.length) % opt.length : -1;
+  opt.forEach((o, i) => o.setAttribute("aria-selected", i === WHL.nr));
+  opt[WHL.nr]?.scrollIntoView({ block: "nearest" });
+  if (WHL.nr >= 0) whFeld(WHL.id)?.setAttribute("aria-activedescendant", `whOpt${WHL.nr}`);
+}
+async function whListeAuf(w, id, text) {
+  WHL.id = id;
+  const lauf = ++WHL.lauf;
+  let r;
+  try { r = await api(`wiederherstellung/suche?art=${w.art}&ziel=${encodeURIComponent(id)}&q=${encodeURIComponent(text)}`); }
+  catch (e) { return whHier(w) && whFehler(e.message); }
+  if (lauf !== WHL.lauf || !whHier(w) || !whFeld(id)) return;
+  const l = $("#whListe");
+  WHL.treffer = r.treffer;
+  l.innerHTML = r.treffer.map((t, i) => `<div role="option" id="whOpt${i}" data-wh-nimm="${esc(t.entity_id)}"><b>${esc(t.entity_id)}</b><div class="sub">${datum(t.von)} – ${datum(t.bis)}${r.einheit ? ` · ${esc(r.einheit)}` : ""}</div></div>`).join("") +
+    (r.mehr ? `<p class="sub">Es gibt weitere Treffer. Bitte den Namen eingrenzen.</p>` : "") +
+    (r.treffer.length ? "" : `<p class="sub">${text ? "Kein Treffer." : "Keine passende Entität gefunden."} ${r.einheit ? `Angeboten werden nur Entitäten mit der Einheit ${esc(r.einheit)}.` : "Angeboten werden nur Entitäten ohne Einheit."}</p>`);
+  if (!l.matches(":popover-open")) l.showPopover();
+  whFeld(id).setAttribute("aria-expanded", "true");
+  WHL.nr = -1;
+  whListeOrt();
+}
+function whNimm(w, id, quelle) {
+  whListeZu();
+  const p = w.paare[id];
+  if (quelle !== p.quelle[w.art]) {
+    Object.assign(p, { erg: null, von: null, bis: null, ersetzen: false, klasseOk: false, an: true }).quelle[w.art] = quelle;
+    if (w.offen === id) w.offen = null;
+    whFehler("");
+    whVergleiche(w, [id]);
+  }
+  const f = whFeld(id);
+  if (f) { f.value = quelle; WHL.ruhig = true; f.focus(); WHL.ruhig = false; }
+}
+// Fokus im Feld „Daten von“ (je Pop-up einmal angebunden)
+function whFelder(w) {
+  $("#whTab").addEventListener("focusin", ev => {
+    const id = ev.target.dataset.whQuelle; if (!id || WHL.ruhig) return;
+    ev.target.select();
+    whListeAuf(w, id, "");
+  });
+  // Verlassen ohne Auswahl: leer gilt als „keine Quelle“, eine ganze ID wird geprüft, ein Suchrest verworfen
+  $("#whTab").addEventListener("focusout", ev => {
+    const id = ev.target.dataset.whQuelle, art = w.art; if (!id || !ev.target.isConnected || WHL.ruhig) return;
+    const wert = ev.target.value.trim(), neu = !wert || wert.includes(".") ? wert : w.paare[id].quelle[art];
+    ev.target.value = neu;
+    whListeZu();
+    if (neu !== w.paare[id].quelle[art]) setTimeout(() => {
+      const p = w.paare[id];
+      if (!whHier(w) || w.art !== art) return;
+      Object.assign(p, { erg: null, von: null, bis: null, ersetzen: false, klasseOk: false, an: true }).quelle[art] = neu;
+      if (w.offen === id) w.offen = null;
+      whVergleiche(w, [id]);
+    });
+  });
+}
+document.addEventListener("scroll", ev => { if (WHL.id && ev.target.id !== "whListe") whListeZu(); }, true);
+addEventListener("resize", () => WHL.id && whListeZu());
+
+// Quelle je Entität, Ergebnis der Prüfungen
+// nur: nach einer Änderung diese Entitäten, sonst alle
+async function whVergleiche(w, nur = null) {
+  if (w.art === "backup" && !whFrei(w)) return;
+  const art = w.art, ids = (nur ?? whOffene(w)).filter(id => w.paare[id].quelle[art]);
+  const erste = !whOffene(w).some(id => w.paare[id].erg), lauf = nur ? w.vergleichLauf : w.vergleichLauf = (w.vergleichLauf || 0) + 1;
+  whZeigeTabelle(w);
+  if (!ids.length) return;
+  const paket = Math.ceil(ids.length / Math.ceil(ids.length / WH_PAKET)), stand = nur ? null : $("#whStand");
+  try {
+    for (let i = 0; i < ids.length; i += paket) {
+      if (ids.length > paket && stand) stand.innerHTML = `<span class="spinner"></span> ${zahl(i)} von ${zahl(ids.length)} geprüft`;
+      const r = await whPost("vergleich", { art, paare: ids.slice(i, i + paket).map(id => ({ ziel: id, quelle: w.paare[id].quelle[art], von: w.paare[id].von, bis: w.paare[id].bis, ersetzen: w.paare[id].ersetzen })) });
+      if (!whHier(w) || w.art !== art || w.vergleichLauf !== lauf || (art === "backup" && !whFrei(w))) return;
+      r.paare.forEach(e => { if (w.paare[e.ziel].quelle[art] === e.quelle) w.paare[e.ziel].erg = e; });
+      if (i + paket < ids.length) whZeigeTabelle(w);
+    }
+    if (erste) w.reihe = null;       // später nur noch auf Klick neu sortieren, sonst springen Zeilen beim Bearbeiten
+    whZeigeTabelle(w);
+  } catch (e) { if (whHier(w)) whFehler(e.message); }
+  if (stand) stand.textContent = "";
+}
+// Filter in den Spaltenköpfen: Aufbau und Eingaben wie in der Entitätentabelle. w.f hält die Eingaben, art = Auswahl nach Ergebnis
+const WH_ARTEN = [["fehlt", "Stunden fehlen"], ["ersetzt", "wird ersetzt"], ["klasse", "andere Geräteklasse"], ["zu_alt", "älter als die Regel erlaubt"],
+  ["vollstaendig", "nichts zu ergänzen"], ["aehnlich", "hieß früher anders"], ["aus", "kommt nicht infrage"], ["offen", "noch nicht geprüft"]];
+function whArten(w, id) {
+  const e = w.paare[id].erg;
+  if (w.sperren[id]) return ["aus"];
+  if (!e) return ["offen"];
+  if (e.sperre) return [e.vollstaendig ? "vollstaendig" : e.aehnlich?.length ? "aehnlich" : e.zu_alt ? "zu_alt" : "aus"];
+  return [e.fehlend && "fehlt", e.ersetzt && "ersetzt", e.klassen && "klasse", e.zu_alt && "zu_alt"].filter(Boolean);
+}
+// Hier hilft keine Eingabe in der Zeile. Hat der User selbst eine andere Entität eingetragen, bleibt sie mit dem Grund stehen
+const whAus = (w, id) => whArten(w, id)[0] === "aus" && (!!w.sperren[id] || (w.art === "backup" && w.paare[id].quelle.backup === id));
+const whZahl = (w, id, k) => { const e = w.paare[id].erg; return k === "ergebnis" ? (e && !e.sperre ? whStunden(e) : null) : e?.[k === "quelle" ? "q" : "z"]?.stunden ?? null; };
+const whGefiltert = w => Object.values(w.f).some(Boolean);
+// Zeilen, die gerade in der Liste stehen; dazu die Zahl der ausgeblendeten, die nicht infrage kommen
+function whSicht(w) {
+  const tests = [];
+  w.filterFehler = {};
+  for (const [k, a] of Object.entries(w.f)) {
+    if (!a) continue;
+    try {
+      const t = jsMehrfach(teil => k === "art" ? arten => arten.includes(teil) : jsFilter(k === "entitaet" ? "text" : "zahl", teil), a);
+      tests.push(k === "art" ? id => t(whArten(w, id)) : k === "entitaet" ? t : id => t(whZahl(w, id, k)));
+    } catch (e) { w.filterFehler[k] = e.message; }
+  }
+  const alle = w.reihe ??= whReihe(w), aus = new Set(alle.filter(id => whAus(w, id)));
+  const zu = !(w.ausAuf ?? (alle.length <= WH_EINZELN || aus.size === alle.length)), gesucht = !mfAus(w.f.art) && mfWerte(w.f.art).includes("aus");
+  return { ids: alle.filter(id => (gesucht || !zu || !aus.has(id)) && tests.every(t => t(id))), aus: aus.size, zu, gesucht, gesamt: alle.length - (zu ? aus.size : 0) };
+}
+function whFilterzeile(w) {
+  const zahlfeld = (k, t) => `<input data-f="${k}" value="${esc(w.f[k] || "")}" placeholder="&gt;1000" title="${esc(`Stunden, ${FILTERHILFE.zahl}`)}" aria-label="Filter ${t}" style="text-align:right">`;
+  return `<tr class="filterzeile"><th></th><th class="fz-text"><input data-f="entitaet" value="${esc(w.f.entitaet || "")}" placeholder="Text, *" title="${esc(FILTERHILFE.text)}" aria-label="Filter Entität"></th>
+    <th class="fz-text">${zahlfeld("quelle", "Importzeitraum")}</th><th class="fz-text">${zahlfeld("ha", "Heute in HA")}</th>
+    <th><div class="herkunftfeld"><select data-f="art" aria-label="Filter Ergebnis"><option value="">alle</option>${WH_ARTEN.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>${zahlfeld("ergebnis", "Ergebnis")}</div></th></tr>`;
+}
+const WH_SPALTEN = [
+  { k: "entitaet", t: "Entität", wert: id => id },
+  { k: "quelle", t: "Importzeitraum", tip: "Sortiert nach der Zahl der Stunden", wert: (id, e) => e?.q?.stunden ?? -1 },
+  { k: "ha", t: "Heute in HA", tip: "Sortiert nach der Zahl der Stunden", wert: (id, e) => e?.z?.stunden ?? -1 },
+  { k: "ergebnis", t: "Ergebnis", tip: "Sortiert nach der Zahl der fehlenden Stunden", wert: (id, e) => !e ? -3 : !e.sperre ? whStunden(e) : e.vollstaendig ? -1 : -2 }];
+let WH_SORT = ladeSort("dbh_sort_wh", []).filter(s => WH_SPALTEN.some(sp => sp.k === s.k));
+function whReihe(w) {
+  return w.ids.filter(id => !w.fehlen.includes(id)).sort((a, b) => {      // bei Gleichstand bleibt die Reihenfolge der Auswahl
+    for (const s of WH_SORT) {
+      const wert = WH_SPALTEN.find(sp => sp.k === s.k).wert, x = wert(a, w.paare[a].erg), y = wert(b, w.paare[b].erg);
+      const c = typeof x === "string" ? x.localeCompare(y, "de", { numeric: true }) : x - y;
+      if (c) return s.desc ? -c : c;
+    }
+    return 0;
+  });
+}
+function whErgebnis(id, p, quelle) {
+  const e = p.erg;
+  if (!quelle) return `<span class="sub">Importquelle wählen</span>`;
+  if (!e) return `<span class="sub">wird geprüft …</span>`;
+  // Aufbau wie die Spalten daneben: Hauptangabe, Zeitraum, graue Zusatzzeilen; alle Knöpfe in einer Reihe darunter
+  const regel = e.zu_alt && e.regel.id ? `<button data-wh-regel="${esc(e.regel.id)}">Regel ${esc(e.regel.id)} ansehen</button>` : "";
+  const vorschau = e.rahmen ? `<button data-wh-vorschau="${esc(id)}">Vorschau</button>` : "";
+  const reihe = knoepfe => knoepfe ? `<div class="wh-knoepfe">${knoepfe}</div>` : "";
+  if (e.aehnlich?.length) return `<span class="sperre">Unter diesem Namen hat die Importquelle keine Stundenwerte. Vielleicht hieß die Entität damals anders:</span>
+    <div class="wh-aehnlich">${e.aehnlich.map(q => `<button data-wh-fuer="${esc(id)}" data-wh-nimm="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
+  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${whZeilen(e.sperre)}</span>${reihe(vorschau + regel)}`;
+  return `<b>${e.fehlend ? mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen") : `<span class="wh-ersetzt">${mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt")}</span>`}</b><div>${datum(e.von)} – ${datum(e.bis)}</div>
+    ${e.ersetzt ? (e.fehlend ? `<div class="wh-ersetzt">${mzahl(e.ersetzt, "wird ersetzt", "werden ersetzt")}</div>` : "") : e.parallel ? `<div class="sub" title="Für diese Stunden gibt es schon Werte. Sie bleiben unverändert.">${zahl(e.parallel)} schon vorhanden</div>` : ""}
+    ${e.zu_alt ? `<div class="sub" title="Der nächste Löschlauf würde sie nach der Regel dieser Entität wieder entfernen.">${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, ausgelassen</div>` : ""}
+    ${e.klassen ? `<label class="wh-klasse sperre"><input type="checkbox" data-wh-klasse="${esc(id)}" ${p.klasseOk ? "checked" : ""}><span>Andere Geräteklasse (${esc(e.klassen[0])} statt ${esc(e.klassen[1])}), trotzdem übernehmen</span></label>` : ""}
+    ${reihe(vorschau + regel)}`;
+}
+function whZeigeTabelle(w) {
+  const box = $("#whTab"), art = w.art, aktiv = document.activeElement, feld = aktiv?.dataset.whQuelle, text = aktiv?.value;
+  const filterfeld = box.contains(aktiv) && aktiv.matches("input[data-f]") ? { k: aktiv.dataset.f, stelle: aktiv.selectionStart } : null;
+  const sicht = whSicht(w), leiste = $("#whFilter");
+  w.sichtbar = sicht.ids;
+  const rollt = box.querySelector(".wh-tab")?.scrollTop;
+  WHL.ruhig = true;         // das Ersetzen der Zeilen ist kein Verlassen des Felds
+  box.innerHTML = `<div class="wh-tab"><table class="wh-paare"><thead><tr><th><input type="checkbox" class="wahl" id="whAlle" title="Alle auswählen, bei denen Stunden fehlen" aria-label="Alle auswählen"></th>${WH_SPALTEN.map(sp =>
+    `<th data-sort="${sp.k}" title="${esc(sp.tip || sp.t)}${SORT_TIP}">${esc(sp.t)}<span class="pfeil">${pfeilText(WH_SORT, sp.k)}</span></th>`).join("")}</tr>${whFilterzeile(w)}</thead><tbody>${sicht.ids.map(id => {
+    const p = w.paare[id], e = p.erg, frei = e && !e.sperre;
+    if (w.sperren[id]) return `<tr><td></td><td class="mono">${esc(id)}</td><td class="wh-leer">–</td><td class="wh-leer">–</td><td><span class="sperre">${whZeilen(w.sperren[id])}</span></td></tr>`;
+    return `<tr class="${w.offen === id ? "offen" : ""}"><td><input type="checkbox" class="wahl" data-wh-an="${esc(id)}" ${frei && p.an ? "checked" : ""} ${frei ? "" : "disabled"} aria-label="${esc(id)} übernehmen"></td>
+      <td><div class="mono">${esc(id)}</div><div class="wh-von"><span class="sub">Daten von</span><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(p.quelle[art])}" placeholder="Entität suchen" aria-label="Importquelle für ${esc(id)}"></div></td>
+      <td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Importzeitraum</span>${whSpanne(e?.q)}</td><td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Heute in HA</span>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art])}</td></tr>`;
+  }).join("") || `<tr><td></td><td colspan="4" class="leer">${sicht.gesamt ? "Kein Treffer." : "Von der Auswahl kommt keine Entität infrage."}</td></tr>`}</tbody></table></div>`;
+  WHL.ruhig = false;
+  zeigeMf(box, w.f, w.filterFehler);
+  box.querySelectorAll("input[data-f]").forEach(f => {
+    const fehler = w.filterFehler[f.dataset.f];
+    f.classList.toggle("ungueltig", !!fehler);
+    f.classList.toggle("gesetzt", !!f.value.trim() && !fehler);
+    if (fehler) f.title = `Ungültig, wird ignoriert: ${fehler}`;
+  });
+  if (filterfeld) { const f = box.querySelector(`input[data-f="${filterfeld.k}"]`); f.focus({ preventScroll: true }); f.setSelectionRange(filterfeld.stelle, filterfeld.stelle); }
+  if (leiste) {
+    const gefiltert = whGefiltert(w);
+    leiste.innerHTML = (sicht.aus && !sicht.gesucht ? `<span>${mzahl(sicht.aus, "Entität kommt nicht infrage", "Entitäten kommen nicht infrage")}</span><button id="whAusAuf" aria-expanded="${!sicht.zu}">${sicht.zu ? "anzeigen" : "ausblenden"}</button>` : "") +
+      (gefiltert ? `<span>${zahl(sicht.ids.length)} von ${zahl(sicht.gesucht ? w.reihe.length : sicht.gesamt)} angezeigt</span><button id="whFilterWeg" class="filter-aktiv">Filter zurücksetzen</button>` : "");
+    if ($("#whAusAuf")) $("#whAusAuf").onclick = () => { w.ausAuf = sicht.zu; whZeigeTabelle(w); $("#whAusAuf")?.focus(); };
+    if ($("#whFilterWeg")) $("#whFilterWeg").onclick = () => { w.f = {}; whZeigeTabelle(w); };
+  }
+  whKnoepfe(w);
+  if (rollt) box.querySelector(".wh-tab").scrollTop = rollt;
+  if (feld && whFeld(feld)) {       // der User tippt schon in der nächsten Zeile, während eine Prüfung fertig wird
+    const f = whFeld(feld);
+    f.value = text; WHL.ruhig = true; f.focus(); WHL.ruhig = false;
+    f.setAttribute("aria-expanded", String(WHL.id === feld));
+  }
+  box.onchange = ev => {
+    const d = ev.target.dataset;
+    if (ev.target === $("#whAlle")) box.querySelectorAll("[data-wh-an]:enabled").forEach(c => { c.checked = w.paare[c.dataset.whAn].an = ev.target.checked; });
+    if (d.whAn) w.paare[d.whAn].an = ev.target.checked;
+    if (d.whKlasse) w.paare[d.whKlasse].klasseOk = ev.target.checked;
+    whKnoepfe(w);
+  };
+  box.oninput = ev => {
+    if (ev.target.dataset.f) {
+      w.f[ev.target.dataset.f] = ev.target.value.trim();
+      clearTimeout(w.filterWarten);
+      w.filterWarten = setTimeout(() => { if (whHier(w) && whListe(w)) { box.querySelector(".wh-tab").scrollTop = 0; whZeigeTabelle(w); } }, 300);
+      return;
+    }
+    const id = ev.target.dataset.whQuelle; if (!id) return;
+    clearTimeout(WHL.warten);
+    const suche = ev.target.value.trim();
+    WHL.warten = setTimeout(() => whListeAuf(w, id, suche), 250);
+  };
+  box.onkeydown = ev => {
+    const id = ev.target.dataset.whQuelle; if (!id) return;
+    const offen = WHL.id === id && $("#whListe").matches(":popover-open");
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      if (!offen) return whListeAuf(w, id, "");
+      whListeMarke(WHL.nr < 0 && ev.key === "ArrowUp" ? -1 : WHL.nr + (ev.key === "ArrowDown" ? 1 : -1));
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      const wert = ev.target.value.trim();
+      if (offen && WHL.nr >= 0) whNimm(w, id, WHL.treffer[WHL.nr].entity_id);
+      else if (!wert || wert.includes(".")) whNimm(w, id, wert);
+    } else if (ev.key === "Escape" && offen) { ev.preventDefault(); ev.stopPropagation(); whListeZu(); }
+  };
+  const liste = $("#whListe");
+  liste.onpointerdown = ev => ev.preventDefault();      // das Feld behält den Fokus
+  liste.onclick = ev => { const o = ev.target.closest("[data-wh-nimm]"); if (o) whNimm(w, WHL.id, o.dataset.whNimm); };
+  box.onclick = ev => {
+    const d = ev.target.dataset, th = ev.target.closest("th[data-sort]"), mf = ev.target.closest("button.mf");
+    if (mf) {
+      const art = {};
+      for (const id of w.reihe) for (const k of whArten(w, id)) art[k] = (art[k] || 0) + 1;
+      return mfOeffnen(mf, w.f, { art }, (f, wert) => { w.f[f] = wert; box.querySelector(".wh-tab").scrollTop = 0; whZeigeTabelle(w); box.querySelector("button.mf").focus({ preventScroll: true }); });
+    }
+    if (th) {
+      WH_SORT = sortKlick(WH_SORT, th.dataset.sort, ev.shiftKey, th.dataset.sort !== "entitaet");
+      speicher.schreib("dbh_sort_wh", JSON.stringify(WH_SORT));
+      w.reihe = null;
+      box.querySelector(".wh-tab").scrollTop = 0;
+      return whZeigeTabelle(w);
+    }
+    if (d.whRegel) return whRegelInfo(d.whRegel);
+    if (d.whNimm) return whNimm(w, d.whFuer, d.whNimm);
+    if (d.whVorschau) whFenster(w, d.whVorschau);
+  };
+}
+
+// Nur Anzeige in einem eigenen Fenster: Die Wiederherstellung bleibt darunter mit allen Eingaben offen
+function whRegelInfo(id) {
+  const r = S.regeln?.regeln.find(x => x.id === id); if (!r) return;
+  const std = r.typ === "ha_standard", muster = r.typ === "geraet" ? r.muster.map(geraetName) : r.muster || [];
+  $("#regelInfoTitel").textContent = `Regel ${r.id}`;
+  $("#regelInfoText").innerHTML = `<p><b>${esc(r.name)}</b></p>
+    <p class="sub">${std ? "Gilt für alles, wofür keine andere Regel einen Wert setzt." : esc(TYP_TEXT[r.typ])}</p>
+    ${std || !muster.length ? "" : `<div class="mono wh-fehlen">${muster.map(esc).join("<br>")}</div>`}
+    <table>${["kurzzeit", "attribute", "langzeit"].filter(k => !std || k !== "attribute").map(k => `<tr><td>${WNAME[k]}</td><td><b>${esc(wertText(r[k]))}</b></td></tr>`).join("")}</table>
+    <p class="sub">Ändern kannst du die Regel im Reiter „Regeln“.</p>`;
+  $("#regelInfo").showModal();
+}
+$("#regelInfoX").onclick = $("#regelInfoZu").onclick = () => $("#regelInfo").close();
+
+// Vorschau in einem eigenen Fenster über der Liste: vorhandene und neue Werte, Zeitraum wählen, vorhandene Werte ersetzen
+const whTag = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const whMitternacht = (tag, plus = 0) => { const d = new Date(tag + "T00:00"); d.setDate(d.getDate() + plus); return d.getTime() / 1000; };
+function whFenster(w, id) {
+  w.offen = id;
+  w.zoom = null;
+  $("#whFensterTitel").textContent = id;
+  $("#whVorschau").innerHTML = `<p class="sub">Wird gelesen …</p>`;
+  $("#whFenster").onclose = () => {
+    if (!whHier(w)) return;
+    whZeigeTabelle(w);
+    $("#whTab").querySelector(`[data-wh-vorschau="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  };
+  $("#whFenster").showModal();
+  whVorschau(w);
+}
+$("#whFensterX").onclick = $("#whFensterZu").onclick = () => $("#whFenster").close();
+
+// nurChart: beim Zoomen bleiben Felder und Knöpfe stehen, nur die feineren Werte kommen neu
+async function whVorschau(w, nurChart = false) {
+  const id = w.offen, p = w.paare[id], box = $("#whVorschau"), hier = () => whHier(w) && w.offen === id && $("#whFenster").open;
+  const lauf = w.vorschauLauf = (w.vorschauLauf || 0) + 1;       // beim schnellen Ziehen zählt nur die letzte Antwort
+  clearTimeout(w.zoomWarten);
+  let r;
+  try { r = await whPost("vorschau", { art: w.art, paare: [{ ziel: id, quelle: p.quelle[w.art], von: p.von, bis: p.bis, ersetzen: p.ersetzen }], ausschnitt: w.zoom }); }
+  catch (e) { if (hier() && w.vorschauLauf === lauf) box.innerHTML = `<p class="fehler">${esc(e.message)}</p>`; return; }
+  if (w.vorschauLauf !== lauf) return;
+  const e = p.erg = r.paar, c = r.chart;
+  whKnoepfe(w);
+  if (!hier()) { if (whHier(w)) whZeigeTabelle(w); return; }        // Fenster inzwischen geschlossen
+  if (!c) { box.innerHTML = `<p class="sperre">${whZeilen(e.sperre)}</p>`; return; }
+  const von = p.von ?? e.von ?? e.rahmen[0], bis = p.bis ?? e.bis ?? e.rahmen[1];
+  if (nurChart && $("#whChart")) return whZeichne(w, e, c, von, bis);
+  const naht = c.naht, wert = v => `${I18N.zahl(v, { maximumFractionDigits: 2 })}${c.einheit ? " " + c.einheit : ""}`;
+  const zeilen = [e.fehlend && mzahl(e.fehlend, "Stunde kommt dazu", "Stunden kommen dazu"), e.ersetzt && mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt"),
+    e.zu_alt && `${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, ausgelassen`].filter(Boolean);
+  const text = `<p><b>${zeilen.join(" · ") || "In diesem Zeitraum kommt nichts dazu."}</b></p>${naht ? `<p class="sub">Übergang am ${datum(naht.zeit)}: im Mittel ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : ""}`;
+  box.innerHTML = `<div class="wh-wahl"><label class="feld">Übernehmen ab<input type="date" id="whVon" value="${whTag(von)}"></label>
+      <label class="feld">bis einschließlich<input type="date" id="whBis" value="${whTag(bis)}"></label>
+      <button id="whAlles" ${von <= e.rahmen[0] && bis >= e.rahmen[1] ? "disabled" : ""}>Ganzer Zeitraum</button></div>
+    ${e.parallel ? `<label class="wh-ersetzen"><input type="checkbox" class="wahl" id="whErsetzen" ${p.ersetzen ? "checked" : ""}><span><b>Vorhandene Werte in diesem Zeitraum ersetzen</b><br>
+      <span class="sub">Die App sichert die alten Werte vorher. Unter „Bisherige Übernahmen und Rückgängig“ lässt sich das rückgängig machen.</span></span></label>` : ""}
+    <div class="wh-kopf"><div>${text}</div><div class="wh-zoom"><span class="sub" id="whZoomText"></span><button id="whKleiner" aria-label="Herauszoomen">−</button><button id="whGroesser" aria-label="Hineinzoomen">+</button><button id="whZoomWeg">Zoom zurücksetzen</button></div></div>
+    <div id="whChart"></div>`;
+  const neu = () => {
+    const [a, b] = ["#whVon", "#whBis"].map(s => $(s).value);
+    if (!a || !b) return;
+    Object.assign(p, { von: whMitternacht(a), bis: whMitternacht(b, 1) - 3600, ersetzen: !!$("#whErsetzen")?.checked });
+    whVorschau(w);
+  };
+  w.geaendert = neu;
+  whZeichne(w, e, c, von, bis);
+  whZoomen(w);
+  $("#whVon").onchange = $("#whBis").onchange = neu;
+  if ($("#whErsetzen")) $("#whErsetzen").onchange = neu;
+  $("#whAlles").onclick = () => { Object.assign(p, { von: e.rahmen[0], bis: e.rahmen[1] }); whVorschau(w); };
+}
+
+// Diagramm im gewählten Ausschnitt. Beim Zoomen erst mit den vorhandenen Werten, die feineren folgen aus der App
+function whZeichne(w, e, c, von, bis) {
+  const [ab, ende] = w.zoom ?? c.gesamt, box = $("#whChart"), grob = c.grob ?? c;
+  w.bild = { e, c, von, bis };
+  // Beim Verschieben sind die feinen Werte noch unterwegs: Außerhalb ihres Bereichs stehen so lange die groben, damit das Diagramm nie leer ist
+  const fehlt = ab < c.von || ende > c.bis, fenster = fehlt ? grob.fenster : c.fenster;
+  const stuecke = fehlt ? [{ ...grob, ab: -Infinity, ende: c.von }, { ...c, ab: c.von, ende: c.bis }, { ...grob, ab: c.bis, ende: Infinity }] : [{ ...c, ab: -Infinity, ende: Infinity }];
+  const reihe = (zeilen, k) => {
+    const punkte = stuecke.flatMap(s => s[k].filter(([t]) => t >= s.ab && t < s.ende));
+    return { zeilen, punkte: w.zoom ? punkte.filter(([t]) => t > ab - 2 * fenster && t < ende + 2 * fenster) : punkte };
+  };
+  box.classList.toggle("gezoomt", !!w.zoom);
+  werteZeichnen(box, w.offen, { einheit: c.einheit, von: ab, bis: ende, fenster,
+    reihen: { alt: reihe((e.z?.stunden ?? 0) - e.ersetzt, "alt"), neu: reihe(whStunden(e), "neu"), weg: reihe(e.ersetzt, "weg") } },
+  { quellen: WH_REIHEN.filter(([k]) => k !== "weg" || grob.weg.length), werte: [...grob.alt, ...grob.neu].map(p => p[1]), luecke: 1.5, hoehe: 300, gezoomt: !!w.zoom,
+    danach: m => { whGriffe(m, stuecke, c.luecken, e.rahmen, von, bis + 3600, [ab, ende], w.geaendert); whUebersicht(w, m, c); } });
+  const tage = c.fenster / 86400, stunden = c.fenster / 3600;
+  $("#whZoomText").textContent = !w.zoom ? "Mausrad zoomt, Ziehen verschiebt"
+    : `${datum(ab)} – ${datum(ende)}, ${stunden === 1 ? "Stundenwerte" : tage < 1 ? `Mittel über ${stunden} Stunden` : tage === 1 ? "Tageswerte" : `Mittel über ${tage} Tage`}`;
+  $("#whKleiner").disabled = $("#whZoomWeg").disabled = !w.zoom;
+  $("#whGroesser").disabled = ende - ab <= WH_ZOOM_MIN;
+}
+
+// Ausschnitt setzen: Er ändert nur die Ansicht, nie den Zeitraum der Übernahme
+const WH_ZOOM_MIN = 2 * 86400;
+function whZoom(w, ab, dauer) {
+  const { e, c, von, bis } = w.bild, [a, b] = c.gesamt;
+  dauer = Math.max(Math.min(WH_ZOOM_MIN, b - a), dauer);
+  ab = Math.max(a, Math.min(b - dauer, ab));
+  w.zoom = dauer >= b - a ? null : [ab, ab + dauer];
+  whZeichne(w, e, c, von, bis);
+  clearTimeout(w.zoomWarten);
+  w.zoomWarten = setTimeout(() => { if (whHier(w) && $("#whFenster").open) whVorschau(w, true); }, 250);
+}
+function whZoomen(w) {
+  const box = $("#whChart"), sicht = () => w.zoom ?? w.bild.c.gesamt;
+  // Anteil der Mausposition an der Breite des Diagramms, 0 = linker Rand
+  const anteil = ev => { const m = w.bild.masse, r = m.svg.getBoundingClientRect(); return ((ev.clientX - r.left) * m.breite / r.width - m.links) / (m.rechts - m.links); };
+  const um = (faktor, stelle) => { const [a, b] = sicht(), dauer = (b - a) * faktor; whZoom(w, a + (b - a) * stelle - dauer * stelle, dauer); };
+  $("#whKleiner").onclick = () => um(2, .5);
+  $("#whGroesser").onclick = () => um(.5, .5);
+  $("#whZoomWeg").onclick = () => whZoom(w, 0, Infinity);
+  box.addEventListener("wheel", ev => {
+    if (!ev.target.closest("#zwSvg") || !ev.deltaY || (ev.deltaY > 0 && !w.zoom)) return;        // ganz herausgezoomt scrollt das Fenster weiter
+    ev.preventDefault();
+    if (!box.classList.contains("zieht")) um(ev.deltaY > 0 ? 1.25 : .8, Math.max(0, Math.min(1, anteil(ev))));
+  }, { passive: false });
+  // Ziehen verschiebt den Ausschnitt, in der Übersicht springt er unter den Zeiger. Das Diagramm entsteht dabei neu, deshalb hängt alles am Rahmen
+  box.onpointerdown = ev => {
+    const leiste = ev.target.closest("#whUebersicht");
+    if (!w.zoom || ev.button || ev.target.closest(".griff") || !(leiste || ev.target.closest("#zwSvg"))) return;
+    ev.preventDefault();
+    const [a, b] = w.zoom, start = anteil(ev), [ga, gb] = w.bild.c.gesamt;
+    const schiebe = e => whZoom(w, leiste ? ga + (gb - ga) * anteil(e) - (b - a) / 2 : a - (anteil(e) - start) * (b - a), b - a);
+    box.setPointerCapture(ev.pointerId);
+    box.classList.add("zieht");
+    if (leiste) schiebe(ev);
+    box.onpointermove = schiebe;
+    box.onpointerup = box.onpointercancel = () => { box.onpointermove = box.onpointerup = box.onpointercancel = null; box.classList.remove("zieht"); };
+  };
+}
+// Schmale Leiste unter dem Diagramm: der ganze Verlauf und wo der Ausschnitt liegt, nur beim Zoomen
+function whUebersicht(w, m, c) {
+  w.bild.masse = m;
+  if (!w.zoom) return m.svg.parentElement.insertAdjacentHTML("afterend", `<div id="whUebersicht" class="platz"><svg viewBox="0 0 ${m.breite} 34"></svg></div>`);       // Platz freihalten, sonst springt das Fenster beim ersten Zoomen
+  const punkte = c.uebersicht ?? [...c.alt, ...c.neu].sort((a, b) => a[0] - b[0]), [a, b] = c.gesamt, werte = punkte.map(p => p[1]);
+  const lo = Math.min(...werte), hoch = Math.max(...werte) - lo || 1, x = t => m.links + (m.rechts - m.links) * Math.max(0, Math.min(1, (t - a) / (b - a)));
+  const breite = Math.max(4, x(w.zoom[1]) - x(w.zoom[0]));
+  m.svg.parentElement.insertAdjacentHTML("afterend", `<div id="whUebersicht" title="Ganzer Verlauf. Klicken oder Ziehen verschiebt den Ausschnitt."><svg viewBox="0 0 ${m.breite} 34" aria-hidden="true">
+    <rect class="grund" x="${m.links}" y="1" width="${m.rechts - m.links}" height="31" rx="6"/>
+    <polyline points="${punkte.map(([t, v]) => `${x(t).toFixed(1)},${(28 - 24 * (v - lo) / hoch).toFixed(1)}`).join(" ")}"/>
+    <rect class="sicht" x="${Math.min(x(w.zoom[0]), m.rechts - breite)}" y="1" width="${breite}" height="31" rx="4"/></svg></div>`);
+}
+
+// Flächen „kommt dazu“ und „wird ersetzt“ sowie zwei ziehbare Griffe, die auf ganze Tage einrasten und die Datumsfelder mitnehmen
+const WH_BAND = 20;        // Höhe des Streifens über dem Diagramm, der die Flächen beschriftet
+// sicht: gezeigter Ausschnitt; liegt ein Griff außerhalb, bleibt am Rand ein Fähnchen mit seinem Datum
+function whGriffe(m, stuecke, luecken, rahmen, von, bis, sicht, fertig) {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), box = $("#whChart"), hoehe = m.unten - m.oben, mitte = (m.oben + m.unten) / 2;
+  const grenze = t => Math.max(rahmen[0], Math.min(rahmen[1] + 3600, t)), lage = [grenze(von), grenze(bis)];
+  const flaechen = [], kante = t => Math.max(sicht[0], Math.min(sicht[1], t));
+  for (const s of stuecke) {        // zusammenhängende Zeitfenster gleicher Art zu einer Fläche verbinden
+    const weg = new Set(s.weg.map(p => p[0]));
+    for (const [t] of s.neu) {
+      const art = weg.has(t) ? "weg" : "", a = Math.max(lage[0], s.ab, t - s.fenster / 2), b = Math.min(lage[1], s.ende, t + s.fenster / 2), letzte = flaechen.at(-1);
+      if (b <= a) continue;
+      if (letzte?.art === art && a - letzte.b < s.fenster / 2) letzte.b = b; else flaechen.push({ art, a, b });
+    }
+  }
+  const hinten = flaechen.map(f => ({ ...f, a: kante(f.a), b: kante(f.b) })).filter(f => f.b > f.a).map(f => {
+    const x = m.x(f.a), breite = m.x(f.b) - x;
+    return `<rect class="flaeche ${f.art}" x="${x}" y="${m.oben}" width="${breite}" height="${hoehe}"/><rect class="band ${f.art}" x="${x}" y="${m.oben - WH_BAND}" width="${breite}" height="${WH_BAND}"/>${breite > 84 ? `<text class="flaeche-text" x="${x + breite / 2}" y="${m.oben - 6}" text-anchor="middle">${f.art ? "wird ersetzt" : "kommt dazu"}</text>` : ""}`;
+  }).join("");
+  const leer = luecken.map(([a, b]) => [m.x(kante(Math.max(lage[0], a))), m.x(kante(Math.min(lage[1], b)))]).filter(([a, b]) => b - a > 200)
+    .map(([a, b]) => `<text class="luecke-text" x="${(a + b) / 2}" y="${m.oben - 6}" text-anchor="middle">keine Daten in der Importquelle</text>`).join("");
+  m.svg.insertAdjacentHTML("afterbegin", hinten + leer);
+  const tagVon = i => whTag(i ? lage[1] - 3600 : lage[0]);
+  g.innerHTML = [0, 1].map(i => `<g class="griff" data-griff="${i}"><rect class="fang" x="-12" y="${m.oben - WH_BAND - 22}" width="24" height="${hoehe + WH_BAND + 22}"/><line y1="${m.oben - WH_BAND - 4}" y2="${m.unten}"/>
+    <rect class="fahne" y="${m.oben - WH_BAND - 23}" width="72" height="18" rx="6"/><text y="${m.oben - WH_BAND - 10}" text-anchor="middle"></text>
+    <rect class="knauf" x="-7" y="${mitte - 15}" width="14" height="30" rx="7"/><path class="rille" d="M-2 ${mitte - 6}v12M2 ${mitte - 6}v12"/></g>`).join("");
+  m.svg.append(g);
+  const griffe = [...g.children];
+  const draussen = i => lage[i] < sicht[0] ? -1 : lage[i] > sicht[1] ? 1 : 0;
+  const setze = () => {
+    const x = lage.map(m.x), nah = x[1] - x[0] < 76, zusammen = draussen(0) && draussen(0) === draussen(1);
+    griffe.forEach((el, i) => {
+      const seite = draussen(i), fahne = el.querySelector(".fahne"), text = el.querySelector("text"), tag = datum(i ? lage[1] - 3600 : lage[0]);
+      el.classList.toggle("rand", !!seite);
+      el.querySelectorAll(".fang, line, .knauf, .rille").forEach(t => { t.style.display = seite ? "none" : ""; });
+      const breite = seite ? 118 : 72;
+      let links;
+      if (seite) {
+        const neben = zusammen && (seite < 0 ? i : !i) ? breite + 6 : 0;        // beide auf derselben Seite: nebeneinander
+        links = seite < 0 ? m.links + 2 + neben : m.rechts - breite + 4 - neben;
+      }
+      // liegen die Griffe dicht beieinander, weichen die Fähnchen nach außen aus; das erste lässt die Beschriftung der Achse frei
+      else links = x[i] + Math.max(m.links - x[i] + 2, Math.min(m.rechts - x[i] - 68, nah ? (i ? 0 : -72) : -36));
+      const mitteX = seite ? 0 : x[i];
+      el.setAttribute("transform", `translate(${mitteX} 0)`);
+      fahne.setAttribute("x", links - mitteX); fahne.setAttribute("width", breite);
+      text.setAttribute("x", links - mitteX + breite / 2);
+      text.innerHTML = !seite ? tag : `${seite < 0 ? "<tspan>◂ </tspan>" : ""}<tspan>${i ? `bis ${tag}` : `ab ${tag}`}</tspan>${seite > 0 ? "<tspan> ▸</tspan>" : ""}`;
+    });
+  };
+  setze();
+  g.onpointerdown = ev => {
+    const el = ev.target.closest(".griff"); if (!el) return;
+    ev.preventDefault();
+    const i = +el.dataset.griff, start = lage[i], feld = $(i ? "#whBis" : "#whVon");
+    el.setPointerCapture(ev.pointerId);
+    box.classList.add("zieht");
+    el.onpointermove = e => {
+      const r = m.svg.getBoundingClientRect(), tag = whTag(grenze(m.zeit((e.clientX - r.left) * m.breite / r.width)) - (i ? 1 : 0));
+      const t = grenze(whMitternacht(tag, i));
+      if (t < sicht[0] || t > sicht[1]) return;        // im Bild bleiben
+      if (i ? t <= lage[0] : t >= lage[1]) return;       // mindestens ein Tag bleibt
+      lage[i] = t;
+      feld.value = tagVon(i);
+      setze();
+    };
+    el.onpointerup = el.onpointercancel = () => {
+      el.onpointermove = el.onpointerup = el.onpointercancel = null;
+      box.classList.remove("zieht");
+      if (lage[i] !== start) fertig();
+    };
+  };
+}
+
+const whReiter = () => $("#tabs button.an")?.dataset.tab;
+// Nach Analyse und Schließen des Fensters zurück an die alte Stelle der Liste, außer der Nutzer ist inzwischen woanders
+function whZurueck() {
+  const r = S.whRueck;
+  if (!r || $("#dlg").open || S.status?.job) return;
+  S.whRueck = null;
+  if (!S.status?.fehler && !window.scrollY && whReiter() === r.reiter) window.scrollTo({ top: r.y, behavior: "instant" });
+}
+$("#dlg").addEventListener("close", whZurueck);
+document.addEventListener("pointerdown", ev => { if (S.whRueck && !ev.target.closest("dialog")) S.whRueck = null; });
+
+// Laufende Übernahme im Fenster zeigen; liefert den Status danach oder null, wenn das Fenster inzwischen zu ist
+async function whJob(w, titel) {
+  pruefe();
+  // Nach dem Lauf startet die Analyse; ihr Balken steht ganz oben auf der Seite
+  if (window.scrollY) { S.whRueck = { y: window.scrollY, reiter: whReiter() }; window.scrollTo({ top: 0, behavior: "instant" }); }
+  w.offen = null;
+  $("#whBackup").innerHTML = "";
+  $("#whTab").innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b>${titel}</b> <button id="whStopp" style="margin-left:8px">Abbrechen</button></div><div class="balken"><i id="whBalken"></i></div><p class="sub" id="whAktuell"></p></div>`;
+  $("#whTab").onchange = $("#whTab").oninput = $("#whTab").onclick = null;
+  $("#dlgFuss").children[1].disabled = true;
+  $("#whStopp").onclick = () => whPost("abbrechen").catch(e => whFehler(e.message));
+  let s;
+  do {
+    await new Promise(ok => setTimeout(ok, 1000));
+    try { s = await api("status"); } catch { continue; }
+    if (!whHier(w)) return null;
+    const f = s.job?.art === "wiederherstellung" && s.job.fortschritt;
+    if (f) { $("#whBalken").style.width = `${100 * f.stunden / f.geplant}%`; $("#whAktuell").textContent = f.aktuell; }
+  } while (!s || s.job?.art === "wiederherstellung");
+  return s;
+}
+async function whUebernehmen() {
+  const w = S.wh, ids = w.ids.filter(id => whBereit(w.paare[id])), summe = k => ids.reduce((s, id) => s + w.paare[id].erg[k], 0), ersetzt = summe("ersetzt");
+  const wo = mzahl(ids.length, "Entität", "Entitäten");
+  if (!await frage("Daten übernehmen", ersetzt
+    ? `${summe("fehlend") ? `${mzahl(summe("fehlend"), "Stunde", "Stunden")} ergänzen und ${zahl(ersetzt)} ersetzen, bei ${wo}.` : `${mzahl(ersetzt, "Stunde", "Stunden")} ersetzen, bei ${wo}.`}\n\nDie ersetzten Werte sichert die App vorher, das lässt sich unter „Bisherige Übernahmen und Rückgängig“ rückgängig machen. Ergänzte Stunden bleiben, lege vorher am besten ein Backup an.`
+    : `${mzahl(summe("fehlend"), "Stunde", "Stunden")} bei ${wo} ergänzen.\n\nVorhandene Werte bleiben unverändert. Ein Rückgängig gibt es nicht, lege vorher am besten ein Backup an.`, "Übernehmen")) return;
+  whFehler("");
+  const los = $("#dlgFuss").children[1];
+  Object.assign(los, { disabled: true, textContent: "Wird geprüft …" });        // bei großer Auswahl dauert das einige Sekunden
+  try {
+    await whPost("start", { art: w.art, klasse_bestaetigt: ids.filter(id => w.paare[id].klasseOk),
+      paare: ids.map(id => ({ ziel: id, quelle: w.paare[id].quelle[w.art], von: w.paare[id].erg.von, bis: w.paare[id].erg.bis, ersetzen: w.paare[id].erg.ersetzt > 0 })) });
+  } catch (e) { whKnoepfe(w); return whFehler(e.message); }
+  if (!await whJob(w, "Daten werden übernommen")) return;
+  const lauf = (await api("wiederherstellung")).laeufe[0], alte = lauf.paare.filter(p => p.sicherung), anzahl = lauf.paare.reduce((s, p) => s + p.ergaenzt + p.ersetzt, 0);
+  Object.values(w.paare).forEach(whLeer);
+  await whDialog(w.ids);
+  pruefe();
+  const titel = lauf.status === "fertig" ? "Übernahme fertig" : "Übernahme nicht vollständig";
+  const text = `${mzahl(anzahl, "Stunde", "Stunden")} bei ${mzahl(lauf.paare.filter(p => p.ergaenzt + p.ersetzt).length, "Entität", "Entitäten")} übernommen.` +
+    (lauf.status === "fertig" ? " Die Werte sind in der Datenbank nachgezählt." : `\n\n${lauf.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst die Übernahme einfach wiederholen.`);
+  if (!alte.length) return meldung(titel, text);
+  const antwort = frageWahl(titel, text, "OK", "Rückgängig …");
+  $("#frageNein").hidden = true;
+  if (await antwort !== "extra" || !whHier(w)) return;
+  if (alte.length === 1) return whRueckgaengig(w, lauf.start, alte[0].ziel);
+  const liste = $("#whFrueher").closest("details");       // bei mehreren wählt man dort aus
+  liste.open = true;
+  liste.scrollIntoView({ block: "start" });
+}
+async function whRueckgaengig(w, start, ziel) {
+  if (!await frage("Übernahme rückgängig machen", `Die App schreibt bei ${ziel} die Werte zurück, die vor dem Ersetzen da waren.\n\nStunden, die bei der Übernahme dazugekommen sind, bleiben.`, "Zurückschreiben")) return;
+  whFehler("");
+  // Nach jeder Übernahme rechnet die App neu; so lange nimmt sie keinen Schreibauftrag an
+  for (let s = await api("status"); s.job?.art === "analyse"; s = await api("status")) {
+    whFehler("Die Analyse läuft noch. Danach werden die alten Werte zurückgeschrieben …");
+    await new Promise(ok => setTimeout(ok, 1000));
+    if (!whHier(w)) return meldung("Übernahme rückgängig machen", "Das Fenster wurde geschlossen, bevor es losging. Es wurde nichts zurückgeschrieben.");
+  }
+  whFehler("");
+  try { await whPost("rueckgaengig", { start, ziel }); } catch (e) { return whFehler(e.message); }
+  const s = await whJob(w, "Alte Werte werden zurückgeschrieben");
+  if (!s) return;
+  const p = (await api("wiederherstellung")).laeufe.find(l => l.start === start)?.paare.find(p => p.ziel === ziel);
+  Object.values(w.paare).forEach(whLeer);
+  await whDialog(w.ids);
+  pruefe();
+  meldung("Übernahme rückgängig machen", p?.zurueck ? "Die alten Werte sind wieder da." : `Nicht vollständig: ${s.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst es einfach wiederholen.`);
 }
 // Auswahl aus einer festen Entitätenliste (Regel) nehmen – z. B. 6 AirQ-Entitäten aus einer Regel mit ~300 Einträgen
 async function ausRegelDialog(ids) {
@@ -5139,7 +6126,7 @@ document.addEventListener("change", ev => {
 
 // Dialoge
 function dialog(titel, inhalt, knoepfe) {
-  $("#dlg").classList.remove("breit", "vl-dlg");
+  $("#dlg").classList.remove("breit", "vl-dlg", "wh-liste");
   $("#dlgTitel").textContent = titel; $("#dlgInhalt").innerHTML = inhalt; $("#dlgFuss").innerHTML = "";
   $("#dlgInhalt").onchange = $("#dlgInhalt").oninput = null;   // Handler eines vorigen Dialogs entfernen
   knoepfe.forEach(([t, fn, primaer]) => {
@@ -5563,7 +6550,8 @@ function oeffneEntitaet(e) {
   const verwaist = e.status === "verwaist" || e.status === "verwaist_geloescht";
   const infoRegeln = `${e.herkunft ? `<div class="sub">Herkunft: ${esc(e.herkunft)}${e.herkunft_info ? " – " + esc(e.herkunft_info) : ""}</div>` : ""}
     ${verwaist ? "" : `<div class="knopfreihe" id="eRegelFuer"><span class="sub">Alternative Gruppenregeln:</span><button type="button" class="hilfeknopf" title="Alternative Vorschläge für Gruppenregeln (statt einer Regel nur für diese Einzelentität). Jeder Knopf legt eine neue Regel für alle gleichartigen Entitäten an – gleiches Namensmuster oder gleiche Geräteklasse; die Zahl in Klammern ist die Anzahl der betroffenen Entitäten (ohne Zähler). Ein Klick öffnet die Regelmaske mit dem Muster; erst „Speichern“ legt die Regel an. Eine Einzelregel dagegen entsteht über die Felder darunter." aria-label="Erläuterung: Alternative Gruppenregeln">ⓘ</button></div>`}
-    ${[...e.hinweise, ...e.geschuetzt.map(g => "Zähler-Schutz: Regel " + g + " greift nicht")].map(h => `<div class="chip warn">${esc(h)}</div>`).join(" ")}`;
+    ${[...e.hinweise, ...e.geschuetzt.map(g => "Zähler-Schutz: Regel " + g + " greift nicht")].map(h => `<div class="chip warn">${esc(h)}</div>`).join(" ")}
+    ${e.nicht_aufgezeichnet ? RECEX_CHIP_DIALOG : ""}`;
   // Verwaiste: eigene Vorhaltezeiten (E:-Regel) gelten weiter – mit Vorrang vor Regeln vom Typ verwaist
   const deaktiviert = e.status === "deaktiviert";   // in der Registry, abgeschaltet, ohne Zustand
   const hinweisVerwaist = verwaist ? `<p class="chip warn" style="display:block">Entität verwaist – eigene Vorhaltezeiten gelten nur noch für die Altdaten.
@@ -6281,14 +7269,14 @@ const LART = { "vollständig": "vollständig", "teilweise": "teilweise", "nächs
 const TABNAME = { states: "States", kurz: "5-Min-Statistik", lts: "Langzeit", events: "Events", attr: "Attribute" };
 // Plantabelle je Entität bzw. Event-Typ mit dem Block „Zeilen dieser Lauf“ (wie die Monatssumme)
 const KURZ = { states: "K", kurz: "5M", lts: "L", events: "EV", attr: "A" };
-// Tooltip je Wert; „Kurzzeit: R12 (3.2) hat Vorrang vor R30 (4.1) – 30 Tage, HA:standard (99) – 90 Tage“
+// Tooltip je Wert; „Kurzzeit: R12 (4.2) hat Vorrang vor R30 (5.1) – 30 Tage, HA:standard (99) – 90 Tage“
 const rangVon = id => { const g = regelRang(id); return g ? `${id} (${g.stufe === 99 ? "99" : g.text})` : id; };
 const ketteGlied = x => typeof x === "string" ? rangVon(x) : `${rangVon(x.regel)}${x.anzeige ? ` – ${x.anzeige}` : ""}`;
 function ketteTip(r) {
   const k = r.kette || {}, wn = { kurzzeit: WNAME.kurzzeit, langzeit: WNAME.langzeit, events: EV_NAME };
   const gew = { kurzzeit: r.regel_k, langzeit: r.regel_l, events: r.regel_e };
   const z = Object.keys(wn).filter(a => gew[a]).map(a => `${wn[a]}: ${rangVon(gew[a])}${(k[a] || []).length ? ` hat Vorrang vor ${k[a].map(ketteGlied).join(", ")}` : " – keine andere Regel trifft"}`);
-  return z.length ? z.join("\n") + "\n\nRang Stufe.Position: 0 Schutz, 1 E:, 2 entity, 3 glob, 4 klasse, 5 integration, 6 unbenutzt, 7 vielschreiber, 8 verwaist, 9 event, 99 HA-Standard" : "";
+  return z.length ? z.join("\n") + "\n\nRang Stufe.Position: 0 Schutz, 1 E:, 2 entity, 3 gerät, 4 glob, 5 klasse, 6 integration, 7 unbenutzt, 8 vielschreiber, 9 verwaist, 10 event, 99 HA-Standard" : "";
 }
 function planZeilen(p) {
   const zeilen = {};
@@ -7313,7 +8301,7 @@ const Vorh = (() => {
     if (aussen) { const k = document.createElement("div"); k.className = "dd-hint"; k.style.marginTop = "0"; k.style.marginBottom = "8px";
       k.innerHTML = `Außenring (${mass === "platz" ? "Platz" : "Zeilen"} je Tabelle): ` + TEILE.map(([n, id]) => `<svg width="16" height="12" style="vertical-align:-2px"><rect width="16" height="12" rx="2" fill="var(--dd-grau)"/><rect width="16" height="12" rx="2" fill="url(#${id})"/></svg> ${n}`).join(" &nbsp; "); L.appendChild(k); }
     const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", F.farbe);
-    box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${fmtB(F.m[0])} · ${fmtZ(F.m[1])} States · ${fmtZ(F.m[2])} 5-Min (${faktor(F)})<br>${I18N.zahl(F.n)} Entitäten · ${fmtP(wert(F) / wert(wurzel))} gesamt</small></h3>`;
+    box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${fmtB(F.m[0])} · ${fmtZ(F.m[1])} States · ${fmtZ(F.m[2])} 5-Min (${faktor(F)})<br>${mzahl(F.n, "Entität", "Entitäten")} · ${fmtP(wert(F) / wert(wurzel))} gesamt</small></h3>`;
     r1.forEach(k => {
       const r = document.createElement("div"); r.className = "dd-row" + (zoombar(k) ? " dd-zoom" : ""); r.dataset.k = k.id;
       if (zoombar(k)) { r.tabIndex = 0; r.setAttribute("role", "button"); r.onclick = () => zoomZu(k); r.onkeydown = e => { if (e.key === "Enter") zoomZu(k); }; }
@@ -7579,13 +8567,13 @@ const Donut = (() => {
     };
     if (!neu.hatAussen) {   // Blattebene: eine Liste
       const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", F.farbe);
-      box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${wertTxt(F)} · ${fmtP(F.wert / wurzel.wert)}<br>${platz(F)} · ${I18N.zahl(F.n)} Entitäten</small></h3>`;
+      box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${wertTxt(F)} · ${fmtP(F.wert / wurzel.wert)}<br>${platz(F)} · ${mzahl(F.n, "Entität", "Entitäten")}</small></h3>`;
       neu.r1.forEach(k => box.appendChild(zeile(k, F)));
       L.appendChild(box);
     } else neu.r1.forEach((c, i) => {
       const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", c.farbe);
       const h = document.createElement("h3"); h.dataset.k = c.id; if (zoombar(c)) h.className = "dd-zoom";
-      h.innerHTML = `<span>${esc(c.name)}</span><small>${wertTxt(c)} · ${fmtP(c.wert / wurzel.wert)}<br>${platz(c)} · ${I18N.zahl(c.n)} Entitäten</small>`;
+      h.innerHTML = `<span>${esc(c.name)}</span><small>${wertTxt(c)} · ${fmtP(c.wert / wurzel.wert)}<br>${platz(c)} · ${mzahl(c.n, "Entität", "Entitäten")}</small>`;
       if (zoombar(c)) h.onclick = () => zoomZu(c);
       h.onmouseenter = () => hover(c, neu.z.find(x => x.id === c.id)); h.onmouseleave = () => hover(null);
       box.appendChild(h);
@@ -7942,10 +8930,10 @@ const Zeit = (() => {
     const deckung = [];
     if (D.fruehester < D.erster) deckung.push(`Die Stundenstatistik reicht bis ${tag(D.fruehester)} zurück (unter „Vorhaltezeit: Langzeit“)`);
     if (attr && vz !== "lang") deckung.push(`Attribute erst ab ${tag(attr.von)}`);
-    $("#dzHinweis").textContent = (deckung.length ? deckung.join("; ") + ". " : "")
-      + (bestandSicht() ? `Blasse Balken: aus den Zuwachs-Tageswerten mit der heutigen Vorhaltezeit zurückgerechnet (geschätzt); gemessen wird ab ${D.echt_von ? tag(D.echt_von) : "dem ersten Lauf"}. Der Stand eines Zeitraums ist der letzte erfasste Tag darin.`
+    $("#dzHinweis").textContent = (deckung.length ? deckung.map(I18N.t).join("; ") + ". " : "")
+      + I18N.t(bestandSicht() ? `Blasse Balken: aus den Zuwachs-Tageswerten mit der heutigen Vorhaltezeit zurückgerechnet (geschätzt); gemessen wird ab ${D.echt_von ? tag(D.echt_von) : "dem ersten Lauf"}. Der Stand eines Zeitraums ist der letzte erfasste Tag darin.`
         : "Blasse Balken: Zeitraum nicht ganz erfasst (laufender oder vom Recorder angeschnittener Monat).")
-      + (D.median != null ? ` ▲ = Tag über dem 2,5-Fachen des Tagesmedians (${fmtW(D.median)}).` : "");
+      + (D.median != null ? " " + I18N.t(`▲ = Tag über dem 2,5-Fachen des Tagesmedians (${fmtW(D.median)}).`) : "");
   }
   // Übernahme in den Reiter Analyse: dieselbe Teilmenge (Vorhaltezeit, Integration, Gerät); ein dort gesetzter Erstauftreten-Filter entfällt,
   // sonst wäre es eine andere Teilmenge. Zeitraum und Darstellung der Balken gibt es in der Analyse nicht.

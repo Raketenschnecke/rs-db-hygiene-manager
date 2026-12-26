@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager
-version: "0.7.4"
+version: "0.7.5"
 slug: rs_db_hygiene
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
 description: >-
@@ -20,11 +20,18 @@ panel_title: DB Hygiene
 homeassistant_api: true
 # Anmeldung bei HA per Discovery (Dienst rs_db_hygiene) und Abfrage der eigenen Infos beim Supervisor
 hassio_api: true
+# Backups als Quelle der Wiederherstellung. Eine reine Leserolle gibt es nicht; die App listet (auch neu einlesen) und lädt nur (app/backupquelle.py, _hole)
+hassio_role: backup
 discovery:
   - rs_db_hygiene
 # Nur lesend eingebunden. SQLite liest die WAL-Datenbank dann ohne Schreibzugriff auf -shm.
+# share: einzelne Datenbankdateien und Backup-Dateien, die Home Assistant nicht selbst kennt (dort abgelegt oder als Freigabe eingebundene Netzlaufwerke)
 map:
   - homeassistant_config:ro
+  - share:ro
+# Die aus einem Backup herausgezogene Datenbank liegt nur vorübergehend im Datenordner und gehört in kein Backup
+backup_exclude:
+  - "wiederherstellung/*"
 options:
   db_pfad: /homeassistant/home-assistant_v2.db
   loeschen_freigegeben: false
