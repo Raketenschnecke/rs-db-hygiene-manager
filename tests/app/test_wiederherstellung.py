@@ -61,7 +61,6 @@ def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
 
 @pytest.mark.parametrize(("quelle", "ziel", "ziel_da", "text"), [
     (_reihe(range(9)), _reihe(range(20, 30)), False, "gibt es in Home Assistant nicht"),
-    (_reihe(range(9)), None, True, "hat aber noch keine Langzeitdaten"),
     (None, _reihe(range(20, 30)), True, "kommt in der Importquelle nicht vor"),
     (_reihe([]), _reihe(range(20, 30)), True, "hat aber keine Stundenwerte"),
     (_reihe(range(9), art=0), _reihe(range(20, 30)), True, "ohne Mittelwerte"),
@@ -147,9 +146,6 @@ def test_anderer_name_im_backup(tmp_path):
 
 
 @pytest.mark.parametrize(("ziel", "ha", "text"), [
-    ("sensor.neu", {"zustand": "unknown", "einheit": "mA"}, "keinen Messwert (Zustand „unknown“)"),
-    ("sensor.neu", {"zustand": "unavailable"}, "keinen Messwert (Zustand „unavailable“)"),
-    ("sensor.neu", {"zustand": "nan"}, "keinen Messwert (Zustand „nan“)"),
     ("sensor.neu", {"zustand": None, "state_class": None}, "gerade keinen Zustand"),
     ("sensor.neu", {"deaktiviert": True, "zustand": None, "state_class": None}, "deaktiviert"),
     ("sensor.neu", {"state_class": None}, "nur für Sensoren mit Messwerten"),
@@ -157,13 +153,24 @@ def test_anderer_name_im_backup(tmp_path):
     ("switch.neu", {"zustand": None, "state_class": None}, "nur für Sensoren mit Messwerten"),
     ("sensor.neu", {"zustand": "unknown", "state_class": "total_increasing"}, "Zähler"),
     ("sensor.neu", {"state_class": "measurement_angle"}, "Winkel"),
-    ("sensor.neu", {}, "liefert Werte, hat aber noch keine"),
 ])
 def test_grund_ohne_langzeitdaten(tmp_path, ziel, ha, text):
-    con, stand = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(9))}), {**HA, **ha}
-    grund = wh.ziele(con, [ziel], {ziel: stand})[ziel]
-    assert text in grund
-    assert (f"Eingestellte Einheit: {stand['einheit']}." in grund) == any(t in text for t in ("keinen Messwert", "keinen Zustand", "liefert Werte"))
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(9))})
+    assert text in wh.ziele(con, [ziel], {ziel: {**HA, **ha}})[ziel]
+
+
+@pytest.mark.parametrize("zustand", ["20.5", "unknown", "unavailable"])
+def test_messwert_sensor_ohne_statistik(tmp_path, zustand):
+    """HA legt die Statistik beim Import an; Einheit und Suche richten sich bis dahin nach dem Zustand in HA."""
+    con, stand = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50))}), {**HA, "zustand": zustand}
+    assert wh.ziele(con, ["sensor.neu"], {"sensor.neu": stand})["sensor.neu"] is None and not wh.hat_statistik(con, "sensor.neu")
+    erg = _vergleiche(con, con, ha=stand)
+    assert (erg["sperre"], erg["z"], erg["fehlend"]) == (None, None, 50)
+    v = wh.vorschau(con, con, erg)
+    assert (v["einheit"], v["alt"], len(v["neu"])) == ("°C", [], 50)
+    assert "Importquelle °C, Ziel mA" in _vergleiche(con, con, ha={**stand, "einheit": "mA"})["sperre"]
+    assert [t["entity_id"] for t in wh.quellen(con, con, "sensor.neu", "", {}, False, stand)["treffer"]] == ["sensor.alt"]
+    assert wh.quellen(con, con, "sensor.neu", "", {}, False, {**stand, "einheit": "mA"})["treffer"] == []
 
 
 def test_ausgeschlossene_entitaet(tmp_path):
@@ -198,9 +205,9 @@ def test_stand_in_ha(tmp_path, monkeypatch):
 def test_ungeeignete_ziele(tmp_path):
     con = _db(tmp_path / "a.db", {"sensor.gut": _reihe(range(3)), "sensor.zaehler": _reihe(range(3), art=0, zaehler=1), "sensor.wind": _reihe(range(3), art=2),
                                   "sensor.weg": _reihe(range(3))})
-    sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"), HA))
+    sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"), {**HA, "state_class": None}))
     assert sperren["sensor.gut"] is None
-    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "noch keine Langzeitdaten"))] == [True] * 4
+    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "nur für Sensoren mit Messwerten"))] == [True] * 4
 
 
 def test_vorschau_mit_uebergang(tmp_path):
@@ -216,15 +223,32 @@ def test_vorschau_langer_zeitraum_in_ganzen_tagen(tmp_path):
     assert v["fenster"] % (24 * H) == 0 and len(v["neu"]) + len(v["alt"]) <= wh.PUNKTE + 2
 
 
+def test_vorschau_ausschnitt(tmp_path):
+    con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(-24 * 300, 50)), "sensor.neu": _reihe(range(50, 90))})
+    erg = _vergleiche(con, con)
+    ganz = wh.vorschau(con, con, erg)
+    ab = T0 - 24 * 100 * H
+    v = wh.vorschau(con, con, erg, (ab, ab + 24 * 10 * H))
+    assert (v["von"], v["bis"], v["fenster"], v["gesamt"]) == (ab, ab + 24 * 10 * H, H, ganz["gesamt"])
+    assert v["neu"][0][0] < ab and v["neu"][-1][0] > v["bis"] and len(v["neu"]) <= 24 * 10 + 5      # Rand, damit die Linie bis zur Kante reicht
+    assert len(v["uebersicht"]) > 100 and ganz["uebersicht"] is None
+    # über den Rand hinaus oder zu klein: bleibt im Verlauf und zeigt mindestens zwei Tage
+    for a, b in ((0, 5), (ganz["bis"], ganz["bis"] + 5), (ab, ab)):
+        v = wh.vorschau(con, con, erg, (a, b))
+        assert ganz["von"] <= v["von"] and v["bis"] <= ganz["bis"] and v["bis"] - v["von"] == wh.AUSSCHNITT_MIN
+
+
 class _Dienst:
     """Ersetzt HA: schreibt wie dessen Import und überschreibt dabei auch vorhandene Stunden."""
 
     def __init__(self, pfad, verliert=0):
         self.pfad, self.verliert, self.pakete = pfad, verliert, []
 
-    def __call__(self, _token, ziel, _einheit, werte):
+    def __call__(self, _token, ziel, einheit, werte):
         self.pakete.append(len(werte))
         con = sqlite3.connect(self.pfad)
+        if not con.execute("SELECT 1 FROM statistics_meta WHERE statistic_id = ?", (ziel,)).fetchone():
+            con.execute("INSERT INTO statistics_meta (statistic_id, source, unit_of_measurement, has_sum, mean_type) VALUES (?, 'recorder', ?, 0, 1)", (ziel, einheit))
         mid = con.execute("SELECT id FROM statistics_meta WHERE statistic_id = ?", (ziel,)).fetchone()[0]
         for w in werte[self.verliert:]:
             con.execute("DELETE FROM statistics WHERE metadata_id = ? AND start_ts = ?", (mid, w[0]))
@@ -255,6 +279,15 @@ def test_uebernahme_in_paketen_mit_protokoll(tmp_path, monkeypatch):
     assert stand["ordner"] == "/share/nas" and stand["laeufe"][0]["status"] == "fertig"
     assert stand["laeufe"][0]["paare"][0] == {"ziel": "sensor.neu", "quelle": "sensor.alt", "von": T0, "bis": T0 + 39 * H,
                                                    "geplant": 40, "ergaenzt": 40, "ersetzt": 0, "geprueft": True}
+
+
+def test_uebernahme_ohne_vorhandene_statistik(tmp_path):
+    pfad = str(tmp_path / "a.db")
+    con = _db(pfad, {"sensor.alt": _reihe(range(50), 18.0)})
+    lauf = wh.Uebernahme([_vergleiche(con, con)], lambda: sqlite3.connect(pfad), pfad, str(tmp_path / "p.json"), str(tmp_path / "alt"), "t",
+                         {"art": "live", "backup": None}, lambda _abbruch: None, _Dienst(pfad))
+    assert lauf.fuehre_aus() == {"stunden": 50, "entitaeten": 1}
+    assert lauf.lauf["paare"][0]["geprueft"] and wh.hat_statistik(con, "sensor.neu")
 
 
 def test_nachzaehlen_meldet_verluste(tmp_path, monkeypatch):

@@ -8,6 +8,7 @@ import contextlib
 import copy
 import csv
 import datetime
+import functools
 import hashlib
 import io
 import json
@@ -1759,7 +1760,7 @@ def _auszug_loeschen():
     ordner = os.path.dirname(AUSZUG)        # samt halb geschriebener Datei nach einem Absturz
     if os.path.exists(ordner):
         shutil.rmtree(ordner)
-        _LOG.info("Wiederherstellung: Datenbank aus dem Backup gelöscht")
+        _LOG.info("Wiederherstellung: gelesene Datenbank gelöscht")
     Z.auszug = {"status": "leer"}
 
 
@@ -1773,7 +1774,7 @@ def _auszug_verfallen():
 
 
 def _auszug_lesen(auftrag, backup, schluessel, bisher):
-    """Arbeitsthread: zieht die Datenbank aus dem Backup und schreibt den Fortschritt in auftrag (= Z.auszug).
+    """Arbeitsthread: holt die Datenbank aus dem Backup oder der Datei und schreibt den Fortschritt in auftrag (= Z.auszug).
 
     bisher: Stand des schon gelesenen Backups. Es bleibt, bis das neue geprüft ist (z. B. falscher Schlüssel)."""
     ersetzt = []
@@ -1782,23 +1783,24 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
         ersetzt.append(True)
         shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)
     try:
-        backupquelle.ziehe_db(backup, schluessel, AUSZUG, lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), lambda: auftrag["abbruch"], platz_machen)
+        hole = backupquelle.kopiere_datei if auftrag["backup"]["db"] else functools.partial(backupquelle.ziehe_db, schluessel=schluessel)
+        hole(backup, ziel=AUSZUG, melde=lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), abbruch=lambda: auftrag["abbruch"], vor_schreiben=platz_machen)
         with contextlib.closing(wh.oeffne_auszug(AUSZUG)) as con:
             auftrag["prueft"] = True
             if schaden := db_pruefung.befund(con, ("statistics_meta", "statistics"), lambda: auftrag["abbruch"]):
-                _LOG.warning("Wiederherstellung: Datenbank im Backup beschädigt: %s", schaden)
-                raise wh.QuelleFehler("Die Datenbank in diesem Backup ist beschädigt. Bitte nimm ein anderes Backup.")
+                _LOG.warning("Wiederherstellung: gelesene Datenbank beschädigt: %s", schaden)
+                raise wh.QuelleFehler("Diese Datenbank ist beschädigt. Bitte nimm ein anderes Backup oder eine andere Datei.")
         auftrag.update(status="bereit", zeit=time.time())
-        _LOG.info("Wiederherstellung: Datenbank aus dem Backup bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
+        _LOG.info("Wiederherstellung: Datenbank bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
         return
     except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen):
         fehler = None
     except (backupquelle.BackupFehler, wh.QuelleFehler) as e:
         fehler = str(e)
-        _LOG.warning("Wiederherstellung: Backup nicht lesbar: %s", e)
+        _LOG.warning("Wiederherstellung: Importquelle nicht lesbar: %s", e)
     except Exception:  # noqa: BLE001 – der Stand bliebe sonst dauerhaft auf „liest“
-        fehler = "Das Backup ließ sich nicht lesen (Einzelheiten im Protokoll der App)."
-        _LOG.exception("Wiederherstellung: Backup nicht lesbar")
+        fehler = "Die Importquelle ließ sich nicht lesen (Einzelheiten im Protokoll der App)."
+        _LOG.exception("Wiederherstellung: Importquelle nicht lesbar")
     if bisher and not ersetzt:
         Z.auszug = {**bisher, "meldung": fehler, "fertig": False}
         return
@@ -1808,11 +1810,11 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
 
 
 def _wh_oeffne(art):
-    """Quelle öffnen: „live“ = laufende Datenbank, „backup“ = herausgezogene."""
+    """Quelle öffnen: „live“ = laufende Datenbank, „backup“ = aus Backup oder Datei geholte."""
     if art == "live":
         return analyse.oeffne_ha_db(optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db"))
     if Z.auszug["status"] != "bereit":
-        raise wh.QuelleFehler("Die Datenbank aus dem Backup ist nicht mehr da. Bitte das Backup noch einmal lesen.")
+        raise wh.QuelleFehler("Die gelesene Datenbank ist nicht mehr da. Bitte lies die Importquelle noch einmal.")
     Z.auszug["zeit"] = time.time()
     return wh.oeffne_auszug(AUSZUG)
 
@@ -1861,7 +1863,7 @@ async def wh_lesen(request):
     if Z.auszug["status"] == "liest":        # zweite Anfrage während der Suche
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
     bisher = Z.auszug if Z.auszug["status"] == "bereit" else None
-    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei}, "start": time.time(), "gelesen": 0,
+    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei, "db": bool(b.get("db"))}, "start": time.time(), "gelesen": 0,
                           "bytes": b["bytes"], "abbruch": False}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": ort, "datei": datei})
@@ -1904,8 +1906,8 @@ def _wh_in_ha():
 async def wh_ziele(request):
     """Body {ids}: welche der angehakten Entitäten von vornherein ausscheiden, mit Grund; fehlen = gibt es in HA nicht."""
     ids = (await request.json()).get("ids")
-    if not isinstance(ids, list) or not 0 < len(ids) <= wh.PAARE_MAX or not all(isinstance(i, str) for i in ids):
-        return web.json_response({"fehler": f"Bitte 1 bis {wh.PAARE_MAX} Entitäten auswählen."}, status=400)
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        return web.json_response({"fehler": "Bitte mindestens eine Entität auswählen."}, status=400)
 
     def pruefe():
         in_ha = _wh_in_ha()
@@ -1924,7 +1926,8 @@ async def wh_suche(request):
     def suche():
         klassen = _wh_entitaeten()[1]
         with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
-            return wh.quellen(q, z, ziel, text, klassen, art == "backup")
+            ha = None if wh.hat_statistik(z, ziel) else _wh_in_ha().get(ziel)
+            return wh.quellen(q, z, ziel, text, klassen, art == "backup", ha)
     try:
         return web.json_response(await asyncio.to_thread(suche))
     except wh.QuelleFehler as e:
@@ -1942,8 +1945,8 @@ def _wh_vergleiche(art, paare):
             tage = None if lz.get("wert") in (None, "unbegrenzt") else 0 if lz["wert"] == "keine" else rg.in_tagen(lz["wert"])
             grenze = None if tage is None else loeschen.mitternacht(tage)
             erg = wh.vergleiche(q, z, p, in_ha.get(p["ziel"]), grenze, klassen, time.time(), p["ziel"] not in ausgeschlossen)
-            if art == "backup" and erg["q"] is None and erg["z"] and len(paare) <= AEHNLICH_MAX:
-                erg["aehnlich"] = wh.aehnliche(q, z, p["ziel"])
+            if art == "backup" and erg["q"] is None and len(paare) <= AEHNLICH_MAX:
+                erg["aehnlich"] = wh.aehnliche(q, z, p["ziel"], in_ha.get(p["ziel"]))
             out.append({**erg, "regel": None if tage is None else {"id": lz.get("regel"), "wert": rg.anzeige(lz["wert"])}})
     return out
 
@@ -1951,8 +1954,8 @@ def _wh_vergleiche(art, paare):
 def _wh_paare(body):
     """Paare aus dem Body, geprüft: je Ziel ein Eintrag, beim Umzug in der laufenden Datenbank nie auf sich selbst."""
     paare = body.get("paare")
-    if body.get("art") not in ("live", "backup") or not isinstance(paare, list) or not 0 < len(paare) <= wh.PAARE_MAX:
-        raise wh.QuelleFehler(f"Bitte 1 bis {wh.PAARE_MAX} Entitäten auswählen.")
+    if body.get("art") not in ("live", "backup") or not isinstance(paare, list) or not paare:
+        raise wh.QuelleFehler("Bitte mindestens eine Entität auswählen.")
     for p in paare:
         if not (isinstance(p, dict) and isinstance(p.get("ziel"), str) and isinstance(p.get("quelle"), str)
                 and all(p.get(k) is None or isinstance(p[k], (int, float)) for k in ("von", "bis"))):
@@ -1973,15 +1976,19 @@ async def wh_vergleich(request):
 
 
 async def wh_vorschau(request):
-    """Diagrammdaten für genau ein Paar."""
-    def rechne(art, paare):
+    """Diagrammdaten für genau ein Paar. ausschnitt im Body: [von, bis], wenn das Diagramm hineingezoomt ist."""
+    def rechne(art, paare, ausschnitt):
         erg = _wh_vergleiche(art, paare[:1])[0]
         if not erg["rahmen"]:
             return {"paar": erg}
         with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
-            return {"paar": erg, "chart": wh.vorschau(q, z, erg)}
+            return {"paar": erg, "chart": wh.vorschau(q, z, erg, ausschnitt)}
     try:
-        return web.json_response(await asyncio.to_thread(rechne, *_wh_paare(await request.json())))
+        body = await request.json()
+        a = body.get("ausschnitt")
+        if a is not None and not (isinstance(a, list) and len(a) == 2 and all(isinstance(t, (int, float)) for t in a)):
+            raise wh.QuelleFehler("Ungültiger Ausschnitt.")
+        return web.json_response(await asyncio.to_thread(rechne, *_wh_paare(body), a))
     except wh.QuelleFehler as e:
         return web.json_response({"fehler": str(e)}, status=409)
 

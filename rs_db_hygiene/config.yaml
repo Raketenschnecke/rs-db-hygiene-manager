@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.5b9"
+version: "0.7.5b10"
 slug: rs_db_hygiene
 stage: experimental
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
@@ -26,7 +26,7 @@ hassio_role: backup
 discovery:
   - rs_db_hygiene
 # Nur lesend eingebunden. SQLite liest die WAL-Datenbank dann ohne Schreibzugriff auf -shm.
-# share: Backup-Dateien, die Home Assistant nicht selbst kennt (dort abgelegt oder als Freigabe eingebundene Netzlaufwerke)
+# share: einzelne Datenbankdateien und Backup-Dateien, die Home Assistant nicht selbst kennt (dort abgelegt oder als Freigabe eingebundene Netzlaufwerke)
 map:
   - homeassistant_config:ro
   - share:ro

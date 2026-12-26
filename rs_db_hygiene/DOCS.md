@@ -50,17 +50,21 @@ Example automations for the nightly deletion run, the repack and the weekly stat
 ## Restore and move long-term data
 
 Select entities in the tab “Entitäten” (entities) and choose **Restore …**. The app adds missing hourly values (long-term statistics) to
-an existing entity, either from a Home Assistant backup or from another entity in the running database, for example after
+an existing entity, either from a Home Assistant backup, from a single database file or from another entity in the running database, for example after
 replacing a sensor. Existing values stay unchanged unless you choose to replace them in the preview of a single entity. Meters (energy, gas, water …), angles such as wind direction and short-term states are not supported.
 Home Assistant writes the values itself; the app only hands them over.
 
-- The entity must exist in Home Assistant, and Home Assistant must already keep statistics for it (a few minutes after its first values).
+- The entity must exist in Home Assistant. It does not need long-term data yet: for a sensor with measurements (`state_class: measurement`)
+  Home Assistant creates the statistics during the restore, even while the sensor reports `unknown`.
 - **Backups:** the app lists all backups with a database that Home Assistant knows, local or on network storage. Backups that exist only in the
   cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
+- **Database file:** put `home-assistant_v2.db` into the `share` folder and it is listed next to the backups. The app only reads it and works on a
+  copy. Copy the file while Home Assistant is stopped, or add the file ending in `-wal` as well; it holds the latest changes.
 - The app extracts only the database, which needs as much free space as the database is large plus 1 GB. The copy is deleted 2 hours after its
   last use, when the app restarts or when you read another backup, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
   browser tab remembers it until you choose “Done” or reload the page.
 - “Data from” offers only entities that fit: same unit, no meters, no angles.
+- **Preview:** the mouse wheel or “+” and “−” zoom into the chart. This only changes the view, not the period of the restore.
 - **Replacing faulty values:** choose the period in the preview and switch on “Replace existing values in this period”. The app saves the old values
   first; “Undo …” under “Previous restores” writes them back as long as the restore is listed there (the last 20).
 - Added hours cannot be undone. Make a backup first.
@@ -77,7 +81,8 @@ The check covers the file only, not whether the values make sense, and the app d
 - The Home Assistant configuration folder is mounted read-only; the app deletes only through the recorder of Home Assistant.
 - The app has the Supervisor role `backup` to list and read your backups. This role would also allow deleting and restoring them; Home Assistant
   offers no read-only role. The app only uses the list (and has it refreshed), the details and the download, and an automatic test guards this.
-- `/share` is mounted read-only, only for restoring data. The app opens `.tar` files there to find backups.
+- `/share` is mounted read-only, only for restoring data. The app opens `.tar` files and SQLite files there to find
+  backups and databases of the recorder.
 
 ## Removal
 

@@ -1,6 +1,7 @@
-"""Home-Assistant-Backups als Quelle der Wiederherstellung: finden, entschlüsseln, Datenbank herausziehen.
+"""Quellen der Wiederherstellung finden und deren Datenbank in den Datenordner der App holen: Home-Assistant-Backups und Datenbankdateien.
 
-Die Backups kommen vom Supervisor (lokal und auf Netzwerkspeichern, die HA kennt), dazu .tar-Dateien unter /share. Die Rolle „backup“
+Die Backups kommen vom Supervisor (lokal und auf Netzwerkspeichern, die HA kennt), dazu .tar-Dateien und
+einzelne SQLite-Dateien des Recorders unter /share. Die Rolle „backup“
 dürfte beim Supervisor auch löschen und wiederherstellen. Deshalb geht jede Anfrage durch _hole(): nur Liste, Angaben, Download und das
 Neueinlesen der Liste.
 Entschlüsselt wird stückweise im Arbeitsspeicher; auf die Platte kommt nur die Datenbank, im Datenordner der App. Der Schlüssel wird
@@ -9,6 +10,8 @@ weder gespeichert noch protokolliert.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
+from datetime import datetime, timezone
 import http.client
 import json
 import logging
@@ -16,6 +19,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
 import tarfile
 from typing import IO, Any, Callable
 import urllib.error
@@ -39,6 +43,8 @@ RESERVE_BYTES = 1_000_000_000       # bleibt nach dem Herausziehen mindestens fr
 BLOCK = 1 << 20
 INNEN = ("homeassistant.tar.gz", "homeassistant.tar")
 DB_NAME = "data/home-assistant_v2.db"
+DB_DATEI = re.compile(r"\.(db|sqlite3?)(\..+)?(?<!-wal)(?<!-shm)(?<!-journal)$", re.IGNORECASE)      # auch umbenannte Kopien wie …db.bak
+DB_KOPF = b"SQLite format 3\0"
 
 _GELESEN: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}     # Pfad → (Größe und Zeit der Datei, Angaben)
 
@@ -70,6 +76,34 @@ def _angaben(pfad: str) -> dict[str, Any] | None:
         return None
 
 
+def _angaben_db(pfad: str) -> dict[str, Any] | None:
+    """Name und Datum einer einzelnen Datenbankdatei; None, wenn es keine Recorder-Datenbank ist. Geöffnet wird sie nur lesend und ohne
+    Hilfsdateien daneben anzulegen. Als Datum zählt die letzte Stunde darin, denn die Dateizeit ist oft nur die der Kopie."""
+    try:
+        with open(pfad, "rb") as f:
+            if f.read(len(DB_KOPF)) != DB_KOPF:
+                return None
+        with contextlib.closing(sqlite3.connect(f"file:{quote(pfad)}?mode=ro&immutable=1", uri=True)) as con:
+            namen = {z[0] for z in con.execute("SELECT name FROM sqlite_master")}
+            if not {"statistics", "statistics_meta"} <= namen:
+                return None
+            # ohne diesen Index läse SQLite über das Netzlaufwerk die ganze Tabelle
+            stand = con.execute("SELECT MAX(start_ts) FROM statistics").fetchone()[0] if "ix_statistics_start_ts" in namen else None
+        zeit = stand + 3600 if stand else os.path.getmtime(pfad)
+        return {"name": os.path.basename(pfad), "datum": datetime.fromtimestamp(zeit, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True}
+    except (OSError, sqlite3.Error, ValueError) as e:
+        _LOG.info("Keine lesbare Datenbank: %s (%s)", pfad, type(e).__name__)
+        return None
+
+
+def _wal(pfad: str) -> int:
+    """Größe der -wal-Datei daneben. Darin stehen Änderungen, die noch nicht in der Datenbankdatei sind (Kopie bei laufendem HA)."""
+    try:
+        return os.path.getsize(pfad + "-wal")
+    except OSError:
+        return 0
+
+
 def _lies(pfad: str) -> dict[str, Any] | None:
     """Angaben zu einer Datei; unveränderte Dateien werden nicht noch einmal geöffnet."""
     try:
@@ -78,26 +112,26 @@ def _lies(pfad: str) -> dict[str, Any] | None:
         return None
     stempel = (st.st_size, st.st_mtime_ns)
     if _GELESEN.get(pfad, (None,))[0] != stempel:
-        _GELESEN[pfad] = (stempel, _angaben(pfad))
+        _GELESEN[pfad] = (stempel, _angaben(pfad) if pfad.endswith(".tar") else _angaben_db(pfad))
     a = _GELESEN[pfad][1]
-    return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size}
+    return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size + (_wal(pfad) if a.get("db") else 0)}
 
 
-def _tar_dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
-    """{Ordner: [Pfade der .tar-Dateien]}; versteckte Ordner und Systemordner von NAS-Geräten (@…, #…) bleiben außen vor."""
+def _dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
+    """{Ordner: [Pfade der .tar- und Datenbankdateien]}; versteckte Ordner und Systemordner von NAS-Geräten (@…, #…) bleiben außen vor."""
     out: dict[str, list[str]] = {}
     for ort in orte:
         for ordner, unter, dateien in os.walk(ort):
             tiefe = len(Path(ordner).relative_to(ort).parts)
             unter[:] = [] if tiefe >= TIEFE_MAX else sorted(u for u in unter if u[0] not in ".@#")
-            if treffer := [os.path.join(ordner, d) for d in sorted(dateien) if d.endswith(".tar")]:
+            if treffer := [os.path.join(ordner, d) for d in sorted(dateien) if d.endswith(".tar") or DB_DATEI.search(d)]:
                 out[ordner] = treffer
     return out
 
 
 def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
-    """{Ordner: [Backups mit Datenbank, neueste zuerst]}, nur Ordner mit mindestens einem solchen Backup."""
-    je_ordner = _tar_dateien(orte)
+    """{Ordner: [Backups mit Datenbank und Datenbankdateien, neueste zuerst]}, nur Ordner mit mindestens einem Eintrag."""
+    je_ordner = _dateien(orte)
     pfade = [p for liste in je_ordner.values() for p in liste]
     with ThreadPoolExecutor(8) as pool:         # über ein Netzlaufwerk zählt vor allem die Wartezeit je Datei
         angaben = dict(zip(pfade, pool.map(_lies, pfade)))
@@ -245,7 +279,7 @@ class _Zaehlend:
 def _pruefe_platz(ziel: str, bedarf: int) -> None:
     frei = shutil.disk_usage(os.path.dirname(ziel)).free
     if frei < bedarf + RESERVE_BYTES:
-        raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank im Backup ist {bedarf / 1e9:.1f} GB groß, frei sind {frei / 1e9:.1f} GB. "
+        raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank ist {bedarf / 1e9:.1f} GB groß, frei sind {frei / 1e9:.1f} GB. "
                            f"Mindestens {RESERVE_BYTES / 1e9:.0f} GB müssen danach frei bleiben.")
 
 
@@ -293,3 +327,38 @@ def ziehe_db(backup: str | AusHa, schluessel: str | None, ziel: str, melde: Call
     finally:
         if os.path.exists(teil):
             os.remove(teil)
+
+
+def kopiere_datei(quelle: str, ziel: str, melde: Callable[[int], None] = lambda _n: None, abbruch: Callable[[], bool] = lambda: False,
+                  vor_schreiben: Callable[[], None] = lambda: None) -> None:
+    """Kopiert eine einzelne Datenbankdatei nach `ziel`, die Quelle bleibt unberührt. Liegt eine -wal-Datei daneben, arbeitet SQLite deren
+    Änderungen in die Kopie ein. Bei einem Fehler bleibt keine halbe Datei zurück."""
+    teil = ziel + ".teil"
+    teile = [(quelle, teil)] + ([(quelle + "-wal", teil + "-wal")] if _wal(quelle) else [])
+    try:
+        bedarf = sum(os.path.getsize(q) for q, _ in teile)
+        vor_schreiben()
+        os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        _pruefe_platz(ziel, bedarf)
+        fertig = 0
+        for von, nach in teile:
+            with open(von, "rb") as ein, open(nach, "wb") as aus:
+                os.fchmod(aus.fileno(), 0o600)
+                while block := ein.read(BLOCK):
+                    if abbruch():
+                        raise Abgebrochen("Abgebrochen.")
+                    aus.write(block)
+                    fertig += len(block)
+                    melde(fertig)
+        if len(teile) > 1:
+            with contextlib.closing(sqlite3.connect(teil)) as con:
+                con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        os.replace(teil, ziel)
+    except sqlite3.Error as e:
+        raise BackupFehler("Die Datenbank ist beschädigt.") from e
+    except OSError as e:
+        raise BackupFehler(f"Die Datei ließ sich nicht vollständig lesen oder speichern ({e.strerror or type(e).__name__}).") from e
+    finally:
+        for rest in (teil, teil + "-wal", teil + "-shm"):
+            if os.path.exists(rest):
+                os.remove(rest)

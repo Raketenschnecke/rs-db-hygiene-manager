@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b10 (Beta) – nur App, Integration bleibt 0.7.4
+- **Einzelne Datenbankdatei als Importquelle (Punkt 550):** Eine home-assistant_v2.db im Ordner „share“ steht neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur, prüft sie auf Schäden und arbeitet mit einer Kopie. Liegt die Datei mit der Endung „-wal“ daneben, übernimmt sie auch die Änderungen daraus.
+- **Übernahme ohne vorhandene Langzeitdaten (Punkt 551):** Bei Sensoren mit Messwerten legt Home Assistant die Statistik bei der Übernahme selbst an, auch wenn der Sensor gerade „unknown“ oder „unavailable“ meldet. Die Einheit muss weiterhin zur Importquelle passen.
+- **Vorschau mit Zoom und ruhigeren Farben (Punkt 552):** Mausrad, „+“ und „−“ vergrößern einen Ausschnitt mit feineren Werten, Ziehen verschiebt ihn, „Zoom zurücksetzen“ zeigt wieder alles. Eine schmale Leiste darunter zeigt, wo der Ausschnitt liegt. Der gewählte Zeitraum bleibt dabei unverändert. Der Import ist petrol, die Griffe sind grau; die Warnfarbe steht nur noch für Werte, die ersetzt werden.
+- **Keine Grenze von 500 Entitäten mehr (Punkt 553):** Die Prüfung zeigt bei großer Auswahl ihren Fortschritt, und die Übernahme vieler Entitäten mit wenigen Stunden läuft deutlich schneller. Übernahmen mit mehr als 20 Entitäten stehen unter „Bisherige Übernahmen“ in einer Zeile.
+
 ## 0.7.5b9 (Beta) – nur App, Integration bleibt 0.7.4
 - **Genaue Gründe in der Spalte „Ergebnis“ (Punkt 549):** Führt Home Assistant zu einer Entität keine Langzeitdaten, steht jetzt da, woran es liegt: deaktiviert, kein Sensor mit Messwerten, von der Aufzeichnung ausgeschlossen, gerade ohne Messwert (mit Zustand, z. B. „unknown“) oder ganz neu. Die eingestellte Einheit steht dabei, weil sie zur Importquelle passen muss. Bei der Importquelle unterscheidet die App, ob die Entität dort fehlt oder nur keine Stundenwerte hat.
 - **„Es fehlt nichts“ und „Winkel“ nur noch, wenn es stimmt:** Hat die Importquelle keine passenden Werte oder eine Statistik keine Mittelwerte, sagt die App das.

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import tarfile
 import threading
 
@@ -106,6 +107,62 @@ def test_abbruch(tmp_path, ziel):
     pfad, aufrufe = _backup(tmp_path / "a.tar", schluessel=SCHLUESSEL, version=3), []
     with pytest.raises(bq.Abgebrochen):
         bq.ziehe_db(pfad, SCHLUESSEL, ziel, abbruch=lambda: aufrufe.append(1) or len(aufrufe) > 12)
+    assert _leer(ziel)
+
+
+def _recorder_db(pfad, stunde=1_700_000_000 // 3600 * 3600, wal=False):
+    con = sqlite3.connect(pfad)
+    con.executescript("""CREATE TABLE statistics_meta (id INTEGER PRIMARY KEY); CREATE TABLE statistics (id INTEGER PRIMARY KEY, start_ts FLOAT);
+        CREATE INDEX ix_statistics_start_ts ON statistics (start_ts);""")
+    if wal:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA wal_autocheckpoint=0")
+    con.execute("INSERT INTO statistics (start_ts) VALUES (?)", (stunde,))
+    con.commit()
+    return con
+
+
+def test_finde_datenbankdateien(tmp_path):
+    ort = tmp_path / "share"
+    ort.mkdir()
+    for name in ("home-assistant_v2.db", "home-assistant_v2.db.bak", "kopie.sqlite3", "alt #1?.db"):
+        _recorder_db(ort / name).close()
+    sqlite3.connect(ort / "fremd.db").execute("CREATE TABLE statistics (id)").connection.close()
+    (ort / "text.db").write_text("kein SQLite")
+    for name in ("home-assistant_v2.db-wal", "home-assistant_v2.db-shm", "film.mkv"):
+        (ort / name).write_bytes(b"SQLite format 3\0")
+    vorher = sorted(os.listdir(ort))
+    liste = bq.finde((str(ort),))[str(ort)]
+    assert {a["datei"] for a in liste} == {"home-assistant_v2.db", "home-assistant_v2.db.bak", "kopie.sqlite3", "alt #1?.db"}
+    assert all(a["db"] and not a["geschuetzt"] and a["datum"] == "2023-11-14T23:00:00+00:00" for a in liste)
+    assert sorted(os.listdir(ort)) == vorher        # keine Hilfsdateien neben der Quelle
+
+
+@pytest.mark.parametrize("wal", [False, True])
+def test_datenbankdatei_kopieren(tmp_path, ziel, wal):
+    pfad, gelesen = tmp_path / "quelle.db", []
+    con = _recorder_db(pfad, wal=wal)
+    if not wal:
+        con.close()
+    vorher = {p.name: p.read_bytes() for p in tmp_path.glob("quelle.db*") if not p.name.endswith("-shm")}
+    assert ("quelle.db-wal" in vorher) == wal
+    bq.kopiere_datei(str(pfad), ziel, gelesen.append)
+    assert gelesen[-1] == sum(map(len, vorher.values()))
+    assert os.stat(ziel).st_mode & 0o777 == 0o600 and os.listdir(os.path.dirname(ziel)) == [os.path.basename(ziel)]
+    with contextlib.closing(sqlite3.connect(f"file:{ziel}?immutable=1", uri=True)) as kopie:
+        assert kopie.execute("SELECT COUNT(*) FROM statistics").fetchone() == (1,)
+    assert {n: (tmp_path / n).read_bytes() for n in vorher} == vorher
+
+
+def test_datenbankdatei_abbruch_und_platz(tmp_path, ziel, monkeypatch):
+    pfad = str(tmp_path / "quelle.db")
+    _recorder_db(pfad).close()
+    with pytest.raises(bq.Abgebrochen):
+        bq.kopiere_datei(pfad, ziel, abbruch=lambda: True)
+    assert _leer(ziel)
+    monkeypatch.setattr(bq, "RESERVE_BYTES", 10 ** 18)
+    with pytest.raises(bq.BackupFehler, match="Zu wenig freier"):
+        bq.kopiere_datei(pfad, ziel)
     assert _leer(ziel)
 
 

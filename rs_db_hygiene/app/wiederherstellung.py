@@ -1,9 +1,10 @@
 """Wiederherstellung und Datenumzug: fehlende Stunden der Langzeitstatistik aus einer Quelle in eine vorhandene Entität übernehmen.
 
-Quelle ist die laufende Datenbank (Umzug von einer anderen Entität) oder eine aus einem Backup herausgezogene (backupquelle.py).
+Quelle ist die laufende Datenbank (Umzug von einer anderen Entität) oder eine aus einem Backup oder einer Datei geholte (backupquelle.py).
 Vorhandene Stunden bleiben unverändert, außer der User lässt sie für eine Entität ausdrücklich ersetzen; dann sichert die App sie vorher.
 Die App liest nur; Home Assistant schreibt selbst, über den WebSocket-Befehl recorder/import_statistics. Er überschreibt vorhandene
 Stunden und übernähme eine fremde Einheit, deshalb schickt die App nur die gewünschten Stunden und immer die Metadaten des Ziels.
+Führt HA für einen Messwert-Sensor noch keine Statistik, legt es sie beim Import an.
 """
 from __future__ import annotations
 
@@ -32,10 +33,11 @@ STUNDE = 3600
 PAKET = 5000            # Stunden je Aufruf: rund 0,6 MB, HA nimmt höchstens 4 MB je Nachricht an
 TIMEOUT_S = 60          # Antwort auf einen Aufruf; geschrieben wird erst danach in der Warteschlange des Recorders
 WARTEN_S = 900          # So lange darf der Recorder zum Schreiben brauchen (z. B. während eines Repack)
-PAARE_MAX = 500
+PROTOKOLL_S = 10        # so oft kommt der Stand einer laufenden Übernahme höchstens ins Protokoll
 SUCHE_MAX = 50
 AEHNLICH = 0.75         # ab dieser Ähnlichkeit (0 bis 1) schlägt die App einen anderen Namen vor
 PUNKTE = 400
+AUSSCHNITT_MIN = 2 * 86400     # weiter hinein lässt sich die Vorschau nicht zoomen
 LAEUFE_MAX = 20         # so viele Übernahmen zeigt die Oberfläche; so lange bleiben auch die gesicherten Werte
 SPERRE_ZAEHLER = "Zähler (Strom, Gas, Wasser …) werden noch nicht unterstützt: Alte und neue Zählerstände passen nicht zusammen."
 SPERRE_WINKEL = "Winkel wie die Windrichtung werden nicht unterstützt: Home Assistant nimmt ihre Gewichtung beim Import nicht an."
@@ -48,16 +50,16 @@ class QuelleFehler(Exception):
 
 
 def oeffne_auszug(pfad: str) -> sqlite3.Connection:
-    """Öffnet die aus einem Backup herausgezogene Datenbank; ihr Aufbau kann älter sein als der heutige."""
+    """Öffnet die aus Backup oder Datei geholte Datenbank; ihr Aufbau kann älter sein als der heutige."""
     con = sqlite3.connect(f"file:{pfad}?mode=ro&immutable=1", uri=True)
     try:
         spalten = _spalten(con, "statistics")
     except sqlite3.DatabaseError as e:
         con.close()
-        raise QuelleFehler("Die Datenbank im Backup ist beschädigt.") from e
+        raise QuelleFehler("Die Datenbank ist beschädigt.") from e
     if not {"metadata_id", "start_ts", "mean"} <= spalten:
         con.close()
-        raise QuelleFehler("Die Datenbank im Backup hat einen zu alten Aufbau. Lesbar sind Backups ab Home Assistant 2023.3.")
+        raise QuelleFehler("Die Datenbank hat einen zu alten Aufbau. Lesbar sind Datenbanken ab Home Assistant 2023.3.")
     return con
 
 
@@ -73,17 +75,29 @@ def _meta(con: sqlite3.Connection, statistic_id: str) -> dict[str, Any] | None:
     return z and {"id": z[0], "einheit": z[1], "zaehler": bool(z[2]), "mittelwertart": int(z[3] or 0)}
 
 
-def _bestand(con: sqlite3.Connection, meta_id: int, von: float, bis: float) -> dict[int, tuple[float | None, ...]]:
+def _ziel_meta(con: sqlite3.Connection, ziel: str, ha: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Wie _meta(); führt HA für einen Messwert-Sensor noch keine Statistik, dann die, die es beim Import anlegt (id None, also keine Stunden)."""
+    z = _meta(con, ziel)
+    if z is None and ha and ziel.startswith("sensor.") and ha.get("state_class") == "measurement":
+        return {"id": None, "einheit": ha.get("einheit"), "zaehler": False, "mittelwertart": ARITHMETISCH}
+    return z
+
+
+def hat_statistik(con: sqlite3.Connection, entity_id: str) -> bool:
+    return _meta(con, entity_id) is not None
+
+
+def _bestand(con: sqlite3.Connection, meta_id: int | None, von: float, bis: float) -> dict[int, tuple[float | None, ...]]:
     """{Beginn: (Mittel, Minimum, Maximum)} aller Zeilen des Zeitraums, auch solcher ohne Werte"""
     return {int(t): tuple(w) for t, *w in con.execute(
         "SELECT start_ts, mean, min, max FROM statistics WHERE metadata_id = ? AND start_ts BETWEEN ? AND ?", (meta_id, von, bis))}
 
 
-def _stunden(con: sqlite3.Connection, meta_id: int) -> list[int]:
+def _stunden(con: sqlite3.Connection, meta_id: int | None) -> list[int]:
     return [int(t) for (t,) in con.execute("SELECT start_ts FROM statistics WHERE metadata_id = ? AND start_ts IS NOT NULL ORDER BY start_ts", (meta_id,))]
 
 
-def _werte(con: sqlite3.Connection, meta_id: int, von: float, bis: float) -> list[list[float | None]]:
+def _werte(con: sqlite3.Connection, meta_id: int | None, von: float, bis: float) -> list[list[float | None]]:
     """Übernehmbare Stunden [Beginn, Mittel, Minimum, Maximum] von `von` bis `bis` (Beginn der letzten Stunde)."""
     return [list(z) for z in con.execute(
         "SELECT start_ts, mean, min, max FROM statistics WHERE metadata_id = ? AND start_ts BETWEEN ? AND ? ORDER BY start_ts",
@@ -110,15 +124,8 @@ def _art_sperre(meta: dict[str, Any]) -> str | None:
     return SPERRE_WINKEL if meta["mittelwertart"] else SPERRE_OHNE_MITTEL
 
 
-def _ist_zahl(zustand: str | None) -> bool:
-    try:
-        return math.isfinite(float(zustand))
-    except (TypeError, ValueError):
-        return False
-
-
-def _ohne_statistik(ziel: str, ha: dict[str, Any], aufgezeichnet: bool) -> str:
-    """Warum HA zu dieser Entität keine Langzeitdaten führt. Zuerst das, was sich durch Abwarten nicht ändert."""
+def _ohne_statistik(ziel: str, ha: dict[str, Any], aufgezeichnet: bool) -> str | None:
+    """Warum HA für diese Entität auch nach einem Import keine Langzeitdaten führen würde. None: Messwert-Sensor, HA legt sie beim Import an."""
     if ha.get("deaktiviert"):
         return "Die Entität ist in Home Assistant deaktiviert und hat keine Langzeitdaten. Aktiviere sie zuerst."
     klasse, zustand = ha.get("state_class"), ha.get("zustand")
@@ -129,15 +136,10 @@ def _ohne_statistik(ziel: str, ha: dict[str, Any], aufgezeichnet: bool) -> str:
     if klasse == "measurement_angle":
         return SPERRE_WINKEL
     if not aufgezeichnet:
-        grund = "Die Entität ist von der Aufzeichnung ausgeschlossen. Deshalb führt Home Assistant keine Langzeitdaten für sie."
-    elif zustand is None:
-        grund = "Die Entität hat gerade keinen Zustand. Deshalb führt Home Assistant noch keine Langzeitdaten für sie."
-    elif not _ist_zahl(zustand):
-        grund = f"Die Entität liefert gerade keinen Messwert (Zustand „{zustand}“). Deshalb führt Home Assistant noch keine Langzeitdaten für sie."
-    else:
-        grund = "Die Entität liefert Werte, hat aber noch keine Langzeitdaten. Home Assistant legt sie normalerweise nach wenigen Minuten an, versuche es dann noch einmal."
-    # Die Einheit steht schon fest, bevor es Langzeitdaten gibt; passt sie nicht, wäre das gleich die nächste Sperre
-    return f"{grund}\nEingestellte Einheit: {ha['einheit']}. Sie muss zur Importquelle passen." if ha.get("einheit") else grund
+        return "Die Entität ist von der Aufzeichnung ausgeschlossen. Deshalb führt Home Assistant keine Langzeitdaten für sie."
+    if zustand is None:
+        return "Die Entität hat gerade keinen Zustand und keine Langzeitdaten. Deshalb ist ihre Einheit nicht bekannt."
+    return None
 
 
 def ziel_sperre(ziel: str, z: dict[str, Any] | None, ha: dict[str, Any] | None, aufgezeichnet: bool = True) -> str | None:
@@ -187,9 +189,11 @@ def _zeitraum(con: sqlite3.Connection, meta_id: int) -> tuple[float | None, floa
     return tuple(con.execute(f"SELECT {f}(start_ts) FROM statistics WHERE metadata_id = ?", (meta_id,)).fetchone()[0] for f in ("MIN", "MAX"))
 
 
-def quellen(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str, text: str, klassen: dict[str, str], selbst: bool) -> dict[str, Any]:
-    """Vorschläge für „Daten von“, beste zuerst, höchstens SUCHE_MAX. selbst: Das Ziel darf seine eigene Quelle sein (Backup)."""
-    z, text = _meta(z_con, ziel), text.strip().lower()
+def quellen(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str, text: str, klassen: dict[str, str], selbst: bool,
+            ha: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Vorschläge für „Daten von“, beste zuerst, höchstens SUCHE_MAX. selbst: Das Ziel darf seine eigene Quelle sein (Backup).
+    ha: Stand des Ziels in HA, nur nötig, wenn es noch keine Statistik hat."""
+    z, text = _ziel_meta(z_con, ziel, ha), text.strip().lower()
     if z is None:
         return {"treffer": [], "mehr": False, "einheit": None}
     klasse = klassen.get(ziel)
@@ -211,9 +215,9 @@ def quellen(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str, tex
     return {"treffer": treffer, "mehr": False, "einheit": z["einheit"]}
 
 
-def aehnliche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str) -> list[str]:
+def aehnliche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, ziel: str, ha: dict[str, Any] | None = None) -> list[str]:
     """Bis zu drei ähnlich heißende Entitäten der Quelle, falls das Ziel dort unter anderem Namen steht."""
-    z = _meta(z_con, ziel)
+    z = _ziel_meta(z_con, ziel, ha)
     nah = sorted(((_aehnlich(ziel, sid), sid, mid) for mid, sid in _passende(q_con, z["einheit"])), reverse=True) if z else []
     return [sid for wert, sid, mid in nah[:10] if wert >= AEHNLICH and _zeitraum(q_con, mid)[0] is not None][:3]
 
@@ -225,11 +229,12 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
     paar: {ziel, quelle, von?, bis?, ersetzen?}. ha: Stand des Ziels in HA, None = gibt es dort nicht. grenze_ts: ältere Stunden löscht die geltende Regel gleich wieder, sie werden ausgelassen.
     rahmen: erste und letzte Stunde, die sich aus der Quelle überhaupt übernehmen lässt, unabhängig vom gewählten Zeitraum."""
     ziel, quelle = paar["ziel"], paar["quelle"]
-    q, z = _meta(q_con, quelle), _meta(z_con, ziel)
+    q, vorhanden = _meta(q_con, quelle), _meta(z_con, ziel)
+    z = _ziel_meta(z_con, ziel, ha)
     qs, zs = _stunden(q_con, q["id"]) if q else [], _stunden(z_con, z["id"]) if z else []
     erg = {"ziel": ziel, "quelle": quelle, "q": _spanne(q, qs), "z": _spanne(z, zs), "fehlend": 0, "von": None, "bis": None, "zu_alt": 0,
            "parallel": 0, "ersetzt": 0, "rahmen": None, "klassen": None,
-           "sperre": _sperre(q if qs else None, z, ziel_sperre(ziel, z, ha, aufgezeichnet), q is not None or _kennt(q_con, quelle))}
+           "sperre": _sperre(q if qs else None, z, ziel_sperre(ziel, vorhanden, ha, aufgezeichnet), q is not None or _kennt(q_con, quelle))}
     if erg["sperre"]:
         return erg
     da, spaet = set(zs), jetzt - 2 * STUNDE           # die letzten beiden Stunden schreibt HA selbst
@@ -263,41 +268,57 @@ def _mittel(werte: list[list[float | None]]) -> float | None:
     return round(sum(w[1] for w in werte) / len(werte), 4) if werte else None
 
 
-def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str, Any]) -> dict[str, Any]:
+def vorschau(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[str, Any],
+             ausschnitt: tuple[float, float] | None = None) -> dict[str, Any]:
     """Drei Reihen für das Diagramm, je Zeitfenster gemittelt: bleibende (alt), zu übernehmende (neu) und zu ersetzende Werte (weg).
     Dazu die Mittelwerte 24 h vor und nach der Nahtstelle, damit ein Versatz zwischen altem und neuem Sensor auffällt.
-    Die Zeitachse umfasst immer alles, was die Quelle hergibt, damit sie beim Verschieben des Zeitraums stehen bleibt."""
-    q, z = _meta(q_con, erg["quelle"]), _meta(z_con, erg["ziel"])
+    Die Zeitachse umfasst immer alles, was die Quelle hergibt, damit sie beim Verschieben des Zeitraums stehen bleibt.
+    ausschnitt: (von, bis) beim Hineinzoomen; dann feinere Zeitfenster und zusätzlich der ganze Verlauf als grobe Übersicht."""
+    q = _meta(q_con, erg["quelle"])
+    z = _meta(z_con, erg["ziel"]) or {"id": None, "einheit": q["einheit"]}
     bestand, da = _werte(z_con, z["id"], 0, time.time()), set(_stunden(z_con, z["id"]))
     neu = [w for w in _werte(q_con, q["id"], erg["von"], erg["bis"]) if erg["ersetzt"] or w[0] not in da] if erg["von"] else []
     ersetzt = {w[0] for w in neu} & da
     alt, weg = [w for w in bestand if w[0] not in ersetzt], [w for w in bestand if w[0] in ersetzt]
     alle = [w[0] for w in bestand[:1] + bestand[-1:]] + erg["rahmen"]
-    von, bis = min(alle), max(alle) + STUNDE
-    stunden = max(1, math.ceil((bis - von) / PUNKTE / STUNDE))
-    fenster = (stunden if stunden <= 6 else math.ceil(stunden / 24) * 24) * STUNDE      # ganze Tage, sonst zackt der Tagesgang
+    gesamt = (min(alle), max(alle) + STUNDE)
+    von, bis = gesamt
+    if ausschnitt:
+        von = max(gesamt[0], min(ausschnitt[0], gesamt[1] - AUSSCHNITT_MIN))
+        bis = min(gesamt[1], max(ausschnitt[1], von + AUSSCHNITT_MIN))
+    beginn = datetime.fromtimestamp(gesamt[0]).replace(hour=0, minute=0)       # die Zeitfenster liegen in jedem Ausschnitt gleich
 
-    beginn = datetime.fromtimestamp(von).replace(hour=0, minute=0)
+    def fenster_fuer(dauer: float) -> int:
+        stunden = max(1, math.ceil(dauer / PUNKTE / STUNDE))
+        return (stunden if stunden <= 6 else math.ceil(stunden / 24) * 24) * STUNDE      # ganze Tage, sonst zackt der Tagesgang
 
-    def nummer(zeit: float) -> int:
+    def nummer(zeit: float, fenster: int) -> int:
         """Zeitfenster ab Mitternacht Ortszeit, auch über die Zeitumstellung: Der Zeitraum beginnt und endet um Mitternacht, und ein
         Fenster aus wenigen Stunden läge wegen des Tagesgangs weit neben der Linie."""
         if fenster < 86400:
             return int((zeit - beginn.timestamp()) // fenster)
         return (date.fromtimestamp(zeit) - beginn.date()).days // (fenster // 86400)
 
-    def reihe(werte: list[list[float | None]]) -> list[list[float]]:
+    def reihe(werte: list[list[float | None]], fenster: int) -> list[list[float]]:
         je: dict[int, list[float]] = {}
         for w in werte:
-            je.setdefault(nummer(w[0]), []).append(w[1])
+            je.setdefault(nummer(w[0], fenster), []).append(w[1])
         return [[round(beginn.timestamp() + (f + .5) * fenster), round(sum(v) / len(v), 4)] for f, v in sorted(je.items())]
+
+    fenster = fenster_fuer(bis - von)
+
+    def sichtbar(werte: list[list[float | None]]) -> list[list[float]]:
+        """Beim Ausschnitt mit zwei Zeitfenstern Rand, damit die Linien bis zur Kante reichen."""
+        return reihe([w for w in werte if von - 2 * fenster <= w[0] <= bis + 2 * fenster] if ausschnitt else werte, fenster)
 
     danach = [w for w in alt if neu and w[0] > neu[-1][0]]
     naht = None
     if danach and danach[0][0] - neu[-1][0] <= 7 * 86400:      # weit auseinander sagt der Vergleich nichts
         naht = {"zeit": danach[0][0], "vorher": _mittel([w for w in neu if w[0] > neu[-1][0] - 86400]),
                 "nachher": _mittel([w for w in danach if w[0] < danach[0][0] + 86400])}
-    return {"einheit": z["einheit"], "von": von, "bis": bis, "fenster": fenster, "alt": reihe(alt), "neu": reihe(neu), "weg": reihe(weg), "naht": naht}
+    return {"einheit": z["einheit"], "von": von, "bis": bis, "gesamt": list(gesamt), "fenster": fenster,
+            "alt": sichtbar(alt), "neu": sichtbar(neu), "weg": sichtbar(weg), "naht": naht,
+            "uebersicht": reihe(sorted(alt + neu), fenster_fuer(gesamt[1] - gesamt[0])) if ausschnitt else None}
 
 
 async def importiere(ws: Any, token: str, ziel: str, einheit: str | None, werte: list[list[float | None]]) -> None:
@@ -353,7 +374,7 @@ class _Schreiber:
     def _bestand(self, ziel: str, von: float, bis: float) -> dict[int, tuple[float | None, ...]]:
         con = analyse.oeffne_ha_db(self.db)
         try:
-            return _bestand(con, _meta(con, ziel)["id"], von, bis)
+            return _bestand(con, (_meta(con, ziel) or {"id": None})["id"], von, bis)
         finally:
             con.close()
 
@@ -362,7 +383,7 @@ class _Schreiber:
         if not werte:
             return
         self.dienst(self.token, ziel, einheit, werte)
-        ende = time.monotonic() + WARTEN_S
+        ende, pause = time.monotonic() + WARTEN_S, .02
         soll = {int(w[0]): tuple(w[1:]) for w in werte}
         while True:
             ist = self._bestand(ziel, werte[0][0], werte[-1][0])
@@ -370,7 +391,8 @@ class _Schreiber:
                 break
             if time.monotonic() > ende:
                 raise QuelleFehler(f"Nach der Übernahme fehlen bei {ziel} noch {fehlt} Stunden. Bitte die Übernahme wiederholen.")
-            time.sleep(.5)
+            time.sleep(pause)
+            pause = min(.5, pause * 2)      # wenige Stunden stehen sofort da, bei vielen Entitäten zählt jede Wartezeit
         self.fortschritt["stunden"] += len(werte)
 
 
@@ -382,11 +404,13 @@ class Uebernahme(_Schreiber):
         super().__init__(db_pfad, protokoll, sicherungen, token, sum(p["fehlend"] + p["ersetzt"] for p in paare), pruefe_db, dienst)
         self.paare, self.oeffne_quelle = paare, oeffne_quelle
         self.lauf = {"start": time.time(), "ende": None, "status": "läuft", "fehler": None, **herkunft, "paare": []}
+        self.gespeichert = -math.inf
 
     def _speichere(self) -> None:
         """Stand des Laufs ins Protokoll; nach einem Absturz bleibt so sichtbar, was schon übernommen war."""
         stand = lade(self.protokoll)
-        bericht.schreibe_json(self.protokoll, {**stand, "laeufe": [self.lauf, *(x for x in stand["laeufe"] if x["start"] != self.lauf["start"])]})
+        bericht.schreibe_json(self.protokoll, {**stand, "laeufe": [self.lauf, *(x for x in stand["laeufe"] if x["start"] != self.lauf["start"])][:LAEUFE_MAX]})
+        self.gespeichert = time.monotonic()
 
     def fuehre_aus(self) -> dict[str, Any]:
         q_con = self.oeffne_quelle()
@@ -396,7 +420,6 @@ class Uebernahme(_Schreiber):
                 if self.abbruch:
                     break
                 self._ein_paar(q_con, p)
-                self._speichere()
             self.lauf["status"] = "abgebrochen" if self.abbruch else "fertig"
         except db_pruefung.Abgebrochen:
             self.lauf["status"] = "abgebrochen"
@@ -435,7 +458,8 @@ class Uebernahme(_Schreiber):
         if alte:
             eintrag["sicherung"] = self._sichere(p["ziel"], q["einheit"], alte)
         self.lauf["paare"].append(eintrag)
-        self._speichere()                           # die Sicherung muss auch nach einem Absturz auffindbar sein
+        if alte or time.monotonic() - self.gespeichert > PROTOKOLL_S:      # die Sicherung muss auch nach einem Absturz auffindbar sein
+            self._speichere()
         for i in range(0, len(werte), PAKET):
             if self.abbruch:
                 return

@@ -247,7 +247,7 @@ This project is released under the MIT license, so forks are permitted. Derived 
 | Supervisor API (`hassio_api`) | Information about the system, running backups and the app itself; connection to the integration |
 | Supervisor role `backup` (from 0.7.5b5) | List your backups and read the one you select, for restoring long-term data |
 | Home Assistant configuration folder, read-only | The database, the entity list and the check where entities are used |
-| `share` folder, read-only | Backup files that Home Assistant does not know itself |
+| `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files to restore from |
 
 **About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list (including a refresh of the list), details and download are blocked in the code, and an automatic test checks this with every change.
 
