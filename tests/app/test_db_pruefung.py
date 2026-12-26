@@ -1,4 +1,5 @@
 """Prüfung der Datenbankdatei: echte, mutwillig beschädigte SQLite-Dateien."""
+from pathlib import Path
 import sqlite3
 
 import pytest
@@ -73,28 +74,81 @@ def test_abbruch(tmp_path):
         _befund(_db(tmp_path / "a.db", 200000), abbruch=lambda: True)
 
 
-def test_gutes_ergebnis_gilt_eine_weile(tmp_path, monkeypatch):
-    db, merker, gezaehlt = _db(tmp_path / "a.db"), str(tmp_path / "m.json"), []
-    echt = db_pruefung.befund
-    monkeypatch.setattr(db_pruefung, "befund", lambda *a, **k: gezaehlt.append(1) or echt(*a, **k))
-    db_pruefung.pruefe(db, merker)
-    db_pruefung.pruefe(db, merker)
-    assert len(gezaehlt) == 1
-    jetzt = db_pruefung.time.time()
-    monkeypatch.setattr(db_pruefung.time, "time", lambda: jetzt + db_pruefung.GUELTIG_S + 60)
-    db_pruefung.pruefe(db, merker)
-    assert len(gezaehlt) == 2
+def _nur_index_kaputt(pfad: str) -> None:
+    con = sqlite3.connect(pfad)
+    con.execute("PRAGMA writable_schema = 1")
+    con.execute("UPDATE sqlite_master SET sql = 'CREATE INDEX ix ON statistics (text)' WHERE name = 'ix'")
+    con.commit()
+    con.close()
 
 
-def test_schaden_wird_nie_gemerkt_und_neue_datei_neu_geprueft(tmp_path):
+def test_nur_die_vollpruefung_findet_reinen_indexschaden(tmp_path: Path) -> None:
+    db = _db(tmp_path / "a.db", 50)
+    _nur_index_kaputt(db)
+    assert _befund(db) is None and "index" in _befund(db, voll=True)
+
+
+def test_jeder_aufruf_prueft_neu(tmp_path: Path) -> None:
     db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
-    db_pruefung.pruefe(db, merker)
-    neu = _db(tmp_path / "b.db")
-    _beschaedige(neu)
-    (tmp_path / "b.db").replace(tmp_path / "a.db")
-    for _ in range(2):
-        with pytest.raises(db_pruefung.DbSchaden, match="beschädigt"):
-            db_pruefung.pruefe(db, merker)
+    db_pruefung.pruefe(db, merker, True)
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden, match="beschädigt"):
+        db_pruefung.pruefe(db, merker, False)
+
+
+def test_schaden_bleibt_bis_zur_guten_vollpruefung(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, merker, True)
+    heil = _db(tmp_path / "b.db")
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(heil, merker, False)
+    assert db_pruefung.schaden(merker)
+    db_pruefung.pruefe(heil, merker, True)
+    assert db_pruefung.schaden(merker) is None
+
+
+def test_schaden_kommt_auch_ohne_merker_an(tmp_path: Path) -> None:
+    db = _db(tmp_path / "a.db")
+    _beschaedige(db)
+    (tmp_path / "ordner").write_text("Datei statt Ordner", encoding="utf-8")
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, str(tmp_path / "ordner" / "m.json"), True)
+
+
+def test_gesperrte_datei_aendert_den_merker_nicht(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db, merker = _db(tmp_path / "a.db"), tmp_path / "m.json"
+    merker.write_text('{"schaden": {"text": "x", "zeit": 1}}', encoding="utf-8")
+
+    def gesperrt(*_a: object, **_k: object) -> None:
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(db_pruefung, "befund", gesperrt)
+    with pytest.raises(sqlite3.OperationalError):
+        db_pruefung.pruefe(db, str(merker), True)
+    assert db_pruefung.schaden(str(merker)) == {"text": "x", "zeit": 1}
+
+
+@pytest.mark.parametrize(("voll", "lauf", "faellig"), [
+    pytest.param(True, True, False, id="vollpruefung_eines_loeschlaufs"),
+    pytest.param(True, False, True, id="vollpruefung_ohne_lauf"),
+    pytest.param(False, False, True, id="teilpruefung"),
+])
+def test_nachtpruefung_entfaellt_nur_nach_loeschlauf(tmp_path: Path, voll: bool, lauf: bool, faellig: bool) -> None:
+    merker = str(tmp_path / "m.json")
+    db_pruefung.pruefe(_db(tmp_path / "a.db"), merker, voll, lauf=lauf)
+    assert db_pruefung.frueherkennung_faellig(merker) is faellig
+
+
+def test_nachtpruefung_nach_einem_tag_und_bei_schaden_faellig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    merker = tmp_path / "m.json"
+    db_pruefung.pruefe(_db(tmp_path / "a.db"), str(merker), True, lauf=True)
+    jetzt = db_pruefung.time.time()
+    monkeypatch.setattr(db_pruefung.time, "time", lambda: jetzt + db_pruefung.FRUEHERKENNUNG_S + 60)
+    assert db_pruefung.frueherkennung_faellig(str(merker))
+    monkeypatch.undo()
+    merker.write_text(f'{{"lauf_voll": {jetzt}, "schaden": {{"text": "x", "zeit": 1}}}}', encoding="utf-8")
+    assert db_pruefung.frueherkennung_faellig(str(merker))
 
 
 def test_loeschlauf_startet_nicht_bei_schaden(tmp_path):

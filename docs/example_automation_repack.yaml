@@ -46,6 +46,11 @@ actions:
     timeout: "03:00:00"
     continue_on_timeout: false
 
+  # EN: no repack of a damaged database (the app reports it under Settings → System → Repairs)
+  # DE: kein Repack einer beschädigten Datenbank (die App meldet sie unter Einstellungen → System → Reparaturen)
+  - condition: template
+    value_template: "{{ not state_attr('sensor.rs_db_hygiene_status', 'datenbank_beschaedigt') }}"
+
   # EN: HA has no separate repack action. Without keep_days only data older than purge_keep_days is removed,
   #     i.e. nothing your setting does not already allow.
   # DE: HA hat keine eigene Repack-Aktion. Ohne keep_days wird nur gelöscht, was älter als purge_keep_days ist,

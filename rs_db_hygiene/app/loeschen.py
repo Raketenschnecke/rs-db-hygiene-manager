@@ -117,7 +117,8 @@ def backup_laeuft(token, cache_s=20):
     _BACKUP.update(zeit=time.time(), wert=erg)
     return erg
 DIENST_URL = "http://supervisor/core/api/services/recorder/purge_entities"
-JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf"}
+JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf",
+            "pruefung": "Datenbankprüfung"}
 
 
 class LoeschFehler(Exception):

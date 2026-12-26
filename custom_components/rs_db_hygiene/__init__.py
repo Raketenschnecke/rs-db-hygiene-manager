@@ -48,7 +48,7 @@ from homeassistant.loader import async_get_integration
 
 from . import kern, kompatibilitaet
 from .const import ALTER_TITEL, DOMAIN, KOPF_SCHEMA, KOPF_VERSION, NAME
-from .coordinator import DbhCoordinator, DbhDaten
+from .coordinator import ISSUE_SCHADEN, DbhCoordinator, DbhDaten
 
 _LOGGER = logging.getLogger(__name__)
 SERVICE = "purge"
@@ -351,4 +351,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry[DbhDaten]) 
     # die neuen Verbindungsdaten, Plattformen gab es aber noch nicht. Schlägt das Entladen fehl, bleibt alles stehen.
     if entry.runtime_data.coordinator is None:
         return True
-    return await hass.config_entries.async_unload_platforms(entry, PLATTFORMEN)
+    entladen = await hass.config_entries.async_unload_platforms(entry, PLATTFORMEN)
+    if entladen:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_SCHADEN)
+    return entladen

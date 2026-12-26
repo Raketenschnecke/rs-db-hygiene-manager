@@ -202,6 +202,10 @@
     }
   },
   "issues": {
+    "datenbank_beschaedigt": {
+      "title": "Home Assistant database is damaged",
+      "description": "The RS DB Hygiene Manager found damage in the Home Assistant database file. It has stopped deletion runs and restores.\n\nWhat to do:\n1. Keep the damaged file until everything works again.\n2. Restore a backup from before the damage.\n3. Open the RS DB Hygiene Manager and click “Check database”. If the check finds no damage, this message disappears.\n\nMessage from SQLite: {meldung}"
+    },
     "schema_nicht_freigegeben": {
       "title": "RS DB Hygiene Manager: deletion paused",
       "description": "Home Assistant has changed the structure of the database. This version of the integration is not yet released for it. Please update the integration in the Marketplace as soon as an update appears, and restart Home Assistant.\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."

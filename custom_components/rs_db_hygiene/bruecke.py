@@ -24,6 +24,8 @@ def werte(d):
                                       "automatik_laeufe_aus_ha_freigegeben": d.get("automatik_freigegeben"),
                                       "schalter_ort": SCHALTER_ORT,
                                       "statistik_und_events_loeschbar": d.get("stufe_b"),
+                                      # für Bedingungen in Automationen (z. B. Repack); fehlt bei älterer App → None
+                                      "datenbank_beschaedigt": bool(d["db_schaden"]) if "db_schaden" in d else None,
                                       # gesetzt, solange die App kurz nicht antwortet und der letzte Stand gilt
                                       "veraltet_seit": _ts(d.get("veraltet_seit")), "veraltet_grund": d.get("veraltet_grund")}),
         "laeuft": (bool(d.get("laeuft")), {"job": d.get("job")}),

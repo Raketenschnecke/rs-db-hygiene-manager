@@ -202,6 +202,10 @@
     }
   },
   "issues": {
+    "datenbank_beschaedigt": {
+      "title": "Datenbank von Home Assistant ist beschädigt",
+      "description": "Der RS DB Hygiene Manager hat einen Schaden in der Datenbankdatei von Home Assistant gefunden. Er hat Löschläufe und Übernahmen gestoppt.\n\nWas zu tun ist:\n1. Heb die beschädigte Datei auf, bis alles wieder läuft.\n2. Spiel ein Backup von vor dem Schaden ein.\n3. Öffne den RS DB Hygiene Manager und klick auf „Datenbank prüfen“. Findet die Prüfung keinen Schaden, verschwindet diese Meldung.\n\nMeldung von SQLite: {meldung}"
+    },
     "schema_nicht_freigegeben": {
       "title": "RS DB Hygiene Manager: Löschen pausiert",
       "description": "Home Assistant hat den Aufbau der Datenbank geändert. Diese Version der Integration ist dafür noch nicht freigegeben. Bitte die Integration im Marketplace aktualisieren, sobald ein Update erscheint, und Home Assistant neu starten.\n\nBis dahin löscht der RS DB Hygiene Manager nichts; Analysen laufen weiter, deine Daten bleiben unverändert.\n\nEinzelheiten: Datenbank-Schema {schema}, freigegeben {freigegeben}."

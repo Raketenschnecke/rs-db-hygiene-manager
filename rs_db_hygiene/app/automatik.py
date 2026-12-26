@@ -13,6 +13,8 @@ import secrets
 import time
 import urllib.request
 
+import db_pruefung
+
 _LOG = logging.getLogger("automatik")
 KOPF = "X-DBH-Schluessel"
 PORT = 8099
@@ -66,20 +68,23 @@ def melde_discovery(key, versuche=10, pause=15):
 
 
 def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optionen, laeufe, attr_info=None, prognose_tage=None, bericht_zaehler=None,
-           repack=None):
+           repack=None, db_schaden=None):
     """Kompakter Zustand für die Entitäten der Integration."""
     automatik = bool(optionen.get("automatik_freigegeben"))
     # ohne Sperre wegen alter Analyse – ein Lauf aus HA analysiert in dem Fall vorher selbst
     sperren = list(p.get("sperren_auto", p.get("sperren")) or []) if p else ["Noch keine Analyse vorhanden."]
     if not automatik:
         sperren.insert(0, AUTOMATIK_AUS)
+    if db_schaden:       # auch ohne Plan, denn an einer beschädigten Datenbank scheitert oft schon die Analyse
+        text = db_pruefung.sperrtext(db_schaden)
+        sperren = [text, *(s for s in sperren if s != text)]
     nichts = bool(p) and not p["gruppen"] and not (p.get("summe") or {}).get("auftraege_b")
     if job:
         art = job.get("art")
         if art == "beide":      # Knopf der Web-GUI – Zustand nach dem laufenden Schritt
             art = job.get("schritt") or "analyse"
         zustand = {"loeschen": "loeschlauf", "analyse": "analyse", "attribute": "attribut_analyse"}.get(art, "analyse")
-    elif letzter_fehler:
+    elif letzter_fehler and not db_schaden:
         zustand = "fehler"
     elif nichts and all("nichts zu löschen" in s for s in sperren):
         zustand = "nichts_zu_tun"
@@ -93,7 +98,7 @@ def status(p, job, letzter_fehler, analyse_info, db_bytes, prognose_bytes, optio
     zb = su.get("zeilen_b_lauf") or su.get("zeilen_b") or {}     # Nur, was dieser Lauf löscht
     ll = laeufe[0] if laeufe else None
     return {
-        "zustand": zustand, "sperren": sperren, "fehler": letzter_fehler, "laeuft": bool(job), "job": (job or {}).get("art"),
+        "zustand": zustand, "sperren": sperren, "fehler": letzter_fehler, "db_schaden": db_schaden, "laeuft": bool(job), "job": (job or {}).get("art"),
         "fortschritt": round(100 * f.get("geloescht", 0) / ziel, 1) if job and ziel else (0 if job else None),
         "plan": {"zeilen": su.get("zeilen", 0), "states": su.get("zeilen_states", 0), "kurz": zb.get("kurz", 0), "lts": zb.get("lts", 0),
                  "events": zb.get("events", 0), "attributzeilen": (su.get("attr_zeilen", 0) or 0) + (su.get("attr_getrennt", 0) or 0), "entitaeten": su.get("entitaeten", 0),

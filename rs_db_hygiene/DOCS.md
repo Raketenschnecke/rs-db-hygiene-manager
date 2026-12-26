@@ -73,8 +73,18 @@ Home Assistant writes the values itself; the app only hands them over.
 
 ## Check for a damaged database
 
-Before each delete run and each restore, the app checks the Home Assistant database file for damage (`PRAGMA quick_check`, read-only). If it finds
-any, it changes nothing and shows a message. A good result is valid for 7 days. A database extracted from a backup is checked right after reading.
+Every deletion run and every restore first checks the Home Assistant database file for damage (read-only) and only continues if the check is good.
+
+| When | Check |
+|---|---|
+| Deletion run started from Home Assistant (automation, action, button) | full (`PRAGMA integrity_check`, also finds damage that affects only an index) |
+| Deletion run or restore started in the app | quick (`PRAGMA quick_check`) |
+| At night after the analysis, if no deletion run did a full check in the last 24 hours | full |
+| Button “Check database” at the top of the app | full |
+
+If the app finds damage, it stops deletion runs and restores, shows a red banner and, with the integration, a message under Settings → System → Repairs.
+Restore a backup from before the damage, then click “Check database”. Only a good full check lifts the block. The “Repack” example automation skips
+the repack while the database is damaged; if you already use it, add the new condition. A database extracted from a backup is checked right after reading.
 The check covers the file only, not whether the values make sense, and the app does not repair anything.
 
 ## Security

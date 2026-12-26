@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b1 (Beta) – App und Integration
+Nach dem Update der Integration Home Assistant neu starten.
+- **Datenbank gründlicher auf Schäden prüfen (Punkt 574):** Jeder Löschlauf prüft die Datenbank vorher selbst, ein früheres Ergebnis gilt nicht mehr. Startet Home Assistant den Lauf, ist es eine Vollprüfung, in der App eine schnellere Teilprüfung. Übernahmen aus der Wiederherstellung und ihr „Rückgängig“ machen ebenfalls jedes Mal die Teilprüfung.
+- **Neuer Knopf „Datenbank prüfen“** oben neben „Analyse starten“: Vollprüfung auf Wunsch, nur lesend.
+- **Prüfung in der Nacht:** Nach der Analyse um 23:55 folgt eine Vollprüfung, außer ein Löschlauf hat die Datenbank in den letzten 24 Stunden schon voll geprüft.
+- **Bei einem Schaden sind Löschläufe und Übernahmen gesperrt,** auch nach einem Neustart der App, bis eine Vollprüfung ohne Befund endet. Die App zeigt ein rotes Banner und meldet den Schaden im Statusbericht. Sie repariert nichts: Spiel ein Backup von vor dem Schaden ein und prüf danach erneut.
+- **Meldung in Home Assistant (Integration):** Ein Schaden steht unter Einstellungen → System → Reparaturen. Der Statussensor hat das neue Attribut `datenbank_beschaedigt`.
+- **Achtung bei eigenen Repack-Automationen:** Das Beispiel `docs/example_automation_repack.yaml` läuft bei einem Schaden nicht mehr. Wer es schon übernommen hat, muss die neue Bedingung selbst ergänzen.
+
 ## 0.7.5 – App und Integration 0.7.5
 Release mit den Betas 0.7.5b1 bis 0.7.5b13; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer; nach ihrem Update Home Assistant neu starten.
 - **Neu: Langzeitdaten wiederherstellen.** Im Reiter Entitäten anhaken, „Wiederherstellung …“ wählen: Die App ergänzt fehlende Stundenwerte aus einem Backup (auch verschlüsselt) oder aus einer einzelnen Datenbankdatei. Eine Vorschau zeigt vorher, was dazukommt. Vorhandene Werte bleiben, außer sie sollen ersetzt werden; das lässt sich rückgängig machen.
