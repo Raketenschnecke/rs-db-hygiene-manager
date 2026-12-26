@@ -1858,6 +1858,7 @@ async def wh_lesen(request):
     b = next((x for x in (gefunden or {}).get(ort, []) if x["datei"] == datei), None)
     if b is None:
         return web.json_response({"fehler": "Dieses Backup ist nicht mehr da. Bitte neu auswählen."}, status=404)
+    ort, datei = next(o for o in gefunden if o == ort), b["datei"]      # ab hier nur die Werte der eigenen Suche
     if b.get("grund"):
         return web.json_response({"fehler": f"Diese Datei lässt sich nicht verwenden: {b['grund']}."}, status=409)
     schluessel = (body.get("schluessel") or "").strip() or None

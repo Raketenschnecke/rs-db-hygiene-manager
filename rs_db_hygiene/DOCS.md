@@ -88,6 +88,16 @@ The check covers the file only, not whether the values make sense, and the app d
 
 ## Removal
 
+**Before you remove the app, check `recorder:` in `configuration.yaml`.** Removing the app does not change this file:
+
+- If you remove `purge_keep_days` and `auto_purge: false`, the default of Home Assistant applies after the next restart: every night at 04:12 it
+  permanently deletes all states, 5-minute statistics and events older than **10 days**, including everything your rules kept for longer.
+- If you leave both lines as they are, nothing is deleted any more and the database keeps growing.
+- If Home Assistant should clean up but keep more than 10 days, set your own value first, for example `purge_keep_days: 90` with `auto_purge: true`
+  and `auto_repack: true`.
+
+Long-term statistics are not affected; Home Assistant never deletes them on its own.
+
 Stop and uninstall the app under Settings → Apps. Home Assistant also removes the data folder of the app with your rules,
 so export your rules first if you want to keep them. Remove the integration under Settings → Devices & services.
 

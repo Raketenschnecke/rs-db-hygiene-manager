@@ -204,6 +204,14 @@ The integration provides these actions. All of them require an administrator; au
 
 ## Removal
 
+> **Before you remove the app, check `recorder:` in `configuration.yaml`.** Removing the app does not change this file. What happens to your data afterwards depends on these lines:
+>
+> - **You remove `purge_keep_days` and `auto_purge: false`:** after the next restart, the default of Home Assistant applies. The nightly purge at 04:12 then permanently deletes all states, 5-minute statistics and events older than **10 days**, including everything your rules kept for longer.
+> - **You leave both lines as they are:** nothing is deleted any more, neither by the app nor by Home Assistant. Your data stays, but the database keeps growing.
+> - **Home Assistant should clean up, but keep more than 10 days:** set your own value first, for example `purge_keep_days: 90` together with `auto_purge: true` and `auto_repack: true`.
+>
+> Long-term statistics are not affected; Home Assistant never deletes them on its own.
+
 1. **Integration:** Settings → Devices & services → RS DB Hygiene Manager → three-dot menu → Delete. This removes the entities; the actions `rs_db_hygiene.*` disappear after the next restart of Home Assistant. Then uninstall it in the Marketplace if you no longer want the files.
 2. **App:** stop it in Settings → Apps → RS DB Hygiene Manager, then uninstall it. The app keeps its own data (for example your rules in `regeln.json`) in its data folder; Home Assistant removes that folder when you uninstall the app, so export or note down your rules first if you want to keep them.
 3. **Optional:** delete the file `rs_db_hygiene_kompatibilitaet.json` in the Home Assistant configuration folder if you created it.

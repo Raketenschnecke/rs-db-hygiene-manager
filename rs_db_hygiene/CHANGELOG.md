@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.5b13 (Beta) – nur App, Integration bleibt 0.7.4
+- **Rang von Geräteregeln richtig angezeigt (Punkt 569):** Regeln vom Typ „gerät“ standen mit Rang 50 ohne Namen in der Tabelle, obwohl sie zwischen „entity“ und „glob“ wirken. Sie haben jetzt Stufe 3, die Stufen danach rücken um eins weiter. Hilfe und Tooltips nennen den Typ in der Rangfolge. Welche Regel gewinnt, hat sich nicht geändert.
+- **Warnung vor der Deinstallation in README und DOCS (Punkt 516):** Ohne die Zeilen `purge_keep_days` und `auto_purge: false` löscht Home Assistant wieder alles, was älter als 10 Tage ist.
+- **Englische Oberfläche (Punkt 570):** rund 15 Texte, die ganz oder teilweise deutsch blieben, sind übersetzt.
+- Kleinigkeiten (Punkt 571): „0,0“ statt „-0,0“, „1 Entität“ statt „1 Entitäten“ in den Diagrammen, zwei Ungenauigkeiten in der Hilfe zu den Vorhaltezeiten.
+
 ## 0.7.5b12 (Beta) – nur App, Integration bleibt 0.7.4
 - **Eigener Hilfe-Abschnitt „Wiederherstellung“ (Punkt 568):** was geht und was nicht, Voraussetzung, Ablauf und Einzelheiten.
 - **Rückgängig ist leichter zu finden (Punkt 567):** Nach einer Übernahme mit ersetzten Werten steht „Rückgängig …“ gleich in der Fertig-Meldung. Die Liste im Fenster heißt jetzt „Bisherige Übernahmen und Rückgängig“.

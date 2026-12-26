@@ -1215,7 +1215,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
   </div>
   <section id="tab-ent" hidden>
     <div class="leiste" data-leiste="ent" hidden>
-      <select id="fDomain"><option value="">alle Domains</option></select>
+      <select id="fDomain" aria-label="Domain"><option value="">alle Domains</option></select>
       <!-- eigene Regel wie im Statusbericht – maßgeblich ist die Kurzzeit, der HA-Standard zählt nicht als eigene Regel -->
       <select id="fRegel" title="Maßgeblich ist die Kurzzeit (wie im Statusbericht); der HA-Standard zählt nicht als eigene Regel"><option value="">mit und ohne eigene Regel</option><option value="mit">mit eigener Regel</option><option value="ohne">ohne eigene Regel</option></select>
       <!-- nur Entitäten, die in keinem Tagesstand bis zum gewählten Tag aktiv waren (wie „Neu seit …“ im Statusbericht) -->
@@ -1293,13 +1293,13 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <thead><tr><th>Datenart</th><th>Tabelle</th><th>Was ist das?</th><th>Vorhaltezeit</th></tr></thead>
           <tbody>
             <tr><td><b>States</b></td><td><code>states</code></td><td>Jeder Zustandswechsel einer Entität, z. B. 21,3 °C → 21,4 °C verursacht eine neue Datenzeile in der DB. Grundlage für den Verlauf (History). Meist der größte Posten.</td><td>Kurzzeit</td></tr>
-            <tr><td><b>Attribute</b></td><td><code>state_attributes</code></td><td>Zusatzangaben zu einem State, z. B. Einheit, Vorhersagen, Farben, Metadaten. Gleiche Attribute werden nur einmal gespeichert.</td><td>keine eigene – sie verschwinden mit den States, die sie benutzen (folgen der Kurzzeit)</td></tr>
+            <tr><td><b>Attribute</b></td><td><code>state_attributes</code></td><td>Zusatzangaben zu einem State, z. B. Einheit, Vorhersagen, Farben, Metadaten. Gleiche Attribute werden nur einmal gespeichert.</td><td>wie die Kurzzeit, auf Wunsch kürzer (eigene Frist)</td></tr>
             <tr><td><b>5-Min-Statistik</b></td><td><code>statistics_short_term</code></td><td>Mittel-, Min- und Max-Werte bzw. Zählerstände alle 5 Minuten, nur für Entitäten mit definierter <code>state_class</code>.</td><td>Kurzzeit</td></tr>
             <tr><td><b>Langzeitstatistik</b></td><td><code>statistics</code></td><td>Dieselben Werte stündlich zusammengefasst. Grundlage für Energie-Dashboard und Statistik-Diagramme über Monate und Jahre.</td><td>Langzeit</td></tr>
             <tr><td><b>Events</b></td><td><code>events</code></td><td>Ereignisse wie „Automation ausgelöst“, „Dienst aufgerufen“. Grundlage für das <b>Logbuch</b>.</td><td>Vorhaltezeit (Events) je Event-Typ</td></tr>
           </tbody>
         </table>
-        <p>Zusammengefasst gibt es also drei Gruppen von Vorhaltezeiträumen, die unabhängig voneinander verwaltet werden können:</p>
+        <p>Zusammengefasst gibt es also vier Gruppen von Vorhaltezeiträumen, die unabhängig voneinander verwaltet werden können:</p>
         <ol>
           <li><b>Kurzzeit</b> (States und 5-Min-Statistik gemeinsam),</li>
           <li><b>Attribute</b> (eigene Frist, Voreinstellung „wie Kurzzeit“ – mit einem Wert wie 30 Tage werden sie danach von den States getrennt, die States bleiben bis zu ihrer Kurzzeit),</li>
@@ -1343,9 +1343,9 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </table>
         <h3 id="h-rang">Rangfolge – wer gewinnt?</h3>
         <p>Treffen mehrere aktive Regeln dieselbe Entität, gewinnt je Wert (Kurzzeit und Langzeit getrennt) die mit dem höchsten Rang:</p>
-        <p class="hilfe-rang">Schutz › E: › entity › glob › klasse › integration › unbenutzt › vielschreiber › verwaist › event › HA-Standard</p>
+        <p class="hilfe-rang">Schutz › E: › entity › gerät › glob › klasse › integration › unbenutzt › vielschreiber › verwaist › event › HA-Standard</p>
         <p>Die Typen <b>integration</b>, <b>unbenutzt</b> und <b>vielschreiber</b> sind Sammelregeln für „den Rest“: Alles, was eine genauere Regel hat, bleibt davon unberührt. Eine <b>unbenutzt</b>-Regel wirkt ebenfalls dynamisch: Sie trifft Entitäten, die 7 Tage durchgehend nirgends verwendet wurden; bei erneuter Verwendung scheiden sie mit der nächsten Berechnung (spätestens der nächsten Analyse) wieder aus (im Reiter Regeln stehen Zu- und Abgänge seit der vorigen Analyse und die Entitäten in Karenz). Erfasst wird nur die Verwendung innerhalb von Home Assistant (auch über Geräte-, Bereichs- und Label-Ziele, ESPHome, Blueprints und Python-Skripte) – Auswertungen außerhalb (z. B. Grafana oder Node-RED) und Custom-Integrationen erkennt die App nicht; solche Entitäten gehören in eine Schutz- oder entity-Regel. Lässt sich die Konfiguration nicht vollständig lesen oder bricht die Zahl der verwendeten Entitäten stark ein, trifft die Regel vorübergehend nichts. Ein Vielschreiber wirkt dynamisch – wer nach einer Analyse die Schwelle erreicht, fällt darunter; wer schon dazugehört, bleibt, bis sein Zuwachs unter 80 % der Schwelle sinkt (Hysterese, damit Entitäten nahe der Schwelle nicht zwischen kurzer und langer Kurzzeit pendeln). Grundlage ist der Zuwachs je Tag aus der letzten Analyse (Spalte Zuwachs im Tab Entitäten).</p>
-        <p id="h-rangnummer"><b>Rangnummer:</b> Im Reiter Regeln und in der Löschtabelle steht neben jeder Regel ihr Rang als <b>Stufe.Position</b> – die Stufe nach dem Typ (0 Schutz, 1 E:, 2 entity, 3 glob, 4 klasse, 5 integration, 6 unbenutzt, 7 vielschreiber, 8 verwaist, 9 event, 99 HA-Standard), die Position innerhalb der Stufe nach der Reihenfolge der Liste. Kleinere Zahl = höherer Rang; <code>3.2</code> ist die zweite glob-Regel. Der Tooltip in der Löschtabelle zeigt, gegen welche Regeln eine Regel bei dieser Entität gewonnen hat (je Wert getrennt).</p>
+        <p id="h-rangnummer"><b>Rangnummer:</b> Im Reiter Regeln und in der Löschtabelle steht neben jeder Regel ihr Rang als <b>Stufe.Position</b> – die Stufe nach dem Typ (0 Schutz, 1 E:, 2 entity, 3 gerät, 4 glob, 5 klasse, 6 integration, 7 unbenutzt, 8 vielschreiber, 9 verwaist, 10 event, 99 HA-Standard), die Position innerhalb der Stufe nach der Reihenfolge der Liste. Kleinere Zahl = höherer Rang; <code>4.2</code> ist die zweite glob-Regel. Der Tooltip in der Löschtabelle zeigt, gegen welche Regeln eine Regel bei dieser Entität gewonnen hat (je Wert getrennt).</p>
         <p>Innerhalb desselben Typs gewinnt die Regel, die <b>weiter oben in der Liste</b> steht. Die Reihenfolge änderst du im Tab Regeln mit den Pfeilen.</p>
         <p>Beispiel: <code>sensor.uv_uptime</code> wird von R05 (glob <code>sensor.*_uptime*</code>, Kurzzeit 1 Woche) und R22 (entity, Kurzzeit 60 Tage) getroffen. Es gilt <b>R22</b>, weil entity vor glob kommt.</p>
         <ul id="h-wichtig">
@@ -2659,7 +2659,7 @@ function zeigeLauf(s) {
   } else if (s.auszug.status === "liest" || (s.auszug.status === "bereit" && !s.auszug.fertig)) {
     const a = s.auszug, liest = a.status === "liest", tut = a.prueft ? "Datenbank wird auf Schäden geprüft" : a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
     box.innerHTML = `<div>${liest ? `<span class="spinner"></span>` : ""}<b>${liest ? tut : a.backup.db ? "Datenbankdatei ist gelesen" : "Backup ist gelesen"}</b>: ${esc(a.backup.name)}
-      ${liest ? "" : `<span class="sub">Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht.</span>`}
+      ${liest ? "" : ` · <span class="sub">Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht.</span>`}
       <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken"><i style="width:${100 * a.gelesen / a.bytes}%"></i></div>` : ""}`;
     box.hidden = false;
     $("#lWeiter").onclick = () => whDialog(S.wh?.ids || [...S.auswahlEnt].sort());
@@ -4081,11 +4081,10 @@ function spaltenEnt() {
 
 // Regeln, Regel, Statistik ohne Entität
 const regelIndex = r => S.regeln.regeln.indexOf(r);
-// Rang „Stufe.Position“ – Stufe nach Typ (Schutz 0, E: 1, entity 2 … verwaist 8, event 9, HA-Standard 99; seitdem mit unbenutzt 6),
+// Rang „Stufe.Position“ – Stufe nach Typ (Schutz 0, E: 1, entity 2 … event 10, HA-Standard 99), gleiche Reihenfolge wie TYP_RANG in regeln.py,
 // Position innerhalb der Stufe in der Reihenfolge der Regelliste (aktive und passive, damit die Nummer beim Umschalten bleibt)
-// unbenutzt steht hinter integration und vor vielschreiber (6), danach verwaist 8 und event 9
-const RANG_STUFE = { schutz: 0, entity: 2, glob: 3, klasse: 4, herkunft: 5, unbenutzt: 6, vielschreiber: 7, verwaist: 8, event: 9, ha_standard: 99 };
-const RANG_NAME = { 0: "Schutz", 1: "eigene Vorhaltezeit (E:)", 2: "entity", 3: "glob", 4: "klasse", 5: "integration", 6: "unbenutzt", 7: "vielschreiber", 8: "verwaist", 9: "event", 99: "HA-Standard" };
+const RANG_STUFE = { schutz: 0, entity: 2, geraet: 3, glob: 4, klasse: 5, herkunft: 6, unbenutzt: 7, vielschreiber: 8, verwaist: 9, event: 10, ha_standard: 99 };
+const RANG_NAME = { 0: "Schutz", 1: "eigene Vorhaltezeit (E:)", 2: "entity", 3: "gerät", 4: "glob", 5: "klasse", 6: "integration", 7: "unbenutzt", 8: "vielschreiber", 9: "verwaist", 10: "event", 99: "HA-Standard" };
 const rangStufe = r => r.typ === "schutz" ? 0 : String(r.id).startsWith("E:") ? 1 : RANG_STUFE[r.typ] ?? 50;
 const RANG_CACHE = new WeakMap();
 function regelRang(id) {
@@ -4102,7 +4101,7 @@ function regelRang(id) {
   return m.get(id) || null;
 }
 const rangTip = g => g.stufe === 99 ? "Rang 99: HA-Standard – immer der niedrigste Rang"
-  : `Rang ${g.text}: Stufe ${g.stufe} (${I18N.t(RANG_NAME[g.stufe])}), ${g.pos}. Regel dieser Stufe in der Liste` + (g.stufe === 9 ? " – bei Event-Regeln geht ein genauer Name vor Platzhaltern" : "");
+  : `Rang ${g.text}: Stufe ${g.stufe} (${I18N.t(RANG_NAME[g.stufe])}), ${g.pos}. Regel dieser Stufe in der Liste` + (g.stufe === RANG_STUFE.event ? " – bei Event-Regeln geht ein genauer Name vor Platzhaltern" : "");
 const rangChip = id => { const g = regelRang(id); return g ? `<span class="rang" title="${esc(rangTip(g))}">${g.text}</span>` : ""; };
 const trefferVon = r => { const x = (S.probe?.regeln || []).find(p => p.regel === r.id); return x ? x.entitaeten : (r.aktiv || S.probe?.stand?.mit_vorgemerkten ? 0 : null); };
 // Regeln vom Typ unbenutzt – Zu-/Abgänge seit der vorigen Analyse und Entitäten in Karenz (Block „unbenutzt“ des Probelaufs,
@@ -4166,7 +4165,7 @@ T.regeln = new LokaleTabelle({
       // Filter auf die Stufe (Zahl vor dem Punkt): nur die Stufen, die in der Regelliste vorkommen
       optionen: l => [...new Set(l.map(r => regelRang(r.id)?.stufe).filter(s => s != null))].sort((a, b) => a - b).map(s => [String(s), `${s} – ${I18N.t(RANG_NAME[s] ?? "?")}`]),
       passt: (r, w) => String(regelRang(r.id)?.stufe) === w,
-      hilfe: "Stufe.Position: Stufe nach Typ (0 Schutz, 1 E:, 2 entity, 3 glob, 4 klasse, 5 integration, 6 unbenutzt, 7 vielschreiber, 8 verwaist, 9 event, 99 HA-Standard), Position innerhalb der Stufe. Kleinere Zahl = höherer Rang. Je Wert gewinnt unter den passenden aktiven Regeln die mit dem höchsten Rang.",
+      hilfe: "Stufe.Position: Stufe nach Typ (0 Schutz, 1 E:, 2 entity, 3 gerät, 4 glob, 5 klasse, 6 integration, 7 unbenutzt, 8 vielschreiber, 9 verwaist, 10 event, 99 HA-Standard), Position innerhalb der Stufe. Kleinere Zahl = höherer Rang. Je Wert gewinnt unter den passenden aktiven Regeln die mit dem höchsten Rang.",
       zelle: r => {
         const g = regelRang(r.id) || {}, chip = rangChip(r.id);
         if (r.id.startsWith("E:") || r.typ === "ha_standard") return chip;   // E: und HA-Standard: Position ohne Bedeutung bzw. fest
@@ -4666,7 +4665,7 @@ function zeigeEvHinweis() {
   const gilt = haStandardAktiv() ? `HA-Standard (${wertAnzeige(haStdKurzzeit())})` : "global (purge_keep_days)";
   const namen = l.map(e => e.event_type), kurz = namen.slice(0, 6).join(", ") + (namen.length > 6 ? ` … (+${namen.length - 6})` : "");
   box.innerHTML = `<b>${mzahl(l.length, "Event-Typ", "Event-Typen")} ohne eigene Event-Regel:</b> Für ${l.length === 1 ? "ihn" : "sie"} gilt ${esc(gilt)}.
-    <span class="mono" title="${esc("Ohne eigene Event-Regel\n" + namen.join("\n"))}">${esc(kurz)}</span>
+    <span class="mono" title="${esc(I18N.t("Ohne eigene Event-Regel") + "\n" + namen.join("\n"))}">${esc(kurz)}</span>
     <button id="evHinweisRegel" style="margin-left:8px" title="Regelmaske ausgefüllt öffnen: eine Event-Regel mit diesen Typen, passiv, 14 Tage – Werte in der Maske änderbar">Event-Regel für diese anlegen …</button>`;
 }
 $("#evHinweis").addEventListener("click", ev => {
@@ -7270,14 +7269,14 @@ const LART = { "vollständig": "vollständig", "teilweise": "teilweise", "nächs
 const TABNAME = { states: "States", kurz: "5-Min-Statistik", lts: "Langzeit", events: "Events", attr: "Attribute" };
 // Plantabelle je Entität bzw. Event-Typ mit dem Block „Zeilen dieser Lauf“ (wie die Monatssumme)
 const KURZ = { states: "K", kurz: "5M", lts: "L", events: "EV", attr: "A" };
-// Tooltip je Wert; „Kurzzeit: R12 (3.2) hat Vorrang vor R30 (4.1) – 30 Tage, HA:standard (99) – 90 Tage“
+// Tooltip je Wert; „Kurzzeit: R12 (4.2) hat Vorrang vor R30 (5.1) – 30 Tage, HA:standard (99) – 90 Tage“
 const rangVon = id => { const g = regelRang(id); return g ? `${id} (${g.stufe === 99 ? "99" : g.text})` : id; };
 const ketteGlied = x => typeof x === "string" ? rangVon(x) : `${rangVon(x.regel)}${x.anzeige ? ` – ${x.anzeige}` : ""}`;
 function ketteTip(r) {
   const k = r.kette || {}, wn = { kurzzeit: WNAME.kurzzeit, langzeit: WNAME.langzeit, events: EV_NAME };
   const gew = { kurzzeit: r.regel_k, langzeit: r.regel_l, events: r.regel_e };
   const z = Object.keys(wn).filter(a => gew[a]).map(a => `${wn[a]}: ${rangVon(gew[a])}${(k[a] || []).length ? ` hat Vorrang vor ${k[a].map(ketteGlied).join(", ")}` : " – keine andere Regel trifft"}`);
-  return z.length ? z.join("\n") + "\n\nRang Stufe.Position: 0 Schutz, 1 E:, 2 entity, 3 glob, 4 klasse, 5 integration, 6 unbenutzt, 7 vielschreiber, 8 verwaist, 9 event, 99 HA-Standard" : "";
+  return z.length ? z.join("\n") + "\n\nRang Stufe.Position: 0 Schutz, 1 E:, 2 entity, 3 gerät, 4 glob, 5 klasse, 6 integration, 7 unbenutzt, 8 vielschreiber, 9 verwaist, 10 event, 99 HA-Standard" : "";
 }
 function planZeilen(p) {
   const zeilen = {};
@@ -8302,7 +8301,7 @@ const Vorh = (() => {
     if (aussen) { const k = document.createElement("div"); k.className = "dd-hint"; k.style.marginTop = "0"; k.style.marginBottom = "8px";
       k.innerHTML = `Außenring (${mass === "platz" ? "Platz" : "Zeilen"} je Tabelle): ` + TEILE.map(([n, id]) => `<svg width="16" height="12" style="vertical-align:-2px"><rect width="16" height="12" rx="2" fill="var(--dd-grau)"/><rect width="16" height="12" rx="2" fill="url(#${id})"/></svg> ${n}`).join(" &nbsp; "); L.appendChild(k); }
     const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", F.farbe);
-    box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${fmtB(F.m[0])} · ${fmtZ(F.m[1])} States · ${fmtZ(F.m[2])} 5-Min (${faktor(F)})<br>${I18N.zahl(F.n)} Entitäten · ${fmtP(wert(F) / wert(wurzel))} gesamt</small></h3>`;
+    box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${fmtB(F.m[0])} · ${fmtZ(F.m[1])} States · ${fmtZ(F.m[2])} 5-Min (${faktor(F)})<br>${mzahl(F.n, "Entität", "Entitäten")} · ${fmtP(wert(F) / wert(wurzel))} gesamt</small></h3>`;
     r1.forEach(k => {
       const r = document.createElement("div"); r.className = "dd-row" + (zoombar(k) ? " dd-zoom" : ""); r.dataset.k = k.id;
       if (zoombar(k)) { r.tabIndex = 0; r.setAttribute("role", "button"); r.onclick = () => zoomZu(k); r.onkeydown = e => { if (e.key === "Enter") zoomZu(k); }; }
@@ -8568,13 +8567,13 @@ const Donut = (() => {
     };
     if (!neu.hatAussen) {   // Blattebene: eine Liste
       const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", F.farbe);
-      box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${wertTxt(F)} · ${fmtP(F.wert / wurzel.wert)}<br>${platz(F)} · ${I18N.zahl(F.n)} Entitäten</small></h3>`;
+      box.innerHTML = `<h3><span>${esc(F.name)}</span><small>${wertTxt(F)} · ${fmtP(F.wert / wurzel.wert)}<br>${platz(F)} · ${mzahl(F.n, "Entität", "Entitäten")}</small></h3>`;
       neu.r1.forEach(k => box.appendChild(zeile(k, F)));
       L.appendChild(box);
     } else neu.r1.forEach((c, i) => {
       const box = document.createElement("div"); box.className = "dd-box"; box.style.setProperty("--c", c.farbe);
       const h = document.createElement("h3"); h.dataset.k = c.id; if (zoombar(c)) h.className = "dd-zoom";
-      h.innerHTML = `<span>${esc(c.name)}</span><small>${wertTxt(c)} · ${fmtP(c.wert / wurzel.wert)}<br>${platz(c)} · ${I18N.zahl(c.n)} Entitäten</small>`;
+      h.innerHTML = `<span>${esc(c.name)}</span><small>${wertTxt(c)} · ${fmtP(c.wert / wurzel.wert)}<br>${platz(c)} · ${mzahl(c.n, "Entität", "Entitäten")}</small>`;
       if (zoombar(c)) h.onclick = () => zoomZu(c);
       h.onmouseenter = () => hover(c, neu.z.find(x => x.id === c.id)); h.onmouseleave = () => hover(null);
       box.appendChild(h);
@@ -8931,10 +8930,10 @@ const Zeit = (() => {
     const deckung = [];
     if (D.fruehester < D.erster) deckung.push(`Die Stundenstatistik reicht bis ${tag(D.fruehester)} zurück (unter „Vorhaltezeit: Langzeit“)`);
     if (attr && vz !== "lang") deckung.push(`Attribute erst ab ${tag(attr.von)}`);
-    $("#dzHinweis").textContent = (deckung.length ? deckung.join("; ") + ". " : "")
-      + (bestandSicht() ? `Blasse Balken: aus den Zuwachs-Tageswerten mit der heutigen Vorhaltezeit zurückgerechnet (geschätzt); gemessen wird ab ${D.echt_von ? tag(D.echt_von) : "dem ersten Lauf"}. Der Stand eines Zeitraums ist der letzte erfasste Tag darin.`
+    $("#dzHinweis").textContent = (deckung.length ? deckung.map(I18N.t).join("; ") + ". " : "")
+      + I18N.t(bestandSicht() ? `Blasse Balken: aus den Zuwachs-Tageswerten mit der heutigen Vorhaltezeit zurückgerechnet (geschätzt); gemessen wird ab ${D.echt_von ? tag(D.echt_von) : "dem ersten Lauf"}. Der Stand eines Zeitraums ist der letzte erfasste Tag darin.`
         : "Blasse Balken: Zeitraum nicht ganz erfasst (laufender oder vom Recorder angeschnittener Monat).")
-      + (D.median != null ? ` ▲ = Tag über dem 2,5-Fachen des Tagesmedians (${fmtW(D.median)}).` : "");
+      + (D.median != null ? " " + I18N.t(`▲ = Tag über dem 2,5-Fachen des Tagesmedians (${fmtW(D.median)}).`) : "");
   }
   // Übernahme in den Reiter Analyse: dieselbe Teilmenge (Vorhaltezeit, Integration, Gerät); ein dort gesetzter Erstauftreten-Filter entfällt,
   // sonst wäre es eine andere Teilmenge. Zeitraum und Darstellung der Balken gibt es in der Analyse nicht.
