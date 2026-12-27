@@ -4,7 +4,7 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
-## In Arbeit – App und Integration
+## 0.7.6b7 (Beta) – App und Integration
 Nach dem Update der Integration Home Assistant neu starten. Ohne neue Integration fehlt nur die Übernahme von Winkeln.
 - **Winkel wiederherstellen:** Langzeitdaten der Windrichtung lassen sich jetzt übernehmen, mit ihrer Gewichtung, damit Tages- und Monatsmittel stimmen. Dafür hat die Integration die neue Aktion `rs_db_hygiene.winkel_importieren`.
 - **Einheiten umrechnen:** Haben Importquelle und Ziel verschiedene Einheiten, rechnet die App um, zum Beispiel von Wh in kWh oder von °F in °C. Es gelten dieselben Faktoren wie in Home Assistant.
