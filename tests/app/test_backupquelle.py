@@ -339,3 +339,15 @@ def test_eine_einzige_stelle_mit_dem_supervisor_backup():
     treffer = [p.name for p in app.glob("*.py") if re.search(r"\"/backups|supervisor/backups", p.read_text(encoding="utf-8")) and p.name != "backupquelle.py"]
     text = Path(bq.__file__).read_text(encoding="utf-8")
     assert treffer == [] and text.count("urlopen(") == 1 and text.count("method=") == 1 and 'method="POST" if pfad == NEU_EINLESEN else "GET"' in text
+
+
+@pytest.mark.parametrize(("wal", "eng", "direkt"), [
+    pytest.param(False, True, True, id="zu_wenig_platz"),
+    pytest.param(False, False, False, id="genug_platz"),
+    pytest.param(True, True, False, id="mit_wal"),
+])
+def test_nur_direkt(tmp_path: Path, ziel: str, monkeypatch: pytest.MonkeyPatch, wal: bool, eng: bool, direkt: bool) -> None:
+    pfad = tmp_path / "quelle.db"
+    with contextlib.closing(_recorder_db(pfad, wal=wal)):
+        monkeypatch.setattr(bq, "freier_platz", lambda _ziel: pfad.stat().st_size - eng)
+        assert bq.nur_direkt(str(pfad), ziel) is direkt

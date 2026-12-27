@@ -60,9 +60,12 @@ Home Assistant writes the values itself; the app only hands them over.
 - **Backups:** the app lists all backups with a database that Home Assistant knows, local or on network storage. Backups that exist only in the
   cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
 - **Database file:** put `home-assistant_v2.db` into the `share` folder and it is listed next to the backups. The app only reads it and works on a
-  copy. The name may have additions, such as `home-assistant_v2.db.old`. Files the app cannot use are listed with the reason. Copy the file while Home Assistant is stopped, or add the file ending in `-wal` as well; it holds the latest changes.
+  copy if there is enough space. The name may have additions, such as `home-assistant_v2.db.old`. Files the app cannot use are listed with the reason. Copy the file while Home Assistant is stopped, or add the file ending in `-wal` as well; it holds the latest changes.
 - **Disk space:** the app puts a copy of the database into its data folder. This needs as much free space as the database is large plus 1 GB; in a
-  backup the database is larger than the packed file. If the space is clearly not enough, the selection says so. The copy is deleted 2 hours after its
+  backup the database is larger than the packed file. If the space is clearly not enough, the selection says so. If Home Assistant runs in a VM, the easiest way is to enlarge its disk.
+  Otherwise a single database file is
+  read directly from its folder without a copy; this can take much longer depending on the network, so leave the file there until you are done. It does not work with a `-wal` file next to it.
+  If a backup is too large to unpack: download the backup in Home Assistant and unpack it on your PC. The file home-assistant_v2.db is inside homeassistant.tar.gz in the folder data. Put it on network storage that is connected to Home Assistant with the usage “Share”. Then select it as a database file in the restore; the app reads it directly from there. The copy the app makes is deleted 2 hours after its
   last use, when the app restarts or when you read another backup, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
   browser tab remembers it until you choose “Done” or reload the page.
 - “Data from” offers only entities that fit: same unit, no meters, no angles.

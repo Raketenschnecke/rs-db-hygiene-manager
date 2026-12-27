@@ -1440,12 +1440,14 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <li><b>Vorhandene Werte bleiben,</b> außer du lässt sie ersetzen. Das stellst du für jede Entität einzeln in der Vorschau ein („Vorhandene Werte in diesem Zeitraum ersetzen“). Übernehmen kannst du danach mehrere Entitäten zusammen.</li>
           <li><b>Rückgängig:</b> „Rückgängig …“ schreibt ersetzte Werte zurück, direkt in der Meldung nach der Übernahme oder später unten im Fenster unter „Bisherige Übernahmen und Rückgängig“. Das geht für die letzten 20 Übernahmen. So lange bewahrt die App die alten Werte in ihrem Datenordner auf, das braucht rund 0,1 MB je Entität und Jahr.</li>
           <li><b>Speicherplatz:</b> Die App legt eine Kopie der Datenbank in ihren Datenordner. Dafür muss so viel Platz frei sein, wie die Datenbank groß ist, plus 1 GB. Bei einem Backup ist sie größer als die gepackte Datei. Reicht der Platz erkennbar nicht, steht das schon in der Auswahl.</li>
+          <li><b>Zu wenig Platz?</b> Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte. Geht das nicht, liest die App eine einzelne Datenbankdatei direkt aus ihrem Ordner, ohne Kopie. Je nach Netzwerk dauert das länger. Lass die Datei dort, bis du fertig bist. Liegt eine „-wal“-Datei daneben, geht das nicht.</li>
+          <li><b>Backup zu groß zum Entpacken?</b> Lade das Backup in Home Assistant herunter und entpacke es auf dem PC. Die Datei home-assistant_v2.db liegt darin in homeassistant.tar.gz im Ordner data. Lege sie auf einen Netzwerkspeicher, der in Home Assistant als „Freigabe“ eingebunden ist. In der Wiederherstellung wählst du sie dann als Datenbankdatei aus, die App liest sie dort direkt.</li>
           <li><b>Beschädigte Datenbanken</b> erkennt die App und verweigert dann die Arbeit. Das gilt für die Importquelle und für die laufende Datenbank.</li>
           <li><b>App beendet oder abgebrochen?</b> Schon übernommene Stunden bleiben. Wiederhole die Übernahme einfach, es kommen nur die fehlenden dazu.</li>
         </ul>
         <h3>Einzelheiten</h3>
         <ul>
-          <li><b>Aus einer Datenbankdatei:</b> Lege die Datei home-assistant_v2.db in den Ordner „share“, dann steht sie neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur und arbeitet mit einer Kopie. Kopiere die Datei am besten, während Home Assistant gestoppt ist. Ging das nicht, lege die Datei mit der Endung „-wal“ dazu, darin stehen die letzten Änderungen. Der Name darf Zusätze haben, zum Beispiel home-assistant_v2.db.alt. Dateien, mit denen die App nichts anfangen kann, stehen mit dem Grund in der Liste, lassen sich aber nicht wählen.</li>
+          <li><b>Aus einer Datenbankdatei:</b> Lege die Datei home-assistant_v2.db in den Ordner „share“, dann steht sie neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur und arbeitet mit einer Kopie, wenn genug Platz ist. Kopiere die Datei am besten, während Home Assistant gestoppt ist. Ging das nicht, lege die Datei mit der Endung „-wal“ dazu, darin stehen die letzten Änderungen. Der Name darf Zusätze haben, zum Beispiel home-assistant_v2.db.alt. Dateien, mit denen die App nichts anfangen kann, stehen mit dem Grund in der Liste, lassen sich aber nicht wählen.</li>
           <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter.</li>
           <li><b>Schlüssel des Backups:</b> Die App hat ihn nur im Arbeitsspeicher (RAM), solange sie das Backup liest. Der offene Browser-Tab merkt ihn sich ebenfalls nur im Arbeitsspeicher, bis du „Fertig“ klickst oder die Seite neu lädst. Die App schreibt ihn nie auf die Platte: in keine Datei, kein Protokoll und keine Einstellung. Bietet dein Browser an, ihn als Passwort zu speichern, lehne das ab.</li>
           <li><b>Filter:</b> Die Liste lässt sich in den Spaltenköpfen filtern wie die Tabelle der Entitäten. Ein Filter ändert nur die Anzeige: Angehakte Zeilen, die er ausblendet, werden trotzdem übernommen, ihre Zahl steht neben dem Knopf. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Entitäten, die nicht infrage kommen, nennt die Liste bei großer Auswahl nur als Zahl; „anzeigen“ blendet sie mit dem Grund ein.</li>
@@ -2697,8 +2699,8 @@ function zeigeLauf(s) {
   } else if (s.auszug.status === "liest" || (s.auszug.status === "bereit" && !s.auszug.fertig)) {
     const a = s.auszug, liest = a.status === "liest", tut = a.prueft ? "Datenbank wird auf Schäden geprüft" : a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
     box.innerHTML = `<div>${liest ? `<span class="spinner"></span>` : ""}<b>${liest ? tut : a.backup.db ? "Datenbankdatei ist gelesen" : "Backup ist gelesen"}</b>: ${esc(a.backup.name)}
-      ${liest ? "" : ` · <span class="sub">Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht.</span>`}
-      <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken"><i style="width:${100 * a.gelesen / a.bytes}%"></i></div>` : ""}`;
+      ${liest ? "" : ` · <span class="sub">${a.direkt ? "Wird direkt aus dem Ordner gelesen. Lass die Datei dort, bis du fertig bist." : "Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht."}</span>`}
+      <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken ${a.direkt ? "offen" : ""}"><i style="width:${a.direkt ? "" : 100 * a.gelesen / a.bytes + "%"}"></i></div>` : ""}`;
     box.hidden = false;
     $("#lWeiter").onclick = () => whDialog(S.wh?.ids || [...S.auswahlEnt].sort());
   } else if (s.fehler && !(s.db_schaden && s.letzter_job?.schaden)) {       // der Schaden selbst steht schon im roten Banner
@@ -5140,7 +5142,7 @@ function whKnoepfe(w) {
   const [zu, los] = $("#dlgFuss").children, fertig = w.art === "backup" && whFrei(w);
   const bereit = whListe(w) ? Object.values(w.paare).filter(whBereit) : [], ersetzt = bereit.reduce((s, p) => s + p.erg.ersetzt, 0);
   zu.textContent = fertig ? "Fertig" : "Schließen";
-  zu.title = fertig ? "Schließt das Pop-up. Die gelesene Datenbank bleibt noch 2 Stunden für ein erneutes Öffnen liegen, dann löscht die App sie." : "";
+  zu.title = fertig && !w.auszug.direkt ? "Schließt das Pop-up. Die gelesene Datenbank bleibt noch 2 Stunden für ein erneutes Öffnen liegen, dann löscht die App sie." : "";
   los.disabled = !bereit.length;
   const was = mzahl(bereit.reduce((s, p) => s + whStunden(p.erg), 0), "Stunde", "Stunden"), wo = mzahl(bereit.length, "Entität", "Entitäten");
   los.textContent = !bereit.length ? "Übernehmen" : ersetzt ? `${was} bei ${wo} übernehmen, davon ${zahl(ersetzt)} ersetzen` : `${was} bei ${wo} übernehmen`;
@@ -5152,16 +5154,18 @@ function whKnoepfe(w) {
   if (alle) Object.assign(alle, { disabled: !frei.length, checked: !!an && an === frei.length, indeterminate: !!an && an < frei.length });
 }
 
+const WH_AUSWEG = "Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte. Sonst geht es so: Lade das Backup in Home Assistant herunter und entpacke es auf dem PC. Die Datei home-assistant_v2.db liegt darin in homeassistant.tar.gz im Ordner data. Lege sie auf einen Netzwerkspeicher, der in Home Assistant als „Freigabe“ eingebunden ist. Hier wählst du sie dann als Datenbankdatei aus, die App liest sie dort direkt.";
 // Backup wählen, lesen lassen, Fortschritt
 async function whZeigeBackup(w) {
   const box = $("#whBackup"), a = w.auszug;
   if (a.status === "liest") {
     box.innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b id="whLiest">${a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen"}</b>: ${esc(a.backup.name)} <button id="whStopp" style="margin-left:8px">Abbrechen</button></div>
-      <div class="balken"><i id="whBalken"></i></div><p class="sub">Das kann einige Minuten dauern. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.</p></div>`;
+      <div class="balken"><i id="whBalken"></i></div><p class="sub" id="whDauer">Das kann einige Minuten dauern. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.</p></div>`;
     $("#whStopp").onclick = () => whPost("abbrechen").catch(e => whFehler(e.message));
     return whWarte(w);
   }
-  if (a.fehler || a.meldung) whFehler(a.fehler || a.meldung);
+  let gemeldet = a.fehler || a.meldung;       // gehört zum letzten Versuch, nicht zu einer neuen Auswahl
+  if (gemeldet) whFehler(gemeldet);
   box.innerHTML = `<p class="sub"><span class="spinner"></span> Backups werden gesucht …</p>`;
   let r;
   try { r = await api("wiederherstellung/backups"); } catch (e) { box.innerHTML = ""; return whFehler(e.message); }
@@ -5184,11 +5188,12 @@ async function whZeigeBackup(w) {
   const groesse = n => n < 1e9 ? mb(n) : gb(n);
   const schluessel = () => {
     const b = gewaehlt(), da = !!b && schon(b), eng = !!b && !da && b.bytes > r.platz;
-    $("#whLies").disabled = !b;
+    $("#whLies").disabled = !b || (eng && b.db && b.wal);
     // Im Backup ist die Datenbank gepackt, ihre wahre Größe kennt die App erst beim Lesen
-    $("#whPlatz").hidden = !eng;
-    if (eng) $("#whPlatz").textContent = b.db ? `Der freie Speicherplatz reicht nicht: Die Datei hat ${groesse(b.bytes)}, Platz ist für höchstens ${groesse(r.platz)}. 1 GB muss frei bleiben.`
-      : `Der freie Speicherplatz reicht voraussichtlich nicht: Schon gepackt hat das Backup ${groesse(b.bytes)}, Platz ist für eine Datenbank bis ${groesse(r.platz)}. 1 GB muss frei bleiben.`;
+    $("#whPlatz").hidden = !eng || (!b.db && !!gemeldet);
+    if (eng) $("#whPlatz").innerHTML = !b.db ? `<span>Der freie Speicherplatz reicht voraussichtlich nicht: Schon gepackt hat das Backup ${groesse(b.bytes)}, Platz ist für eine Datenbank bis ${groesse(r.platz)}. 1 GB muss frei bleiben.</span><br><span>${WH_AUSWEG}</span>`
+      : b.wal ? `<span>Der freie Speicherplatz reicht nicht: Die Datei hat ${groesse(b.bytes)}, Platz ist für höchstens ${groesse(r.platz)}. 1 GB muss frei bleiben.</span><br><span>Neben der Datei liegt eine „-wal“-Datei mit den letzten Änderungen, deshalb braucht die App eine Kopie. Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte. Ohne die „-wal“-Datei liest sie die Datenbank direkt aus dem Ordner, dann fehlen die letzten Änderungen.</span>`
+        : `Zu wenig Platz für eine Kopie (${groesse(b.bytes)}, frei nutzbar ${groesse(r.platz)}). Die App liest die Datei deshalb direkt aus dem Ordner. Je nach Netzwerk dauert das Minuten bis deutlich länger, am besten per Kabel statt WLAN. Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte.`;
     if (!b) { $("#whSchluesselFeld").hidden = true; $("#whLies").textContent = "Datei lesen"; return; }
     $("#whSchluesselFeld").hidden = da || !b.geschuetzt;
     $("#whLies").textContent = b.db ? (da ? "Weiter mit dieser Datei" : "Datei lesen") : da ? "Weiter mit diesem Backup" : "Backup lesen";
@@ -5199,8 +5204,9 @@ async function whZeigeBackup(w) {
     if (!backups().some(b => !b.grund)) $("#whDatei").selectedIndex = -1;
     schluessel();
   };
-  $("#whOrdner").onchange = () => { w.ordner = $("#whOrdner").value; fuelle(); };
-  $("#whDatei").onchange = schluessel;
+  const neu = () => { gemeldet = null; whFehler(""); };
+  $("#whOrdner").onchange = () => { neu(); w.ordner = $("#whOrdner").value; fuelle(); };
+  $("#whDatei").onchange = () => { neu(); schluessel(); };
   $("#whLies").onclick = async () => {
     whFehler("");
     try {
@@ -5219,8 +5225,11 @@ async function whZeigeBackup(w) {
 async function whWarte(w) {
   const datei = w.auszug.backup.datei;
   while (whHier(w) && w.art === "backup" && w.auszug.status === "liest") {
-    $("#whBalken").style.width = `${100 * w.auszug.gelesen / w.auszug.bytes}%`;
-    if (w.auszug.prueft) $("#whLiest").textContent = "Datenbank wird auf Schäden geprüft";
+    const direkt = !!w.auszug.direkt;
+    $("#whBalken").parentElement.classList.toggle("offen", direkt);
+    $("#whBalken").style.width = direkt ? "" : `${100 * w.auszug.gelesen / w.auszug.bytes}%`;
+    if (direkt) $("#whDauer").textContent = "Die App liest die Datei direkt aus dem Ordner, weil der Platz für eine Kopie fehlt. Je nach Netzwerk dauert das Minuten bis deutlich länger. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.";
+    if (w.auszug.prueft) $("#whLiest").textContent = direkt ? `Datenbank wird auf Schäden geprüft, seit ${dauerText(Date.now() / 1000 - w.auszug.start)}` : "Datenbank wird auf Schäden geprüft";
     await new Promise(ok => setTimeout(ok, 1000));
     try { w.auszug = (await api("status")).auszug; } catch { /* der Verbindungswächter zeigt es an */ }
   }

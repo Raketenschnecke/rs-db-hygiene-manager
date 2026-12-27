@@ -125,7 +125,8 @@ def _lies(pfad: str) -> dict[str, Any] | None:
     if _GELESEN.get(pfad, (None,))[0] != stempel or (_GELESEN[pfad][1] or {}).get("grund") == KEIN_ZUGRIFF:
         _GELESEN[pfad] = (stempel, _angaben(pfad) if pfad.endswith(".tar") else _angaben_db(pfad))
     a = _GELESEN[pfad][1]
-    return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size + (_wal(pfad) if a.get("db") else 0)}
+    wal = _wal(pfad) if a and a.get("db") else 0
+    return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size + wal, "wal": bool(wal)}
 
 
 def _dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
@@ -297,17 +298,32 @@ def freier_platz(ziel: str) -> int:
     return max(0, shutil.disk_usage(ordner).free + alt - RESERVE_BYTES)
 
 
-def _pruefe_platz(ziel: str, bedarf: int) -> None:
+def nur_direkt(quelle: str, ziel: str) -> bool:
+    """Ob die Datenbankdatei ohne Kopie gelesen werden muss, weil der Platz fehlt. Mit einer -wal-Datei daneben geht das nicht: Beim direkten
+    Lesen blieben deren Änderungen unbemerkt weg."""
+    return not _wal(quelle) and os.path.getsize(quelle) > freier_platz(ziel)
+
+
+def stempel(pfad: str) -> tuple[int, int, int]:
+    """Ändert sich, sobald jemand die Datei austauscht oder in die Datenbank schreibt."""
+    st = os.stat(pfad)
+    return st.st_size, st.st_mtime_ns, _wal(pfad)
+
+
+def _pruefe_platz(ziel: str, bedarf: int, aus_backup: bool = False) -> None:
     frei = shutil.disk_usage(os.path.dirname(ziel)).free
     if frei < bedarf + RESERVE_BYTES:
-        raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank ist {bedarf / 1e9:.1f} GB groß, frei sind {frei / 1e9:.1f} GB. "
-                           f"Mindestens {RESERVE_BYTES / 1e9:.0f} GB müssen danach frei bleiben.")
+        gross, da, rest = (f"{n / 1e9:.1f}".replace(".", ",") for n in (bedarf, frei, RESERVE_BYTES))
+        if aus_backup:
+            raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank ist {gross} GB groß, frei sind {da} GB. Mindestens {rest} GB müssen danach frei bleiben.\n"
+                               "Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte. Sonst geht es so: Lade das Backup in Home Assistant herunter und entpacke es auf dem PC. Die Datei home-assistant_v2.db liegt darin in homeassistant.tar.gz im Ordner data. Lege sie auf einen Netzwerkspeicher, der in Home Assistant als „Freigabe“ eingebunden ist. Hier wählst du sie dann als Datenbankdatei aus, die App liest sie dort direkt.")
+        raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank ist {gross} GB groß, frei sind {da} GB. Mindestens {rest} GB müssen danach frei bleiben.")
 
 
 def _kopiere_db(innen: tarfile.TarFile, ziel: str) -> None:
     for eintrag in innen:
         if eintrag.name == DB_NAME:
-            _pruefe_platz(ziel, eintrag.size)
+            _pruefe_platz(ziel, eintrag.size, aus_backup=True)
             with open(ziel, "wb") as aus:
                 os.fchmod(aus.fileno(), 0o600)
                 shutil.copyfileobj(innen.extractfile(eintrag), aus, BLOCK)

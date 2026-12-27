@@ -4,6 +4,10 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b5 (Beta) – nur App, Integration bleibt 0.7.6b4
+- **Wiederherstellung auch bei wenig Speicherplatz:** Reicht der Platz nicht für eine Kopie, liest die App eine einzelne Datenbankdatei jetzt direkt aus ihrem Ordner, statt abzubrechen. Je nach Netzwerk dauert das länger; die Prüfung zeigt die Laufzeit und lässt sich abbrechen.
+- **Backup zu groß zum Entpacken:** Die App erklärt jetzt, wie du trotzdem an die Daten kommst.
+
 ## 0.7.6b4 (Beta) – App und Integration
 Nach dem Update der Integration Home Assistant neu starten.
 - **Klarere Schritte bei einem Schaden (Punkt 574):** Die Meldung unter Reparaturen nennt jetzt die Datei, die du vor dem Einspielen des Backups am besten kopierst, und den Knopf „Datenbank erneut prüfen“ im roten Banner. Banner und Hilfe der App empfehlen die Kopie ebenfalls.

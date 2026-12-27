@@ -19,6 +19,7 @@ import os
 import sqlite3
 import time
 from typing import Any, Callable, Collection
+from urllib.parse import quote
 
 import aiohttp
 
@@ -52,7 +53,7 @@ class QuelleFehler(Exception):
 
 def oeffne_auszug(pfad: str) -> sqlite3.Connection:
     """Öffnet die aus Backup oder Datei geholte Datenbank; ihr Aufbau kann älter sein als der heutige."""
-    con = sqlite3.connect(f"file:{pfad}?mode=ro&immutable=1", uri=True)
+    con = sqlite3.connect(f"file:{quote(str(pfad))}?mode=ro&immutable=1", uri=True)
     try:
         spalten = _spalten(con, "statistics")
     except sqlite3.DatabaseError as e:

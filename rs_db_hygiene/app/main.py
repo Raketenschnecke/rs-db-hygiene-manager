@@ -16,6 +16,7 @@ import logging
 import os
 import re
 import shutil
+import sqlite3
 import threading
 import time
 
@@ -1822,8 +1823,14 @@ def _auszug_verfallen():
         _auszug_loeschen()
 
 
+def _auszug_pfad(auszug):
+    """Die Kopie im Datenordner oder, wenn für sie der Platz fehlt, die Datei des Users an ihrem Ort."""
+    return os.path.join(auszug["backup"]["ordner"], auszug["backup"]["datei"]) if auszug.get("direkt") else AUSZUG
+
+
 def _auszug_lesen(auftrag, backup, schluessel, bisher):
     """Arbeitsthread: holt die Datenbank aus dem Backup oder der Datei und schreibt den Fortschritt in auftrag (= Z.auszug).
+    Fehlt für die Kopie einer Datenbankdatei der Platz, prüft er sie nur und die App liest sie danach direkt.
 
     bisher: Stand des schon gelesenen Backups. Es bleibt, bis das neue geprüft ist (z. B. falscher Schlüssel)."""
     ersetzt = []
@@ -1832,13 +1839,19 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
         ersetzt.append(True)
         shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)
     try:
-        hole = backupquelle.kopiere_datei if auftrag["backup"]["db"] else functools.partial(backupquelle.ziehe_db, schluessel=schluessel)
-        hole(backup, ziel=AUSZUG, melde=lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), abbruch=lambda: auftrag["abbruch"], vor_schreiben=platz_machen)
-        with contextlib.closing(wh.oeffne_auszug(AUSZUG)) as con:
+        if auftrag["backup"]["db"] and backupquelle.nur_direkt(backup, AUSZUG):
+            auftrag.update(direkt=True, stempel=backupquelle.stempel(backup))
+            _LOG.info("Wiederherstellung: zu wenig Platz für eine Kopie, die Datenbankdatei wird direkt gelesen")
+        else:
+            hole = backupquelle.kopiere_datei if auftrag["backup"]["db"] else functools.partial(backupquelle.ziehe_db, schluessel=schluessel)
+            hole(backup, ziel=AUSZUG, melde=lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), abbruch=lambda: auftrag["abbruch"], vor_schreiben=platz_machen)
+        with contextlib.closing(wh.oeffne_auszug(_auszug_pfad(auftrag))) as con:
             auftrag["prueft"] = True
             if schaden := db_pruefung.befund(con, ("statistics_meta", "statistics"), lambda: auftrag["abbruch"]):
                 _LOG.warning("Wiederherstellung: gelesene Datenbank beschädigt: %s", schaden)
                 raise wh.QuelleFehler("Diese Datenbank ist beschädigt. Bitte nimm ein anderes Backup oder eine andere Datei.")
+        if auftrag.get("direkt"):
+            platz_machen()      # die Kopie eines früher gelesenen Backups braucht niemand mehr
         auftrag.update(status="bereit", zeit=time.time())
         _LOG.info("Wiederherstellung: Datenbank bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
         return
@@ -1865,7 +1878,29 @@ def _wh_oeffne(art):
     if Z.auszug["status"] != "bereit":
         raise wh.QuelleFehler("Die gelesene Datenbank ist nicht mehr da. Bitte lies die Importquelle noch einmal.")
     Z.auszug["zeit"] = time.time()
-    return wh.oeffne_auszug(AUSZUG)
+    pfad = _auszug_pfad(Z.auszug)
+    if Z.auszug.get("direkt"):
+        try:
+            jetzt = backupquelle.stempel(pfad)
+        except OSError as e:
+            raise wh.QuelleFehler("Die Datenbankdatei ist nicht erreichbar. Bitte prüfe, ob der Netzwerkspeicher verbunden ist.") from e
+        if jetzt != Z.auszug["stempel"]:
+            Z.auszug = {"status": "leer"}
+            raise wh.QuelleFehler("Die Datenbankdatei hat sich seit dem Lesen geändert. Bitte lies die Importquelle noch einmal.")
+    return wh.oeffne_auszug(pfad)
+
+
+@contextlib.contextmanager
+def _wh_quelle(art):
+    """Wie _wh_oeffne, schließt danach. Beim direkten Lesen kann mittendrin die Verbindung zum Netzwerkspeicher abreißen."""
+    with contextlib.closing(_wh_oeffne(art)) as con:
+        try:
+            yield con
+        except sqlite3.OperationalError as e:
+            if art != "backup" or not Z.auszug.get("direkt"):
+                raise
+            _LOG.warning("Wiederherstellung: Datenbankdatei nicht lesbar: %s", e)
+            raise wh.QuelleFehler("Die Datenbankdatei ließ sich nicht lesen. Bitte prüfe, ob der Netzwerkspeicher verbunden ist, und versuche es noch einmal.") from e
 
 
 async def wh_stand(_request):
@@ -1978,7 +2013,7 @@ async def wh_suche(request):
 
     def suche():
         klassen = _wh_entitaeten()[1]
-        with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+        with _wh_quelle(art) as q, contextlib.closing(_wh_oeffne("live")) as z:
             ha = None if wh.hat_statistik(z, ziel) else _wh_in_ha().get(ziel)
             return wh.quellen(q, z, ziel, text, klassen, art == "backup", ha)
     try:
@@ -1992,7 +2027,7 @@ def _wh_vergleiche(art, paare):
     ents, klassen = _wh_entitaeten()
     in_ha, ausgeschlossen = _wh_in_ha(), aufzeichnung.lade(AUFZEICHNUNG)
     out = []
-    with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+    with _wh_quelle(art) as q, contextlib.closing(_wh_oeffne("live")) as z:
         for p in paare:
             lz = ((ents.get(p["ziel"]) or {}).get("werte") or {}).get("langzeit") or {}
             tage = None if lz.get("wert") in (None, "unbegrenzt") else 0 if lz["wert"] == "keine" else rg.in_tagen(lz["wert"])
@@ -2034,7 +2069,7 @@ async def wh_vorschau(request):
         erg = _wh_vergleiche(art, paare[:1])[0]
         if not erg["rahmen"]:
             return {"paar": erg}
-        with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+        with _wh_quelle(art) as q, contextlib.closing(_wh_oeffne("live")) as z:
             return {"paar": erg, "chart": wh.vorschau(q, z, erg, ausschnitt)}
     try:
         body = await request.json()
