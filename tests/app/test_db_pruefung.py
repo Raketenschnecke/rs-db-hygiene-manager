@@ -109,6 +109,29 @@ def test_schaden_bleibt_bis_zur_guten_vollpruefung(tmp_path: Path) -> None:
     assert db_pruefung.schaden(merker) is None
 
 
+@pytest.mark.parametrize(("inhalt", "seit"), [
+    pytest.param('{"schaden": {"text": "x", "zeit": 2, "seit": 1}}', 1, id="mit_erstem_fund"),
+    pytest.param('{"schaden": {"text": "x", "zeit": 2}}', 2, id="merker_einer_aelteren_version"),
+])
+def test_erster_fund_bleibt_bei_erneuter_pruefung(tmp_path: Path, inhalt: str, seit: float) -> None:
+    db, merker = _db(tmp_path / "a.db"), tmp_path / "m.json"
+    merker.write_text(inhalt, encoding="utf-8")
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, str(merker), True)
+    s = db_pruefung.schaden(str(merker))
+    assert s["seit"] == seit < s["zeit"]
+
+
+def test_erster_fund_ist_keine_wiederholung(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, merker, True)
+    s = db_pruefung.schaden(merker)
+    assert s["seit"] == s["zeit"]
+
+
 def test_schaden_kommt_auch_ohne_merker_an(tmp_path: Path) -> None:
     db = _db(tmp_path / "a.db")
     _beschaedige(db)

@@ -1055,7 +1055,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         v["fazit"] = _fazit(v, sp)
 
     if e.get("db_schaden"):
-        rot.append(T("Die Datenbank ist beschädigt. Löschläufe und Übernahmen sind gestoppt. Spiel ein Backup von vor dem Schaden ein und klick danach in der App auf „Datenbank prüfen“."))
+        rot.append(T("Die Datenbank ist beschädigt. Löschläufe und Übernahmen sind gestoppt. Spiel ein Backup von vor dem Schaden ein und klick danach in der App auf „Datenbank erneut prüfen“."))
     if pl is None:
         gr.append(T("Kein Probelauf verfügbar – Abdeckung, Wirkung und Ampel nicht berechnet."))
     for name, fn in ((t_("Abdeckung"), abdeckung if pl is not None else None), (t_("Tote Muster"), tote),

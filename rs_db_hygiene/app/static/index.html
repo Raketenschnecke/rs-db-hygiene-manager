@@ -124,10 +124,6 @@ h1 { margin: 0; line-height: 0; flex: none; }
    Reiter. Überschreibt die ältere Gestaltung (Kachel-Rot) darüber. */
 #btnAnalyse { background: var(--panel); color: var(--zf-ana-fg); border: 1px solid var(--reiter-rand); border-top: 3px solid var(--zf-ana); }
 #btnAnalyse:hover:not(:disabled), #btnAnalyse:focus-visible { background: color-mix(in srgb, var(--zf-ana) 14%, var(--panel)); }
-#btnDbPruefen { --knopf-h: max(var(--kopf-h), 40px); width: calc(2 * var(--knopf-h) + 40px); height: var(--logo-h); padding: 0 4px; flex: none;
-  font-size: 12.5px; line-height: 1.15; font-weight: 700; text-align: center; border-radius: 8px; color: var(--bad);
-  background: var(--panel); border: 1px solid var(--reiter-rand); border-top: 3px solid var(--bad); }
-#btnDbPruefen:hover:not(:disabled), #btnDbPruefen:focus-visible { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); outline: none; }
 .kopf-job { display: flex; align-items: center; gap: 10px; flex: none; }
 /* Knopf „Hinweise (n)“ links neben „Analyse starten“ – nur sichtbar, wenn Vorlauf-Warnungen quittiert sind;
    gleiche Größe wie „Analyse starten“, Oberkante gelb (Hinweis, keine Aktion der Analyse) */
@@ -171,7 +167,7 @@ h2 { font-size: 12px; margin: 0 0 6px; font-weight: 600; color: var(--muted); te
 .banner.grau { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
 /* Verbindungswächter – rotes Banner, ändernde Knöpfe gesperrt; Kennung Beta/Version neben der Überschrift */
 .banner.offline { background: color-mix(in srgb, var(--bad) 22%, var(--panel)); color: var(--text); border: 1px solid var(--bad); }
-body.offline #btnAnalyse, body.offline #btnDbPruefen, body.offline #lStart, body.offline #dlg button.primaer, body.offline .schalter,
+body.offline #btnAnalyse, body.offline button[data-dbpruefen], body.offline #lStart, body.offline #dlg button.primaer, body.offline .schalter,
 body.offline [data-hoch], body.offline .massen button { opacity: .45; pointer-events: none; }
 .kennung { margin-left: 10px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 400; white-space: nowrap; flex: none;   /* Größe wie die Label-Chips */
   background: var(--chip); color: var(--muted); border: 1px solid var(--line); }
@@ -799,7 +795,7 @@ button.gefahr:disabled { opacity: .45; }
 #dlgInhalt .sperre { color: var(--warn); }
 .laeufe-titel { margin: 18px 0 6px; font-size: 14px; }
 .stufeb { font-size: 11px; color: var(--warn); margin-top: 3px; }
-@media (max-width: 600px) { header, main { padding-left: 16px; padding-right: 16px; } header { --kopf-h: calc(20px * 1.2); --logo-h: 44px; } .kopf-fehler { margin-left: 16px; margin-right: 16px; } .kopf-job { gap: 6px; } #btnDbPruefen, #btnQuittiert, #btnAnalyse { width: 70px; font-size: 11.5px; } .banner { margin: 0 16px 8px; } .lauf { margin: 0 16px 12px; } }
+@media (max-width: 600px) { header, main { padding-left: 16px; padding-right: 16px; } header { --kopf-h: calc(20px * 1.2); --logo-h: 44px; } .kopf-fehler { margin-left: 16px; margin-right: 16px; } .banner { margin: 0 16px 8px; } .lauf { margin: 0 16px 12px; } }
 /* fixierte Zellen sticky – auch gegen „position: relative“ der Titelzeile (Griffe) und der ersten Kopfzeile */
 table.gruppiert thead tr th.fix.fix, table.gruppiert tbody tr td.fix.fix { position: sticky; }
 table.gruppiert thead tr.gruppenzeile th.gruppe.gruppe { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1040,8 +1036,6 @@ html.rs-aura body { background: var(--a-grund); font-family: system-ui, -apple-s
 html.rs-aura .kennung, html.rs-aura .kennung.beta { border: 0; border-radius: 999px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--muted); font-weight: 500; padding: 1px 9px; }
 html.rs-aura header button, html.rs-aura #btnAnalyse { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
 html.rs-aura #btnAnalyse:hover:not(:disabled), html.rs-aura #btnAnalyse:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
-html.rs-aura #btnDbPruefen { color: var(--bad); }
-html.rs-aura #btnDbPruefen:hover:not(:disabled), html.rs-aura #btnDbPruefen:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
 html.rs-aura #btnQuittiert { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
 html.rs-aura #btnQuittiert:hover:not(:disabled), html.rs-aura #btnQuittiert:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
 /* Kachelraster ohne Farbmarkierungen */
@@ -1174,7 +1168,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
     <text class="lg-t" x="212" y="96" font-weight="600" font-size="50">DB Hygiene</text>
     <text class="lg-t" x="213" y="152" font-weight="400" font-size="44">Manager</text>
   </svg></h1><span id="kennung" class="kennung" hidden></span></div>
-  <div class="kopf-job"><button id="btnDbPruefen" aria-label="Datenbank prüfen" data-en="Check database">Datenbank<br>prüfen</button><button id="btnQuittiert" hidden></button><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
+  <div class="kopf-job"><button id="btnQuittiert" hidden></button><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
 </header>
 <div class="sub kopf-fehler" id="stand"></div>
 <!-- Verbindungswächter -->
@@ -1634,10 +1628,10 @@ actions:
           <li><b>Löschlauf aus HA (Automation, Aktion, Knopf am Gerät):</b> Vollprüfung. Sie findet auch Schäden, die nur einen Index betreffen.</li>
           <li><b>Löschlauf oder Übernahme in der App:</b> schnellere Teilprüfung, damit du nicht lange wartest.</li>
           <li><b>Nachts nach der Analyse:</b> Vollprüfung, wenn in den letzten 24 Stunden kein Löschlauf eine gemacht hat.</li>
-          <li><b>Jederzeit:</b> Vollprüfung mit dem Knopf „Datenbank prüfen“ ganz oben.</li>
+          <li><b>Nach einem Schaden:</b> Vollprüfung mit dem Knopf „Datenbank erneut prüfen“ im roten Banner.</li>
         </ul>
-        <p>Findet die App einen Schaden, stoppt sie Löschläufe und Übernahmen. Oben erscheint ein rotes Banner, in Home Assistant eine Meldung unter Einstellungen → System → Reparaturen (mit der Integration). Spiel dann ein Backup von vor dem Schaden ein und klick auf „Datenbank prüfen“. Erst eine gute Vollprüfung hebt die Sperre auf.</p>
-        <p>Die Vollprüfung kann große Datenbanken und schwache Systeme stark belasten, zum Beispiel einen Raspberry Pi mit SD-Karte. Mit der App-Option „Vollprüfung der Datenbank“ kannst du sie abschalten. Dann macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Schäden, die nur einen Index betreffen, bleiben so unentdeckt; dieses Risiko trägst du selbst. Der Knopf „Datenbank prüfen“ macht weiter eine Vollprüfung, und nur er hebt dann eine Sperre auf.</p>
+        <p>Findet die App einen Schaden, stoppt sie Löschläufe und Übernahmen. Oben erscheint ein rotes Banner, in Home Assistant eine Meldung unter Einstellungen → System → Reparaturen (mit der Integration). Spiel dann ein Backup von vor dem Schaden ein und klick im Banner auf „Datenbank erneut prüfen“. Erst eine gute Vollprüfung hebt die Sperre auf, danach liest die App die Zahlen neu ein. Klickst du nicht, prüft die App in der Nacht selbst.</p>
+        <p>Die Vollprüfung kann große Datenbanken und schwache Systeme stark belasten, zum Beispiel einen Raspberry Pi mit SD-Karte. Mit der App-Option „Vollprüfung der Datenbank“ kannst du sie abschalten. Dann macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Schäden, die nur einen Index betreffen, bleiben so unentdeckt; dieses Risiko trägst du selbst. Der Knopf „Datenbank erneut prüfen“ im Schadensbanner macht trotzdem eine Vollprüfung, und nur er hebt dann eine Sperre auf.</p>
         <p>Die Datenbank aus einem Backup oder einer Datei prüft die App gleich nach dem Lesen. Je nach Größe und Speicher dauert eine Prüfung Sekunden bis Minuten.</p>
         <p>Geprüft wird nur die Datei, nicht der Inhalt: Ob ein Messwert plausibel ist, sagt die Prüfung nicht. Die App repariert auch nichts. Bei einem Schaden ist ein Backup der sicherste Weg.</p>
 
@@ -2494,7 +2488,7 @@ const VORLAUF_TIP = "Vorlauf = Tage bis zur ersten Löschung des frühesten betr
 // Neuzugänge (Knopf „Neue Entitäten“)
 const VORLAUF_TIP_NEU = "Neue Entitäten seit der Bestätigung der Kurzzeit von HA:standard, gebündelt nach Gerät bzw. Integration. Je Bündel eine Regel anlegen oder „Standard passt“ wählen – das gilt, bis sich die Kurzzeit von HA:standard ändert.";
 function zeigeBanner(o, pruefung, vorlauf) {
-  const t = [], schaden = S.status?.db_schaden;
+  const t = [], schaden = S.status?.db_schaden, j = S.status?.job;
   if (!o.loeschen_freigegeben) t.push(["Löschen gesperrt:", `„Löschen freigegeben“ ist aus (${SCHALTER_ORT}).`, ""]);
   if (!o.automatik_freigegeben) t.push(["Automatik gesperrt:", `Läufe aus HA (Knopf, Dienst, Automation) sind aus${o.loeschen_freigegeben ? " – manuelles Löschen im Tab „Löschen“ geht weiter" : ""} („Automatik freigegeben“, ${SCHALTER_ORT}).`, ""]);
   for (const w of pruefung?.warnungen || []) {
@@ -2506,9 +2500,11 @@ function zeigeBanner(o, pruefung, vorlauf) {
     if (w.wert === "neu") t.push([w.titel, w.text, VORLAUF_TIP_NEU, "", "", "", w.stufe === "rot", w.tabelle ? w.schluessel : "", "", true]);
     else if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
   }
-  const dbBanner = schaden ? `<div class="banner rot" title="${esc(`Gefunden: ${zeit(schaden.zeit)}\nMeldung von SQLite: ${schaden.text}`)}"><b>Datenbank beschädigt:</b> ` +
-    `Löschläufe und Übernahmen sind gestoppt. Spiel ein Backup von vor dem Schaden ein und prüfe danach erneut.` +
-    `<button class="quittieren" data-dbpruefen="1"${S.status.job ? " disabled" : ""}>Datenbank prüfen</button></div>` : "";
+  const dbBanner = schaden ? `<div class="banner rot" title="${esc(`Gefunden: ${zeit(schaden.seit || schaden.zeit)}\nMeldung von SQLite: ${schaden.text}`)}"><b>Datenbank beschädigt:</b> ` +
+    `Löschläufe und Übernahmen sind gestoppt. Spiel ein Backup von vor dem Schaden ein und klick danach auf „Datenbank erneut prüfen“.<br>` +
+    `${o.vollpruefung === false ? "Die Sperre bleibt, bis diese Prüfung keinen Schaden mehr findet." : "Sonst prüft die App in der Nacht selbst."}` +
+    `${schaden.zeit > schaden.seit ? `<br><b>${esc(`Der Schaden besteht weiter, zuletzt geprüft: ${zeit(schaden.zeit)}`)}</b>` : ""}` +
+    `<button class="quittieren" data-dbpruefen="1"${j ? ` disabled title="${esc(`gesperrt, solange noch etwas läuft: ${JOBNAME[j.art] || j.art}`)}"` : ""}>Datenbank erneut prüfen</button></div>` : "";
   // Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
   $("#banner").innerHTML = dbBanner + t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
     `<div class="banner${rot ? " rot" : ""}${klasse ? " " + klasse : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
@@ -2632,8 +2628,6 @@ function zeigeLauf(s) {
   const box = $("#lauf"), j = s.job, ersteAnalyse = !s.analyse?.analyse_zeit;
   const gesperrt = !!j || (ersteAnalyse && !s.fehler);
   $("#btnAnalyse").disabled = gesperrt;
-  $("#btnDbPruefen").disabled = !!j;
-  $("#btnDbPruefen").title = j ? `gesperrt, solange noch etwas läuft: ${JOBNAME[j.art] || j.art}` : "prüft die ganze Datenbank gründlich auf Schäden, nur lesend";
   $("#btnAnalyse").title = (gesperrt ? (j?.art === "loeschen" ? "gesperrt, solange der Löschlauf läuft" : j?.art === "pruefung" ? "gesperrt, solange die Datenbank geprüft wird" : "gesperrt, solange eine Analyse läuft")
     : "liest die Kennzahlen neu ein (ca. 1 min) und danach alle States für die Attribute (ca. 4–10 min) – beides nur lesend") + "\n\n" + standTip;
   box.classList.remove("fehlerbox");
@@ -2709,10 +2703,11 @@ async function pruefe() {
   const s = await ladeStatus();
   const laeuft = !!(s && (s.job || !s.analyse?.analyse_zeit));
   if (jobWar && s && !s.job) ladeAlles().then(whZurueck);
-  if (S.dbPruefungGestartet && s && !s.job) {
+  if (S.dbPruefungGestartet && s && s.job?.art !== "pruefung") {      // nach einer guten Prüfung läuft hier schon die Analyse
     S.dbPruefungGestartet = false;
-    if (s.letzter_job?.art === "pruefung") meldung(...(!s.letzter_job.ok ? ["Prüfung fehlgeschlagen", s.fehler]
-      : ["Datenbank geprüft", s.db_schaden ? "Die Datenbank ist beschädigt." : "Kein Schaden gefunden."]));
+    meldung(...(s.letzter_job?.art === "pruefung" && !s.letzter_job.ok ? ["Prüfung fehlgeschlagen", s.fehler]
+      : ["Datenbank geprüft", s.db_schaden ? "Der Schaden besteht weiter. Löschläufe und Übernahmen bleiben gestoppt."
+        : "Kein Schaden gefunden. Löschläufe und Übernahmen sind wieder möglich. Die App liest jetzt die Zahlen neu ein."]));
   }
   jobWar = laeuft;
   clearTimeout(takt);
@@ -9380,12 +9375,12 @@ $("#btnAnalyse").onclick = async () => {
 };
 
 async function pruefeDatenbank() {
-  if (!await frage("Datenbank prüfen", "Prüft die ganze Datenbank gründlich auf Schäden, nur lesend. Je nach Größe und Speicher dauert das Sekunden bis Minuten. Solange startest du hier keinen Löschlauf und keine Übernahme. Startet HA einen Löschlauf, endet die Prüfung vorzeitig, denn der Lauf prüft selbst.\n\nStarten?", "Starten")) return;
+  const last = S.status.optionen.vollpruefung === false ? "\nDu hast die Vollprüfung in den App-Optionen abgeschaltet. Diese Prüfung läuft trotzdem vollständig und kann das System stark belasten.\n" : "";
+  if (!await frage("Datenbank erneut prüfen", "Prüft die ganze Datenbank gründlich auf Schäden, nur lesend. Je nach Größe und Speicher dauert das Sekunden bis Minuten. Findet die Prüfung keinen Schaden, sind Löschläufe und Übernahmen wieder möglich, und die App liest die Zahlen neu ein.\n" + last + "\nStarten?", "Starten")) return;
   try { await api("job/pruefung", { method: "POST" }); S.dbPruefungGestartet = true; }
   catch (e) { meldung("Nicht gestartet", e.message); }
   pruefe();
 }
-$("#btnDbPruefen").onclick = pruefeDatenbank;
 
 async function ladeAlles(regelnAuch = true) {
   if (regelnAuch || !S.regeln) await ladeRegeln();

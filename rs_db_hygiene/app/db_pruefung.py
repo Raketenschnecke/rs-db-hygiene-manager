@@ -66,13 +66,13 @@ def _lies(merker: str) -> dict[str, Any]:
 
 
 def schaden(merker: str) -> dict[str, Any] | None:
-    """Gemerkter Schaden {"text", "zeit"}, sonst None."""
+    """Gemerkter Schaden {"text", "zeit", "seit"}, sonst None. zeit = letzte Prüfung mit Befund, seit = erster Fund."""
     return _lies(merker).get("schaden")
 
 
 def sperrtext(s: dict[str, Any]) -> str:
     return ("Die Datenbankdatei von Home Assistant ist beschädigt. Löschläufe und Übernahmen sind gestoppt. Hol die Datenbank am besten aus einem "
-            f"Backup von vor dem Schaden zurück und klick danach auf „Datenbank prüfen“. Meldung von SQLite: {s['text']}")
+            f"Backup von vor dem Schaden zurück und klick danach in der App auf „Datenbank erneut prüfen“. Meldung von SQLite: {s['text']}")
 
 
 def frueherkennung_faellig(merker: str) -> bool:
@@ -95,7 +95,8 @@ def pruefe(db: str, merker: str, voll: bool, abbruch: Callable[[], bool] = lambd
     if voll and lauf:
         stand["lauf_voll"] = start
     if text:
-        stand["schaden"] = {"text": text, "zeit": start}
+        vorher = stand.get("schaden", {})
+        stand["schaden"] = {"text": text, "zeit": start, "seit": vorher.get("seit", vorher.get("zeit", start))}
     elif voll:
         stand.pop("schaden", None)
     art = "Vollprüfung" if voll else "Teilprüfung"

@@ -13,6 +13,7 @@ import bericht
 import db_pruefung
 import main
 
+PRUEFE = db_pruefung.pruefe
 SCHADEN = {"text": "Tree 5 page 7: btreeInitPage() returns error code 11", "zeit": 1.0}
 
 
@@ -206,6 +207,26 @@ def test_knopf_prueft_auch_abgeschaltet_voll(ha_lauf: list[str], monkeypatch: py
         await _bis_fertig()
     asyncio.run(ablauf())
     assert gerufen == [True]
+
+
+@pytest.mark.parametrize(("inhalt", "noch_kaputt", "gelaufen"), [
+    pytest.param('{"schaden": {"text": "x", "zeit": 1}}', False, ["beide"], id="schaden_behoben"),
+    pytest.param('{"schaden": {"text": "x", "zeit": 1}}', True, [], id="schaden_besteht_weiter"),
+    pytest.param("{}", False, [], id="war_nie_beschaedigt"),
+])
+def test_analyse_folgt_nur_auf_die_freigabe(ha_lauf: list[str], merker: Path, monkeypatch: pytest.MonkeyPatch, inhalt: str, noch_kaputt: bool, gelaufen: list[str]) -> None:
+    merker.write_text(inhalt, encoding="utf-8")
+    analysen: list[str] = []
+    monkeypatch.setattr(main.db_pruefung, "befund", lambda *_a, **_k: "kaputt" * noch_kaputt or None)
+    monkeypatch.setattr(main.db_pruefung, "pruefe", PRUEFE)
+    monkeypatch.setattr(main.db_pruefung.analyse, "oeffne_ha_db", lambda _db: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(main, "_beide_sync", lambda: analysen.append("beide"))
+
+    async def ablauf() -> None:
+        await main.job_starten(SimpleNamespace(match_info={"art": "pruefung"}))
+        await _bis_fertig()
+    asyncio.run(ablauf())
+    assert analysen == gelaufen and bool(db_pruefung.schaden(str(merker))) is noch_kaputt
 
 
 def _status(plan: dict[str, Any] | None, schaden: dict[str, Any] | None) -> dict[str, Any]:

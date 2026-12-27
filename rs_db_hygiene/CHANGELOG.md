@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b3 (Beta) – nur App, Integration bleibt 0.7.6b1
+- **Knopf „Datenbank prüfen“ entfällt in der Kopfzeile (Punkt 574):** Die App prüft vor jedem Löschlauf und nachts von selbst. Nur wenn sie einen Schaden gefunden hat, steht im roten Banner der Knopf „Datenbank erneut prüfen“. Er macht immer eine Vollprüfung, auch wenn die Vollprüfung in den App-Optionen abgeschaltet ist.
+- **Banner bei einem Schaden:** Es sagt jetzt, wie es nach der Reparatur weitergeht. Besteht der Schaden nach einer weiteren Prüfung noch, steht das mit Uhrzeit dabei.
+- **Nach der Freigabe neue Analyse:** Findet die Prüfung keinen Schaden mehr, liest die App die Zahlen gleich neu ein. Bisher blieben die Zahlen aus der beschädigten Datenbank bis zur nächsten Analyse stehen.
+- **Integration:** Ihre Versionsnummer steht wieder auf 0.7.6b1. Die 0.7.6b2 war ein Versehen, geändert hatte sich nichts.
+
 ## 0.7.6b2 (Beta) – App; Integration nur neue Versionsnummer
 - **Vollprüfung abschaltbar (Punkt 574):** Die neue App-Option „Vollprüfung der Datenbank“ (`vollpruefung`, Vorgabe an) ist für schwache Systeme und große Datenbanken gedacht. Ausgeschaltet machen Löschläufe aus Home Assistant nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Schäden, die nur einen Index betreffen, bleiben dann unentdeckt. Der Knopf „Datenbank prüfen“ macht weiter eine Vollprüfung.
 - **Repack-Beispiel berichtigt:** Die Bedingung aus 0.7.6b1 ließ den Repack zu, wenn die App nicht erreichbar war. Jetzt läuft er nur, wenn sie ausdrücklich keinen Schaden meldet. Wer die Bedingung schon übernommen hat, bitte ersetzen: `{{ state_attr('sensor.rs_db_hygiene_status', 'datenbank_beschaedigt') is false }}`

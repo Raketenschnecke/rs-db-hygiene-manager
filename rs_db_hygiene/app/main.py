@@ -370,7 +370,13 @@ async def _starte_pruefung(voll: bool = True) -> bool:
     if Z.job:
         return False
     _PRUEFUNG_STOPP.clear()
-    return await starte_job("pruefung", lambda: _pruefung_sync(voll))
+    return await starte_job("pruefung", lambda: _pruefung_sync(voll), danach=_analyse_nach_freigabe)
+
+
+async def _analyse_nach_freigabe() -> None:
+    """Die Zahlen stammen bis dahin aus der beschädigten Datenbank, nach einem eingespielten Backup passen sie nicht mehr."""
+    if Z.letzter_job["ok"] and Z.letzter_job["ergebnis"].get("aufgehoben"):
+        await starte_job("beide", **BEIDE)
 
 
 async def nachtlauf():

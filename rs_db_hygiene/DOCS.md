@@ -81,17 +81,18 @@ Every deletion run and every restore first checks the Home Assistant database fi
 | Deletion run started from Home Assistant (automation, action, button) | full (`PRAGMA integrity_check`, also finds damage that affects only an index) |
 | Deletion run or restore started in the app | quick (`PRAGMA quick_check`) |
 | At night after the analysis, if no deletion run did a full check in the last 24 hours | full |
-| Button “Check database” at the top of the app | full |
+| After damage: button “Check database again” in the red banner of the app | full |
 
 If the app finds damage, it stops deletion runs and restores, shows a red banner and, with the integration, a message under Settings → System → Repairs.
-Restore a backup from before the damage, then click “Check database”. Only a good full check lifts the block. The “Repack” example automation skips
+Restore a backup from before the damage, then click “Check database again” in the banner. Only a good full check lifts the block; the app then
+runs a new analysis. If you do not click, the app checks at night by itself. The “Repack” example automation skips
 the repack while the database is damaged or the app does not answer; if you already use it, add the new condition. A database extracted from a backup is checked right after reading.
 The check covers the file only, not whether the values make sense, and the app does not repair anything.
 
 **Switching off the full check:** on large databases or weak hardware (e.g. a Raspberry Pi with an SD card) the full check can take a long time and
 put a heavy load on the system. The option `vollpruefung` switches it off. Deletion runs from Home Assistant then only do the quick check, and there is
 no check at night. Damage that affects only an index goes unnoticed, and the app deletes anyway; you accept this risk knowingly. The quick check
-cannot be switched off. The button “Check database” still does a full check, and only this button then lifts a block.
+cannot be switched off. The button “Check database again” in the damage banner does a full check anyway, and only this button then lifts a block.
 
 ## Security
 
