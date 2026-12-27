@@ -771,6 +771,9 @@ button.gefahr:disabled { opacity: .45; }
 .wh-paare .wh-von { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .wh-paare .wh-von .sub { flex: none; margin: 0; }
 .wh-paare .wh-von input { flex: 1; min-width: 0; padding-top: 2px; padding-bottom: 2px; }
+.wh-frueher { margin-top: 18px; }
+.wh-frueher > summary { cursor: pointer; padding: 9px 12px; font-size: 16px; font-weight: 700; background: var(--accent-weak); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
+.wh-frueher[open] > summary { margin-bottom: 8px; }
 .wh-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin: 5px 0 3px; }
 .wh-knoepfe button { padding-top: 2px; padding-bottom: 2px; }
 .wh-klasse { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
@@ -1421,11 +1424,11 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </ul>
         <h3>Was geht, was nicht</h3>
         <ul>
-          <li><b>Nur Langzeitdaten:</b> Übernommen werden die Stundenwerte (Mittel, Minimum, Maximum) von Sensoren mit Messwerten, zum Beispiel Temperatur oder Feuchte.</li>
+          <li><b>Nur Langzeitdaten:</b> Übernommen werden die Stundenwerte von Sensoren mit Messwerten, zum Beispiel Temperatur oder Feuchte, und von Zählern für Strom, Gas oder Wasser.</li>
           <li><b>Keine Kurzzeitdaten:</b> Einzelne Zustände wie „Licht an/aus“ und 5-Minuten-Werte lassen sich nicht zurückholen.</li>
-          <li><b>Keine Zähler und keine Winkel,</b> also kein Strom, Gas oder Wasser und keine Windrichtung.</li>
+          <li><b>Keine Winkel,</b> also keine Windrichtung.</li>
           <li><b>Die Entität muss es in Home Assistant geben,</b> und die Einheit muss passen. Ist die Entität gelöscht, richte sie zuerst wieder ein. Langzeitdaten muss sie noch nicht haben.</li>
-          <li><b>Die Regeln gelten weiter:</b> Stunden, die der nächste Löschlauf wieder entfernen würde, lässt die App weg.</li>
+          <li><b>Die Regeln gelten weiter:</b> Die App übernimmt auch Stunden, die der nächste Löschlauf wieder entfernt, und weist darauf hin. Willst du sie behalten, ändere vorher die Regel.</li>
         </ul>
         <h3>Voraussetzung</h3>
         <p>Home Assistant muss auf den Ort zugreifen können, an dem die Importquelle liegt: auf einen Backup-Speicherort (lokal oder NAS) oder auf den Ordner „share“. Liegt ein Backup nur in der Cloud, lade es herunter und lege es in den Ordner „share“.</p>
@@ -1440,6 +1443,15 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </ol>
         <h3>Daten des alten Geräts übernehmen</h3>
         <p>Sind die Daten des alten Geräts noch in Home Assistant, brauchst du kein Backup als Quelle: die neue Entität anhaken, „Von einer anderen Entität“ wählen und unter „Daten von“ die alte angeben. Angeboten wird nur, was zur Einheit passt, die wahrscheinlichsten zuerst.</p>
+        <h3>Zähler für Strom, Gas und Wasser</h3>
+        <ul>
+          <li><b>Verbrauch je Stunde bleibt erhalten:</b> Home Assistant führt zu jedem Zähler eine laufende Summe und zeigt im Energie-Dashboard deren Zuwachs. Die App schließt die ergänzten Stunden an diese Summe an.</li>
+          <li><b>Neues Gerät oder neu begonnene Statistik:</b> Dann beginnt die Summe wieder bei null. Home Assistant hebt auf Anweisung der App alle späteren Summen um einen festen Betrag an, sonst stünde an der Nahtstelle ein großer negativer Verbrauch. Der Verbrauch der vorhandenen Stunden ändert sich dadurch nicht. Zurücknehmen lässt sich das nur mit einem Backup.</li>
+          <li><b>Der Zähler muss schon laufen:</b> Er braucht in Home Assistant mindestens einen eigenen 5-Minuten-Wert.</li>
+          <li><b>Zeit ohne Daten:</b> Fehlen Stunden auch in der Importquelle, steht ihr Verbrauch in der ersten Stunde danach, soweit er sich aus Zählerstand oder Summe ergibt. Bei einem neuen Gerät und bei Tageszählern mit neu begonnener Statistik ist er nicht bekannt und fehlt.</li>
+          <li><b>Kosten extra übernehmen:</b> Home Assistant rechnet sie nicht nach. Hake die Kosten-Entität mit an.</li>
+          <li><b>Falsche Entität übernommen?</b> Übernimm die richtige noch einmal und setze in der Vorschau das Häkchen „Vorhandene Werte in diesem Zeitraum ersetzen“. Der Verbrauch der Stunden danach bleibt gleich. Hat die richtige Entität zu einer Stunde keinen Wert, bleibt der falsche dort stehen.</li>
+        </ul>
         <h3>Gut zu wissen</h3>
         <ul>
           <li><b>Vorhandene Werte bleiben,</b> außer du lässt sie ersetzen. Das stellst du für jede Entität einzeln in der Vorschau ein („Vorhandene Werte in diesem Zeitraum ersetzen“). Übernehmen kannst du danach mehrere Entitäten zusammen.</li>
@@ -5096,7 +5108,7 @@ async function whDialog(ids) {
     </div>`}
     <div id="whAnalyse" class="wh-lauf"></div><div id="whBackup"></div><div id="whTab"></div><div id="whListe" popover="manual" role="listbox" aria-label="Passende Entitäten"></div>
     <div id="dlgFehler" class="fehler"></div>
-    ${stand.laeufe.length ? `<details><summary>Bisherige Übernahmen und Rückgängig</summary>${stand.laeufe[0].status === "unterbrochen" ? `<p class="sperre">Bei der letzten Übernahme wurde die App beendet. Wiederhole sie einfach, es kommen nur die fehlenden Stunden dazu.</p>` : ""}<div class="wh-tab" id="whFrueher">${whProtokoll(stand.laeufe)}</div></details>` : ""}`, [
+    ${stand.laeufe.length ? `<details class="wh-frueher"><summary>Bisherige Übernahmen und Rückgängig</summary>${stand.laeufe[0].status === "unterbrochen" ? `<p class="sperre">Bei der letzten Übernahme wurde die App beendet. Wiederhole sie einfach, es kommen nur die fehlenden Stunden dazu.</p>` : ""}<div class="wh-tab" id="whFrueher">${whProtokoll(stand.laeufe)}</div></details>` : ""}`, [
     ["Schließen", whSchliessen], ["Übernehmen", whUebernehmen, true]]);
   $("#dlg").classList.add("breit");
   whFelder(w);
@@ -5108,17 +5120,19 @@ const whHier = w => S.wh === w && $("#dlg").open && !!$("#whTab");
 const whFehler = text => { const f = $("#dlgFehler"); if (f) f.textContent = text; };
 
 const whZeit = l => zeit(l.start) + (l.status === "unterbrochen" ? `<div class="sperre">unterbrochen</div>` : "");
+const WH_GRUND = { abgebrochen: "vom Benutzer abgebrochen", Fehler: "wegen eines Fehlers beendet", unterbrochen: "App wurde beendet", "läuft": "läuft noch" };
+const whGrund = l => `<span class="sperre" title="${esc([l.fehler, l.status === "läuft" ? "" : "Die schon übernommenen Stunden sind gespeichert. Wiederhole die Übernahme, dann kommt der Rest dazu."].filter(Boolean).join(" "))}">${WH_GRUND[l.status] || "nicht fertig"}</span>`;
 function whSammelzeile(l) {
   if (l.paare.length <= WH_EINZELN) return "";
   const offen = l.paare.filter(p => !p.geprueft).length;
-  return `<tr><td>${whZeit(l)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td>${mzahl(l.paare.length, "Entität", "Entitäten")}${offen ? ` <span class="sperre">davon ${zahl(offen)} nicht fertig</span>` : ""}</td>
+  return `<tr><td>${whZeit(l)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td>${mzahl(l.paare.length, "Entität", "Entitäten")}${offen ? ` <span class="sperre">davon ${zahl(offen)} nicht fertig:</span> ${whGrund(l)}` : ""}</td>
     <td>${datum(Math.min(...l.paare.map(p => p.von)))} – ${datum(Math.max(...l.paare.map(p => p.bis)))}</td><td>${zahl(l.paare.reduce((s, p) => s + p.ergaenzt + (p.ersetzt || 0), 0))}</td></tr>`;
 }
 function whProtokoll(laeufe) {
   return `<table><thead><tr><th>Zeit</th><th>Woher</th><th>Entität</th><th>Zeitraum</th><th>Stunden</th></tr></thead><tbody>${laeufe.flatMap(l => [whSammelzeile(l), ...l.paare.filter(p => l.paare.length <= WH_EINZELN || p.sicherung).map(p =>
     `<tr><td>${whZeit(l)}</td><td>${l.backup ? whQuelleName(l.backup) : "laufende DB"}</td><td class="mono">${esc(p.ziel)}${p.quelle === p.ziel ? "" : `<div class="sub">von ${esc(p.quelle)}</div>`}</td>
-      <td>${datum(p.von)} – ${datum(p.bis)}</td><td>${l.status === "unterbrochen" && !p.geprueft ? "mindestens " : ""}${zahl(p.ergaenzt + (p.ersetzt || 0))}${p.geprueft ? "" : ` von ${zahl(p.geplant)} <span class="sperre">nicht fertig</span>`}${p.ersetzt ? `<div class="sub">davon ${zahl(p.ersetzt)} ersetzt</div>` : ""}
-      ${p.zurueck ? `<div class="sub">rückgängig gemacht: ${zeit(p.zurueck)}</div>` : p.sicherung ? `<div class="wh-knoepfe"><button data-wh-zurueck="${l.start}" data-wh-ziel="${esc(p.ziel)}">Rückgängig …</button></div>` : ""}</td></tr>`)]).join("")}</tbody></table>`;
+      <td>${datum(p.von)} – ${datum(p.bis)}</td><td>${l.status === "unterbrochen" && !p.geprueft ? "mindestens " : ""}${zahl(p.ergaenzt + (p.ersetzt || 0))}${p.geprueft ? "" : ` von ${zahl(p.geplant)} ${whGrund(l)}`}${p.ersetzt ? `<div class="sub">davon ${zahl(p.ersetzt)} ersetzt</div>` : ""}
+      ${p.zurueck ? `<div class="sub">rückgängig gemacht: ${zeit(p.zurueck)}</div>` : p.sicherung ? `<div class="wh-knoepfe"><button data-wh-zurueck="${l.start}" data-wh-ziel="${esc(p.ziel)}" title="Schreibt die Werte zurück, die diese Übernahme ersetzt hat. Neu ergänzte Stunden bleiben.">Rückgängig …</button></div>` : ""}</td></tr>`)]).join("")}</tbody></table>`;
 }
 // „Fertig“ beendet die Sitzung und vergisst den Schlüssel, das ✕ schließt nur das Pop-up
 async function whSchliessen() {
@@ -5449,6 +5463,7 @@ function whReihe(w) {
 // Vorbelegt ist die Entität selbst. Hat die Importquelle nichts von ihr, bleibt das Feld leer, sonst widerspräche es dem Ergebnis daneben
 const whOhneQuelle = (w, id) => { const p = w.paare[id]; return w.art === "backup" && p.quelle.backup === id && !!p.erg?.sperre && !p.erg.q?.stunden; };
 const whQuellText = (w, id) => whOhneQuelle(w, id) ? "" : w.paare[id].quelle[w.art];
+const whMenge = (v, einheit) => `${I18N.zahl(v, { maximumFractionDigits: 2 })}${einheit ? " " + esc(einheit) : ""}`;
 function whErgebnis(id, p, quelle, ohne) {
   const e = p.erg;
   if (!quelle) return `<span class="sub">Importquelle wählen</span>`;
@@ -5462,6 +5477,7 @@ function whErgebnis(id, p, quelle, ohne) {
   if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${whZeilen(e.sperre)}</span>${ohne ? `<div class="sub">Hieß sie früher anders? Dann links die alte Entität auswählen.</div>` : ""}${reihe(vorschau + regel)}`;
   return `<b>${e.fehlend ? mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen") : `<span class="wh-ersetzt">${mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt")}</span>`}</b><div>${datum(e.von)} – ${datum(e.bis)}</div>
     ${e.ersetzt ? (e.fehlend ? `<div class="wh-ersetzt">${mzahl(e.ersetzt, "wird ersetzt", "werden ersetzt")}</div>` : "") : e.parallel ? `<div class="sub" title="Für diese Stunden gibt es schon Werte. Sie bleiben unverändert.">${zahl(e.parallel)} schon vorhanden</div>` : ""}
+    ${e.angehoben ? `<div class="sub" title="Damit an der Nahtstelle kein falscher Verbrauch entsteht, ändern sich alle späteren Summen um denselben Betrag. Der Verbrauch der späteren Stunden bleibt gleich.">${e.angehoben > 0 ? "spätere Summen steigen um" : "spätere Summen sinken um"} ${whMenge(Math.abs(e.angehoben), e.q.einheit)}</div>` : ""}
     ${e.zu_alt ? `<div class="sperre" title="Sie werden übernommen. Willst du sie behalten, ändere vorher die Regel dieser Entität.">${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, der nächste Löschlauf entfernt sie wieder</div>` : ""}
     ${e.klassen ? `<label class="wh-klasse sperre"><input type="checkbox" data-wh-klasse="${esc(id)}" ${p.klasseOk ? "checked" : ""}><span>Andere Geräteklasse (${esc(e.klassen[0])} statt ${esc(e.klassen[1])}), trotzdem übernehmen</span></label>` : ""}
     ${reihe(vorschau + regel)}`;
@@ -5611,7 +5627,7 @@ async function whVorschau(w, nurChart = false) {
   const naht = c.naht, wert = v => `${I18N.zahl(v, { maximumFractionDigits: 2 })}${c.einheit ? " " + c.einheit : ""}`;
   const zeilen = [e.fehlend && mzahl(e.fehlend, "Stunde kommt dazu", "Stunden kommen dazu"), e.ersetzt && mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt"),
     e.zu_alt && `${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, der nächste Löschlauf entfernt sie wieder`].filter(Boolean);
-  const text = `<p><b>${zeilen.join(" · ") || "In diesem Zeitraum kommt nichts dazu."}</b></p>${naht ? `<p class="sub">Übergang am ${datum(naht.zeit)}: im Mittel ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : ""}`;
+  const text = `<p><b>${zeilen.join(" · ") || "In diesem Zeitraum kommt nichts dazu."}</b></p>${c.zaehler ? `<p class="sub">Das Diagramm zeigt den Verbrauch, wie Home Assistant ihn nach der Übernahme anzeigt.</p>${e.angehoben ? `<p class="sub">${e.angehoben > 0 ? "Damit der spätere Verbrauch gleich bleibt, steigen alle späteren Summen um" : "Damit der spätere Verbrauch gleich bleibt, sinken alle späteren Summen um"} ${whMenge(Math.abs(e.angehoben), c.einheit)}.</p>` : ""}` : ""}${naht && c.zaehler ? `<p class="sub">Übergang am ${datum(naht.zeit)}: Verbrauch ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : naht ? `<p class="sub">Übergang am ${datum(naht.zeit)}: im Mittel ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : ""}`;
   box.innerHTML = `<div class="wh-wahl"><label class="feld">Übernehmen ab<input type="date" id="whVon" value="${whTag(von)}"></label>
       <label class="feld">bis einschließlich<input type="date" id="whBis" value="${whTag(bis)}"></label>
       <button id="whAlles" ${von <= e.rahmen[0] && bis >= e.rahmen[1] ? "disabled" : ""}>Ganzer Zeitraum</button></div>
@@ -5664,7 +5680,7 @@ function whZeichne(w, e, c, von, bis) {
     danach: m => { whGriffe(m, stuecke, c.luecken, e.rahmen, von, bis + 3600, [ab, ende], w.geaendert, (a, b) => whHinweis(w, e, a, b)); whUebersicht(w, m, c); } });
   const tage = c.fenster / 86400, stunden = c.fenster / 3600;
   $("#whZoomText").textContent = !w.zoom ? "Mausrad zoomt, Ziehen verschiebt"
-    : `${datum(ab)} – ${datum(ende)}, ${stunden === 1 ? "Stundenwerte" : tage < 1 ? `Mittel über ${stunden} Stunden` : tage === 1 ? "Tageswerte" : `Mittel über ${tage} Tage`}`;
+    : `${datum(ab)} – ${datum(ende)}, ${c.zaehler ? (tage < 1 ? `Verbrauch je ${mzahl(stunden, "Stunde", "Stunden")}` : `Verbrauch je ${mzahl(tage, "Tag", "Tage")}`) : stunden === 1 ? "Stundenwerte" : tage < 1 ? `Mittel über ${stunden} Stunden` : tage === 1 ? "Tageswerte" : `Mittel über ${tage} Tage`}`;
   $("#whKleiner").disabled = $("#whZoomWeg").disabled = !w.zoom;
   $("#whGroesser").disabled = ende - ab <= WH_ZOOM_MIN;
 }
@@ -5720,8 +5736,9 @@ function whUebersicht(w, m, c) {
     <rect class="sicht" x="${Math.min(x(w.zoom[0]), m.rechts - breite)}" y="1" width="${breite}" height="31" rx="4"/></svg></div>`);
 }
 
-// Flächen „kommt dazu“, „wird ersetzt“ und „bleibt unverändert“ sowie zwei ziehbare Griffe, die auf ganze Tage einrasten und die Datumsfelder mitnehmen
-const WH_FLAECHEN = { neu: ["kommt dazu", 84], weg: ["wird ersetzt", 84], bleibt: ["bleibt unverändert", 124] };        // Beschriftung und Breite, ab der sie passt
+// Flächen „kommt dazu“, „wird ersetzt“ und „schon vorhanden“ sowie zwei ziehbare Griffe, die auf ganze Tage einrasten und die Datumsfelder mitnehmen
+// Beschriftungen mit der Breite, ab der sie passen, die längste zuerst
+const WH_FLAECHEN = { neu: [["kommt dazu", 84]], weg: [["wird ersetzt", 84]], bleibt: [["schon vorhanden, wird nicht importiert", 250], ["schon vorhanden", 112]] };
 const WH_BAND = 20;        // Höhe des Streifens über dem Diagramm, der die Flächen beschriftet
 // sicht: gezeigter Ausschnitt; liegt ein Griff außerhalb, bleibt am Rand ein Fähnchen mit seinem Datum
 function whGriffe(m, stuecke, luecken, rahmen, von, bis, sicht, fertig, zieht) {
@@ -5739,8 +5756,8 @@ function whGriffe(m, stuecke, luecken, rahmen, von, bis, sicht, fertig, zieht) {
     }
   }
   const hinten = flaechen.map(f => ({ ...f, a: kante(f.a), b: kante(f.b) })).filter(f => f.b > f.a).map(f => {
-    const x = m.x(f.a), breite = m.x(f.b) - x;
-    return `<rect class="flaeche ${f.art}" x="${x}" y="${m.oben}" width="${breite}" height="${hoehe}"/><rect class="band ${f.art}" x="${x}" y="${m.oben - WH_BAND}" width="${breite}" height="${WH_BAND}"/>${breite > WH_FLAECHEN[f.art][1] ? `<text class="flaeche-text" x="${x + breite / 2}" y="${m.oben - 6}" text-anchor="middle">${WH_FLAECHEN[f.art][0]}</text>` : ""}`;
+    const x = m.x(f.a), breite = m.x(f.b) - x, text = WH_FLAECHEN[f.art].find(([, ab]) => breite > ab)?.[0];
+    return `<rect class="flaeche ${f.art}" x="${x}" y="${m.oben}" width="${breite}" height="${hoehe}"/><rect class="band ${f.art}" x="${x}" y="${m.oben - WH_BAND}" width="${breite}" height="${WH_BAND}"/>${text ? `<text class="flaeche-text" x="${x + breite / 2}" y="${m.oben - 6}" text-anchor="middle">${text}</text>` : ""}`;
   }).join("");
   const leer = luecken.map(([a, b]) => [m.x(kante(Math.max(lage[0], a))), m.x(kante(Math.min(lage[1], b)))]).filter(([a, b]) => b - a > 200)
     .map(([a, b]) => `<text class="luecke-text" x="${(a + b) / 2}" y="${m.oben - 6}" text-anchor="middle">keine Daten in der Importquelle</text>`).join("");
@@ -5831,11 +5848,11 @@ async function whJob(w, titel) {
   return s;
 }
 async function whUebernehmen() {
-  const w = S.wh, ids = w.ids.filter(id => whBereit(w.paare[id])), summe = k => ids.reduce((s, id) => s + w.paare[id].erg[k], 0), ersetzt = summe("ersetzt");
-  const wo = mzahl(ids.length, "Entität", "Entitäten");
+  const w = S.wh, ids = w.ids.filter(id => whBereit(w.paare[id])), summe = k => ids.reduce((s, id) => s + w.paare[id].erg[k], 0), ersetzt = summe("ersetzt"), hebt = ids.filter(id => w.paare[id].erg.angehoben).length;
+  const wo = mzahl(ids.length, "Entität", "Entitäten"), hebung = `Bei ${mzahl(hebt, "Zähler", "Zählern")} ändern sich alle späteren Summen um einen festen Betrag, ihr Verbrauch je Stunde bleibt gleich.`;
   if (!await frage("Daten übernehmen", ersetzt
-    ? `${summe("fehlend") ? `${mzahl(summe("fehlend"), "Stunde", "Stunden")} ergänzen und ${zahl(ersetzt)} ersetzen, bei ${wo}.` : `${mzahl(ersetzt, "Stunde", "Stunden")} ersetzen, bei ${wo}.`}\n\nDie ersetzten Werte sichert die App vorher, das lässt sich unter „Bisherige Übernahmen und Rückgängig“ rückgängig machen. Ergänzte Stunden bleiben, lege vorher am besten ein Backup an.`
-    : `${mzahl(summe("fehlend"), "Stunde", "Stunden")} bei ${wo} ergänzen.\n\nVorhandene Werte bleiben unverändert. Ein Rückgängig gibt es nicht, lege vorher am besten ein Backup an.`, "Übernehmen")) return;
+    ? [`${summe("fehlend") ? `${mzahl(summe("fehlend"), "Stunde", "Stunden")} ergänzen und ${zahl(ersetzt)} ersetzen, bei ${wo}.` : `${mzahl(ersetzt, "Stunde", "Stunden")} ersetzen, bei ${wo}.`}\n\nDie ersetzten Werte sichert die App vorher, das lässt sich unter „Bisherige Übernahmen und Rückgängig“ rückgängig machen. Ergänzte Stunden bleiben, lege vorher am besten ein Backup an.`, hebt ? hebung : ""].filter(Boolean).join("\n\n")
+    : `${mzahl(summe("fehlend"), "Stunde", "Stunden")} bei ${wo} ergänzen.\n\n${hebt ? hebung : "Vorhandene Werte bleiben unverändert."}\n\nEin Rückgängig gibt es nicht, lege vorher am besten ein Backup an.`, "Übernehmen")) return;
   whFehler("");
   const los = $("#dlgFuss").children[1];
   Object.assign(los, { disabled: true, textContent: "Wird geprüft …" });        // bei großer Auswahl dauert das einige Sekunden

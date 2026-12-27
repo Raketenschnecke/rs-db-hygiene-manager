@@ -211,11 +211,11 @@ def test_stand_in_ha(tmp_path, monkeypatch):
 
 
 def test_ungeeignete_ziele(tmp_path):
-    con = _db(tmp_path / "a.db", {"sensor.gut": _reihe(range(3)), "sensor.zaehler": _reihe(range(3), art=0, zaehler=1), "sensor.wind": _reihe(range(3), art=2),
+    con = _db(tmp_path / "a.db", {"sensor.gut": _reihe(range(3)), "sensor.ohne": _reihe(range(3), art=0), "sensor.wind": _reihe(range(3), art=2),
                                   "sensor.weg": _reihe(range(3))})
-    sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"), {**HA, "state_class": None}))
+    sperren = wh.ziele(con, ["sensor.gut", "sensor.ohne", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.ohne", "sensor.wind", "sensor.ampel"), {**HA, "state_class": None}))
     assert sperren["sensor.gut"] is None
-    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "nur bei Sensoren mit Messwerten"))] == [True] * 4
+    assert [t in sperren[f"sensor.{i}"] for i, t in (("ohne", "ohne Mittelwerte"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "nur bei Sensoren mit Messwerten"))] == [True] * 4
 
 
 def test_vorschau_mit_uebergang(tmp_path):
