@@ -608,6 +608,7 @@ textarea { width: 100%; min-height: 90px; font-family: var(--mono); font-size: 1
 .autoliste div.autoknopf:hover { background: none; }
 .autoliste div.autoknopf button { font-size: 12.5px; padding: 2px 8px; }
 /* Vorschlag „Muster verdichten“; „Regel für …“ */
+.wh-rettung ul { margin: 0; padding-left: 20px; }
 .hinweisbox { padding: 6px 10px; border-radius: 6px; background: var(--accent-weak); border: 1px solid var(--accent); display: grid; gap: 4px; min-width: 0; }
 .hinweisbox .mono { overflow-wrap: anywhere; }
 .knopfreihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -711,6 +712,9 @@ button.gefahr:disabled { opacity: .45; }
 .wh-quelle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wh-ersetzen { display: flex; gap: 8px; align-items: flex-start; }
 .wh-ersetzen input { flex: none; margin: 1px 0 0; }
+/* Schatten und Umriss statt Innenabstand, damit beim Ziehen nichts springt */
+.wh-ersetzen.offen { color: var(--bad); border-radius: 4px; background: color-mix(in srgb, var(--bad) 10%, transparent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--bad) 10%, transparent); outline: 1.5px solid var(--bad); outline-offset: 4px; }
+.wh-ersetzen.offen .sub { color: inherit; }
 .wh-ersetzt { color: var(--accent); }
 .wh-lauf { display: grid; gap: 14px; margin: 4px 0 10px; }
 .wh-lauf p { margin: 0; }
@@ -729,6 +733,7 @@ button.gefahr:disabled { opacity: .45; }
 #whChart .flaeche.weg { fill: var(--wh-weg); opacity: .13; }
 #whChart .band { fill: var(--zw-neu); opacity: .2; }
 #whChart .band.weg { fill: var(--wh-weg); }
+#whChart .flaeche.bleibt, #whChart .band.bleibt { fill: var(--zw-alt); }
 #whChart text.luecke-text { fill: currentColor; opacity: .6; }
 #whChart text.flaeche-text { fill: currentColor; font-weight: 600; }
 #whChart.gezoomt svg { cursor: grab; touch-action: none; }
@@ -1442,7 +1447,8 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <li><b>Speicherplatz:</b> Die App legt eine Kopie der Datenbank in ihren Datenordner. Dafür muss so viel Platz frei sein, wie die Datenbank groß ist, plus 1 GB. Bei einem Backup ist sie größer als die gepackte Datei. Reicht der Platz erkennbar nicht, steht das schon in der Auswahl.</li>
           <li><b>Zu wenig Platz?</b> Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte. Geht das nicht, liest die App eine einzelne Datenbankdatei direkt aus ihrem Ordner, ohne Kopie. Je nach Netzwerk dauert das länger. Lass die Datei dort, bis du fertig bist. Liegt eine „-wal“-Datei daneben, geht das nicht.</li>
           <li><b>Backup zu groß zum Entpacken?</b> Lade das Backup in Home Assistant herunter und entpacke es auf dem PC. Die Datei home-assistant_v2.db liegt darin in homeassistant.tar.gz im Ordner data. Lege sie auf einen Netzwerkspeicher, der in Home Assistant als „Freigabe“ eingebunden ist. In der Wiederherstellung wählst du sie dann als Datenbankdatei aus, die App liest sie dort direkt.</li>
-          <li><b>Beschädigte Datenbanken</b> erkennt die App und verweigert dann die Arbeit. Das gilt für die Importquelle und für die laufende Datenbank.</li>
+          <li><b>Beschädigte Importquelle:</b> Sind die Langzeitdaten selbst betroffen, liest die App die Datei Seite für Seite und holt heraus, was noch lesbar ist. Danach zeigt sie, wie viele Stunden es sind. Was auf zerstörten Seiten stand, ist verloren. Ist dagegen die laufende Datenbank beschädigt, sind Übernahmen gesperrt.</li>
+          <li><b>Regeln:</b> Übernommen werden alle Stunden, auch solche, die älter sind, als deine Regeln erlauben. Der nächste Löschlauf entfernt sie wieder. Willst du sie behalten, ändere vorher die Regel.</li>
           <li><b>App beendet oder abgebrochen?</b> Schon übernommene Stunden bleiben. Wiederhole die Übernahme einfach, es kommen nur die fehlenden dazu.</li>
         </ul>
         <h3>Einzelheiten</h3>
@@ -1634,24 +1640,24 @@ actions:
           <li><b>Nach einem Schaden:</b> Vollprüfung mit dem Knopf „Datenbank erneut prüfen“ im roten Banner.</li>
         </ul>
         <p>Findet die App einen Schaden, stoppt sie Löschläufe und Übernahmen. Oben erscheint ein rotes Banner, in Home Assistant eine Meldung unter Einstellungen → System → Reparaturen (mit der Integration). Kopiere am besten zuerst die beschädigte Datenbank (home-assistant_v2.db) an einen anderen Ort. Spiel dann ein Backup von vor dem Schaden ein und klick im Banner auf „Datenbank erneut prüfen“. Erst eine gute Vollprüfung hebt die Sperre auf, danach liest die App die Zahlen neu ein. Klickst du nicht, prüft die App in der Nacht selbst.</p>
-        <p><b>Neu angefangene Datenbank:</b> Bei manchen Schäden benennt Home Assistant die Datenbank selbst um (home-assistant_v2.db.corrupt mit Datum und Uhrzeit) und beginnt mit einer leeren. Die App weist oben darauf hin und bietet die alte Datei in der Wiederherstellung als Importquelle an, solange ihre Langzeitdaten heil sind. War schon ein Schaden gemeldet, prüft sie die neue Datenbank gleich und hebt die Sperre auf, wenn diese in Ordnung ist.</p>
+        <p><b>Neu angefangene Datenbank:</b> Bei manchen Schäden benennt Home Assistant die Datenbank selbst um (home-assistant_v2.db.corrupt mit Datum und Uhrzeit) und beginnt mit einer leeren. Die App weist oben darauf hin und bietet die alte Datei in der Wiederherstellung als Importquelle an. War schon ein Schaden gemeldet, prüft sie die neue Datenbank gleich und hebt die Sperre auf, wenn diese in Ordnung ist.</p>
         <p>Die Vollprüfung kann große Datenbanken und schwache Systeme stark belasten, zum Beispiel einen Raspberry Pi mit SD-Karte. Mit der App-Option „Vollprüfung der Datenbank“ kannst du sie abschalten. Dann macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Manche Schäden an einem Index bleiben so unentdeckt; dieses Risiko trägst du selbst. Der Knopf „Datenbank erneut prüfen“ im Schadensbanner macht trotzdem eine Vollprüfung, und nur er hebt dann eine Sperre auf.</p>
         <p>Die Datenbank aus einem Backup oder einer Datei prüft die App gleich nach dem Lesen. Je nach Größe und Speicher dauert eine Prüfung Sekunden bis Minuten.</p>
         <p>Diese Fälle haben wir getestet. Die Schäden sind absichtlich erzeugt, bis auf den aus dem Produktivsystem:</p>
         <table>
           <thead><tr><th>Schadensfall</th><th>Teilprüfung</th><th>Vollprüfung <button type="button" class="hilfeknopf" data-hilfe="vollpruefung" title="Die Vollprüfung lässt sich in der App-Konfiguration an- und abschalten. Klick für mehr." aria-label="Erläuterung: Vollprüfung">ⓘ</button></th><th>Als Importquelle</th></tr></thead>
           <tbody>
-            <tr><td>Index zeigt auf falsche Zeilen</td><td><b>nicht erkannt</b></td><td>erkannt</td><td>abgelehnt</td></tr>
-            <tr><td>Indexseiten zerstört</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
-            <tr><td>Datenseiten zerstört</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
-            <tr><td>Dateianfang zerstört</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
-            <tr><td>Datei abgeschnitten</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
-            <tr><td>Datei im laufenden Betrieb kopiert, dadurch in sich widersprüchlich</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
+            <tr><td>Index zeigt auf falsche Zeilen</td><td><b>nicht erkannt</b></td><td>erkannt</td><td>Rest lesbar</td></tr>
+            <tr><td>Indexseiten zerstört</td><td>erkannt</td><td>erkannt</td><td>Rest lesbar</td></tr>
+            <tr><td>Datenseiten zerstört</td><td>erkannt</td><td>erkannt</td><td>Rest lesbar</td></tr>
+            <tr><td>Dateianfang zerstört</td><td>erkannt</td><td>erkannt</td><td>Rest lesbar</td></tr>
+            <tr><td>Datei abgeschnitten</td><td>erkannt</td><td>erkannt</td><td>Rest lesbar</td></tr>
+            <tr><td>Datei im laufenden Betrieb kopiert, dadurch in sich widersprüchlich</td><td>erkannt</td><td>erkannt</td><td>Rest lesbar</td></tr>
             <tr><td>Beschädigte Datenbank aus einem Produktivsystem <button type="button" class="hilfeknopf" data-hilfe="schaden_echt" title="33 GB aus dem täglichen Betrieb, der Schaden ist von selbst entstanden. Klick für mehr." aria-label="Erläuterung: Beschädigte Datenbank aus einem Produktivsystem">ⓘ</button></td><td>erkannt</td><td>erkannt</td><td>angenommen</td></tr>
             <tr><td>Intakte SQLite-Datenbank</td><td>kein Schaden</td><td>kein Schaden</td><td>angenommen</td></tr>
           </tbody>
         </table>
-        <p>Als Importquelle prüft die App nur die Langzeitdaten, denn nur die liest sie daraus. Deshalb nimmt sie eine Datei an, deren Schäden woanders liegen. Andere Schäden als die getesteten sind möglich, eine Garantie ist die Prüfung nicht.</p>
+        <p>Als Importquelle prüft die App nur die Langzeitdaten, denn nur die liest sie daraus. Schäden an anderer Stelle stören nicht. „Rest lesbar“ heißt: Die App holt alle Stunden heraus, die nicht auf zerstörten Seiten standen. Andere Schäden als die getesteten sind möglich, eine Garantie ist die Prüfung nicht.</p>
         <p>Geprüft wird nur die Datei, nicht der Inhalt: Ob ein Messwert plausibel ist, sagt die Prüfung nicht. Die App repariert auch nichts. Bei einem Schaden ist ein Backup der sicherste Weg.</p>
 
         <h3 id="h-faq-rechte">Welche Rechte hat die App, und wofür?</h3>
@@ -2703,7 +2709,7 @@ function zeigeLauf(s) {
       <div class="sub">${folge} Es wird nur gelesen.</div>`;
     box.hidden = false;
   } else if (s.auszug.status === "liest" || (s.auszug.status === "bereit" && !s.auszug.fertig)) {
-    const a = s.auszug, liest = a.status === "liest", tut = a.prueft ? "Datenbank wird auf Schäden geprüft" : a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
+    const a = s.auszug, liest = a.status === "liest", tut = a.rettet ? "Datenbank ist beschädigt, Langzeitdaten werden herausgelesen" : a.prueft ? "Datenbank wird auf Schäden geprüft" : a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
     box.innerHTML = `<div>${liest ? `<span class="spinner"></span>` : ""}<b>${liest ? tut : a.backup.db ? "Datenbankdatei ist gelesen" : "Backup ist gelesen"}</b>: ${esc(a.backup.name)}
       ${liest ? "" : ` · <span class="sub">${a.direkt ? "Wird direkt aus dem Ordner gelesen. Lass die Datei dort, bis du fertig bist." : "Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht."}</span>`}
       <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken ${a.direkt ? "offen" : ""}"><i style="width:${a.direkt ? "" : 100 * a.gelesen / a.bytes + "%"}"></i></div>` : ""}`;
@@ -2804,7 +2810,7 @@ const HILFE = {
   schaden_echt: ["Beschädigte Datenbank aus einem Produktivsystem",
     "Eine 33 GB große Datenbank aus einem Home Assistant im täglichen Betrieb. Der Schaden ist dort von selbst entstanden, wir haben ihn nicht erzeugt.",
     "Beschädigt sind der Verlauf (States), die 5-Minuten-Statistik und einige Indizes. Die Langzeitdaten sind heil, deshalb kann die Datei noch als Importquelle dienen.",
-    "Eine beschädigte Datenbank nicht gleich löschen: Sind ihre Langzeitdaten heil, kann die App sie noch daraus übernehmen."],
+    "Eine beschädigte Datenbank nicht gleich löschen: Die App kann noch lesbare Langzeitdaten daraus übernehmen."],
   vollpruefung: ["Vollprüfung",
     "Gründliche Prüfung der ganzen Datenbank, nur lesend. Sie findet auch Schäden, die die Teilprüfung übersieht, dauert aber länger.",
     "Du kannst sie an- und abschalten: Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration → „Vollprüfung der Datenbank“ (Vorgabe: an). Die Änderung wirkt erst nach einem Neustart der App. Ausgeschaltet macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt.",
@@ -5138,11 +5144,23 @@ function whZeige(w) {
       Object.assign(w, { schl, reihe: null, offen: null, f: {}, ausAuf: null });
     }
     $("#whBackup").innerHTML = `<div class="wh-quelle"><span>Importquelle: <b>${w.art === "live" ? "andere Entität in Home Assistant" : whQuelleName(b)}</b>${w.art === "live" ? "" : `, ${zeit(Date.parse(b.datum) / 1000)}`}</span><button id="whAndere">Importquelle ändern</button><span class="sub" id="whStand"></span><span class="sub wh-filter" id="whFilter"></span></div>`;
+    if (w.art === "backup" && w.auszug.rettung) $("#whBackup").insertAdjacentHTML("beforeend", whRettung(w.auszug.rettung));
     $("#whAndere").onclick = () => { if (w.art === "live") w.art = null; else w.wechsel = true; whZeige(w); };
   } else if (w.art === "backup") whZeigeBackup(w);
   whKnoepfe(w);
   if (liste) whVergleiche(w);
   else if (!whOffene(w).length) whZeigeTabelle(w);
+}
+// Was die App aus einer beschädigten Datenbank noch lesen konnte
+function whRettung(r) {
+  const weg = [r.ohne_namen && `<li>${mzahl(r.ohne_namen, "Stunde", "Stunden")} ohne Zuordnung: Der Name der Entität ist zerstört.</li>`,
+    r.widerspruch && `<li>${mzahl(r.widerspruch, "Stunde", "Stunden")} mit widersprüchlichen Werten.</li>`,
+    r.unklar && `<li>${mzahl(r.unklar, "Zeile", "Zeilen")} nicht eindeutig als Stundenwert erkennbar.</li>`].filter(Boolean);
+  return `<div class="hinweisbox wh-rettung"><b>Diese Datenbank ist beschädigt.</b> <span>Lesbar waren ${mzahl(r.stunden, "Stunde", "Stunden")} von ${mzahl(r.entitaeten, "Entität", "Entitäten")}, ${datum(r.von)} – ${datum(r.bis)}.</span>
+    <div class="sub">Wie viel fehlt, lässt sich nicht feststellen. Bitte prüfe die Werte in der Vorschau. Ein heiles Backup ist die bessere Importquelle.</div>
+    ${weg.length ? `<div class="sub">Weggelassen:</div><ul class="sub">${weg.join("")}</ul>` : ""}
+    ${r.ohne_wal ? `<div class="sub">Die „-wal“-Datei daneben ließ sich nicht einarbeiten, die letzten Änderungen fehlen.</div>` : ""}
+    ${r.geloeschte_moeglich ? `<div class="sub">Früher gelöschte Stunden können wieder dabei sein.</div>` : ""}</div>`;
 }
 function whKnoepfe(w) {
   const [zu, los] = $("#dlgFuss").children, fertig = w.art === "backup" && whFrei(w);
@@ -5193,7 +5211,7 @@ async function whZeigeBackup(w) {
   const gewaehlt = () => backups()[$("#whDatei").selectedIndex];
   const groesse = n => n < 1e9 ? mb(n) : gb(n);
   const schluessel = () => {
-    const b = gewaehlt(), da = !!b && schon(b), eng = !!b && !da && b.bytes > r.platz;
+    const b = gewaehlt(), da = !!b && schon(b), eng = !!b && !da && !b.beschaedigt && b.bytes > r.platz;
     $("#whLies").disabled = !b || (eng && b.db && b.wal);
     // Im Backup ist die Datenbank gepackt, ihre wahre Größe kennt die App erst beim Lesen
     $("#whPlatz").hidden = !eng || (!b.db && !!gemeldet);
@@ -5206,7 +5224,7 @@ async function whZeigeBackup(w) {
   };
   const fuelle = () => {
     const letztes = [w.versuch, a.backup, { ordner: r.gewaehlt, datei: r.datei }].find(b => b?.ordner === $("#whOrdner").value)?.datei;
-    $("#whDatei").innerHTML = backups().map(b => b.grund ? `<option disabled>${esc(b.name)} · nicht verwendbar: ${esc(I18N.t(b.grund))}</option>` : `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${b.db ? "Datenbankdatei bis " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${groesse(b.bytes)}</option>`).join("");
+    $("#whDatei").innerHTML = backups().map(b => b.grund ? `<option disabled>${esc(b.name)} · nicht verwendbar: ${esc(I18N.t(b.grund))}</option>` : `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${b.beschaedigt ? "Beschädigte Datenbankdatei vom " : b.db ? "Datenbankdatei bis " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${groesse(b.bytes)}</option>`).join("");
     if (!backups().some(b => !b.grund)) $("#whDatei").selectedIndex = -1;
     schluessel();
   };
@@ -5235,6 +5253,10 @@ async function whWarte(w) {
     $("#whBalken").parentElement.classList.toggle("offen", direkt);
     $("#whBalken").style.width = direkt ? "" : `${100 * w.auszug.gelesen / w.auszug.bytes}%`;
     if (direkt) $("#whDauer").textContent = "Die App liest die Datei direkt aus dem Ordner, weil der Platz für eine Kopie fehlt. Je nach Netzwerk dauert das Minuten bis deutlich länger. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.";
+    if (w.auszug.rettet) {
+      $("#whLiest").textContent = "Datenbank ist beschädigt, Langzeitdaten werden herausgelesen";
+      $("#whDauer").textContent = "Die App liest jede Seite der Datei einzeln. Bei großen Datenbanken dauert das mehrere Minuten. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.";
+    }
     if (w.auszug.prueft) $("#whLiest").textContent = direkt ? `Datenbank wird auf Schäden geprüft, seit ${dauerText(Date.now() / 1000 - w.auszug.start)}` : "Datenbank wird auf Schäden geprüft";
     await new Promise(ok => setTimeout(ok, 1000));
     try { w.auszug = (await api("status")).auszug; } catch { /* der Verbindungswächter zeigt es an */ }
@@ -5309,6 +5331,7 @@ function whNimm(w, id, quelle) {
   if (quelle !== p.quelle[w.art]) {
     Object.assign(p, { erg: null, von: null, bis: null, ersetzen: false, klasseOk: false, an: true }).quelle[w.art] = quelle;
     if (w.offen === id) w.offen = null;
+    whBearbeitet(w).add(id);
     whFehler("");
     whVergleiche(w, [id]);
   }
@@ -5325,14 +5348,16 @@ function whFelder(w) {
   // Verlassen ohne Auswahl: leer gilt als „keine Quelle“, eine ganze ID wird geprüft, ein Suchrest verworfen
   $("#whTab").addEventListener("focusout", ev => {
     const id = ev.target.dataset.whQuelle, art = w.art; if (!id || !ev.target.isConnected || WHL.ruhig) return;
-    const wert = ev.target.value.trim(), neu = !wert || wert.includes(".") ? wert : w.paare[id].quelle[art];
+    const wert = ev.target.value.trim(), vorher = whQuellText(w, id), neu = !wert || wert.includes(".") ? wert : vorher;
     ev.target.value = neu;
     whListeZu();
+    if (neu === vorher) return;
     if (neu !== w.paare[id].quelle[art]) setTimeout(() => {
       const p = w.paare[id];
       if (!whHier(w) || w.art !== art) return;
       Object.assign(p, { erg: null, von: null, bis: null, ersetzen: false, klasseOk: false, an: true }).quelle[art] = neu;
       if (w.offen === id) w.offen = null;
+      whBearbeitet(w).add(id);
       whVergleiche(w, [id]);
     });
   });
@@ -5364,18 +5389,25 @@ async function whVergleiche(w, nur = null) {
 }
 // Filter in den Spaltenköpfen: Aufbau und Eingaben wie in der Entitätentabelle. w.f hält die Eingaben, art = Auswahl nach Ergebnis
 const WH_ARTEN = [["fehlt", "Stunden fehlen"], ["ersetzt", "wird ersetzt"], ["klasse", "andere Geräteklasse"], ["zu_alt", "älter als die Regel erlaubt"],
-  ["vollstaendig", "nichts zu ergänzen"], ["aehnlich", "hieß früher anders"], ["aus", "kommt nicht infrage"], ["offen", "noch nicht geprüft"]];
+  ["vollstaendig", "nichts zu ergänzen"], ["aehnlich", "hieß früher anders"], ["leer", "keine Daten in der Importquelle"], ["aus", "kommt nicht infrage"], ["offen", "noch nicht geprüft"]];
 function whArten(w, id) {
   const e = w.paare[id].erg;
   if (w.sperren[id]) return ["aus"];
   if (!e) return ["offen"];
-  if (e.sperre) return [e.vollstaendig ? "vollstaendig" : e.aehnlich?.length ? "aehnlich" : e.zu_alt ? "zu_alt" : "aus"];
+  if (e.sperre) return [e.vollstaendig ? "vollstaendig" : e.aehnlich?.length ? "aehnlich" : e.q?.stunden ? "aus" : "leer"];
   return [e.fehlend && "fehlt", e.ersetzt && "ersetzt", e.klassen && "klasse", e.zu_alt && "zu_alt"].filter(Boolean);
 }
 // Hier hilft keine Eingabe in der Zeile. Hat der User selbst eine andere Entität eingetragen, bleibt sie mit dem Grund stehen
-const whAus = (w, id) => whArten(w, id)[0] === "aus" && (!!w.sperren[id] || (w.art === "backup" && w.paare[id].quelle.backup === id));
+const WH_AUS = ["aus", "leer"];
+const whAus = (w, id) => WH_AUS.includes(whArten(w, id)[0]) && (!!w.sperren[id] || (w.art === "backup" && w.paare[id].quelle.backup === id));
 const whZahl = (w, id, k) => { const e = w.paare[id].erg; return k === "ergebnis" ? (e && !e.sperre ? whStunden(e) : null) : e?.[k === "quelle" ? "q" : "z"]?.stunden ?? null; };
 const whGefiltert = w => Object.values(w.f).some(Boolean);
+// Bearbeitete Zeilen bleiben trotz Filter stehen, sonst verschwänden sie durch die eigene Eingabe. Ein neuer Filter oder eine neue Quelle hebt das auf
+function whBearbeitet(w) {
+  const stand = JSON.stringify([w.f, w.art, w.schl]);
+  if (w.bearbeitet?.stand !== stand) w.bearbeitet = { stand, ids: new Set() };
+  return w.bearbeitet.ids;
+}
 // Zeilen, die gerade in der Liste stehen; dazu die Zahl der ausgeblendeten, die nicht infrage kommen
 function whSicht(w) {
   const tests = [];
@@ -5387,9 +5419,10 @@ function whSicht(w) {
       tests.push(k === "art" ? id => t(whArten(w, id)) : k === "entitaet" ? t : id => t(whZahl(w, id, k)));
     } catch (e) { w.filterFehler[k] = e.message; }
   }
-  const alle = w.reihe ??= whReihe(w), aus = new Set(alle.filter(id => whAus(w, id)));
-  const zu = !(w.ausAuf ?? (alle.length <= WH_EINZELN || aus.size === alle.length)), gesucht = !mfAus(w.f.art) && mfWerte(w.f.art).includes("aus");
-  return { ids: alle.filter(id => (gesucht || !zu || !aus.has(id)) && tests.every(t => t(id))), aus: aus.size, zu, gesucht, gesamt: alle.length - (zu ? aus.size : 0) };
+  const bleibt = whBearbeitet(w), alle = w.reihe ??= whReihe(w), aus = new Set(alle.filter(id => whAus(w, id) && !bleibt.has(id)));
+  const zu = !(w.ausAuf ?? (alle.length <= WH_EINZELN || aus.size === alle.length)), gesucht = !mfAus(w.f.art) && mfWerte(w.f.art).some(k => WH_AUS.includes(k));
+  const passt = id => tests.every(t => t(id));
+  return { ids: alle.filter(id => bleibt.has(id) || ((gesucht || !zu || !aus.has(id)) && passt(id))), extra: new Set([...bleibt].filter(id => w.paare[id].erg && !passt(id))), aus: aus.size, zu, gesucht, gesamt: alle.length - (zu ? aus.size : 0) };
 }
 function whFilterzeile(w) {
   const zahlfeld = (k, t) => `<input data-f="${k}" value="${esc(w.f[k] || "")}" placeholder="&gt;1000" title="${esc(`Stunden, ${FILTERHILFE.zahl}`)}" aria-label="Filter ${t}" style="text-align:right">`;
@@ -5413,7 +5446,10 @@ function whReihe(w) {
     return 0;
   });
 }
-function whErgebnis(id, p, quelle) {
+// Vorbelegt ist die Entität selbst. Hat die Importquelle nichts von ihr, bleibt das Feld leer, sonst widerspräche es dem Ergebnis daneben
+const whOhneQuelle = (w, id) => { const p = w.paare[id]; return w.art === "backup" && p.quelle.backup === id && !!p.erg?.sperre && !p.erg.q?.stunden; };
+const whQuellText = (w, id) => whOhneQuelle(w, id) ? "" : w.paare[id].quelle[w.art];
+function whErgebnis(id, p, quelle, ohne) {
   const e = p.erg;
   if (!quelle) return `<span class="sub">Importquelle wählen</span>`;
   if (!e) return `<span class="sub">wird geprüft …</span>`;
@@ -5423,10 +5459,10 @@ function whErgebnis(id, p, quelle) {
   const reihe = knoepfe => knoepfe ? `<div class="wh-knoepfe">${knoepfe}</div>` : "";
   if (e.aehnlich?.length) return `<span class="sperre">Unter diesem Namen hat die Importquelle keine Stundenwerte. Vielleicht hieß die Entität damals anders:</span>
     <div class="wh-aehnlich">${e.aehnlich.map(q => `<button data-wh-fuer="${esc(id)}" data-wh-nimm="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
-  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${whZeilen(e.sperre)}</span>${reihe(vorschau + regel)}`;
+  if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${whZeilen(e.sperre)}</span>${ohne ? `<div class="sub">Hieß sie früher anders? Dann links die alte Entität auswählen.</div>` : ""}${reihe(vorschau + regel)}`;
   return `<b>${e.fehlend ? mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen") : `<span class="wh-ersetzt">${mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt")}</span>`}</b><div>${datum(e.von)} – ${datum(e.bis)}</div>
     ${e.ersetzt ? (e.fehlend ? `<div class="wh-ersetzt">${mzahl(e.ersetzt, "wird ersetzt", "werden ersetzt")}</div>` : "") : e.parallel ? `<div class="sub" title="Für diese Stunden gibt es schon Werte. Sie bleiben unverändert.">${zahl(e.parallel)} schon vorhanden</div>` : ""}
-    ${e.zu_alt ? `<div class="sub" title="Der nächste Löschlauf würde sie nach der Regel dieser Entität wieder entfernen.">${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, ausgelassen</div>` : ""}
+    ${e.zu_alt ? `<div class="sperre" title="Sie werden übernommen. Willst du sie behalten, ändere vorher die Regel dieser Entität.">${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, der nächste Löschlauf entfernt sie wieder</div>` : ""}
     ${e.klassen ? `<label class="wh-klasse sperre"><input type="checkbox" data-wh-klasse="${esc(id)}" ${p.klasseOk ? "checked" : ""}><span>Andere Geräteklasse (${esc(e.klassen[0])} statt ${esc(e.klassen[1])}), trotzdem übernehmen</span></label>` : ""}
     ${reihe(vorschau + regel)}`;
 }
@@ -5442,8 +5478,8 @@ function whZeigeTabelle(w) {
     const p = w.paare[id], e = p.erg, frei = e && !e.sperre;
     if (w.sperren[id]) return `<tr><td></td><td class="mono">${esc(id)}</td><td class="wh-leer">–</td><td class="wh-leer">–</td><td><span class="sperre">${whZeilen(w.sperren[id])}</span></td></tr>`;
     return `<tr class="${w.offen === id ? "offen" : ""}"><td><input type="checkbox" class="wahl" data-wh-an="${esc(id)}" ${frei && p.an ? "checked" : ""} ${frei ? "" : "disabled"} aria-label="${esc(id)} übernehmen"></td>
-      <td><div class="mono">${esc(id)}</div><div class="wh-von"><span class="sub">Daten von</span><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(p.quelle[art])}" placeholder="Entität suchen" aria-label="Importquelle für ${esc(id)}"></div></td>
-      <td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Importzeitraum</span>${whSpanne(e?.q)}</td><td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Heute in HA</span>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art])}</td></tr>`;
+      <td><div class="mono">${esc(id)}</div><div class="wh-von"><span class="sub">Daten von</span><input type="text" role="combobox" aria-autocomplete="list" aria-controls="whListe" aria-expanded="false" autocomplete="off" spellcheck="false" data-wh-quelle="${esc(id)}" value="${esc(whQuellText(w, id))}" placeholder="${whOhneQuelle(w, id) ? "andere Entität suchen" : "Entität suchen"}" aria-label="Importquelle für ${esc(id)}"></div>${sicht.extra.has(id) ? `<div class="sub">Passt nicht mehr zum Filter. Bleibt hier stehen, bis du den Filter änderst.</div>` : ""}</td>
+      <td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Importzeitraum</span>${whSpanne(e?.q)}</td><td${e ? "" : ` class="wh-leer"`}><span class="wh-schmal sub">Heute in HA</span>${whSpanne(e?.z)}</td><td>${whErgebnis(id, p, p.quelle[art], whOhneQuelle(w, id))}</td></tr>`;
   }).join("") || `<tr><td></td><td colspan="4" class="leer">${sicht.gesamt ? "Kein Treffer." : "Von der Auswahl kommt keine Entität infrage."}</td></tr>`}</tbody></table></div>`;
   WHL.ruhig = false;
   zeigeMf(box, w.f, w.filterFehler);
@@ -5498,7 +5534,7 @@ function whZeigeTabelle(w) {
       ev.preventDefault();
       const wert = ev.target.value.trim();
       if (offen && WHL.nr >= 0) whNimm(w, id, WHL.treffer[WHL.nr].entity_id);
-      else if (!wert || wert.includes(".")) whNimm(w, id, wert);
+      else if (wert !== whQuellText(w, id) && (!wert || wert.includes("."))) whNimm(w, id, wert);
     } else if (ev.key === "Escape" && offen) { ev.preventDefault(); ev.stopPropagation(); whListeZu(); }
   };
   const liste = $("#whListe");
@@ -5569,31 +5605,45 @@ async function whVorschau(w, nurChart = false) {
   whKnoepfe(w);
   if (!hier()) { if (whHier(w)) whZeigeTabelle(w); return; }        // Fenster inzwischen geschlossen
   if (!c) { box.innerHTML = `<p class="sperre">${whZeilen(e.sperre)}</p>`; return; }
+  if (p.von == null && p.bis == null && !p.ersetzen) p.fehlt = e.von ? [e.von, e.bis] : null;
   const von = p.von ?? e.von ?? e.rahmen[0], bis = p.bis ?? e.bis ?? e.rahmen[1];
   if (nurChart && $("#whChart")) return whZeichne(w, e, c, von, bis);
   const naht = c.naht, wert = v => `${I18N.zahl(v, { maximumFractionDigits: 2 })}${c.einheit ? " " + c.einheit : ""}`;
   const zeilen = [e.fehlend && mzahl(e.fehlend, "Stunde kommt dazu", "Stunden kommen dazu"), e.ersetzt && mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt"),
-    e.zu_alt && `${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, ausgelassen`].filter(Boolean);
+    e.zu_alt && `${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, der nächste Löschlauf entfernt sie wieder`].filter(Boolean);
   const text = `<p><b>${zeilen.join(" · ") || "In diesem Zeitraum kommt nichts dazu."}</b></p>${naht ? `<p class="sub">Übergang am ${datum(naht.zeit)}: im Mittel ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : ""}`;
   box.innerHTML = `<div class="wh-wahl"><label class="feld">Übernehmen ab<input type="date" id="whVon" value="${whTag(von)}"></label>
       <label class="feld">bis einschließlich<input type="date" id="whBis" value="${whTag(bis)}"></label>
       <button id="whAlles" ${von <= e.rahmen[0] && bis >= e.rahmen[1] ? "disabled" : ""}>Ganzer Zeitraum</button></div>
     ${e.parallel ? `<label class="wh-ersetzen"><input type="checkbox" class="wahl" id="whErsetzen" ${p.ersetzen ? "checked" : ""}><span><b>Vorhandene Werte in diesem Zeitraum ersetzen</b><br>
-      <span class="sub">Die App sichert die alten Werte vorher. Unter „Bisherige Übernahmen und Rückgängig“ lässt sich das rückgängig machen.</span></span></label>` : ""}
+      <span class="sub" id="whErsetzenText"></span></span></label>` : ""}
     <div class="wh-kopf"><div>${text}</div><div class="wh-zoom"><span class="sub" id="whZoomText"></span><button id="whKleiner" aria-label="Herauszoomen">−</button><button id="whGroesser" aria-label="Hineinzoomen">+</button><button id="whZoomWeg">Zoom zurücksetzen</button></div></div>
     <div id="whChart"></div>`;
   const neu = () => {
     const [a, b] = ["#whVon", "#whBis"].map(s => $(s).value);
     if (!a || !b) return;
+    whBearbeitet(w).add(id);
     Object.assign(p, { von: whMitternacht(a), bis: whMitternacht(b, 1) - 3600, ersetzen: !!$("#whErsetzen")?.checked });
     whVorschau(w);
   };
   w.geaendert = neu;
+  whHinweis(w, e, von, bis);
   whZeichne(w, e, c, von, bis);
   whZoomen(w);
   $("#whVon").onchange = $("#whBis").onchange = neu;
   if ($("#whErsetzen")) $("#whErsetzen").onchange = neu;
-  $("#whAlles").onclick = () => { Object.assign(p, { von: e.rahmen[0], bis: e.rahmen[1] }); whVorschau(w); };
+  $("#whAlles").onclick = () => { whBearbeitet(w).add(id); Object.assign(p, { von: e.rahmen[0], bis: e.rahmen[1] }); whVorschau(w); };
+}
+
+// Reicht der Zeitraum über die fehlenden Stunden hinaus in vorhandene Werte, fällt das ungesetzte Häkchen auf, auch schon beim Ziehen.
+// Ein Tag Spielraum, weil der Zeitraum immer ganze Tage umfasst
+function whHinweis(w, e, von, bis) {
+  const p = w.paare[w.offen], feld = $("#whErsetzen"), f = p.fehlt;
+  if (!feld) return;
+  const offen = !feld.checked && (!f || Math.max(von, e.rahmen[0]) < f[0] - 86400 || Math.min(bis, e.rahmen[1]) > f[1] + 86400);
+  feld.closest("label").classList.toggle("offen", offen);
+  $("#whErsetzenText").textContent = offen ? "Im Zeitraum liegen vorhandene Werte. Ohne Häkchen bleiben sie unverändert, mit Häkchen sichert die App sie vorher und ersetzt sie."
+    : "Die App sichert die alten Werte vorher. Unter „Bisherige Übernahmen und Rückgängig“ lässt sich das rückgängig machen.";
 }
 
 // Diagramm im gewählten Ausschnitt. Beim Zoomen erst mit den vorhandenen Werten, die feineren folgen aus der App
@@ -5611,7 +5661,7 @@ function whZeichne(w, e, c, von, bis) {
   werteZeichnen(box, w.offen, { einheit: c.einheit, von: ab, bis: ende, fenster,
     reihen: { alt: reihe((e.z?.stunden ?? 0) - e.ersetzt, "alt"), neu: reihe(whStunden(e), "neu"), weg: reihe(e.ersetzt, "weg") } },
   { quellen: WH_REIHEN.filter(([k]) => k !== "weg" || grob.weg.length), werte: [...grob.alt, ...grob.neu].map(p => p[1]), luecke: 1.5, hoehe: 300, gezoomt: !!w.zoom,
-    danach: m => { whGriffe(m, stuecke, c.luecken, e.rahmen, von, bis + 3600, [ab, ende], w.geaendert); whUebersicht(w, m, c); } });
+    danach: m => { whGriffe(m, stuecke, c.luecken, e.rahmen, von, bis + 3600, [ab, ende], w.geaendert, (a, b) => whHinweis(w, e, a, b)); whUebersicht(w, m, c); } });
   const tage = c.fenster / 86400, stunden = c.fenster / 3600;
   $("#whZoomText").textContent = !w.zoom ? "Mausrad zoomt, Ziehen verschiebt"
     : `${datum(ab)} – ${datum(ende)}, ${stunden === 1 ? "Stundenwerte" : tage < 1 ? `Mittel über ${stunden} Stunden` : tage === 1 ? "Tageswerte" : `Mittel über ${tage} Tage`}`;
@@ -5670,24 +5720,27 @@ function whUebersicht(w, m, c) {
     <rect class="sicht" x="${Math.min(x(w.zoom[0]), m.rechts - breite)}" y="1" width="${breite}" height="31" rx="4"/></svg></div>`);
 }
 
-// Flächen „kommt dazu“ und „wird ersetzt“ sowie zwei ziehbare Griffe, die auf ganze Tage einrasten und die Datumsfelder mitnehmen
+// Flächen „kommt dazu“, „wird ersetzt“ und „bleibt unverändert“ sowie zwei ziehbare Griffe, die auf ganze Tage einrasten und die Datumsfelder mitnehmen
+const WH_FLAECHEN = { neu: ["kommt dazu", 84], weg: ["wird ersetzt", 84], bleibt: ["bleibt unverändert", 124] };        // Beschriftung und Breite, ab der sie passt
 const WH_BAND = 20;        // Höhe des Streifens über dem Diagramm, der die Flächen beschriftet
 // sicht: gezeigter Ausschnitt; liegt ein Griff außerhalb, bleibt am Rand ein Fähnchen mit seinem Datum
-function whGriffe(m, stuecke, luecken, rahmen, von, bis, sicht, fertig) {
+function whGriffe(m, stuecke, luecken, rahmen, von, bis, sicht, fertig, zieht) {
   const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), box = $("#whChart"), hoehe = m.unten - m.oben, mitte = (m.oben + m.unten) / 2;
   const grenze = t => Math.max(rahmen[0], Math.min(rahmen[1] + 3600, t)), lage = [grenze(von), grenze(bis)];
   const flaechen = [], kante = t => Math.max(sicht[0], Math.min(sicht[1], t));
   for (const s of stuecke) {        // zusammenhängende Zeitfenster gleicher Art zu einer Fläche verbinden
-    const weg = new Set(s.weg.map(p => p[0]));
-    for (const [t] of s.neu) {
-      const art = weg.has(t) ? "weg" : "", a = Math.max(lage[0], s.ab, t - s.fenster / 2), b = Math.min(lage[1], s.ende, t + s.fenster / 2), letzte = flaechen.at(-1);
+    const weg = new Set(s.weg.map(p => p[0])), arten = new Map(s.neu.map(([t]) => [t, weg.has(t) ? "weg" : "neu"]));
+    // Lücken der Importquelle haben ihre eigene Beschriftung an derselben Stelle
+    for (const [t] of s.alt) if (!arten.has(t) && !luecken.some(([a, b]) => t >= a && t < b)) arten.set(t, "bleibt");
+    for (const [t, art] of [...arten].sort((x, y) => x[0] - y[0])) {
+      const a = Math.max(lage[0], s.ab, t - s.fenster / 2), b = Math.min(lage[1], s.ende, t + s.fenster / 2), letzte = flaechen.at(-1);
       if (b <= a) continue;
       if (letzte?.art === art && a - letzte.b < s.fenster / 2) letzte.b = b; else flaechen.push({ art, a, b });
     }
   }
   const hinten = flaechen.map(f => ({ ...f, a: kante(f.a), b: kante(f.b) })).filter(f => f.b > f.a).map(f => {
     const x = m.x(f.a), breite = m.x(f.b) - x;
-    return `<rect class="flaeche ${f.art}" x="${x}" y="${m.oben}" width="${breite}" height="${hoehe}"/><rect class="band ${f.art}" x="${x}" y="${m.oben - WH_BAND}" width="${breite}" height="${WH_BAND}"/>${breite > 84 ? `<text class="flaeche-text" x="${x + breite / 2}" y="${m.oben - 6}" text-anchor="middle">${f.art ? "wird ersetzt" : "kommt dazu"}</text>` : ""}`;
+    return `<rect class="flaeche ${f.art}" x="${x}" y="${m.oben}" width="${breite}" height="${hoehe}"/><rect class="band ${f.art}" x="${x}" y="${m.oben - WH_BAND}" width="${breite}" height="${WH_BAND}"/>${breite > WH_FLAECHEN[f.art][1] ? `<text class="flaeche-text" x="${x + breite / 2}" y="${m.oben - 6}" text-anchor="middle">${WH_FLAECHEN[f.art][0]}</text>` : ""}`;
   }).join("");
   const leer = luecken.map(([a, b]) => [m.x(kante(Math.max(lage[0], a))), m.x(kante(Math.min(lage[1], b)))]).filter(([a, b]) => b - a > 200)
     .map(([a, b]) => `<text class="luecke-text" x="${(a + b) / 2}" y="${m.oben - 6}" text-anchor="middle">keine Daten in der Importquelle</text>`).join("");
@@ -5734,6 +5787,7 @@ function whGriffe(m, stuecke, luecken, rahmen, von, bis, sicht, fertig) {
       if (i ? t <= lage[0] : t >= lage[1]) return;       // mindestens ein Tag bleibt
       lage[i] = t;
       feld.value = tagVon(i);
+      zieht(lage[0], lage[1] - 3600);
       setze();
     };
     el.onpointerup = el.onpointercancel = () => {
@@ -5823,7 +5877,7 @@ async function whRueckgaengig(w, start, ziel) {
   Object.values(w.paare).forEach(whLeer);
   await whDialog(w.ids);
   pruefe();
-  meldung("Übernahme rückgängig machen", p?.zurueck ? "Die alten Werte sind wieder da." : `Nicht vollständig: ${s.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst es einfach wiederholen.`);
+  meldung(p?.zurueck ? "Übernahme rückgängig gemacht" : "Übernahme nicht vollständig rückgängig gemacht", p?.zurueck ? "Die alten Werte sind wieder da." : `${s.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst es einfach wiederholen.`);
 }
 // Auswahl aus einer festen Entitätenliste (Regel) nehmen – z. B. 6 AirQ-Entitäten aus einer Regel mit ~300 Einträgen
 async function ausRegelDialog(ids) {

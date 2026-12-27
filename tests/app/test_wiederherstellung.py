@@ -51,12 +51,12 @@ def test_die_letzten_beiden_stunden_bleiben_ha(tmp_path):
     assert _vergleiche(con, con)["bis"] == T0 + 98 * H
 
 
-def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
+def test_stunden_vor_der_regelgrenze_kommen_mit_hinweis_mit(tmp_path):
     con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50)), "sensor.neu": _reihe(range(50, 90))})
     erg = _vergleiche(con, con, grenze=T0 + 30 * H)
-    assert (erg["sperre"], erg["fehlend"], erg["zu_alt"], erg["von"]) == (None, 20, 30, T0 + 30 * H)
+    assert (erg["sperre"], erg["fehlend"], erg["zu_alt"], erg["von"]) == (None, 50, 30, T0)
     alles = _vergleiche(con, con, grenze=T0 + 60 * H)
-    assert alles["zu_alt"] == 50 and "älter, als die Regel" in alles["sperre"]
+    assert (alles["sperre"], alles["fehlend"], alles["zu_alt"]) == (None, 50, 50)
 
 
 @pytest.mark.parametrize(("quelle", "ziel", "ziel_da", "text"), [
@@ -372,7 +372,7 @@ def test_ersetzen_auch_wenn_nichts_fehlt(tmp_path):
     mit = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "ersetzen": True})
     assert (mit["sperre"], mit["fehlend"], mit["ersetzt"]) == (None, 0, 50)
     alt = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "ersetzen": True}, grenze=T0 + 30 * H)
-    assert (alt["ersetzt"], alt["zu_alt"], alt["von"]) == (20, 0, T0 + 30 * H)
+    assert (alt["ersetzt"], alt["zu_alt"], alt["von"]) == (50, 30, T0)
 
 
 def _werte_neu(pfad):

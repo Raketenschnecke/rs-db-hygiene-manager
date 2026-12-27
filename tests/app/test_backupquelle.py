@@ -144,9 +144,9 @@ def test_finde_datenbankdateien(tmp_path):
         (ort / name).write_bytes(b"SQLite format 3\0")
     vorher = sorted(os.listdir(ort))
     liste = bq.finde((str(ort),))[str(ort)]
-    assert {a["datei"]: a["grund"] for a in liste[4:]} == {
-        "fremd.db": "keine Datenbank von Home Assistant", "text.db": "keine SQLite-Datenbank oder Dateianfang beschädigt",
-        "leer.db": "die Datei ist leer", "kaputt.db": "die Datenbank ist beschädigt"}
+    assert {a["datei"]: a["grund"] for a in liste[5:]} == {
+        "fremd.db": "keine Datenbank von Home Assistant", "text.db": "keine SQLite-Datenbank", "leer.db": "die Datei ist leer"}
+    assert liste[4]["datei"] == "kaputt.db" and liste[4]["beschaedigt"] and "grund" not in liste[4]
     liste = liste[:4]           # die brauchbaren zuerst
     assert not any("grund" in a for a in liste)
     assert {a["datei"] for a in liste} == {"home-assistant_v2.db", "home-assistant_v2.db.bak", "kopie.sqlite3", "alt #1?.db"}

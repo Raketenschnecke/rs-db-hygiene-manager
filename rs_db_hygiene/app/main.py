@@ -39,6 +39,7 @@ import optimierung
 import probelauf
 import regelcheck
 import regeln as rg
+import rettung
 import spaltenfilter
 import struktur
 import tote
@@ -1850,7 +1851,10 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
     def platz_machen():
         ersetzt.append(True)
         shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)
-    try:
+
+    def hole_und_pruefe():
+        if auftrag["backup"].get("beschaedigt") and not backupquelle.wal_einarbeitbar(backup, AUSZUG):
+            raise wh.QuelleBeschaedigt("Die Datenbank ist beschädigt.")
         if auftrag["backup"]["db"] and backupquelle.nur_direkt(backup, AUSZUG):
             auftrag.update(direkt=True, stempel=backupquelle.stempel(backup))
             _LOG.info("Wiederherstellung: zu wenig Platz für eine Kopie, die Datenbankdatei wird direkt gelesen")
@@ -1861,15 +1865,33 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
             auftrag["prueft"] = True
             if schaden := db_pruefung.befund(con, ("statistics_meta", "statistics"), lambda: auftrag["abbruch"]):
                 _LOG.warning("Wiederherstellung: gelesene Datenbank beschädigt: %s", schaden)
-                raise wh.QuelleFehler("Diese Datenbank ist beschädigt. Bitte nimm ein anderes Backup oder eine andere Datei.")
+                raise wh.QuelleBeschaedigt("Die Datenbank ist beschädigt.")
+
+    def rette():
+        """Aus der Kopie, sonst direkt aus der Datei des Users. Die Kopie ist besser, in ihr sind die Änderungen der -wal-Datei eingearbeitet."""
+        kopie = bool(ersetzt) and os.path.exists(AUSZUG)
+        quelle = AUSZUG if kopie else backup
+        if not isinstance(quelle, str):
+            raise wh.QuelleFehler("Dieses Backup ist beschädigt. Bitte nimm ein anderes Backup oder eine andere Datei.")
+        auftrag.update(rettet=True, prueft=False, direkt=False, gelesen=0, bytes=os.path.getsize(quelle))
+        _LOG.warning("Wiederherstellung: Datenbank beschädigt, die Langzeitdaten werden einzeln herausgelesen")
+        os.makedirs(os.path.dirname(AUSZUG), exist_ok=True)
+        erg = rettung.rette(quelle, AUSZUG, lambda n: auftrag.update(gelesen=n), lambda: auftrag["abbruch"], lambda: backupquelle.pruefe_reserve(AUSZUG))
+        auftrag["rettung"] = {**erg, "ohne_wal": not kopie and auftrag["backup"]["db"] and bool(backupquelle.stempel(quelle)[2])}
+        auftrag["backup"]["datum"] = datetime.datetime.fromtimestamp(erg["bis"] + 3600, tz=datetime.timezone.utc).isoformat()
+    try:
+        try:
+            hole_und_pruefe()
+        except (wh.QuelleBeschaedigt, backupquelle.DateiBeschaedigt):
+            rette()
         if auftrag.get("direkt"):
             platz_machen()      # die Kopie eines früher gelesenen Backups braucht niemand mehr
         auftrag.update(status="bereit", zeit=time.time())
         _LOG.info("Wiederherstellung: Datenbank bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
         return
-    except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen):
+    except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen, rettung.Abgebrochen):
         fehler = None
-    except (backupquelle.BackupFehler, wh.QuelleFehler) as e:
+    except (backupquelle.BackupFehler, wh.QuelleFehler, rettung.NichtRettbar) as e:
         fehler = str(e)
         _LOG.warning("Wiederherstellung: Importquelle nicht lesbar: %s", e)
     except Exception:  # noqa: BLE001 – der Stand bliebe sonst dauerhaft auf „liest“
@@ -1963,7 +1985,7 @@ async def wh_lesen(request):
     if Z.auszug["status"] == "liest":        # zweite Anfrage während der Suche
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
     bisher = Z.auszug if Z.auszug["status"] == "bereit" else None
-    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei, "db": bool(b.get("db"))}, "start": time.time(), "gelesen": 0,
+    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei, "db": bool(b.get("db")), "beschaedigt": bool(b.get("beschaedigt"))}, "start": time.time(), "gelesen": 0,
                           "bytes": b["bytes"], "abbruch": False}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": ort, "datei": datei})

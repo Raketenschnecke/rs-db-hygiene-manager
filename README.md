@@ -192,18 +192,18 @@ We tested these cases. The damage was created on purpose, except for the one fro
 
 | Type of damage | Quick check | Full check | As import source |
 |---|---|---|---|
-| Index points to wrong rows | **not detected** | detected | rejected |
-| Index pages destroyed | detected | detected | rejected |
-| Data pages destroyed | detected | detected | rejected |
-| Start of the file destroyed | detected | detected | rejected |
-| File cut off | detected | detected | rejected |
-| File copied while in use and therefore inconsistent | detected | detected | rejected |
+| Index points to wrong rows | **not detected** | detected | rest readable |
+| Index pages destroyed | detected | detected | rest readable |
+| Data pages destroyed | detected | detected | rest readable |
+| Start of the file destroyed | detected | detected | rest readable |
+| File cut off | detected | detected | rest readable |
+| File copied while in use and therefore inconsistent | detected | detected | rest readable |
 | Damaged database from a production system | detected | detected | accepted |
 | Intact SQLite database | no damage | no damage | accepted |
 
 Database from the production system: A 33 GB database from a Home Assistant system in daily use. The damage occurred there by itself; we did not create it. The history (states), the 5-minute statistics and some indexes are damaged. The long-term data is intact, so the file can still serve as an import source.
 
-For an import source the app checks only the long-term data, because that is all it reads from it. It therefore accepts a file whose damage is elsewhere. Other kinds of damage than those tested are possible; the check is no guarantee.
+For an import source the app checks only the long-term data, because that is all it reads from it. Damage elsewhere does not matter. “Rest readable” means the app extracts every hour that was not on a destroyed page. Other kinds of damage than those tested are possible; the check is no guarantee.
 
 The quick check runs before deletion runs and restores started in the app. The full check runs before deletion runs started from Home Assistant, and at night if there was no such run in the last 24 hours; it can be switched off on weak hardware. Details: [documentation of the app](rs_db_hygiene/DOCS.md#check-for-a-damaged-database).
 

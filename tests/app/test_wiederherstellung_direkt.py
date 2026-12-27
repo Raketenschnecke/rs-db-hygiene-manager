@@ -56,7 +56,7 @@ def test_schaden_laesst_das_vorige_backup_stehen(quelle: Path, monkeypatch: pyte
     alte_kopie.write_bytes(b"alt")
     monkeypatch.setattr(db_pruefung, "befund", lambda *_a: "malformed")
     _lies(quelle, monkeypatch, {"status": "bereit", "backup": {"name": "voriges"}})
-    assert main.Z.auszug["backup"]["name"] == "voriges" and "beschädigt" in main.Z.auszug["meldung"]
+    assert main.Z.auszug["backup"]["name"] == "voriges" and "Aufbau" in main.Z.auszug["meldung"]
     assert alte_kopie.exists() and quelle.exists()
 
 

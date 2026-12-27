@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## In Arbeit – nur App
+- **Langzeitdaten aus beschädigten Datenbanken (Punkt 544):** Sind die Langzeittabellen, ihre Indizes oder der Dateianfang beschädigt, lehnt die App die Importquelle nicht mehr ab. Sie liest die Datei Seite für Seite und holt heraus, was noch lesbar ist. Danach geht es weiter wie bei einem Backup: Auswahl, Vorschau, Übernahme. Was auf zerstörten Seiten stand, ist verloren.
+- **Import ohne Regelsperre:** Übernommen werden jetzt auch Stunden, die älter sind, als die Regel der Entität erlaubt. Die Liste weist darauf hin, dass der nächste Löschlauf sie wieder entfernt.
+- **Vorschau zeigt, was bleibt:** Reicht der gewählte Zeitraum über vorhandene Werte, ist dieser Bereich jetzt grau als „bleibt unverändert“ markiert. Mit dem Häkchen „Vorhandene Werte in diesem Zeitraum ersetzen“ erscheint er in der Warnfarbe als „wird ersetzt“. Fehlt das Häkchen, wird es rot hervorgehoben, sobald du den Zeitraum über vorhandene Werte ziehst.
+- **„Daten von“ ohne Widerspruch:** Hat die Importquelle nichts von einer Entität, steht ihr Name nicht mehr im Feld „Daten von“. Es bleibt leer, damit du dort die alte Entität auswählen kannst. Der Filter „Ergebnis“ hat dafür den eigenen Eintrag „keine Daten in der Importquelle“.
+- **Bearbeitete Zeilen bleiben sichtbar:** Passt eine Zeile durch deine Änderung nicht mehr zum gesetzten Filter, verschwindet sie nicht mehr. Sie bleibt mit einem Hinweis stehen, bis du den Filter änderst.
+
 ## 0.7.6b6 (Beta) – nur App, Integration bleibt 0.7.6b4
 - **Neu begonnene Datenbank:** Bei manchen Schäden benennt Home Assistant die Datenbank selbst um und beginnt mit einer leeren. Die App weist jetzt darauf hin und bietet die alte Datei in der Wiederherstellung als Importquelle an. War schon ein Schaden gemeldet, prüft sie die neue Datenbank gleich und hebt die Sperre auf, wenn diese in Ordnung ist.
 - **Hilfe:** Eine „-wal“-Datei neben der Datenbank immer mitkopieren, sie kann auch bei gestopptem Home Assistant noch Änderungen enthalten.

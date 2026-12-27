@@ -51,6 +51,10 @@ class QuelleFehler(Exception):
     """Quelle nicht nutzbar; der Text erscheint in der Oberfläche."""
 
 
+class QuelleBeschaedigt(QuelleFehler):
+    """Quelle beschädigt; ihre Langzeitdaten lassen sich vielleicht noch retten."""
+
+
 def oeffne_auszug(pfad: str) -> sqlite3.Connection:
     """Öffnet die aus Backup oder Datei geholte Datenbank; ihr Aufbau kann älter sein als der heutige."""
     con = sqlite3.connect(f"file:{quote(str(pfad))}?mode=ro&immutable=1", uri=True)
@@ -58,7 +62,7 @@ def oeffne_auszug(pfad: str) -> sqlite3.Connection:
         spalten = _spalten(con, "statistics")
     except sqlite3.DatabaseError as e:
         con.close()
-        raise QuelleFehler("Die Datenbank ist beschädigt.") from e
+        raise QuelleBeschaedigt("Die Datenbank ist beschädigt.") from e
     if not {"metadata_id", "start_ts", "mean"} <= spalten:
         con.close()
         raise QuelleFehler("Die Datenbank hat einen zu alten Aufbau. Lesbar sind Datenbanken ab Home Assistant 2023.3.")
@@ -231,7 +235,7 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
                klassen: dict[str, str], jetzt: float, aufgezeichnet: bool = True) -> dict[str, Any]:
     """Was die Quelle für das Ziel hat, was davon fehlt und was dagegen spricht.
 
-    paar: {ziel, quelle, von?, bis?, ersetzen?}. ha: Stand des Ziels in HA, None = gibt es dort nicht. grenze_ts: ältere Stunden löscht die geltende Regel gleich wieder, sie werden ausgelassen.
+    paar: {ziel, quelle, von?, bis?, ersetzen?}. ha: Stand des Ziels in HA, None = gibt es dort nicht. grenze_ts: ältere Stunden löscht die geltende Regel beim nächsten Löschlauf wieder. Übernommen werden sie trotzdem, zu_alt zählt sie.
     rahmen: erste und letzte Stunde, die sich aus der Quelle überhaupt übernehmen lässt, unabhängig vom gewählten Zeitraum."""
     ziel, quelle = paar["ziel"], paar["quelle"]
     q, vorhanden = _meta(q_con, quelle), _meta(z_con, ziel)
@@ -243,15 +247,14 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
     if erg["sperre"]:
         return erg
     da, spaet = set(zs), jetzt - 2 * STUNDE           # die letzten beiden Stunden schreibt HA selbst
-    alle, grenze = [int(w[0]) for w in _werte(q_con, q["id"], 0, spaet)], grenze_ts or 0
+    alle = [int(w[0]) for w in _werte(q_con, q["id"], 0, spaet)]
     von, bis = paar.get("von") or 0, paar.get("bis") or spaet
     wahl = [t for t in alle if von <= t <= bis]
-    neu = [t for t in wahl if t >= grenze and t not in da]
-    zu_alt = sum(t < grenze and t not in da for t in wahl)
-    ersetzt = [t for t in wahl if t >= grenze and t in da] if paar.get("ersetzen") else []
-    erg.update(fehlend=len(neu), zu_alt=zu_alt, parallel=len(da.intersection(qs)), ersetzt=len(ersetzt))
-    if uebrig := [t for t in alle if t >= grenze]:
-        erg["rahmen"] = [uebrig[0], uebrig[-1]]
+    neu = [t for t in wahl if t not in da]
+    ersetzt = [t for t in wahl if t in da] if paar.get("ersetzen") else []
+    erg.update(fehlend=len(neu), zu_alt=sum(t < (grenze_ts or 0) for t in neu + ersetzt), parallel=len(da.intersection(qs)), ersetzt=len(ersetzt))
+    if alle:
+        erg["rahmen"] = [alle[0], alle[-1]]
     if neu or ersetzt:
         erg.update(von=min(neu[:1] + ersetzt[:1]), bis=max(neu[-1:] + ersetzt[-1:]))
     elif not alle:
@@ -260,9 +263,8 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
     elif not wahl:
         erg["sperre"] = "Die Importquelle hat in diesem Zeitraum keine Werte."
     else:
-        erg["vollstaendig"] = not erg["zu_alt"]
-        erg["sperre"] = ("Alle fehlenden Stunden sind älter, als die Regel dieser Entität erlaubt. Der nächste Löschlauf würde sie gleich wieder entfernen."
-                         if erg["zu_alt"] else "In diesem Zeitraum fehlt nichts." if paar.get("von") or paar.get("bis") else "Es fehlt nichts: Alle Stunden der Importquelle sind schon vorhanden.")
+        erg["vollstaendig"] = True
+        erg["sperre"] = ("In diesem Zeitraum fehlt nichts." if paar.get("von") or paar.get("bis") else "Es fehlt nichts: Alle Stunden der Importquelle sind schon vorhanden.")
     kq, kz = klassen.get(quelle), klassen.get(ziel)
     if kq and kz and kq != kz:
         erg["klassen"] = [kq, kz]

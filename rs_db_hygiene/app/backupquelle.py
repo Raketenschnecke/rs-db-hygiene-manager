@@ -27,6 +27,8 @@ from urllib.parse import quote
 import urllib.request
 import zlib
 
+import rettung
+
 _LOG = logging.getLogger("backupquelle")
 
 ORTE = ("/share",)
@@ -58,6 +60,10 @@ class BackupFehler(Exception):
     """Backup nicht nutzbar; der Text erscheint in der Oberfläche."""
 
 
+class DateiBeschaedigt(BackupFehler):
+    """Datenbankdatei beschädigt; ihre Langzeitdaten lassen sich vielleicht noch retten."""
+
+
 class Abgebrochen(BackupFehler):
     """Vom User abgebrochen."""
 
@@ -79,7 +85,8 @@ def _angaben(pfad: str) -> dict[str, Any] | None:
 
 
 def _angaben_db(pfad: str) -> dict[str, Any]:
-    """Name und Datum einer einzelnen Datenbankdatei; ist sie nicht zu gebrauchen, steht in „grund“, warum. Geöffnet wird sie nur lesend und
+    """Name und Datum einer einzelnen Datenbankdatei; ist sie nicht zu gebrauchen, steht in „grund“, warum. Mit „beschaedigt“ ist sie nur noch
+    über rettung.py lesbar, wie viel darin steckt, zeigt sich erst dort. Geöffnet wird sie nur lesend und
     ohne Hilfsdateien daneben anzulegen. Als Datum zählt die letzte Stunde darin, denn die Dateizeit ist oft nur die der Kopie."""
     name = os.path.basename(pfad)
 
@@ -87,13 +94,17 @@ def _angaben_db(pfad: str) -> dict[str, Any]:
         _LOG.info("Datenbankdatei nicht zu gebrauchen: %s (%s)", pfad, grund)
         return {"name": name, "datum": datetime.fromtimestamp(0, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True, "grund": grund}
 
+    def beschaedigt() -> dict[str, Any]:
+        return {"name": name, "datum": datetime.fromtimestamp(os.path.getmtime(pfad), tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True,
+                "beschaedigt": True}
+
     try:
         with open(pfad, "rb") as f:
             kopf = f.read(len(DB_KOPF))
-        if not kopf:
-            return unbrauchbar("die Datei ist leer")
-        if kopf != DB_KOPF:
-            return unbrauchbar("keine SQLite-Datenbank oder Dateianfang beschädigt")
+            if not kopf:
+                return unbrauchbar("die Datei ist leer")
+            if kopf != DB_KOPF:
+                return beschaedigt() if rettung.seitengroesse(f, os.path.getsize(pfad)) else unbrauchbar("keine SQLite-Datenbank")
         with contextlib.closing(sqlite3.connect(f"file:{quote(pfad)}?mode=ro&immutable=1", uri=True)) as con:
             namen = {z[0] for z in con.execute("SELECT name FROM sqlite_master")}
             if not {"statistics", "statistics_meta"} <= namen:
@@ -105,7 +116,7 @@ def _angaben_db(pfad: str) -> dict[str, Any]:
     except OSError:
         return unbrauchbar(KEIN_ZUGRIFF)
     except (sqlite3.Error, ValueError, OverflowError):
-        return unbrauchbar("die Datenbank ist beschädigt")
+        return beschaedigt()
 
 
 def _wal_pfad(pfad: str) -> str:
@@ -168,7 +179,7 @@ def beiseitegelegt(db: str) -> list[dict[str, Any]]:
 
 def finde(orte: tuple[str, ...] = ORTE, db: str | None = None) -> dict[str, list[dict[str, Any]]]:
     """{Ordner: [Backups mit Datenbank und Datenbankdateien, neueste zuerst]}, nur Ordner mit mindestens einem Eintrag.
-    Datenbankdateien, die nicht zu gebrauchen sind, stehen am Ende und tragen einen „grund“. Aus dem Ordner der laufenden Datenbank `db`
+    Beschädigte Datenbankdateien stehen dahinter; am Ende die, die nicht zu gebrauchen sind, mit einem „grund“. Aus dem Ordner der laufenden Datenbank `db`
     kommen nur die beiseitegelegten dazu."""
     je_ordner = _dateien(orte)
     if db and (weg := beiseitegelegt(db)):
@@ -179,7 +190,7 @@ def finde(orte: tuple[str, ...] = ORTE, db: str | None = None) -> dict[str, list
     out = {}
     for ordner, liste in je_ordner.items():
         if mit_db := [a for p in liste if (a := angaben[p]) and a["mit_db"]]:
-            out[ordner] = sorted(mit_db, key=lambda a: ("grund" not in a, a["datum"]), reverse=True)
+            out[ordner] = sorted(mit_db, key=lambda a: ("grund" not in a, "beschaedigt" not in a, a["datum"]), reverse=True)
     return out
 
 
@@ -332,10 +343,21 @@ def nur_direkt(quelle: str, ziel: str) -> bool:
     return not _wal(quelle) and os.path.getsize(quelle) > freier_platz(ziel)
 
 
+def wal_einarbeitbar(quelle: str, ziel: str) -> bool:
+    """Eine beschädigt wirkende Datei kann mit ihrer -wal-Datei zusammen heil sein, etwa nach einem Absturz beim Zurückschreiben der Änderungen."""
+    return bool(_wal(quelle)) and os.path.getsize(quelle) + _wal(quelle) <= freier_platz(ziel)
+
+
 def stempel(pfad: str) -> tuple[int, int, int]:
     """Ändert sich, sobald jemand die Datei austauscht oder in die Datenbank schreibt."""
     st = os.stat(pfad)
     return st.st_size, st.st_mtime_ns, _wal(pfad)
+
+
+def pruefe_reserve(ziel: str) -> None:
+    """Beim Retten steht die Größe des Ergebnisses vorher nicht fest, deshalb wird unterwegs geprüft."""
+    if shutil.disk_usage(os.path.dirname(ziel)).free < RESERVE_BYTES:
+        raise BackupFehler("Zu wenig freier Speicherplatz, um die Langzeitdaten aus der beschädigten Datenbank zu lesen. Mindestens 1 GB muss frei bleiben.")
 
 
 def _pruefe_platz(ziel: str, bedarf: int, aus_backup: bool = False) -> None:
@@ -420,7 +442,7 @@ def kopiere_datei(quelle: str, ziel: str, melde: Callable[[int], None] = lambda 
                 con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         os.replace(teil, ziel)
     except sqlite3.Error as e:
-        raise BackupFehler("Die Datenbank ist beschädigt.") from e
+        raise DateiBeschaedigt("Die Datenbank ist beschädigt.") from e
     except OSError as e:
         raise BackupFehler(f"Die Datei ließ sich nicht vollständig lesen oder speichern ({e.strerror or type(e).__name__}).") from e
     finally:
