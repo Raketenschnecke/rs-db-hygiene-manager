@@ -4,6 +4,27 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b4 (Beta) – App und Integration
+Nach dem Update der Integration Home Assistant neu starten.
+- **Klarere Schritte bei einem Schaden (Punkt 574):** Die Meldung unter Reparaturen nennt jetzt die Datei, die du vor dem Einspielen des Backups am besten kopierst, und den Knopf „Datenbank erneut prüfen“ im roten Banner. Banner und Hilfe der App empfehlen die Kopie ebenfalls.
+- **Info zur Vollprüfung in der Hilfe:** Ein ⓘ erklärt, was sie macht und wo du sie an- und abschaltest.
+- **Übersicht der getesteten Schadensfälle** in Hilfe und README. Diese Fälle haben wir getestet. Die Schäden sind absichtlich erzeugt, bis auf den aus dem Produktivsystem:
+
+| Schadensfall | Teilprüfung | Vollprüfung | Als Importquelle |
+|---|---|---|---|
+| Index zeigt auf falsche Zeilen | **nicht erkannt** | erkannt | abgelehnt |
+| Indexseiten zerstört | erkannt | erkannt | abgelehnt |
+| Datenseiten zerstört | erkannt | erkannt | abgelehnt |
+| Dateianfang zerstört | erkannt | erkannt | abgelehnt |
+| Datei abgeschnitten | erkannt | erkannt | abgelehnt |
+| Datei im laufenden Betrieb kopiert, dadurch in sich widersprüchlich | erkannt | erkannt | abgelehnt |
+| Beschädigte Datenbank aus einem Produktivsystem | erkannt | erkannt | angenommen |
+| Intakte SQLite-Datenbank | kein Schaden | kein Schaden | angenommen |
+
+Datenbank aus dem Produktivsystem: Eine 33 GB große Datenbank aus einem Home Assistant im täglichen Betrieb. Der Schaden ist dort von selbst entstanden, wir haben ihn nicht erzeugt. Beschädigt sind der Verlauf (States), die 5-Minuten-Statistik und einige Indizes. Die Langzeitdaten sind heil, deshalb kann die Datei noch als Importquelle dienen.
+
+Als Importquelle prüft die App nur die Langzeitdaten, denn nur die liest sie daraus. Deshalb nimmt sie eine Datei an, deren Schäden woanders liegen. Andere Schäden als die getesteten sind möglich, eine Garantie ist die Prüfung nicht.
+
 ## 0.7.6b3 (Beta) – nur App, Integration bleibt 0.7.6b1
 - **Knopf „Datenbank prüfen“ entfällt in der Kopfzeile (Punkt 574):** Die App prüft vor jedem Löschlauf und nachts von selbst. Nur wenn sie einen Schaden gefunden hat, steht im roten Banner der Knopf „Datenbank erneut prüfen“. Er macht immer eine Vollprüfung, auch wenn die Vollprüfung in den App-Optionen abgeschaltet ist.
 - **Banner bei einem Schaden:** Es sagt jetzt, wie es nach der Reparatur weitergeht. Besteht der Schaden nach einer weiteren Prüfung noch, steht das mit Uhrzeit dabei.

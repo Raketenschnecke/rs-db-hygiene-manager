@@ -352,6 +352,7 @@ input[type=number] { width: 72px; }
 /* in der FAQ die Antworten unter jeder Frage eingerückt, damit sich die Fragenblöcke abheben */
 #h-fragen > :not(summary):not(h3) { margin-left: 22px; }
 #h-fragen > ul { padding-left: 20px; }
+#h-fragen > table { width: calc(100% - 22px); }
 /* YAML-Beispiele in der FAQ Erstinbetriebnahme */
 .hilfe pre { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 8px 10px; border-radius: 6px; overflow-x: auto; margin: 4px 0 10px; }
 /* Verweise innerhalb der Hilfe; Sprungziel kurz hervorheben, nicht unter der Kopfzeile verschwinden */
@@ -1630,9 +1631,24 @@ actions:
           <li><b>Nachts nach der Analyse:</b> Vollprüfung, wenn in den letzten 24 Stunden kein Löschlauf eine gemacht hat.</li>
           <li><b>Nach einem Schaden:</b> Vollprüfung mit dem Knopf „Datenbank erneut prüfen“ im roten Banner.</li>
         </ul>
-        <p>Findet die App einen Schaden, stoppt sie Löschläufe und Übernahmen. Oben erscheint ein rotes Banner, in Home Assistant eine Meldung unter Einstellungen → System → Reparaturen (mit der Integration). Spiel dann ein Backup von vor dem Schaden ein und klick im Banner auf „Datenbank erneut prüfen“. Erst eine gute Vollprüfung hebt die Sperre auf, danach liest die App die Zahlen neu ein. Klickst du nicht, prüft die App in der Nacht selbst.</p>
-        <p>Die Vollprüfung kann große Datenbanken und schwache Systeme stark belasten, zum Beispiel einen Raspberry Pi mit SD-Karte. Mit der App-Option „Vollprüfung der Datenbank“ kannst du sie abschalten. Dann macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Schäden, die nur einen Index betreffen, bleiben so unentdeckt; dieses Risiko trägst du selbst. Der Knopf „Datenbank erneut prüfen“ im Schadensbanner macht trotzdem eine Vollprüfung, und nur er hebt dann eine Sperre auf.</p>
+        <p>Findet die App einen Schaden, stoppt sie Löschläufe und Übernahmen. Oben erscheint ein rotes Banner, in Home Assistant eine Meldung unter Einstellungen → System → Reparaturen (mit der Integration). Kopiere am besten zuerst die beschädigte Datenbank (home-assistant_v2.db) an einen anderen Ort. Spiel dann ein Backup von vor dem Schaden ein und klick im Banner auf „Datenbank erneut prüfen“. Erst eine gute Vollprüfung hebt die Sperre auf, danach liest die App die Zahlen neu ein. Klickst du nicht, prüft die App in der Nacht selbst.</p>
+        <p>Die Vollprüfung kann große Datenbanken und schwache Systeme stark belasten, zum Beispiel einen Raspberry Pi mit SD-Karte. Mit der App-Option „Vollprüfung der Datenbank“ kannst du sie abschalten. Dann macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Manche Schäden an einem Index bleiben so unentdeckt; dieses Risiko trägst du selbst. Der Knopf „Datenbank erneut prüfen“ im Schadensbanner macht trotzdem eine Vollprüfung, und nur er hebt dann eine Sperre auf.</p>
         <p>Die Datenbank aus einem Backup oder einer Datei prüft die App gleich nach dem Lesen. Je nach Größe und Speicher dauert eine Prüfung Sekunden bis Minuten.</p>
+        <p>Diese Fälle haben wir getestet. Die Schäden sind absichtlich erzeugt, bis auf den aus dem Produktivsystem:</p>
+        <table>
+          <thead><tr><th>Schadensfall</th><th>Teilprüfung</th><th>Vollprüfung <button type="button" class="hilfeknopf" data-hilfe="vollpruefung" title="Die Vollprüfung lässt sich in der App-Konfiguration an- und abschalten. Klick für mehr." aria-label="Erläuterung: Vollprüfung">ⓘ</button></th><th>Als Importquelle</th></tr></thead>
+          <tbody>
+            <tr><td>Index zeigt auf falsche Zeilen</td><td><b>nicht erkannt</b></td><td>erkannt</td><td>abgelehnt</td></tr>
+            <tr><td>Indexseiten zerstört</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
+            <tr><td>Datenseiten zerstört</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
+            <tr><td>Dateianfang zerstört</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
+            <tr><td>Datei abgeschnitten</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
+            <tr><td>Datei im laufenden Betrieb kopiert, dadurch in sich widersprüchlich</td><td>erkannt</td><td>erkannt</td><td>abgelehnt</td></tr>
+            <tr><td>Beschädigte Datenbank aus einem Produktivsystem <button type="button" class="hilfeknopf" data-hilfe="schaden_echt" title="33 GB aus dem täglichen Betrieb, der Schaden ist von selbst entstanden. Klick für mehr." aria-label="Erläuterung: Beschädigte Datenbank aus einem Produktivsystem">ⓘ</button></td><td>erkannt</td><td>erkannt</td><td>angenommen</td></tr>
+            <tr><td>Intakte SQLite-Datenbank</td><td>kein Schaden</td><td>kein Schaden</td><td>angenommen</td></tr>
+          </tbody>
+        </table>
+        <p>Als Importquelle prüft die App nur die Langzeitdaten, denn nur die liest sie daraus. Deshalb nimmt sie eine Datei an, deren Schäden woanders liegen. Andere Schäden als die getesteten sind möglich, eine Garantie ist die Prüfung nicht.</p>
         <p>Geprüft wird nur die Datei, nicht der Inhalt: Ob ein Messwert plausibel ist, sagt die Prüfung nicht. Die App repariert auch nichts. Bei einem Schaden ist ein Backup der sicherste Weg.</p>
 
         <h3 id="h-faq-rechte">Welche Rechte hat die App, und wofür?</h3>
@@ -2501,7 +2517,7 @@ function zeigeBanner(o, pruefung, vorlauf) {
     else if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
   }
   const dbBanner = schaden ? `<div class="banner rot" title="${esc(`Gefunden: ${zeit(schaden.seit || schaden.zeit)}\nMeldung von SQLite: ${schaden.text}`)}"><b>Datenbank beschädigt:</b> ` +
-    `Löschläufe und Übernahmen sind gestoppt. Spiel ein Backup von vor dem Schaden ein und klick danach auf „Datenbank erneut prüfen“.<br>` +
+    `Löschläufe und Übernahmen sind gestoppt. Kopiere am besten zuerst die beschädigte Datenbank (home-assistant_v2.db) an einen anderen Ort. Spiel dann ein Backup von vor dem Schaden ein und klick danach auf „Datenbank erneut prüfen“.<br>` +
     `${o.vollpruefung === false ? "Die Sperre bleibt, bis diese Prüfung keinen Schaden mehr findet." : "Sonst prüft die App in der Nacht selbst."}` +
     `${schaden.zeit > schaden.seit ? `<br><b>${esc(`Der Schaden besteht weiter, zuletzt geprüft: ${zeit(schaden.zeit)}`)}</b>` : ""}` +
     `<button class="quittieren" data-dbpruefen="1"${j ? ` disabled title="${esc(`gesperrt, solange noch etwas läuft: ${JOBNAME[j.art] || j.art}`)}"` : ""}>Datenbank erneut prüfen</button></div>` : "";
@@ -2777,6 +2793,14 @@ const HILFE = {
     "Rechnet passive Regeln (z. B. R23 Einzelfallprüfung) so, als wären sie aktiv.",
     "Wirkt auf Kacheln, Tabellen, Probelauf und CSV – nur in dieser Ansicht. An den Regeln selbst ändert sich nichts.",
     "Nutzen, um vorab zu sehen, was eine passive Regel bringen würde; passt das Ergebnis, die Regel im Tab Regeln aktiv schalten."],
+  schaden_echt: ["Beschädigte Datenbank aus einem Produktivsystem",
+    "Eine 33 GB große Datenbank aus einem Home Assistant im täglichen Betrieb. Der Schaden ist dort von selbst entstanden, wir haben ihn nicht erzeugt.",
+    "Beschädigt sind der Verlauf (States), die 5-Minuten-Statistik und einige Indizes. Die Langzeitdaten sind heil, deshalb kann die Datei noch als Importquelle dienen.",
+    "Eine beschädigte Datenbank nicht gleich löschen: Sind ihre Langzeitdaten heil, kann die App sie noch daraus übernehmen."],
+  vollpruefung: ["Vollprüfung",
+    "Gründliche Prüfung der ganzen Datenbank, nur lesend. Sie findet auch Schäden, die die Teilprüfung übersieht, dauert aber länger.",
+    "Du kannst sie an- und abschalten: Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration → „Vollprüfung der Datenbank“ (Vorgabe: an). Die Änderung wirkt erst nach einem Neustart der App. Ausgeschaltet macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt.",
+    "Eingeschaltet lassen. Nur abschalten, wenn die Prüfung ein schwaches System oder eine sehr große Datenbank zu stark belastet."],
 };
 const hilfeTexte = (k) => HILFE[k].slice(1).map(t => t.replaceAll("{ziel}", jahreText(zielJahre()))
   .replaceAll("{pkd}", S.status?.analyse?.purge_keep_days || "?"));

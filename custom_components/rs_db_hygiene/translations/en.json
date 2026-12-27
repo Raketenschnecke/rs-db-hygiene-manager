@@ -204,7 +204,7 @@
   "issues": {
     "datenbank_beschaedigt": {
       "title": "Home Assistant database is damaged",
-      "description": "The RS DB Hygiene Manager found damage in the Home Assistant database file. It has stopped deletion runs and restores.\n\nWhat to do:\n1. Keep the damaged file until everything works again.\n2. Restore a backup from before the damage.\n3. Open the RS DB Hygiene Manager and click “Check database”. If the check finds no damage, this message disappears.\n\nMessage from SQLite: {meldung}"
+      "description": "The RS DB Hygiene Manager found damage in the Home Assistant database file. It has stopped deletion runs and restores.\n\nWhat to do:\n1. Recommended: first copy the damaged database (home-assistant_v2.db) to another place, for example to your PC. If there is a file home-assistant_v2.db-wal next to it, copy that too.\n2. Restore a backup from before the damage that also contains the database.\n3. Open the RS DB Hygiene Manager and click “Check database again” in the red banner. If the check finds no damage, this message disappears.\n\nMessage from SQLite: {meldung}"
     },
     "schema_nicht_freigegeben": {
       "title": "RS DB Hygiene Manager: deletion paused",

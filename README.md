@@ -184,6 +184,29 @@ New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? T
 
 The app needs access to your backups for this, see [Security and permissions](#security-and-permissions). Details: [documentation of the app](rs_db_hygiene/DOCS.md#restore-and-move-long-term-data).
 
+## Check for a damaged database
+
+New in 0.7.6. Before every deletion run and every restore the app checks the Home Assistant database file for damage, read-only. If it finds any, it stops deletion runs and restores, shows a red banner and, with the integration, a message under Settings → System → Repairs. It does not repair the database.
+
+We tested these cases. The damage was created on purpose, except for the one from the production system:
+
+| Type of damage | Quick check | Full check | As import source |
+|---|---|---|---|
+| Index points to wrong rows | **not detected** | detected | rejected |
+| Index pages destroyed | detected | detected | rejected |
+| Data pages destroyed | detected | detected | rejected |
+| Start of the file destroyed | detected | detected | rejected |
+| File cut off | detected | detected | rejected |
+| File copied while in use and therefore inconsistent | detected | detected | rejected |
+| Damaged database from a production system | detected | detected | accepted |
+| Intact SQLite database | no damage | no damage | accepted |
+
+Database from the production system: A 33 GB database from a Home Assistant system in daily use. The damage occurred there by itself; we did not create it. The history (states), the 5-minute statistics and some indexes are damaged. The long-term data is intact, so the file can still serve as an import source.
+
+For an import source the app checks only the long-term data, because that is all it reads from it. It therefore accepts a file whose damage is elsewhere. Other kinds of damage than those tested are possible; the check is no guarantee.
+
+The quick check runs before deletion runs and restores started in the app. The full check runs before deletion runs started from Home Assistant, and at night if there was no such run in the last 24 hours; it can be switched off on weak hardware. Details: [documentation of the app](rs_db_hygiene/DOCS.md#check-for-a-damaged-database).
+
 ## Status report (weekly mail)
 
 From version 0.6.2 the app can summarise how well your rules still work while entities change: a traffic light (green/yellow/red) with reasons, coverage (entities with their own rule, new entities without one), drift (dead rule patterns, suspected renames, write-rate jumps), effect (database size, growth versus forecast, deleted rows), runs and recommendations. From 0.7.1 red always means that the rules may let the manager delete data unintentionally (for example a rule that keeps data shorter overrules the one you meant to apply); everything else that needs your attention is yellow, a request for maintenance with no impending data loss. The app computes it after every analysis and never sends anything to the network. Home Assistant sends the mail itself through the [SMTP integration](https://www.home-assistant.io/integrations/smtp/) (action `smtp.send_message`).
