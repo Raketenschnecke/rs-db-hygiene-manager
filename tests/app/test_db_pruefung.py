@@ -1,4 +1,5 @@
 """Prüfung der Datenbankdatei: echte, mutwillig beschädigte SQLite-Dateien."""
+import json
 from pathlib import Path
 import sqlite3
 
@@ -184,3 +185,88 @@ def test_loeschlauf_startet_nicht_bei_schaden(tmp_path):
     with pytest.raises(db_pruefung.DbSchaden):
         lauf.fuehre_aus()
     assert not gerufen and (lauf.prot["status"], lauf.prot["fehler"]) == ("Fehler", "Datei beschädigt")
+
+
+def test_loeschlauf_meldet_die_pruefung(tmp_path: Path) -> None:
+    gesehen: list[bool] = []
+    plan = {"nur_regel": None, "grenze": 10, "purge_keep_days": 10, "kennung": "k", "summe": {"zeilen": 0, "aufrufe": 0}, "entitaeten": [], "gruppen": []}
+    lauf = loeschen.Lauf(plan, _db(tmp_path / "a.db"), str(tmp_path / "laeufe"), "t", "manuell", dienst=lambda *a, **k: None,
+                         db_pruefung=lambda _abbruch: gesehen.append(lauf.fortschritt["prueft"]))
+    lauf.fuehre_aus()
+    assert gesehen == [True]
+    assert (lauf.fortschritt["prueft"], lauf.prot["status"]) == (False, "fertig")
+
+
+def _ha_start(pfad: str, run_id: int) -> None:
+    con = sqlite3.connect(pfad)
+    con.execute("CREATE TABLE IF NOT EXISTS recorder_runs (run_id INTEGER PRIMARY KEY, start TEXT)")
+    con.execute("INSERT INTO recorder_runs VALUES (?, ?)", (run_id, f"2026-12-27 {run_id:02d}:00:00"))
+    con.commit()
+    con.close()
+
+
+@pytest.fixture
+def geprueft(tmp_path: Path) -> tuple[str, str]:
+    """Datenbank, deren letzte Prüfung vor einer Übernahme gut war und die seitdem beschädigt ist."""
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _ha_start(db, 1)
+    db_pruefung.pruefe_uebernahme(db, merker)
+    _beschaedige(db)
+    return db, merker
+
+
+def test_gute_pruefung_gilt_fuer_weitere_uebernahmen(geprueft: tuple[str, str]) -> None:
+    db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_loeschlauf_prueft_trotzdem(geprueft: tuple[str, str]) -> None:
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(*geprueft, False)
+
+
+def test_uebernahme_prueft_nach_neustart_von_ha(geprueft: tuple[str, str]) -> None:
+    _ha_start(geprueft[0], 2)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_uebernahme_prueft_ausgetauschte_datei(geprueft: tuple[str, str]) -> None:
+    db = Path(geprueft[0])
+    neu = db.with_name("neu.db")
+    neu.write_bytes(db.read_bytes())
+    neu.replace(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_uebernahme_prueft_nach_ablauf(geprueft: tuple[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(db_pruefung, "GUT_S", 0)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_uebernahme_prueft_nach_anderer_pruefung(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _ha_start(db, 1)
+    db_pruefung.pruefe_uebernahme(db, merker)
+    db_pruefung.pruefe(db, merker, False)
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(db, merker)
+
+
+def test_gemeldeter_schaden_sperrt_die_uebernahme(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), tmp_path / "m.json"
+    _ha_start(db, 1)
+    db_pruefung.pruefe_uebernahme(db, str(merker))
+    merker.write_text(json.dumps({"schaden": {"text": "x", "zeit": 1, "seit": 1}}), encoding="utf-8")
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(db, str(merker))
+
+
+def test_ohne_kennung_wird_immer_geprueft(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    db_pruefung.pruefe_uebernahme(db, merker)
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(db, merker)

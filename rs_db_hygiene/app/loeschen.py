@@ -1245,8 +1245,9 @@ class Lauf:
                   "lokale Mitternacht (volle Kalendertage)" if self.exakt else "jetzt minus keep_days (Integration ohne purge_states)")
         try:
             if self.db_pruefung:
-                self.fortschritt["aktuell"] = "Datenbankdatei wird auf Schäden geprüft"
+                self.fortschritt.update(aktuell="Datenbankdatei wird auf Schäden geprüft", prueft=True)
                 self.db_pruefung(lambda: self.abbruch)
+                self.fortschritt.update(aktuell="", prueft=False)
             # Stufe B zuerst und mit eigener Obergrenze – sie ist klein und schnell und kommt so auch
             # dann an die Reihe, wenn die States die Grenze füllen oder ein States-Paket den Lauf beendet
             self._fuehre_b_aus(self.p.get("grenze_b", self.p["grenze"]))

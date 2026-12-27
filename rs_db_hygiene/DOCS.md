@@ -52,11 +52,15 @@ Example automations for the nightly deletion run, the repack and the weekly stat
 
 Select entities in the tab “Entitäten” (entities) and choose **Restore …**. The app adds missing hourly values (long-term statistics) to
 an existing entity, either from a Home Assistant backup, from a single database file or from another entity in the running database, for example after
-replacing a sensor. Existing values stay unchanged unless you choose to replace them in the preview of a single entity. Meters (energy, gas, water …), angles such as wind direction and short-term states are not supported.
+replacing a sensor. Existing values stay unchanged unless you choose to replace them in the preview of a single entity. Measurements, meters (energy, gas, water …), angles such as wind direction and external statistics are supported, short-term states are not.
 Home Assistant writes the values itself; the app only hands them over.
 
-- The entity must exist in Home Assistant. It does not need long-term data yet: for a sensor with measurements (`state_class: measurement`)
+- The entity does not need long-term data yet: for a sensor with measurements (`state_class: measurement`)
   Home Assistant creates the statistics during the restore, even while the sensor reports `unknown`.
+- **Different unit:** the app converts the values with the same factors as Home Assistant, for example from Wh to kWh. Units that cannot be converted are refused.
+- **Angles** need a version of the RS DB Hygiene Manager integration with the action `rs_db_hygiene.winkel_importieren`. Angles and normal mean values cannot be mixed.
+- **Deleted entities and external statistics:** after reading a backup or a database file, “Without entity in HA …” lists all statistics in it that have no entity, for example
+  those written by Tibber. Home Assistant creates the long-term data again, but not the entity. A rule for deleted entities can delete the data again later.
 - **Backups:** the app lists all backups with a database that Home Assistant knows, local or on network storage. Backups that exist only in the
   cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
 - **Database file:** put `home-assistant_v2.db` into the `share` folder and it is listed next to the backups. The app only reads it and works on a
@@ -70,7 +74,7 @@ Home Assistant writes the values itself; the app only hands them over.
   If a backup is too large to unpack: download the backup in Home Assistant and unpack it on your PC. The file home-assistant_v2.db is inside homeassistant.tar.gz in the folder data. Put it on network storage that is connected to Home Assistant with the usage “Share”. Then select it as a database file in the restore; the app reads it directly from there. The copy the app makes is deleted 2 hours after its
   last use, when the app restarts or when you read another backup, and it is excluded from Home Assistant backups. The encryption key is neither stored nor logged; only the open
   browser tab remembers it until you choose “Done” or reload the page.
-- “Data from” offers only entities that fit: same unit, no meters, no angles.
+- “Data from” offers only entities that fit: the same kind of data and the same or a convertible unit.
 - **Preview:** the mouse wheel or “+” and “−” zoom into the chart. This only changes the view, not the period of the restore.
 - **Replacing faulty values:** choose the period in the preview and switch on “Replace existing values in this period”. The app saves the old values
   first; “Undo …” writes them back: in the message after the restore, or later under “Previous restores and undo” (the last 20).

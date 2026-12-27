@@ -73,6 +73,32 @@
         }
       }
     },
+    "winkel_importieren": {
+      "name": "Import angle statistics (RS DB Hygiene Manager)",
+      "description": "Imports hourly long-term statistics of angles such as the wind direction, including their weight. Existing hours are overwritten. Called by the app during a restore.",
+      "fields": {
+        "statistic_id": {
+          "name": "Statistic",
+          "description": "ID of the statistic to write to"
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the statistic, empty for entities"
+        },
+        "unit_class": {
+          "name": "Unit class",
+          "description": "Unit class of the statistic, empty for angles"
+        },
+        "unit_of_measurement": {
+          "name": "Unit",
+          "description": "Unit of the values"
+        },
+        "stats": {
+          "name": "Hours",
+          "description": "List of hours with start, mean and mean_weight, optionally min and max"
+        }
+      }
+    },
     "loeschlauf_starten": {
       "name": "Start deletion run (RS DB Hygiene Manager)",
       "description": "Starts a deletion run in the app with all active rules or one rule. Requires “Deletion enabled” and “Automation enabled” in the app; limits and locks apply as in the Delete tab.",
@@ -257,6 +283,9 @@
     },
     "purge_states_leer": {
       "message": "RS DB Hygiene Manager: purge_states without entities prevented."
+    },
+    "kein_winkel": {
+      "message": "RS DB Hygiene Manager: the statistic {statistik} does not contain angles."
     },
     "nicht_geladen": {
       "message": "RS DB Hygiene Manager: the integration is not loaded. Check the integration in Settings → Devices & services."

@@ -109,8 +109,8 @@ class _Dienst:
     def __init__(self, pfad: str) -> None:
         self.pfad, self.rufe = pfad, []
 
-    def __call__(self, _token: str, ziel: str, _einheit: str, werte: list[list[Any]], ist_zaehler: bool = False, anheben: tuple[int, float] | None = None) -> None:
-        assert ist_zaehler
+    def __call__(self, _token: str, ziel: str, _einheit: str, werte: list[list[Any]], art: str, anheben: tuple[int, float] | None = None) -> None:
+        assert art == wh.ZAEHLER
         self.rufe.append(anheben or len(werte))
         con = sqlite3.connect(self.pfad)
         mid = con.execute("SELECT id FROM statistics_meta WHERE statistic_id = ?", (ziel,)).fetchone()[0]
@@ -280,10 +280,10 @@ class _Ws:
 
 def test_befehle_an_ha() -> None:
     ws = _Ws()
-    asyncio.run(wh.importiere(ws, "t", "sensor.neu", "kWh", [[T0, 5.0, 7.5, T0 - 0.5], [T0 + H, 6.0, 8.5, None]], True))
+    asyncio.run(wh.importiere(ws, "t", "sensor.neu", "kWh", [[T0, 5.0, 7.5, T0 - 0.5], [T0 + H, 6.0, 8.5, None]], wh.ZAEHLER))
     assert [sorted(s) for s in ws.gesendet[-1]["stats"]] == [["last_reset", "start", "state", "sum"], ["start", "state", "sum"]]
     assert wh.datetime.fromisoformat(ws.gesendet[-1]["stats"][0]["last_reset"]).timestamp() == T0 - 0.5
     ws = _Ws()
-    asyncio.run(wh.importiere(ws, "t", "sensor.neu", "kWh", [], True, (T0, 50.0)))
+    asyncio.run(wh.importiere(ws, "t", "sensor.neu", "kWh", [], wh.ZAEHLER, (T0, 50.0)))
     assert {k: v for k, v in ws.gesendet[-1].items() if k != "start_time"} == {
         "id": 2, "type": "recorder/adjust_sum_statistics", "statistic_id": "sensor.neu", "adjustment": 50.0, "adjustment_unit_of_measurement": "kWh"}

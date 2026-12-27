@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sqlite3
 import time
@@ -19,10 +20,14 @@ import bericht
 _LOG = logging.getLogger("db_pruefung")
 
 FRUEHERKENNUNG_S = 86400    # so lange nach der Vollprüfung eines Löschlaufs braucht es nachts keine eigene
+GUT_S = 3600                # so lange erspart eine gute Prüfung den nächsten Übernahmen eine eigene
 MELDUNGEN = 10000           # mehr als die 100 der Vorgabe, sonst könnten Meldungen ohne Schaden einen echten verdecken
 SCHRITTE = 1000             # so oft (in Prüfschritten von SQLite) wird nach einem Abbruch gefragt
 CACHE_KIB = 65536           # der Abgleich mit den Indizes springt in der Datei hin und her
 KEIN_SCHADEN = re.compile(r"(NULL|NUMERIC|TEXT|non-\w+) value in |CHECK constraint failed")     # Inhalt statt Datei
+
+
+_GUT: dict[str, tuple[tuple[Any, ...], float]] = {}     # Datei: (Kennung, Zeitpunkt); nur im Speicher, ein Neustart der App vergisst es
 
 
 class DbSchaden(Exception):
@@ -82,9 +87,35 @@ def frueherkennung_faellig(merker: str) -> bool:
     return bool(stand.get("schaden")) or not 0 <= time.time() - stand.get("lauf_voll", 0) < FRUEHERKENNUNG_S
 
 
+def _kennung(db: str) -> tuple[Any, ...] | None:
+    """Ändert sich, wenn die Datei ausgetauscht wird oder Home Assistant neu startet. None: nicht feststellbar."""
+    try:
+        datei = os.stat(db)
+        con = analyse.oeffne_ha_db(db)
+        try:
+            lauf = con.execute("SELECT run_id, start FROM recorder_runs ORDER BY run_id DESC LIMIT 1").fetchone()
+        finally:
+            con.close()
+    except (OSError, sqlite3.Error):
+        return None
+    return lauf and (datei.st_dev, datei.st_ino, *lauf)
+
+
+def pruefe_uebernahme(db: str, merker: str, abbruch: Callable[[], bool] = lambda: False) -> None:
+    """Teilprüfung vor einer Übernahme. Eine gute gilt GUT_S lang für weitere Übernahmen, sonst wartet der User bei jeder erneut."""
+    kennung, (bekannt, zeit) = _kennung(db), _GUT.get(db, (None, 0.0))
+    if kennung and kennung == bekannt and time.monotonic() - zeit < GUT_S and not schaden(merker):
+        _LOG.info("Datenbankdatei nicht erneut geprüft, die letzte gute Prüfung ist %.0f min her", (time.monotonic() - zeit) / 60)
+        return
+    pruefe(db, merker, False, abbruch)
+    if kennung:
+        _GUT[db] = kennung, time.monotonic()
+
+
 def pruefe(db: str, merker: str, voll: bool, abbruch: Callable[[], bool] = lambda: False, lauf: bool = False) -> None:
     """Prüft immer, ein früheres gutes Ergebnis zählt nicht. Wirft DbSchaden und merkt ihn; nur eine gute Vollprüfung hebt ihn wieder auf.
     Eine gute Teilprüfung wirft bei gemerktem Schaden ebenfalls, sie kann ihn übersehen."""
+    _GUT.pop(db, None)      # danach kann ein Löschlauf die Datei umbauen
     start = time.time()
     con = analyse.oeffne_ha_db(db)
     try:

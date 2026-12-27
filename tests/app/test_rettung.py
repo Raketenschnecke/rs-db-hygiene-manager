@@ -284,7 +284,7 @@ def test_beschaedigte_quelle_wird_zur_heilen(tmp_path: Path, ziel: Path, monkeyp
     assert a["status"] == "bereit" and not a["direkt"] and a["rettung"]["stunden"] > .9 * len(soll)
     with main._wh_quelle("backup") as con:
         assert _inhalt(con).items() <= soll.items()
-        assert wh._meta(con, "sensor.temperatur") == {"id": 1, "einheit": "°C", "zaehler": False, "mittelwertart": 1}
+        assert wh._meta(con, "sensor.temperatur") == {"id": 1, "einheit": "°C", "zaehler": False, "mittelwertart": 1, "klasse": None, "name": None}
     assert quelle.read_bytes() == vorher and [p.name for p in ziel.parent.iterdir()] == ["quelle.db"]
 
 

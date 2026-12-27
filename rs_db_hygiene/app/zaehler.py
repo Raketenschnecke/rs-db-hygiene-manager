@@ -76,11 +76,13 @@ def _zuwachs(a: Zeile, b: Zeile, bekannt: float, ersatz: float, verhalten: _Verh
     return bekannt + ersatz
 
 
-def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, wahl: set[int], gleich: bool, ersetzt: Collection[int] = ()) -> Plan:
+def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, wahl: set[int], gleich: bool, ersetzt: Collection[int] = (),
+          offen: bool = False) -> Plan:
     """Reiht die Stunden `wahl` der Quelle zwischen die vorhandenen des Ziels ein.
 
     danach: erster 5-Minuten-Wert des Ziels nach seiner letzten Stunde; von ihm zählt HA weiter. gleich: Quelle und Ziel sind dieselbe Entität.
     ersetzt: vorhandene Stunden des Ziels, deren Werte die Quelle überschreibt.
+    offen: HA zählt das Ziel nicht selbst weiter (keine Entität dazu), Stunden dürfen deshalb auch am Ende stehen.
     Ein zweiter Lauf nach dem Anheben kommt beim Ergänzen ohne weiteres Anheben aus, weil die späteren Summen dann schon hoch genug sind."""
     plan = Plan()
     alle = [*ziel, danach] if danach else list(ziel)
@@ -94,11 +96,12 @@ def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, 
             bloecke.setdefault(bisect_left(zeit_z, w[0]), []).append(i)
     hub = 0.0
     for k, block in bloecke.items():
-        if k == len(anker):
+        am_ende = k == len(anker)
+        if am_ende and not offen:
             plan.ohne_anschluss = len(block)
             break
         erste, letzte = quelle[block[0]], quelle[block[-1]]
-        vor, nach = anker[k - 1] if k else None, anker[k]
+        vor = anker[k - 1] if k else None
 
         if vor:
             i = bisect_left(zeit_q, vor[0])
@@ -109,7 +112,11 @@ def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, 
         else:       # die allererste Zeile zeigt HA mit ihrer ganzen Summe als Verbrauch
             beginn = erste[2] if verhalten.moeglich(erste[2], 1) else 0.0
         ende = beginn + letzte[2] - erste[2]
+        if am_ende:
+            plan.neu += [(w[0], w[1], beginn + w[2] - erste[2], w[3]) for w in (quelle[i] for i in block)]
+            break
 
+        nach = anker[k]
         i = bisect_left(zeit_q, nach[0] + 1) - 1
         bekannt = quelle[i][2] - letzte[2]
         eigener = nach[2] if not vor and verhalten.moeglich(nach[2], 1) else 0.0
@@ -119,7 +126,7 @@ def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, 
             rest = eigener - (letzte[2] - quelle[max(0, bisect_left(zeit_q, alt[0] + 1) - 1)][2])
             ersatz = rest - bekannt if rest >= -verhalten.rueckwaerts((nach[0] - letzte[0]) / STUNDE) - GENAU else 0.0
         # gleicher Zählerstand: dieselbe Messung, die Quelle kennt den Verbrauch dieser Stunde. Der bisherige kann von einer falschen Übernahme stammen
-        gemessen = zeit_q[i] == nach[0] and quelle[i][1] == nach[1]
+        gemessen = zeit_q[i] == nach[0] and math.isclose(quelle[i][1], nach[1], rel_tol=1e-9)
         if alt and not gemessen and alt[0] == letzte[0] and nach[0] - alt[0] <= STUNDE + 300:
             soll = ende + eigener
         else:

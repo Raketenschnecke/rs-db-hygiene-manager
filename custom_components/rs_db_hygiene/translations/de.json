@@ -73,6 +73,32 @@
         }
       }
     },
+    "winkel_importieren": {
+      "name": "Winkel importieren (RS DB Hygiene Manager)",
+      "description": "Übernimmt Stundenwerte der Langzeitstatistik von Winkeln wie der Windrichtung samt Gewichtung. Vorhandene Stunden werden überschrieben. Wird von der App bei der Wiederherstellung aufgerufen.",
+      "fields": {
+        "statistic_id": {
+          "name": "Statistik",
+          "description": "ID der Statistik, in die geschrieben wird"
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name der Statistik, bei Entitäten leer"
+        },
+        "unit_class": {
+          "name": "Einheitenklasse",
+          "description": "Klasse der Einheit, bei Winkeln leer"
+        },
+        "unit_of_measurement": {
+          "name": "Einheit",
+          "description": "Einheit der Werte"
+        },
+        "stats": {
+          "name": "Stunden",
+          "description": "Liste der Stunden mit start, mean und mean_weight, auf Wunsch min und max"
+        }
+      }
+    },
     "loeschlauf_starten": {
       "name": "Löschlauf starten (RS DB Hygiene Manager)",
       "description": "Startet in der App einen Löschlauf mit allen aktiven Regeln oder einer Regel. Braucht in der App „Löschen freigegeben“ und „Automatik freigegeben“; Obergrenze und Sperren gelten wie im Tab „Löschen“.",
@@ -257,6 +283,9 @@
     },
     "purge_states_leer": {
       "message": "RS DB Hygiene Manager: purge_states ohne Entitäten verhindert."
+    },
+    "kein_winkel": {
+      "message": "RS DB Hygiene Manager: Die Statistik {statistik} enthält keine Winkel."
     },
     "nicht_geladen": {
       "message": "RS DB Hygiene Manager: Die Integration ist nicht geladen. Die Integration unter Einstellungen → Geräte & Dienste prüfen."

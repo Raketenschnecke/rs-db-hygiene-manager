@@ -696,6 +696,11 @@ section[id^="tab-"] { min-height: calc(100vh - var(--kleb-oben-h, 101px) - 24px)
 #tab-loeschen { min-height: calc(100vh + var(--lk-ueber, 0px) - var(--kleb-h) - 24px); }   /* 24 px = Polster unten von main */
 button.gefahr { background: var(--bad); border-color: var(--bad); color: #fff; }
 button.gefahr:disabled { opacity: .45; }
+#frage.rot { border: 2px solid var(--bad); }
+#frage.rot .dlg-kopf { background: var(--bad); color: #fff; }
+.wh-fundort { white-space: normal; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 8px; background: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
+.wh-fundort p { margin: 5px 0; }
+.wh-fundort ul { margin: 5px 0 9px; padding-left: 20px; }
 #frageText { white-space: pre-line; max-height: 60vh; overflow: auto; overflow-x: hidden; overflow-wrap: anywhere; }
 .risiko { color: var(--warn); }
 .risiko.schwer { color: var(--bad); font-weight: 600; }
@@ -774,6 +779,12 @@ button.gefahr:disabled { opacity: .45; }
 .wh-frueher { margin-top: 18px; }
 .wh-frueher > summary { cursor: pointer; padding: 9px 12px; font-size: 16px; font-weight: 700; background: var(--accent-weak); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 .wh-frueher[open] > summary { margin-bottom: 8px; }
+.wh-weitere { height: 45vh; display: flex; flex-direction: column; margin-top: 8px; }
+.wh-weitere > div { overflow: auto; }
+.wh-weitere > .wh-gewaehlt { flex: none; max-height: 45%; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.wh-weitere > .wh-treffer { flex: 1; min-height: 0; }
+.wh-weitere label { display: flex; align-items: flex-start; gap: 8px; padding: 5px 2px; cursor: pointer; overflow-wrap: anywhere; }
+#whWeitereSuche { width: 100%; box-sizing: border-box; }
 .wh-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin: 5px 0 3px; }
 .wh-knoepfe button { padding-top: 2px; padding-bottom: 2px; }
 .wh-klasse { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
@@ -1424,10 +1435,11 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </ul>
         <h3>Was geht, was nicht</h3>
         <ul>
-          <li><b>Nur Langzeitdaten:</b> Übernommen werden die Stundenwerte von Sensoren mit Messwerten, zum Beispiel Temperatur oder Feuchte, und von Zählern für Strom, Gas oder Wasser.</li>
+          <li><b>Nur Langzeitdaten:</b> Übernommen werden die Stundenwerte von Sensoren mit Messwerten, zum Beispiel Temperatur oder Feuchte, von Zählern für Strom, Gas oder Wasser und von Winkeln wie der Windrichtung.</li>
           <li><b>Keine Kurzzeitdaten:</b> Einzelne Zustände wie „Licht an/aus“ und 5-Minuten-Werte lassen sich nicht zurückholen.</li>
-          <li><b>Keine Winkel,</b> also keine Windrichtung.</li>
-          <li><b>Die Entität muss es in Home Assistant geben,</b> und die Einheit muss passen. Ist die Entität gelöscht, richte sie zuerst wieder ein. Langzeitdaten muss sie noch nicht haben.</li>
+          <li><b>Andere Einheit:</b> Die App rechnet um, mit denselben Faktoren wie Home Assistant, zum Beispiel von Wh in kWh oder von °F in °C. Lässt sich eine Einheit nicht umrechnen, ist keine Übernahme möglich.</li>
+          <li><b>Winkel</b> brauchen die Integration RS DB Hygiene Manager in einer Version, die sie annimmt. Fehlt sie, steht das in der Liste. Winkel und normale Mittelwerte lassen sich nicht mischen.</li>
+          <li><b>Gelöschte Entitäten und externe Statistiken:</b> In der Liste öffnet „Ohne Entität in HA …“ eine Auswahl aller Statistiken der Importquelle, zu denen es keine Entität gibt. Externe Statistiken schreibt eine Integration selbst, zum Beispiel Tibber. Home Assistant legt die Langzeitdaten wieder an, die Entität nicht. Die Daten gelöschter Entitäten findest du danach im Reiter „Statistik ohne Entität“. Externe Statistiken zeigt die App in keinem Reiter, sie stehen in Home Assistant unter Entwicklerwerkzeuge → Statistiken.</li>
           <li><b>Die Regeln gelten weiter:</b> Die App übernimmt auch Stunden, die der nächste Löschlauf wieder entfernt, und weist darauf hin. Willst du sie behalten, ändere vorher die Regel.</li>
         </ul>
         <h3>Voraussetzung</h3>
@@ -1442,7 +1454,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <li><b>Übernehmen.</b> Danach prüft die App, ob alle Werte in der Datenbank stehen.</li>
         </ol>
         <h3>Daten des alten Geräts übernehmen</h3>
-        <p>Sind die Daten des alten Geräts noch in Home Assistant, brauchst du kein Backup als Quelle: die neue Entität anhaken, „Von einer anderen Entität“ wählen und unter „Daten von“ die alte angeben. Angeboten wird nur, was zur Einheit passt, die wahrscheinlichsten zuerst.</p>
+        <p>Sind die Daten des alten Geräts noch in Home Assistant, brauchst du kein Backup als Quelle: die neue Entität anhaken, „Von einer anderen Entität“ wählen und unter „Daten von“ die alte angeben. Angeboten wird nur, was dieselbe oder eine umrechenbare Einheit hat, die wahrscheinlichsten zuerst.</p>
         <h3>Zähler für Strom, Gas und Wasser</h3>
         <ul>
           <li><b>Verbrauch je Stunde bleibt erhalten:</b> Home Assistant führt zu jedem Zähler eine laufende Summe und zeigt im Energie-Dashboard deren Zuwachs. Die App schließt die ergänzten Stunden an diese Summe an.</li>
@@ -1644,7 +1656,7 @@ actions:
         <p>Im Reiter Entitäten mit <b>Wiederherstellung …</b>. Wie das geht und was möglich ist, steht unter <a class="hverweis" href="#h-wiederherstellung">Wiederherstellung</a>.</p>
 
         <h3 id="h-faq-schaden">Prüft die App, ob die Datenbank beschädigt ist?</h3>
-        <p>Ja. Jeder Löschlauf und jede Übernahme prüft zuerst die Datenbankdatei von Home Assistant auf Schäden, zum Beispiel nach einem Stromausfall. Geändert wird nur etwas, wenn die Prüfung gut ausgeht.</p>
+        <p>Ja. Jeder Löschlauf und jede Übernahme prüft zuerst die Datenbankdatei von Home Assistant auf Schäden, zum Beispiel nach einem Stromausfall. Geändert wird nur etwas, wenn die Prüfung gut ausgeht. Bei Übernahmen gilt eine gute Prüfung eine Stunde lang auch für die nächsten, außer Home Assistant oder die App wurde neu gestartet, die Datei ausgetauscht oder ein Löschlauf ausgeführt.</p>
         <ul>
           <li><b>Löschlauf aus HA (Automation, Aktion, Knopf am Gerät):</b> Vollprüfung. Sie findet auch Schäden, die nur einen Index betreffen.</li>
           <li><b>Löschlauf oder Übernahme in der App:</b> schnellere Teilprüfung, damit du nicht lange wartest.</li>
@@ -1881,6 +1893,12 @@ actions:
   <div class="dlg-kopf"><span id="whFensterTitel"></span><button id="whFensterX" aria-label="schließen">✕</button></div>
   <div class="dlg-inhalt" id="whVorschau"></div>
   <div class="dlg-fuss"><button id="whFensterZu" class="primaer">Schließen</button></div>
+</dialog>
+<dialog id="whWeitere" style="width:min(760px,92vw)">
+  <div class="dlg-kopf"><span>Ohne Entität in Home Assistant</span><button id="whWeitereX" aria-label="schließen">✕</button></div>
+  <div class="dlg-inhalt"><p class="sub">Diese Statistiken stehen in der Importquelle, aber in Home Assistant gibt es keine Entität dazu: gelöschte Entitäten und externe Statistiken, die eine Integration selbst schreibt, zum Beispiel Tibber. Home Assistant legt die Langzeitdaten beim Übernehmen wieder an, die Entität selbst nicht. Du findest sie danach im Reiter „Statistik ohne Entität“, nicht im Reiter „Entitäten“. Eine Regel für gelöschte Entitäten kann sie später wieder löschen.</p>
+    <input type="search" id="whWeitereSuche" placeholder="Name eingrenzen" aria-label="Name eingrenzen"><div id="whWeitereListe" class="wh-weitere"></div></div>
+  <div class="dlg-fuss"><button id="whWeitereZu">Abbrechen</button><button id="whWeitereDazu" class="primaer">Zur Liste hinzufügen</button></div>
 </dialog>
 <dialog id="regelInfo" style="width:min(529px,92vw)">
   <div class="dlg-kopf"><span id="regelInfoTitel"></span><button id="regelInfoX" aria-label="schließen">✕</button></div>
@@ -2679,7 +2697,9 @@ function zeigeLauf(s) {
     // live gezählt; die genau gezählte Menge ersetzt die Schätzung, sobald sie größer ist
     const ziel = Math.max(f.geplant || 0, f.gezaehlt || 0), gezaehlt = (f.gezaehlt || 0) >= (f.geplant || 0);
     const anteil = ziel ? Math.min(100, 100 * f.geloescht / ziel) : 0;
-    box.innerHTML = `<div><span class="spinner"></span><b>Löschlauf läuft</b> seit ${dauerText(lief)}${j.nur_regel ? ` – Regel ${esc(j.nur_regel)}` : ""}:
+    box.innerHTML = f.prueft ? `<div><span class="spinner"></span><b>Datenbank wird vor dem Löschen geprüft</b> seit ${dauerText(lief)}</div>
+      <div class="sub">Die Prüfung liest immer die ganze Datenbank, auch wenn nur wenige Zeilen zu löschen sind. Gelöscht wird erst, wenn sie gut ausgeht.
+      <button id="lAbbruch" style="margin-left:8px">Abbrechen</button></div>` : `<div><span class="spinner"></span><b>Löschlauf läuft</b> seit ${dauerText(lief)}${j.nur_regel ? ` – Regel ${esc(j.nur_regel)}` : ""}:
       Paket ${zahl(f.paket)} von ${zahl(f.pakete)} · ${zahl(f.geloescht)} von ${gezaehlt ? zahl(ziel) + " (gezählt)" : "ca. " + zahl(ziel)} Zeilen ${/^Attribute/.test(f.aktuell || "") ? "gelöscht (Attributzeilen – die States bleiben)" : "gelöscht"}
       ${f.aktuell ? ` · ${esc(f.aktuell)}${f.aktuell_rest != null ? `, noch ${zahl(f.aktuell_rest)} alte Zeilen` : ""}` : ""}${f.backup ? ` · <b>${esc(f.backup)}</b>` : ""}</div>
       <div class="balken"><i style="width:${anteil}%"></i></div>
@@ -2687,7 +2707,7 @@ function zeigeLauf(s) {
       <button id="lAbbruch" style="margin-left:8px">Nach diesem Paket abbrechen</button></div>`;
     box.hidden = false;
     $("#lAbbruch").onclick = async () => {
-      if (await frage("Löschlauf abbrechen", "Der Lauf endet, sobald das laufende Paket fertig ist bzw. nicht mehr gewartet wird. Was HA bereits übernommen hat, löscht HA trotzdem zu Ende.", "Abbrechen"))
+      if (await frage("Löschlauf abbrechen", f.prueft ? "Die Prüfung wird beendet. Gelöscht ist noch nichts." : "Der Lauf endet, sobald das laufende Paket fertig ist bzw. nicht mehr gewartet wird. Was HA bereits übernommen hat, löscht HA trotzdem zu Ende.", "Abbrechen"))
         api("loeschen/abbrechen", { method: "POST" }).catch(e => meldung("Abbruch", e.message));
     };
   } else if (j && j.art === "wiederherstellung") {
@@ -2726,7 +2746,7 @@ function zeigeLauf(s) {
       ${liest ? "" : ` · <span class="sub">${a.direkt ? "Wird direkt aus dem Ordner gelesen. Lass die Datei dort, bis du fertig bist." : "Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht."}</span>`}
       <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken ${a.direkt ? "offen" : ""}"><i style="width:${a.direkt ? "" : 100 * a.gelesen / a.bytes + "%"}"></i></div>` : ""}`;
     box.hidden = false;
-    $("#lWeiter").onclick = () => whDialog(S.wh?.ids || [...S.auswahlEnt].sort());
+    $("#lWeiter").onclick = () => whDialog(S.wh?.auswahl || [...S.auswahlEnt].sort());
   } else if (s.fehler && !(s.db_schaden && s.letzter_job?.schaden)) {       // der Schaden selbst steht schon im roten Banner
     box.classList.add("fehlerbox");
     box.innerHTML = `<div><b>Letzter Lauf fehlgeschlagen:</b> ${esc(s.fehler)}</div><div class="sub">Details im Protokoll der App. Mit „Analyse starten“ erneut versuchen.</div>`;
@@ -5083,29 +5103,29 @@ const whOffene = w => w.ids.filter(id => !w.sperren[id]);
 let WH_SCHLUESSEL = "";     // nur im Speicher dieses Tabs, bis „Fertig“ oder zum Neuladen
 const whBereit = p => !!p.erg && !p.erg.sperre && p.an && (!p.erg.klassen || p.klasseOk);
 
+const whEinleitung = w => `Ergänzt fehlende Stundenwerte (Langzeitstatistik) bei ${mzahl(w.ids.length, "ausgewählter Entität", "ausgewählten Entitäten")}. Vorhandene Werte bleiben unverändert, außer du lässt sie in der Vorschau ersetzen.`;
 async function whDialog(ids) {
   if (!ids.length) return meldung("Wiederherstellung", "Bitte in der Tabelle mindestens eine Entität anhaken.");
   let stand;
   let sperren, fehlen;
   try { [stand, { sperren, fehlen }] = await Promise.all([api("wiederherstellung"), whPost("ziele", { ids })]); }
   catch (e) { return meldung("Wiederherstellung", e.message); }
-  if (fehlen.length === ids.length)
-    return meldung("Wiederherstellung", "Keine der ausgewählten Entitäten gibt es in Home Assistant. Lege sie dort zuerst wieder an, dann lassen sich ihre Daten übernehmen.");
   // Quelle je Herkunft getrennt: im Backup dieselbe Entität, in der laufenden DB muss eine andere gewählt werden
-  if (S.wh?.ids.join() !== ids.join()) S.wh = { ids, art: null, offen: null, ordner: null, f: {}, ausAuf: null,
-    paare: Object.fromEntries(ids.map(id => [id, { quelle: { backup: id, live: "" }, von: null, bis: null, ersetzen: false, an: true, klasseOk: false, erg: null }])) };
+  // Was es in HA nicht mehr gibt, ist nicht vorgewählt: Wer es übernehmen will, setzt das Häkchen selbst
+  if (S.wh?.auswahl.join() !== ids.join()) S.wh = { ids, auswahl: ids, art: null, offen: null, ordner: null, f: {}, ausAuf: null,
+    paare: Object.fromEntries(ids.map(id => [id, { quelle: { backup: id, live: "" }, von: null, bis: null, ersetzen: false, an: !fehlen.includes(id), klasseOk: false, erg: null }])) };
   const w = S.wh;
-  Object.assign(w, { sperren, fehlen, reihe: null, auszug: stand.auszug, wechsel: !!stand.auszug.meldung });
+  Object.assign(w, { sperren, reihe: null, auszug: stand.auszug, wechsel: !!stand.auszug.meldung });
   const keine = !whOffene(w).length;
-  if (keine) w.art = null;
-  else if (stand.auszug.status !== "leer" && !stand.auszug.fertig) w.art = "backup";
+  if (keine && w.art === "live") w.art = null;
+  if (stand.auszug.status !== "leer" && !stand.auszug.fertig) w.art = "backup";
   WT_AUS.clear();
   dialog("Wiederherstellung", `
-    <p class="sub">Ergänzt fehlende Stundenwerte (Langzeitstatistik) bei ${mzahl(ids.length - fehlen.length, "ausgewählter Entität", "ausgewählten Entitäten")}. Vorhandene Werte bleiben unverändert, außer du lässt sie in der Vorschau ersetzen.</p>
-    ${keine ? `<p class="sperre">Für diese Auswahl ist keine Übernahme möglich. Die Gründe stehen in der Tabelle.</p>` : `<div class="wh-woher">
+    <p class="sub" id="whEinleitung">${whEinleitung(w)}</p>
+    ${keine ? `<p class="sperre" id="whKeine">Bei diesen Entitäten ist keine Übernahme möglich, die Gründe stehen in der Tabelle. Statistiken ohne Entität in Home Assistant kannst du trotzdem übernehmen: Lies ein Backup ein und wähle dann „Ohne Entität in HA …“.</p>` : ""}<div class="wh-woher">
       <label><input type="radio" name="whArt" value="backup" ${w.art === "backup" ? "checked" : ""}><span><b>Aus einem Backup oder einer Datenbankdatei</b><br><span class="sub">gelöschte Daten zurückholen</span></span></label>
-      <label><input type="radio" name="whArt" value="live" ${w.art === "live" ? "checked" : ""}><span><b>Von einer anderen Entität</b><br><span class="sub">z. B. Daten des alten Geräts auf das neue übernehmen</span></span></label>
-    </div>`}
+      ${keine ? "" : `<label><input type="radio" name="whArt" value="live" ${w.art === "live" ? "checked" : ""}><span><b>Von einer anderen Entität</b><br><span class="sub">z. B. Daten des alten Geräts auf das neue übernehmen</span></span></label>`}
+    </div>
     <div id="whAnalyse" class="wh-lauf"></div><div id="whBackup"></div><div id="whTab"></div><div id="whListe" popover="manual" role="listbox" aria-label="Passende Entitäten"></div>
     <div id="dlgFehler" class="fehler"></div>
     ${stand.laeufe.length ? `<details class="wh-frueher"><summary>Bisherige Übernahmen und Rückgängig</summary>${stand.laeufe[0].status === "unterbrochen" ? `<p class="sperre">Bei der letzten Übernahme wurde die App beendet. Wiederhole sie einfach, es kommen nur die fehlenden Stunden dazu.</p>` : ""}<div class="wh-tab" id="whFrueher">${whProtokoll(stand.laeufe)}</div></details>` : ""}`, [
@@ -5157,14 +5177,52 @@ function whZeige(w) {
       Object.values(w.paare).forEach(whLeer);
       Object.assign(w, { schl, reihe: null, offen: null, f: {}, ausAuf: null });
     }
-    $("#whBackup").innerHTML = `<div class="wh-quelle"><span>Importquelle: <b>${w.art === "live" ? "andere Entität in Home Assistant" : whQuelleName(b)}</b>${w.art === "live" ? "" : `, ${zeit(Date.parse(b.datum) / 1000)}`}</span><button id="whAndere">Importquelle ändern</button><span class="sub" id="whStand"></span><span class="sub wh-filter" id="whFilter"></span></div>`;
+    $("#whBackup").innerHTML = `<div class="wh-quelle"><span>Importquelle: <b>${w.art === "live" ? "andere Entität in Home Assistant" : whQuelleName(b)}</b>${w.art === "live" ? "" : `, ${zeit(Date.parse(b.datum) / 1000)}`}</span><button id="whAndere">Importquelle ändern</button>${w.art === "live" ? "" : `<button id="whMehr" title="Gelöschte Entitäten und externe Statistiken aus der Importquelle auswählen">Ohne Entität in HA …</button>`}<span class="sub" id="whStand"></span><span class="sub wh-filter" id="whFilter"></span></div>`;
     if (w.art === "backup" && w.auszug.rettung) $("#whBackup").insertAdjacentHTML("beforeend", whRettung(w.auszug.rettung));
+    if ($("#whMehr")) $("#whMehr").onclick = () => whWeitere(w);
     $("#whAndere").onclick = () => { if (w.art === "live") w.art = null; else w.wechsel = true; whZeige(w); };
   } else if (w.art === "backup") whZeigeBackup(w);
   whKnoepfe(w);
   if (liste) whVergleiche(w);
-  else if (!whOffene(w).length) whZeigeTabelle(w);
+  else if (!w.art && !whOffene(w).length) whZeigeTabelle(w);
 }
+// Statistiken der Importquelle, die sich im Reiter Entitäten nicht anhaken lassen, weil HA keine Entität dazu hat
+async function whWeitere(w) {
+  let alle;
+  whFehler("");
+  $("#whMehr").disabled = true;
+  try { alle = (await api("wiederherstellung/weitere")).weitere.filter(q => !w.ids.includes(q.entity_id)); }
+  catch (e) { return whFehler(e.message); }
+  finally { if ($("#whMehr")) $("#whMehr").disabled = false; }
+  if (!whHier(w)) return;
+  const wahl = new Set(), liste = $("#whWeitereListe"), suche = $("#whWeitereSuche"), dazu = $("#whWeitereDazu");
+  const zeile = q => `<label><input type="checkbox" class="wahl" value="${esc(q.entity_id)}" ${wahl.has(q.entity_id) ? "checked" : ""}><span><span class="mono">${esc(q.entity_id)}</span><br><span class="sub">${datum(q.von)} – ${datum(q.bis)}${q.einheit ? ` · ${esc(q.einheit)}` : ""}${q.extern ? ` · <span>externe Statistik</span>` : ""}</span></span></label>`;
+  const knopf = () => { dazu.disabled = !wahl.size; dazu.textContent = wahl.size ? `${zahl(wahl.size)} zur Liste hinzufügen` : "Zur Liste hinzufügen"; };
+  // Angehaktes rückt erst beim nächsten Suchen nach oben, sonst springt die Liste unter dem Mauszeiger
+  const zeige = () => {
+    const text = suche.value.trim().toLowerCase(), oben = alle.filter(q => wahl.has(q.entity_id));
+    const da = alle.filter(q => !wahl.has(q.entity_id) && q.entity_id.toLowerCase().includes(text));
+    liste.innerHTML = (oben.length ? `<div class="wh-gewaehlt"><b>Ausgewählt</b>${oben.map(zeile).join("")}</div>` : "") + `<div class="wh-treffer">${da.map(zeile).join("")
+      || `<p class="sub">${!alle.length ? "Zu allen Statistiken der Importquelle gibt es eine Entität." : oben.length ? "Kein weiterer Treffer." : "Kein Treffer."}</p>`}</div>`;
+    knopf();
+  };
+  suche.value = "";
+  suche.oninput = zeige;
+  liste.onchange = ev => { wahl[ev.target.checked ? "add" : "delete"](ev.target.value); knopf(); };
+  dazu.onclick = () => {
+    $("#whWeitere").close();
+    for (const id of wahl) w.paare[id] = { quelle: { backup: id, live: "" }, von: null, bis: null, ersetzen: false, an: true, klasseOk: false, erg: null };
+    Object.assign(w, { ids: [...w.ids, ...wahl], reihe: null });
+    $("#whEinleitung").innerHTML = whEinleitung(w);
+    $("#whKeine")?.remove();
+    whBearbeitet(w);
+    wahl.forEach(id => w.bearbeitet.ids.add(id));
+    whVergleiche(w, [...wahl]);
+  };
+  zeige();
+  $("#whWeitere").showModal();
+}
+$("#whWeitereX").onclick = $("#whWeitereZu").onclick = () => $("#whWeitere").close();
 // Was die App aus einer beschädigten Datenbank noch lesen konnte
 function whRettung(r) {
   const weg = [r.ohne_namen && `<li>${mzahl(r.ohne_namen, "Stunde", "Stunden")} ohne Zuordnung: Der Name der Entität ist zerstört.</li>`,
@@ -5296,8 +5354,8 @@ function whEinrichten(w, supervisor, ordner) {
     <p>Danach hier „Erneut suchen“. Die App liest dort nur.</p>
     ${weg.length ? `<p class="sperre">Gefunden, aber nicht verwendbar:</p><ul>${weg.join("")}</ul>` : ""}`, [
     ["Speicher in HA öffnen ↗", () => window.open("/config/storage", "_blank", "noopener")],
-    ["Zurück", () => { w.art = null; w.auszug = { status: "leer" }; whDialog(w.ids); }],
-    ["Erneut suchen", () => { w.art = "backup"; return whDialog(w.ids); }, true]]);
+    ["Zurück", () => { w.art = null; w.auszug = { status: "leer" }; whDialog(w.auswahl); }],
+    ["Erneut suchen", () => { w.art = "backup"; return whDialog(w.auswahl); }, true]]);
 }
 
 // Vorschlagsliste für „Daten von“: nur passende Entitäten, beste zuerst. Sie hängt an der Entität, nicht am Feld,
@@ -5331,9 +5389,9 @@ async function whListeAuf(w, id, text) {
   if (lauf !== WHL.lauf || !whHier(w) || !whFeld(id)) return;
   const l = $("#whListe");
   WHL.treffer = r.treffer;
-  l.innerHTML = r.treffer.map((t, i) => `<div role="option" id="whOpt${i}" data-wh-nimm="${esc(t.entity_id)}"><b>${esc(t.entity_id)}</b><div class="sub">${datum(t.von)} – ${datum(t.bis)}${r.einheit ? ` · ${esc(r.einheit)}` : ""}</div></div>`).join("") +
+  l.innerHTML = r.treffer.map((t, i) => `<div role="option" id="whOpt${i}" data-wh-nimm="${esc(t.entity_id)}"><b>${esc(t.entity_id)}</b><div class="sub">${datum(t.von)} – ${datum(t.bis)}${t.einheit ? ` · ${esc(t.einheit)}` : ""}</div></div>`).join("") +
     (r.mehr ? `<p class="sub">Es gibt weitere Treffer. Bitte den Namen eingrenzen.</p>` : "") +
-    (r.treffer.length ? "" : `<p class="sub">${text ? "Kein Treffer." : "Keine passende Entität gefunden."} ${r.einheit ? `Angeboten werden nur Entitäten mit der Einheit ${esc(r.einheit)}.` : "Angeboten werden nur Entitäten ohne Einheit."}</p>`);
+    (r.treffer.length ? "" : `<p class="sub">${text ? "Kein Treffer." : "Keine passende Entität gefunden."} ${r.einheit ? `Angeboten werden nur Entitäten mit der Einheit ${esc(r.einheit)} oder einer, die sich umrechnen lässt.` : "Angeboten werden nur Entitäten ohne Einheit."}</p>`);
   if (!l.matches(":popover-open")) l.showPopover();
   whFeld(id).setAttribute("aria-expanded", "true");
   WHL.nr = -1;
@@ -5451,7 +5509,7 @@ const WH_SPALTEN = [
   { k: "ergebnis", t: "Ergebnis", tip: "Sortiert nach der Zahl der fehlenden Stunden", wert: (id, e) => !e ? -3 : !e.sperre ? whStunden(e) : e.vollstaendig ? -1 : -2 }];
 let WH_SORT = ladeSort("dbh_sort_wh", []).filter(s => WH_SPALTEN.some(sp => sp.k === s.k));
 function whReihe(w) {
-  return w.ids.filter(id => !w.fehlen.includes(id)).sort((a, b) => {      // bei Gleichstand bleibt die Reihenfolge der Auswahl
+  return [...w.ids].sort((a, b) => {      // bei Gleichstand bleibt die Reihenfolge der Auswahl
     for (const s of WH_SORT) {
       const wert = WH_SPALTEN.find(sp => sp.k === s.k).wert, x = wert(a, w.paare[a].erg), y = wert(b, w.paare[b].erg);
       const c = typeof x === "string" ? x.localeCompare(y, "de", { numeric: true }) : x - y;
@@ -5464,6 +5522,10 @@ function whReihe(w) {
 const whOhneQuelle = (w, id) => { const p = w.paare[id]; return w.art === "backup" && p.quelle.backup === id && !!p.erg?.sperre && !p.erg.q?.stunden; };
 const whQuellText = (w, id) => whOhneQuelle(w, id) ? "" : w.paare[id].quelle[w.art];
 const whMenge = (v, einheit) => `${I18N.zahl(v, { maximumFractionDigits: 2 })}${einheit ? " " + esc(einheit) : ""}`;
+// Was HA nicht von sich aus täte: Werte umrechnen, Statistik ohne Entität anlegen
+const whBesonderes = e => (e.umrechnung ? `<div class="sub">wird von ${esc(e.q.einheit)} in ${esc(e.einheit)} umgerechnet</div>` : "") +
+  (e.ohne_entitaet ? `<div class="sperre" title="Home Assistant speichert nur die Langzeitdaten, die Entität legt es nicht an. Eine Regel für gelöschte Entitäten kann sie später wieder löschen.">Entität gibt es in Home Assistant nicht mehr</div>` : "") +
+  (e.extern ? `<div class="sub">externe Statistik</div>` : "");
 function whErgebnis(id, p, quelle, ohne) {
   const e = p.erg;
   if (!quelle) return `<span class="sub">Importquelle wählen</span>`;
@@ -5477,7 +5539,9 @@ function whErgebnis(id, p, quelle, ohne) {
   if (e.sperre) return `<span class="${e.vollstaendig ? "sub" : "sperre"}">${whZeilen(e.sperre)}</span>${ohne ? `<div class="sub">Hieß sie früher anders? Dann links die alte Entität auswählen.</div>` : ""}${reihe(vorschau + regel)}`;
   return `<b>${e.fehlend ? mzahl(e.fehlend, "Stunde fehlt", "Stunden fehlen") : `<span class="wh-ersetzt">${mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt")}</span>`}</b><div>${datum(e.von)} – ${datum(e.bis)}</div>
     ${e.ersetzt ? (e.fehlend ? `<div class="wh-ersetzt">${mzahl(e.ersetzt, "wird ersetzt", "werden ersetzt")}</div>` : "") : e.parallel ? `<div class="sub" title="Für diese Stunden gibt es schon Werte. Sie bleiben unverändert.">${zahl(e.parallel)} schon vorhanden</div>` : ""}
-    ${e.angehoben ? `<div class="sub" title="Damit an der Nahtstelle kein falscher Verbrauch entsteht, ändern sich alle späteren Summen um denselben Betrag. Der Verbrauch der späteren Stunden bleibt gleich.">${e.angehoben > 0 ? "spätere Summen steigen um" : "spätere Summen sinken um"} ${whMenge(Math.abs(e.angehoben), e.q.einheit)}</div>` : ""}
+    ${e.angehoben ? `<div class="sub" title="Damit an der Nahtstelle kein falscher Verbrauch entsteht, ändern sich alle späteren Summen um denselben Betrag. Der Verbrauch der späteren Stunden bleibt gleich.">${e.angehoben > 0 ? "spätere Summen steigen um" : "spätere Summen sinken um"} ${whMenge(Math.abs(e.angehoben), e.einheit)}</div>` : ""}
+    ${whBesonderes(e)}
+    ${e.ohne_wert ? `<div class="sub" title="Für diese Stunden enthält die Importquelle keinen passenden Wert. Das kommt vor, wenn die Entität früher ein Messwert und kein Zähler war oder umgekehrt.">${e.zaehler ? `${mzahl(e.ohne_wert, "Stunde", "Stunden")} ohne Zählerstand, nicht übernehmbar` : `${mzahl(e.ohne_wert, "Stunde", "Stunden")} ohne Mittelwert, nicht übernehmbar`}</div>` : ""}
     ${e.zu_alt ? `<div class="sperre" title="Sie werden übernommen. Willst du sie behalten, ändere vorher die Regel dieser Entität.">${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, der nächste Löschlauf entfernt sie wieder</div>` : ""}
     ${e.klassen ? `<label class="wh-klasse sperre"><input type="checkbox" data-wh-klasse="${esc(id)}" ${p.klasseOk ? "checked" : ""}><span>Andere Geräteklasse (${esc(e.klassen[0])} statt ${esc(e.klassen[1])}), trotzdem übernehmen</span></label>` : ""}
     ${reihe(vorschau + regel)}`;
@@ -5627,7 +5691,7 @@ async function whVorschau(w, nurChart = false) {
   const naht = c.naht, wert = v => `${I18N.zahl(v, { maximumFractionDigits: 2 })}${c.einheit ? " " + c.einheit : ""}`;
   const zeilen = [e.fehlend && mzahl(e.fehlend, "Stunde kommt dazu", "Stunden kommen dazu"), e.ersetzt && mzahl(e.ersetzt, "Stunde wird ersetzt", "Stunden werden ersetzt"),
     e.zu_alt && `${zahl(e.zu_alt)} älter als ${esc(e.regel.wert)}, der nächste Löschlauf entfernt sie wieder`].filter(Boolean);
-  const text = `<p><b>${zeilen.join(" · ") || "In diesem Zeitraum kommt nichts dazu."}</b></p>${c.zaehler ? `<p class="sub">Das Diagramm zeigt den Verbrauch, wie Home Assistant ihn nach der Übernahme anzeigt.</p>${e.angehoben ? `<p class="sub">${e.angehoben > 0 ? "Damit der spätere Verbrauch gleich bleibt, steigen alle späteren Summen um" : "Damit der spätere Verbrauch gleich bleibt, sinken alle späteren Summen um"} ${whMenge(Math.abs(e.angehoben), c.einheit)}.</p>` : ""}` : ""}${naht && c.zaehler ? `<p class="sub">Übergang am ${datum(naht.zeit)}: Verbrauch ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : naht ? `<p class="sub">Übergang am ${datum(naht.zeit)}: im Mittel ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : ""}`;
+  const text = `<p><b>${zeilen.join(" · ") || "In diesem Zeitraum kommt nichts dazu."}</b></p>${c.zaehler ? `<p class="sub">Das Diagramm zeigt den Verbrauch, wie Home Assistant ihn nach der Übernahme anzeigt.</p>${e.angehoben ? `<p class="sub">${e.angehoben > 0 ? "Damit der spätere Verbrauch gleich bleibt, steigen alle späteren Summen um" : "Damit der spätere Verbrauch gleich bleibt, sinken alle späteren Summen um"} ${whMenge(Math.abs(e.angehoben), c.einheit)}.</p>` : ""}` : ""}${naht && c.zaehler ? `<p class="sub">Übergang am ${datum(naht.zeit)}: Verbrauch ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : naht ? `<p class="sub">Übergang am ${datum(naht.zeit)}: im Mittel ${esc(wert(naht.vorher))} am Tag davor, ${esc(wert(naht.nachher))} am Tag danach.</p>` : ""}${whBesonderes(e)}`;
   box.innerHTML = `<div class="wh-wahl"><label class="feld">Übernehmen ab<input type="date" id="whVon" value="${whTag(von)}"></label>
       <label class="feld">bis einschließlich<input type="date" id="whBis" value="${whTag(bis)}"></label>
       <button id="whAlles" ${von <= e.rahmen[0] && bis >= e.rahmen[1] ? "disabled" : ""}>Ganzer Zeitraum</button></div>
@@ -5847,6 +5911,22 @@ async function whJob(w, titel) {
   } while (!s || s.job?.art === "wiederherstellung");
   return s;
 }
+// Übernommene Daten, die der Reiter Entitäten nicht zeigt: rotes Pop-up mit dem Ort, an dem sie zu finden sind
+function whFundort(ohne, extern) {
+  const d = $("#frage"), box = document.createElement("div"), namen = ids => `<ul class="mono">${ids.slice(0, 5).map(id => `<li>${esc(id)}</li>`).join("")}</ul>${ids.length > 5 ? `<p class="sub">und ${zahl(ids.length - 5)} weitere</p>` : ""}`;
+  box.className = "wh-fundort";
+  box.innerHTML = (ohne.length ? `<b>Hier findest du die importierten Daten</b><p>${ohne.length === 1 ? "Es wurden Daten einer Entität importiert, die es in Home Assistant nicht gibt." : "Es wurden Daten von Entitäten importiert, die es in Home Assistant nicht gibt."}</p><p>Du findest sie deshalb im Reiter „Statistik ohne Entität“ und nicht im Reiter „Entitäten“. Dort erscheinen sie, sobald die Analyse fertig ist, die gerade automatisch läuft.</p>${namen(ohne)}<button id="whZuLts" title="In einem neuen Browser-Tab öffnen, die Wiederherstellung bleibt hier offen">Reiter „Statistik ohne Entität“ öffnen ↗</button>` : "") +
+    (extern.length ? `<p><b>Externe Statistiken zeigt die App in keinem Reiter</b></p><p>Du findest sie in Home Assistant unter Entwicklerwerkzeuge → Statistiken.</p>${namen(extern)}` : "");
+  $("#frageText").append(box);
+  d.classList.add("rot");
+  d.addEventListener("close", () => d.classList.remove("rot"), { once: true });
+  // Neuer Browser-Tab, damit die Liste der Wiederherstellung hier offen bleibt
+  if (ohne.length) $("#whZuLts").onclick = () => {
+    let seite = window.location;
+    try { seite = window.parent.location.pathname ? window.parent.location : seite; } catch { /* fremde Herkunft: nicht lesbar */ }
+    window.open(`${seite.pathname}?reiter=lts`, "_blank", "noopener");
+  };
+}
 async function whUebernehmen() {
   const w = S.wh, ids = w.ids.filter(id => whBereit(w.paare[id])), summe = k => ids.reduce((s, id) => s + w.paare[id].erg[k], 0), ersetzt = summe("ersetzt"), hebt = ids.filter(id => w.paare[id].erg.angehoben).length;
   const wo = mzahl(ids.length, "Entität", "Entitäten"), hebung = `Bei ${mzahl(hebt, "Zähler", "Zählern")} ändern sich alle späteren Summen um einen festen Betrag, ihr Verbrauch je Stunde bleibt gleich.`;
@@ -5856,20 +5936,26 @@ async function whUebernehmen() {
   whFehler("");
   const los = $("#dlgFuss").children[1];
   Object.assign(los, { disabled: true, textContent: "Wird geprüft …" });        // bei großer Auswahl dauert das einige Sekunden
+  let ohne = ids.filter(id => w.paare[id].erg.ohne_entitaet), extern = ids.filter(id => w.paare[id].erg.extern);
   try {
+    // Gelöschte Entitäten, von denen es noch Zustände gibt, stehen weiter im Reiter Entitäten
+    if (ohne.length) { const da = new Set((await api("entitaeten?nur_ids=1")).ids); ohne = ohne.filter(id => !da.has(id)); }
     await whPost("start", { art: w.art, klasse_bestaetigt: ids.filter(id => w.paare[id].klasseOk),
       paare: ids.map(id => ({ ziel: id, quelle: w.paare[id].quelle[w.art], von: w.paare[id].erg.von, bis: w.paare[id].erg.bis, ersetzen: w.paare[id].erg.ersetzt > 0 })) });
   } catch (e) { whKnoepfe(w); return whFehler(e.message); }
   if (!await whJob(w, "Daten werden übernommen")) return;
   const lauf = (await api("wiederherstellung")).laeufe[0], alte = lauf.paare.filter(p => p.sicherung), anzahl = lauf.paare.reduce((s, p) => s + p.ergaenzt + p.ersetzt, 0);
   Object.values(w.paare).forEach(whLeer);
-  await whDialog(w.ids);
+  await whDialog(w.auswahl);
   pruefe();
   const titel = lauf.status === "fertig" ? "Übernahme fertig" : "Übernahme nicht vollständig";
   const text = `${mzahl(anzahl, "Stunde", "Stunden")} bei ${mzahl(lauf.paare.filter(p => p.ergaenzt + p.ersetzt).length, "Entität", "Entitäten")} übernommen.` +
     (lauf.status === "fertig" ? " Die Werte sind in der Datenbank nachgezählt." : `\n\n${lauf.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst die Übernahme einfach wiederholen.`);
-  if (!alte.length) return meldung(titel, text);
-  const antwort = frageWahl(titel, text, "OK", "Rückgängig …");
+  const kam = new Set(lauf.paare.filter(p => p.ergaenzt + p.ersetzt).map(p => p.ziel));
+  [ohne, extern] = [ohne, extern].map(l => l.filter(id => kam.has(id)));
+  const antwort = alte.length ? frageWahl(titel, text, "OK", "Rückgängig …") : meldung(titel, text);
+  if (ohne.length || extern.length) whFundort(ohne, extern);
+  if (!alte.length) return antwort;
   $("#frageNein").hidden = true;
   if (await antwort !== "extra" || !whHier(w)) return;
   if (alte.length === 1) return whRueckgaengig(w, lauf.start, alte[0].ziel);
@@ -5892,7 +5978,7 @@ async function whRueckgaengig(w, start, ziel) {
   if (!s) return;
   const p = (await api("wiederherstellung")).laeufe.find(l => l.start === start)?.paare.find(p => p.ziel === ziel);
   Object.values(w.paare).forEach(whLeer);
-  await whDialog(w.ids);
+  await whDialog(w.auswahl);
   pruefe();
   meldung(p?.zurueck ? "Übernahme rückgängig gemacht" : "Übernahme nicht vollständig rückgängig gemacht", p?.zurueck ? "Die alten Werte sind wieder da." : `${s.fehler || "Der Lauf wurde abgebrochen."}\n\nDu kannst es einfach wiederholen.`);
 }

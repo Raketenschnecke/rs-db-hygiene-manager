@@ -180,7 +180,9 @@ New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? T
 - **Replace faulty values:** existing values stay unchanged unless you choose to replace them for a period in the preview. The app saves the old values first, so you can undo this for the last 20 restores.
 - **Check before changes:** before every deletion run and every restore the app checks the database for damage. If it finds any, it changes nothing and tells you.
 
-**What it cannot do:** meters (energy, gas, water), angles such as wind direction, and short-term data such as “light on/off”. It restores the hourly values (mean, minimum, maximum) of sensors with measurements. The entity must exist in Home Assistant. Added hours cannot be undone, so make a backup first.
+**What it covers:** the hourly values of sensors with measurements, of meters (energy, gas, water), of angles such as wind direction (needs the integration), and external statistics that an integration writes itself. Different units are converted. Data of deleted entities can be restored too if you select it explicitly.
+
+**What it cannot do:** short-term data such as “light on/off”. Added hours cannot be undone, so make a backup first.
 
 The app needs access to your backups for this, see [Security and permissions](#security-and-permissions). Details: [documentation of the app](rs_db_hygiene/DOCS.md#restore-and-move-long-term-data).
 
@@ -230,6 +232,7 @@ The integration provides these actions. All of them require an administrator; au
 | `rs_db_hygiene.bericht_erstellen` | Returns the status report as response data, see [Status report](#status-report-weekly-mail). |
 | `rs_db_hygiene.purge` | Deletes rows of the 5-minute statistics, the long-term statistics or events for the names given in `namen`. Called by the app during a deletion run. |
 | `rs_db_hygiene.purge_states` | Deletes the states of the given entities before an exact point in time (`vor_ts`). Called by the app during a deletion run. |
+| `rs_db_hygiene.winkel_importieren` | Imports hourly long-term statistics of angles, including their weight, and overwrites existing hours. Called by the app during a restore. |
 
 > **Caution:** `purge` and `purge_states` delete immediately and permanently, without the rules, limits and locks of the app. Calling them yourself is not needed for normal use; with `purge`, `nur_zaehlen: true` only counts the rows.
 

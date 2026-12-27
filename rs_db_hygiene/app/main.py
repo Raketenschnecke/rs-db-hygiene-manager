@@ -19,6 +19,7 @@ import shutil
 import sqlite3
 import threading
 import time
+from collections.abc import Callable
 
 from aiohttp import web
 
@@ -2025,6 +2026,11 @@ def _wh_in_ha():
     return in_ha
 
 
+def _wh_winkel():
+    """Fragt erst bei Bedarf und je Anfrage nur einmal, ob die Integration Winkel übernehmen kann."""
+    return functools.cache(lambda: wh.AKTION_WINKEL in loeschen.integration_dienste(os.environ.get("SUPERVISOR_TOKEN")))
+
+
 async def wh_ziele(request):
     """Body {ids}: welche der angehakten Entitäten von vornherein ausscheiden, mit Grund; fehlen = gibt es in HA nicht."""
     ids = (await request.json()).get("ids")
@@ -2034,9 +2040,21 @@ async def wh_ziele(request):
     def pruefe():
         in_ha = _wh_in_ha()
         with contextlib.closing(_wh_oeffne("live")) as con:
-            return {"sperren": wh.ziele(con, ids, in_ha, aufzeichnung.lade(AUFZEICHNUNG)), "fehlen": [i for i in ids if i not in in_ha]}
+            return {"sperren": wh.ziele(con, ids, in_ha, aufzeichnung.lade(AUFZEICHNUNG), _wh_winkel()), "fehlen": [i for i in ids if i not in in_ha]}
     try:
         return web.json_response(await asyncio.to_thread(pruefe))
+    except wh.QuelleFehler as e:
+        return web.json_response({"fehler": str(e)}, status=409)
+
+
+async def wh_weitere(request):
+    """Statistiken der gelesenen Importquelle, zu denen es in HA keine Entität gibt."""
+    def suche():
+        in_ha = _wh_in_ha()
+        with _wh_quelle("backup") as q:
+            return {"weitere": wh.nur_in_quelle(q, in_ha)}
+    try:
+        return web.json_response(await asyncio.to_thread(suche))
     except wh.QuelleFehler as e:
         return web.json_response({"fehler": str(e)}, status=409)
 
@@ -2060,13 +2078,13 @@ def _wh_vergleiche(art, paare):
     """Paare {ziel, quelle, von?, bis?, ersetzen?} gegen die laufende Datenbank, HA und die geltenden Regeln prüfen."""
     ents, klassen = _wh_entitaeten()
     in_ha, ausgeschlossen = _wh_in_ha(), aufzeichnung.lade(AUFZEICHNUNG)
-    out = []
+    out, winkel = [], _wh_winkel()
     with _wh_quelle(art) as q, contextlib.closing(_wh_oeffne("live")) as z:
         for p in paare:
             lz = ((ents.get(p["ziel"]) or {}).get("werte") or {}).get("langzeit") or {}
             tage = None if lz.get("wert") in (None, "unbegrenzt") else 0 if lz["wert"] == "keine" else rg.in_tagen(lz["wert"])
             grenze = None if tage is None else loeschen.mitternacht(tage)
-            erg = wh.vergleiche(q, z, p, in_ha.get(p["ziel"]), grenze, klassen, time.time(), p["ziel"] not in ausgeschlossen)
+            erg = wh.vergleiche(q, z, p, in_ha.get(p["ziel"]), grenze, klassen, time.time(), p["ziel"] not in ausgeschlossen, winkel)
             if art == "backup" and erg["q"] is None and len(paare) <= AEHNLICH_MAX:
                 erg["aehnlich"] = wh.aehnliche(q, z, p["ziel"], in_ha.get(p["ziel"]))
             out.append({**erg, "regel": None if tage is None else {"id": lz.get("regel"), "wert": rg.anzeige(lz["wert"])}})
@@ -2147,8 +2165,12 @@ def _db_pfad():
 
 
 def _pruefe_db(abbruch):
-    """Teilprüfung vor allem, was jemand in der Oberfläche startet und worauf er wartet."""
+    """Teilprüfung vor Löschläufen, die jemand in der Oberfläche startet und auf die er wartet."""
     db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, False, abbruch)
+
+
+def _pruefe_db_uebernahme(abbruch: Callable[[], bool]) -> None:
+    db_pruefung.pruefe_uebernahme(_db_pfad(), DB_PRUEFUNG, abbruch)
 
 
 def _vollpruefung_an() -> bool:
@@ -2192,7 +2214,7 @@ async def wh_start(request):
     if offen := [p["ziel"] for p in geprueft if p["klassen"] and p["ziel"] not in (body.get("klasse_bestaetigt") or [])]:
         return web.json_response({"fehler": "Abweichende Geräteklasse, bitte eigens bestätigen: " + ", ".join(offen[:5])}, status=409)
     return await _wh_job(wh.Uebernahme(geprueft, lambda: _wh_oeffne(art), _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token,
-                                       {"art": art, "backup": Z.auszug.get("backup") if art == "backup" else None}, _pruefe_db))
+                                       {"art": art, "backup": Z.auszug.get("backup") if art == "backup" else None}, _pruefe_db_uebernahme))
 
 
 async def wh_rueckgaengig(request):
@@ -2204,7 +2226,7 @@ async def wh_rueckgaengig(request):
     eintrag = wh.finde_eintrag(await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG), body.get("start"), body.get("ziel"))
     if eintrag is None:
         return web.json_response({"fehler": "Zu dieser Übernahme gibt es keine gesicherten Werte mehr."}, status=404)
-    return await _wh_job(await asyncio.to_thread(wh.Rueckgaengig, body["start"], eintrag, _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token, _pruefe_db))
+    return await _wh_job(await asyncio.to_thread(wh.Rueckgaengig, body["start"], eintrag, _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token, _pruefe_db_uebernahme))
 
 
 def _loesch_optionen():
@@ -3182,6 +3204,7 @@ def erstelle_app():
         web.post("/api/wiederherstellung/abbrechen", wh_abbrechen),
         web.post("/api/wiederherstellung/fertig", wh_fertig),
         web.post("/api/wiederherstellung/ziele", wh_ziele),
+        web.get("/api/wiederherstellung/weitere", wh_weitere),
         web.get("/api/wiederherstellung/suche", wh_suche),
         web.post("/api/wiederherstellung/vergleich", wh_vergleich),
         web.post("/api/wiederherstellung/vorschau", wh_vorschau),
