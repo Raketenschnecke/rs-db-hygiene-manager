@@ -1447,7 +1447,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         </ul>
         <h3>Einzelheiten</h3>
         <ul>
-          <li><b>Aus einer Datenbankdatei:</b> Lege die Datei home-assistant_v2.db in den Ordner „share“, dann steht sie neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur und arbeitet mit einer Kopie, wenn genug Platz ist. Kopiere die Datei am besten, während Home Assistant gestoppt ist. Ging das nicht, lege die Datei mit der Endung „-wal“ dazu, darin stehen die letzten Änderungen. Der Name darf Zusätze haben, zum Beispiel home-assistant_v2.db.alt. Dateien, mit denen die App nichts anfangen kann, stehen mit dem Grund in der Liste, lassen sich aber nicht wählen.</li>
+          <li><b>Aus einer Datenbankdatei:</b> Lege die Datei home-assistant_v2.db in den Ordner „share“, dann steht sie neben den Backups zur Wahl, ohne Schlüssel. Die App liest sie nur und arbeitet mit einer Kopie, wenn genug Platz ist. Kopiere die Datei am besten, während Home Assistant gestoppt ist. Liegt daneben eine Datei mit der Endung „-wal“, kopiere sie immer mit, darin stehen die letzten Änderungen. Der Name darf Zusätze haben, zum Beispiel home-assistant_v2.db.alt. Dateien, mit denen die App nichts anfangen kann, stehen mit dem Grund in der Liste, lassen sich aber nicht wählen.</li>
           <li><b>Dasselbe Backup noch einmal:</b> Die gelesene Datenbank bleibt bis zu 2 Stunden nach der letzten Benutzung liegen, dann löscht die App sie. So lange geht es ohne neues Lesen und ohne Schlüssel weiter.</li>
           <li><b>Schlüssel des Backups:</b> Die App hat ihn nur im Arbeitsspeicher (RAM), solange sie das Backup liest. Der offene Browser-Tab merkt ihn sich ebenfalls nur im Arbeitsspeicher, bis du „Fertig“ klickst oder die Seite neu lädst. Die App schreibt ihn nie auf die Platte: in keine Datei, kein Protokoll und keine Einstellung. Bietet dein Browser an, ihn als Passwort zu speichern, lehne das ab.</li>
           <li><b>Filter:</b> Die Liste lässt sich in den Spaltenköpfen filtern wie die Tabelle der Entitäten. Ein Filter ändert nur die Anzeige: Angehakte Zeilen, die er ausblendet, werden trotzdem übernommen, ihre Zahl steht neben dem Knopf. Das Häkchen im Tabellenkopf wirkt nur auf die angezeigten Zeilen. Entitäten, die nicht infrage kommen, nennt die Liste bei großer Auswahl nur als Zahl; „anzeigen“ blendet sie mit dem Grund ein.</li>
@@ -1634,6 +1634,7 @@ actions:
           <li><b>Nach einem Schaden:</b> Vollprüfung mit dem Knopf „Datenbank erneut prüfen“ im roten Banner.</li>
         </ul>
         <p>Findet die App einen Schaden, stoppt sie Löschläufe und Übernahmen. Oben erscheint ein rotes Banner, in Home Assistant eine Meldung unter Einstellungen → System → Reparaturen (mit der Integration). Kopiere am besten zuerst die beschädigte Datenbank (home-assistant_v2.db) an einen anderen Ort. Spiel dann ein Backup von vor dem Schaden ein und klick im Banner auf „Datenbank erneut prüfen“. Erst eine gute Vollprüfung hebt die Sperre auf, danach liest die App die Zahlen neu ein. Klickst du nicht, prüft die App in der Nacht selbst.</p>
+        <p><b>Neu angefangene Datenbank:</b> Bei manchen Schäden benennt Home Assistant die Datenbank selbst um (home-assistant_v2.db.corrupt mit Datum und Uhrzeit) und beginnt mit einer leeren. Die App weist oben darauf hin und bietet die alte Datei in der Wiederherstellung als Importquelle an, solange ihre Langzeitdaten heil sind. War schon ein Schaden gemeldet, prüft sie die neue Datenbank gleich und hebt die Sperre auf, wenn diese in Ordnung ist.</p>
         <p>Die Vollprüfung kann große Datenbanken und schwache Systeme stark belasten, zum Beispiel einen Raspberry Pi mit SD-Karte. Mit der App-Option „Vollprüfung der Datenbank“ kannst du sie abschalten. Dann macht ein Löschlauf aus HA nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Manche Schäden an einem Index bleiben so unentdeckt; dieses Risiko trägst du selbst. Der Knopf „Datenbank erneut prüfen“ im Schadensbanner macht trotzdem eine Vollprüfung, und nur er hebt dann eine Sperre auf.</p>
         <p>Die Datenbank aus einem Backup oder einer Datei prüft die App gleich nach dem Lesen. Je nach Größe und Speicher dauert eine Prüfung Sekunden bis Minuten.</p>
         <p>Diese Fälle haben wir getestet. Die Schäden sind absichtlich erzeugt, bis auf den aus dem Produktivsystem:</p>
@@ -2523,14 +2524,17 @@ function zeigeBanner(o, pruefung, vorlauf) {
     `${o.vollpruefung === false ? "Die Sperre bleibt, bis diese Prüfung keinen Schaden mehr findet." : "Sonst prüft die App in der Nacht selbst."}` +
     `${schaden.zeit > schaden.seit ? `<br><b>${esc(`Der Schaden besteht weiter, zuletzt geprüft: ${zeit(schaden.zeit)}`)}</b>` : ""}` +
     `<button class="quittieren" data-dbpruefen="1"${j ? ` disabled title="${esc(`gesperrt, solange noch etwas läuft: ${JOBNAME[j.art] || j.art}`)}"` : ""}>Datenbank erneut prüfen</button></div>` : "";
+  const weg = (S.status?.db_beiseite || [])[0], zeigeWeg = weg && speicher.lies("dbh_beiseite", "") !== weg.datei;
+  const wegBanner = zeigeWeg ? `<div class="banner"><b>Datenbank neu begonnen:</b> <span>Home Assistant hat die Datenbank am ${zeit(weg.zeit)} wegen eines Schadens umbenannt und mit einer leeren neu begonnen.</span> <span>Die alte Datei heißt ${esc(weg.datei)} (${weg.bytes < 1e9 ? mb(weg.bytes) : gb(weg.bytes)}) und liegt im Konfigurationsordner. Am besten spielst du ein Backup von vor dem Schaden ein.</span><br><span>Ohne Backup lassen sich oft noch Langzeitdaten aus der alten Datei holen: im Reiter Entitäten auswählen und „Wiederherstellung …“ klicken. Brauchst du die Datei nicht mehr, lösche sie, sie belegt weiter Platz.</span>` +
+    `<button class="quittieren" data-beiseite="${esc(weg.datei)}">Verstanden</button></div>` : "";
   // Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
-  $("#banner").innerHTML = dbBanner + t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
+  $("#banner").innerHTML = dbBanner + wegBanner + t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
     `<div class="banner${rot ? " rot" : ""}${klasse ? " " + klasse : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
     `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}` +
     `${neu ? `<button class="quittieren" data-neu="1" title="Neue Entitäten je Gerät bzw. Integration: Regel anlegen oder „Standard passt“">Neue Entitäten …</button>` : ""}` +
     `${zeigen ? `<button class="quittieren" data-zeigen="${esc(zeigen)}" title="Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst">Betroffene Entitäten</button>` : ""}` +
     `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert oder sie rot wird">Verstanden</button>` : ""}</div>`).join("");
-  $("#banner").hidden = !t.length && !schaden;
+  $("#banner").hidden = !t.length && !schaden && !zeigeWeg;
   zeigeQuittiert(vorlauf);
 }
 // quittierte Vorlauf-Warnungen über den Knopf „NOTAM“ wieder einblenden (Name NOTAM
@@ -2604,6 +2608,8 @@ const datumTag = t => t == null ? "–" : deAus(new Date(t * 86400000).toISOStri
 $("#banner").addEventListener("click", async ev => {
   if (ev.target.closest("button[data-neu]")) return neuEntitaetenDialog();
   if (ev.target.closest("button[data-dbpruefen]")) return pruefeDatenbank();
+  const b = ev.target.closest("button[data-beiseite]");
+  if (b) { speicher.schreib("dbh_beiseite", b.dataset.beiseite); return zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, S.status?.vorlauf); }
   const z = ev.target.closest("button[data-zeigen]");
   if (z) return zeigeVorlaufEntitaeten(z.dataset.zeigen);
   const q = ev.target.closest("button[data-quitt]");
@@ -5236,7 +5242,7 @@ async function whWarte(w) {
   if (w.auszug.status === "bereit" && w.auszug.backup.datei !== datei) w.wechsel = true;     // nicht gelesen, das vorige ist noch da
   if (whHier(w) && w.art === "backup") whZeige(w);
 }
-const whOrt = pfad => pfad === "ha:.local" ? "Home Assistant (lokal)" : pfad.startsWith("ha:") ? `Netzwerkspeicher ${pfad.slice(3)}` : `Ordner ${pfad}`;
+const whOrt = pfad => pfad === "/homeassistant" ? "Home Assistant (Konfigurationsordner)" : pfad === "ha:.local" ? "Home Assistant (lokal)" : pfad.startsWith("ha:") ? `Netzwerkspeicher ${pfad.slice(3)}` : `Ordner ${pfad}`;
 function whAnzahl(alle) {
   const liste = alle.filter(b => !b.grund), weg = alle.length - liste.length, db = liste.filter(b => b.db).length;
   return [liste.length > db && mzahl(liste.length - db, "Backup", "Backups"), db && mzahl(db, "Datenbankdatei", "Datenbankdateien"),

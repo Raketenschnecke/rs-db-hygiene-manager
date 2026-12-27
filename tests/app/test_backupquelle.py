@@ -351,3 +351,37 @@ def test_nur_direkt(tmp_path: Path, ziel: str, monkeypatch: pytest.MonkeyPatch, 
     with contextlib.closing(_recorder_db(pfad, wal=wal)):
         monkeypatch.setattr(bq, "freier_platz", lambda _ziel: pfad.stat().st_size - eng)
         assert bq.nur_direkt(str(pfad), ziel) is direkt
+
+
+def test_von_ha_beiseitegelegte_datenbank(tmp_path: Path) -> None:
+    """HA hängt den Zusatz auch an die -wal-Datei; aus dem Konfigurationsordner darf sonst nichts in die Auswahl."""
+    db = tmp_path / "home-assistant_v2.db"
+    for name in (db.name, "zigbee.db", f"{db.name}.corrupt.20261226T100000+0000", f"{db.name}.corrupt.20261227T100000+0000"):
+        _recorder_db(tmp_path / name).close()
+    (tmp_path / f"{db.name}-wal.corrupt.20261227T100000+0000").write_bytes(b"x" * 100)
+    weg = bq.beiseitegelegt(str(db))
+    assert [b["datei"] for b in weg] == [f"{db.name}.corrupt.20261227T100000+0000", f"{db.name}.corrupt.20261226T100000+0000"]
+    assert weg[0]["zeit"] - weg[1]["zeit"] == 86400
+    gefunden = bq.finde((), db=str(db))
+    assert {b["datei"]: b["wal"] for b in gefunden[str(tmp_path)]} == {weg[0]["datei"]: True, weg[1]["datei"]: False}
+
+
+def test_ohne_beiseitegelegte_datenbank(tmp_path: Path) -> None:
+    db = tmp_path / "home-assistant_v2.db"
+    _recorder_db(db).close()
+    assert bq.beiseitegelegt(str(db)) == [] and bq.finde((), db=str(db)) == {}
+    assert bq.beiseitegelegt(str(tmp_path / "fehlt" / "x.db")) == []
+
+
+def test_beiseitegelegte_datenbank_mit_wal_kopieren(tmp_path: Path, ziel: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bq.os, "fchmod", lambda *_a: None, raising=False)
+    quelle = tmp_path / "quelle.db"
+    con = _recorder_db(quelle, wal=True)
+    zusatz = ".corrupt.20261227T100000+0000"
+    weg = tmp_path / f"home-assistant_v2.db{zusatz}"
+    weg.write_bytes(quelle.read_bytes())
+    (tmp_path / f"home-assistant_v2.db-wal{zusatz}").write_bytes((tmp_path / "quelle.db-wal").read_bytes())
+    con.close()
+    bq.kopiere_datei(str(weg), ziel)
+    with contextlib.closing(sqlite3.connect(f"file:{ziel}?immutable=1", uri=True)) as kopie:
+        assert kopie.execute("SELECT COUNT(*) FROM statistics").fetchone() == (1,)

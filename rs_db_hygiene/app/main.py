@@ -367,6 +367,16 @@ async def _nachtpruefung():
         await _starte_pruefung()
 
 
+async def _pruefe_neu_begonnene() -> None:
+    """Legt HA die beschädigte Datei beiseite, gilt der gemerkte Schaden ihr und nicht der neuen Datenbank."""
+    schaden = await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG)
+    if not schaden or Z.job or Z.ha_laeufe:
+        return
+    weg = await asyncio.to_thread(backupquelle.beiseitegelegt, _db_pfad())
+    if weg and weg[0]["zeit"] > schaden["zeit"]:
+        await _starte_pruefung()
+
+
 async def _starte_pruefung(voll: bool = True) -> bool:
     if Z.job:
         return False
@@ -392,6 +402,7 @@ async def nachtlauf():
     while True:
         await asyncio.sleep(30)
         await asyncio.to_thread(_auszug_verfallen)
+        await _pruefe_neu_begonnene()
         await _nachtpruefung()
         jetzt = time.localtime()
         if time.strftime("%H:%M", jetzt) == ANALYSE_UHRZEIT and zuletzt != jetzt.tm_yday:
@@ -511,6 +522,7 @@ async def status(request):
                               # Speichern von Regeln – wartet auf die neue Rechnung statt das alte Ergebnis zu liefern
                               "vorlauf": await vorlauf_status(request.query.get("vorlauf_warten") == "1"),
                               "db_schaden": await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG),
+                              "db_beiseite": await asyncio.to_thread(backupquelle.beiseitegelegt, _db_pfad()),
                               "kompatibilitaet": await asyncio.to_thread(_schema_befund)})     # Chip
 
 
@@ -1917,7 +1929,7 @@ async def wh_backups(_request):
     def vom_supervisor():
         backupquelle.lies_neu_ein(token)
         return backupquelle.finde_ha(token)
-    ha, frei = await asyncio.gather(asyncio.to_thread(vom_supervisor), asyncio.to_thread(backupquelle.finde))
+    ha, frei = await asyncio.gather(asyncio.to_thread(vom_supervisor), asyncio.to_thread(backupquelle.finde, db=_db_pfad()))
     ordner = {**(ha or {}), **frei}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     gemerkt = stand["ordner"]
@@ -1938,7 +1950,7 @@ async def wh_lesen(request):
         return web.json_response({"bereit": True})
     # Nur Backups aus der eigenen Suche, nie ein frei genannter Pfad
     vom_ha = ort.startswith(backupquelle.HA)
-    gefunden = await (asyncio.to_thread(backupquelle.finde_ha, token) if vom_ha else asyncio.to_thread(backupquelle.finde))
+    gefunden = await (asyncio.to_thread(backupquelle.finde_ha, token) if vom_ha else asyncio.to_thread(backupquelle.finde, db=_db_pfad()))
     b = next((x for x in (gefunden or {}).get(ort, []) if x["datei"] == datei), None)
     if b is None:
         return web.json_response({"fehler": "Dieses Backup ist nicht mehr da. Bitte neu auswählen."}, status=404)

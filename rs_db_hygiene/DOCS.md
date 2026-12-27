@@ -60,7 +60,9 @@ Home Assistant writes the values itself; the app only hands them over.
 - **Backups:** the app lists all backups with a database that Home Assistant knows, local or on network storage. Backups that exist only in the
   cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
 - **Database file:** put `home-assistant_v2.db` into the `share` folder and it is listed next to the backups. The app only reads it and works on a
-  copy if there is enough space. The name may have additions, such as `home-assistant_v2.db.old`. Files the app cannot use are listed with the reason. Copy the file while Home Assistant is stopped, or add the file ending in `-wal` as well; it holds the latest changes.
+  copy if there is enough space. The name may have additions, such as `home-assistant_v2.db.old`. Files the app cannot use are listed with the reason. Copy the file while Home Assistant is stopped. If there is a file ending in `-wal` next to it, always copy it as well; it holds the latest changes.
+- **Database started anew:** with some kinds of damage Home Assistant renames the database itself (`home-assistant_v2.db.corrupt.<time>`) and starts with an empty one.
+  The app shows a note and lists the old file as an import source, as long as its long-term data is intact. If damage had already been reported, it checks the new database right away and lifts the lock if that one is fine.
 - **Disk space:** the app puts a copy of the database into its data folder. This needs as much free space as the database is large plus 1 GB; in a
   backup the database is larger than the packed file. If the space is clearly not enough, the selection says so. If Home Assistant runs in a VM, the easiest way is to enlarge its disk.
   Otherwise a single database file is

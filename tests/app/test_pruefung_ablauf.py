@@ -246,3 +246,34 @@ def test_status_fuer_ha_meldet_gesperrt(plan: dict[str, Any] | None) -> None:
 def test_statusbericht_wird_rot() -> None:
     b = bericht.baue({"db_schaden": SCHADEN}, 7)
     assert b["ampel"] == "rot" and "beschädigt" in b["ampel_gruende"][0]
+
+
+@pytest.mark.parametrize(("nach_dem_fund", "kaputt", "schaden_bleibt", "pruefungen"), [
+    pytest.param(60, False, False, 1, id="neue_datenbank_ist_heil"),
+    pytest.param(60, True, True, 1, id="neue_datenbank_auch_beschaedigt"),
+    pytest.param(-60, False, True, 0, id="alter_vorfall"),
+])
+def test_neu_begonnene_datenbank_wird_gleich_geprueft(merker: Path, monkeypatch: pytest.MonkeyPatch, nach_dem_fund: int, kaputt: bool,
+                                                      schaden_bleibt: bool, pruefungen: int) -> None:
+    fund = 1_700_000_000.0
+    bericht.schreibe_json(str(merker), {"schaden": {**SCHADEN, "zeit": fund, "seit": fund}})
+    monkeypatch.setattr(main.backupquelle, "beiseitegelegt", lambda _db: [{"datei": "x", "bytes": 1, "zeit": fund + nach_dem_fund}])
+    monkeypatch.setattr(db_pruefung.analyse, "oeffne_ha_db", lambda _db: SimpleNamespace(close=lambda: None))
+    gerufen: list[bool] = []
+
+    def befund(_con: Any, abbruch: Any, voll: bool) -> str | None:
+        gerufen.append(voll)
+        return "kaputt" if kaputt else None
+    monkeypatch.setattr(db_pruefung, "befund", befund)
+
+    async def keine_analyse() -> None:
+        return None
+    monkeypatch.setattr(main, "_analyse_nach_freigabe", keine_analyse)
+
+    async def ablauf() -> None:
+        for _ in range(2):          # ein zweiter Durchgang darf nicht noch einmal prüfen
+            await main._pruefe_neu_begonnene()
+            await _bis_fertig()
+    asyncio.run(ablauf())
+    assert gerufen == [True] * pruefungen
+    assert bool(db_pruefung.schaden(str(merker))) is schaden_bleibt

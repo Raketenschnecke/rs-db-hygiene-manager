@@ -45,6 +45,7 @@ INNEN = ("homeassistant.tar.gz", "homeassistant.tar")
 DB_NAME = "data/home-assistant_v2.db"
 DB_DATEI = re.compile(r"\.(db|sqlite3?)(\..+)?(?<!-wal)(?<!-shm)(?<!-journal)$", re.IGNORECASE)      # auch umbenannte Kopien wie …db.bak
 DB_KOPF = b"SQLite format 3\0"
+BEISEITE = ".corrupt."             # so benennt HA eine beschädigte Datenbank um: home-assistant_v2.db.corrupt.<Zeit>
 
 _GELESEN: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}     # Pfad → (Größe und Zeit der Datei, Angaben)
 
@@ -107,10 +108,16 @@ def _angaben_db(pfad: str) -> dict[str, Any]:
         return unbrauchbar("die Datenbank ist beschädigt")
 
 
+def _wal_pfad(pfad: str) -> str:
+    """Legt HA eine beschädigte Datenbank beiseite, hängt es den Zusatz auch an die -wal-Datei: x.db-wal.corrupt.<Zeit>."""
+    stamm, zusatz, zeit = pfad.rpartition(BEISEITE)
+    return f"{stamm}-wal{zusatz}{zeit}" if zusatz else pfad + "-wal"
+
+
 def _wal(pfad: str) -> int:
     """Größe der -wal-Datei daneben. Darin stehen Änderungen, die noch nicht in der Datenbankdatei sind (Kopie bei laufendem HA)."""
     try:
-        return os.path.getsize(pfad + "-wal")
+        return os.path.getsize(_wal_pfad(pfad))
     except OSError:
         return 0
 
@@ -141,10 +148,31 @@ def _dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
     return out
 
 
-def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
+def beiseitegelegt(db: str) -> list[dict[str, Any]]:
+    """Datenbanken, die HA wegen eines Schadens umbenannt hat, neueste zuerst: {datei, bytes, zeit}. HA beginnt danach mit einer leeren."""
+    out = []
+    try:
+        with os.scandir(os.path.dirname(db)) as eintraege:
+            for e in eintraege:
+                if e.name.startswith(os.path.basename(db) + BEISEITE) and e.is_file():
+                    st = e.stat()
+                    try:
+                        zeit = datetime.fromisoformat(e.name.rpartition(BEISEITE)[2]).timestamp()
+                    except ValueError:
+                        zeit = st.st_mtime
+                    out.append({"datei": e.name, "bytes": st.st_size, "zeit": zeit})
+    except OSError as e:
+        _LOG.warning("Ordner der Datenbank nicht lesbar: %s", e)
+    return sorted(out, key=lambda b: b["zeit"], reverse=True)
+
+
+def finde(orte: tuple[str, ...] = ORTE, db: str | None = None) -> dict[str, list[dict[str, Any]]]:
     """{Ordner: [Backups mit Datenbank und Datenbankdateien, neueste zuerst]}, nur Ordner mit mindestens einem Eintrag.
-    Datenbankdateien, die nicht zu gebrauchen sind, stehen am Ende und tragen einen „grund“."""
+    Datenbankdateien, die nicht zu gebrauchen sind, stehen am Ende und tragen einen „grund“. Aus dem Ordner der laufenden Datenbank `db`
+    kommen nur die beiseitegelegten dazu."""
     je_ordner = _dateien(orte)
+    if db and (weg := beiseitegelegt(db)):
+        je_ordner[os.path.dirname(db)] = [os.path.join(os.path.dirname(db), b["datei"]) for b in weg]
     pfade = [p for liste in je_ordner.values() for p in liste]
     with ThreadPoolExecutor(8) as pool:         # über ein Netzlaufwerk zählt vor allem die Wartezeit je Datei
         angaben = dict(zip(pfade, pool.map(_lies, pfade)))
@@ -371,7 +399,7 @@ def kopiere_datei(quelle: str, ziel: str, melde: Callable[[int], None] = lambda 
     """Kopiert eine einzelne Datenbankdatei nach `ziel`, die Quelle bleibt unberührt. Liegt eine -wal-Datei daneben, arbeitet SQLite deren
     Änderungen in die Kopie ein. Bei einem Fehler bleibt keine halbe Datei zurück."""
     teil = ziel + ".teil"
-    teile = [(quelle, teil)] + ([(quelle + "-wal", teil + "-wal")] if _wal(quelle) else [])
+    teile = [(quelle, teil)] + ([(_wal_pfad(quelle), teil + "-wal")] if _wal(quelle) else [])
     try:
         bedarf = sum(os.path.getsize(q) for q, _ in teile)
         vor_schreiben()
