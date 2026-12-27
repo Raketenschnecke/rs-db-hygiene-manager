@@ -18,9 +18,9 @@ import db_pruefung
 _LOG = logging.getLogger("automatik")
 KOPF = "X-DBH-Schluessel"
 PORT = 8099
-# Ort des Schalters nennen; ein Neustart der App ist nicht nötig (Optionen werden je Abfrage gelesen)
+# Der Supervisor schreibt geänderte Optionen erst beim Start der App in deren options.json
 AUTOMATIK_AUS = ("Automatik aus: „Automatik freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); "
-                 "wirkt nach dem Speichern sofort, ohne Neustart der App.")
+                 "wirkt erst nach einem Neustart der App.")
 
 
 def schluessel(daten_ordner):

@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager (Beta)
-version: "0.7.6b1"
+version: "0.7.6b2"
 slug: rs_db_hygiene
 stage: experimental
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
@@ -42,6 +42,7 @@ options:
   protokoll_tage: 365
   zuwachs_monate: 24
   automatik_freigegeben: false
+  vollpruefung: true
   design: rs-classic
 schema:
   db_pfad: str
@@ -75,5 +76,7 @@ schema:
   regelcheck_kaum_volumen_mb: int(0,100000)?
   # Läufe aus HA heraus (Knopf, Dienst, Automation) zulassen – zusätzlich zum Hauptschalter
   automatik_freigegeben: bool
+  # Vollprüfung der Datenbank (integrity_check) vor Läufen aus HA und nachts; aus = nur noch die Teilprüfung. Optional (?) wie jede neue Option
+  vollpruefung: bool?
   # Aussehen der Oberfläche: rs-classic oder rs-aura (ruhiges Soft-UI in Graustufen); hell/dunkel folgt dem System. Optional (?) wie jede neue Option
   design: list(rs-classic|rs-aura)?

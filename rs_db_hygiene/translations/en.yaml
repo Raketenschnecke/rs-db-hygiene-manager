@@ -4,7 +4,7 @@ configuration:
     description: Opened read-only.
   loeschen_freigegeben:
     name: Deletion enabled (main switch)
-    description: Only when switched on can a deletion run start – in the “Delete” tab at the push of a button, or from HA if “Automation enabled” is also on.
+    description: Only when switched on can a deletion run start – in the “Delete” tab at the push of a button, or from HA if “Automation enabled” is also on. Only takes effect after restarting the app, also when switching off.
   loeschen_max_zeilen:
     name: Maximum rows deleted per run
     description: Upper limit for states rows per deletion run; the rest follows in the next run.
@@ -43,7 +43,10 @@ configuration:
     description: "A rule that keeps data for a shorter time than would apply without it, but whose removal would leave less than this many MB more in the database (steady state), is shown in grey by the rule check as “shorter, but little volume”. Without it, data is only kept longer; nothing is lost. Allowed are 0 to 100000, default 20; 0 turns the hint off."
   automatik_freigegeben:
     name: Automation enabled
-    description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on.
+    description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on. Only takes effect after restarting the app, also when switching off.
+  vollpruefung:
+    name: Full database check
+    description: "Default: on. Before every deletion run from Home Assistant, and at night if there was no such run, the app thoroughly checks the whole database for damage. With large databases or weak hardware (e.g. a Raspberry Pi with an SD card) this can take a long time and put a heavy load on the system; that is why the check can be switched off. When off, the deletion run only does a simpler quick check, and there is no check at night. The risk: damage that affects only an index goes unnoticed, and the app deletes anyway. By switching it off you knowingly accept this. The “Check database” button in the app always does a full check. Only takes effect after restarting the app."
   design:
     name: Interface design
-    description: "“rs-classic” is the previous look. “rs-aura” is a calm soft UI in shades of grey with soft shadows and a copper accent, inspired by Aura domu (krystianokris, MIT). Light or dark follows the system or browser setting in both designs. The app applies a change the next time the page is reloaded."
+    description: "“rs-classic” is the previous look. “rs-aura” is a calm soft UI in shades of grey with soft shadows and a copper accent, inspired by Aura domu (krystianokris, MIT). Light or dark follows the system or browser setting in both designs. Takes effect after restarting the app."

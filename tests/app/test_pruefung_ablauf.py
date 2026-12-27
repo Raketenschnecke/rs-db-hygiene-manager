@@ -31,13 +31,16 @@ async def _bis_fertig() -> None:
         await asyncio.sleep(0.01)
 
 
-@pytest.mark.parametrize(("ausgeloest", "voll"), [
-    pytest.param("automatik", True, id="aus_ha"),
-    pytest.param("manuell", False, id="in_der_app"),
-    pytest.param("manuell (Statistik ohne Entität)", False, id="statistik_in_der_app"),
+@pytest.mark.parametrize(("ausgeloest", "optionen", "voll"), [
+    pytest.param("automatik", {}, True, id="aus_ha_ohne_option"),
+    pytest.param("automatik", {"vollpruefung": True}, True, id="aus_ha"),
+    pytest.param("automatik", {"vollpruefung": False}, False, id="aus_ha_abgeschaltet"),
+    pytest.param("manuell", {"vollpruefung": True}, False, id="in_der_app"),
+    pytest.param("manuell (Statistik ohne Entität)", {}, False, id="statistik_in_der_app"),
 ])
-def test_art_der_pruefung_je_ausloeser(merker: Path, monkeypatch: pytest.MonkeyPatch, ausgeloest: str, voll: bool) -> None:
+def test_art_der_pruefung_je_ausloeser(merker: Path, monkeypatch: pytest.MonkeyPatch, ausgeloest: str, optionen: dict[str, bool], voll: bool) -> None:
     gerufen: list[tuple[bool, bool]] = []
+    monkeypatch.setattr(main, "optionen", lambda: optionen)
     monkeypatch.setattr(main.db_pruefung, "pruefe", lambda _db, _m, v, _a, lauf=False: gerufen.append((v, lauf)))
     monkeypatch.setattr(main, "_db_pfad", lambda: "x.db")
 
@@ -165,6 +168,44 @@ def test_nachtpruefung_ist_danach_erledigt(ha_lauf: list[str], merker: Path, mon
         await _bis_fertig()
     asyncio.run(ablauf())
     assert main.Z.nachtpruefung_offen is offen
+
+
+@pytest.mark.parametrize("inhalt", [
+    pytest.param("{}", id="ohne_schaden"),
+    pytest.param('{"schaden": {"text": "x", "zeit": 1}}', id="mit_schaden"),
+])
+def test_abgeschaltet_keine_nachtpruefung(ha_lauf: list[str], merker: Path, monkeypatch: pytest.MonkeyPatch, inhalt: str) -> None:
+    merker.write_text(inhalt, encoding="utf-8")
+    monkeypatch.setattr(main, "optionen", lambda: {"vollpruefung": False})
+    asyncio.run(main._nachtpruefung())
+    assert main.Z.job is None and not main.Z.nachtpruefung_offen
+
+
+@pytest.mark.parametrize("voll", [pytest.param(True, id="an"), pytest.param(False, id="abgeschaltet")])
+def test_pruefung_nach_gescheiterter_analyse_folgt_der_option(ha_lauf: list[str], monkeypatch: pytest.MonkeyPatch, voll: bool) -> None:
+    gerufen: list[bool] = []
+    monkeypatch.setattr(main, "optionen", lambda: {"automatik_freigegeben": True, "vollpruefung": voll})
+    monkeypatch.setattr(main.db_pruefung, "pruefe", lambda _db, _m, v, _a: gerufen.append(v))
+    monkeypatch.setattr(main.loeschen, "protokoll_nicht_gestartet", lambda *_a: None)
+    monkeypatch.setattr(main.Z, "letzter_job", {"ok": False})
+
+    async def ablauf() -> None:
+        await main._auto_lauf_starten(None, "Test")
+        await _bis_fertig()
+    asyncio.run(ablauf())
+    assert gerufen == [voll] and ha_lauf == []
+
+
+def test_knopf_prueft_auch_abgeschaltet_voll(ha_lauf: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    gerufen: list[bool] = []
+    monkeypatch.setattr(main, "optionen", lambda: {"vollpruefung": False})
+    monkeypatch.setattr(main.db_pruefung, "pruefe", lambda _db, _m, v, _a: gerufen.append(v))
+
+    async def ablauf() -> None:
+        await main.job_starten(SimpleNamespace(match_info={"art": "pruefung"}))
+        await _bis_fertig()
+    asyncio.run(ablauf())
+    assert gerufen == [True]
 
 
 def _status(plan: dict[str, Any] | None, schaden: dict[str, Any] | None) -> dict[str, Any]:

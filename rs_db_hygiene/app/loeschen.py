@@ -557,7 +557,7 @@ def sperren(p, freigegeben, job, token, aktuell_pkd=None, analyse_pruefen=True):
     startet in diesem Fall vorher selbst eine Analyse."""
     s = []
     if not freigegeben:
-        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt erst nach einem Neustart der App.")
     if job:
         s.append(f"Es läuft bereits: {JOBNAMEN.get(job.get('art'), job.get('art'))}.")
     if analyse_pruefen and time.time() - float(p["analyse_zeit"]) > ANALYSE_MAX_ALTER_S:

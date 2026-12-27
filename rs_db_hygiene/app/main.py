@@ -360,17 +360,17 @@ async def _nachtpruefung():
     Wartet auf das Ende der Analyse, statt an ihr zu hängen: Bei einer beschädigten Datenbank schlägt oft schon sie fehl."""
     if not Z.nachtpruefung_offen or Z.job or Z.ha_laeufe:
         return
-    if not await asyncio.to_thread(db_pruefung.frueherkennung_faellig, DB_PRUEFUNG):
+    if not _vollpruefung_an() or not await asyncio.to_thread(db_pruefung.frueherkennung_faellig, DB_PRUEFUNG):
         Z.nachtpruefung_offen = False
     elif not Z.ha_laeufe:
         await _starte_pruefung()
 
 
-async def _starte_pruefung():
+async def _starte_pruefung(voll: bool = True) -> bool:
     if Z.job:
         return False
     _PRUEFUNG_STOPP.clear()
-    return await starte_job("pruefung", _pruefung_sync)
+    return await starte_job("pruefung", lambda: _pruefung_sync(voll))
 
 
 async def nachtlauf():
@@ -1739,7 +1739,7 @@ async def lts_loeschen(request):
     token = os.environ.get("SUPERVISOR_TOKEN")
     gruende = []
     if not frei:
-        gruende.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+        gruende.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt erst nach einem Neustart der App.")
     if Z.job:
         gruende.append(f"Es läuft bereits: {JOBNAMEN.get(Z.job.get('art'), Z.job.get('art'))}.")
     if not token:
@@ -2076,16 +2076,22 @@ def _pruefe_db(abbruch):
     db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, False, abbruch)
 
 
-def _pruefe_db_voll(abbruch):
-    """Vollprüfung vor Löschläufen aus HA, bei denen niemand zusieht."""
-    db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, True, abbruch, lauf=True)
+def _vollpruefung_an() -> bool:
+    """Auf schwachen Systemen darf der User die von selbst startenden Vollprüfungen abschalten."""
+    return bool(optionen().get("vollpruefung", True))
 
 
-def _pruefung_sync():
-    """Vollprüfung als eigener Job. Ein Schaden ist ihr Ergebnis, kein Fehler des Jobs; er steht im Merker."""
+def _pruefe_db_ha(abbruch):
+    """Prüfung vor Löschläufen aus HA, bei denen niemand zusieht: Vollprüfung, wenn der User sie nicht abgeschaltet hat."""
+    voll = _vollpruefung_an()
+    db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, voll, abbruch, lauf=voll)
+
+
+def _pruefung_sync(voll: bool = True) -> dict[str, bool]:
+    """Prüfung als eigener Job. Ein Schaden ist ihr Ergebnis, kein Fehler des Jobs; er steht im Merker."""
     vorher, Z.nachtpruefung_offen = db_pruefung.schaden(DB_PRUEFUNG), False
     try:
-        db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, True, _PRUEFUNG_STOPP.is_set)
+        db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, voll, _PRUEFUNG_STOPP.is_set)
     except db_pruefung.DbSchaden:
         return {"schaden": True}
     except db_pruefung.Abgebrochen:
@@ -2273,7 +2279,7 @@ async def _starte_lauf(p, ausgeloest):
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
     lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE,
                          in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY),
-                         db_pruefung=_pruefe_db_voll if ausgeloest == "automatik" else _pruefe_db)
+                         db_pruefung=_pruefe_db_ha if ausgeloest == "automatik" else _pruefe_db)
 
     async def danach():   # danach Protokoll aufräumen und frische Zahlen für Kacheln und Löschpotenzial
         Z.lauf = None
@@ -2835,7 +2841,7 @@ async def _auto_lauf_starten(regel, grund):
     await asyncio.to_thread(loeschen.protokoll_nicht_gestartet, LAEUFE, "automatik", gruende, p)
     _AUTO["zeit"] = 0
     if not Z.letzter_job["ok"]:         # ein Schaden kann der Grund sein, und der Lauf hat ihn noch nicht geprüft
-        await _starte_pruefung()
+        await _starte_pruefung(_vollpruefung_an())
 
 
 async def auto_analyse(_request):

@@ -30,6 +30,7 @@ Without the main switch **Deletion enabled** the app never deletes anything.
 | `db_pfad` | Path of the recorder database. Opened read-only; default `/homeassistant/home-assistant_v2.db`. |
 | `loeschen_freigegeben` | **Deletion enabled** (main switch). Only when on can a deletion run start. |
 | `automatik_freigegeben` | **Automation enabled.** Allows deletion runs from Home Assistant (button, action `rs_db_hygiene.loeschlauf_starten`, automations). Needs the main switch as well. |
+| `vollpruefung` | **Full database check** (default on). Off: deletion runs from Home Assistant only do the quick check, and there is no check at night. See [Check for a damaged database](#check-for-a-damaged-database). |
 | `loeschen_max_zeilen` | Maximum states rows deleted per run; the rest follows in the next run. |
 | `loeschen_max_zeilen_b` | Separate limit for 5-minute statistics, long-term statistics and events (via the integration). |
 | `loeschen_max_zeilen_attr` | Separate limit for attribute rules. |
@@ -40,7 +41,7 @@ Without the main switch **Deletion enabled** the app never deletes anything.
 | `regelcheck_kaum_volumen_mb` | Rule check: below this volume a shorter rule is shown in grey only (default 20 MB, 0 = off). |
 | `design` | Look of the interface: `rs-classic` (default) or `rs-aura`, a calm soft UI in shades of grey. Light or dark follows the system. The design rs-aura is inspired by [Aura domu](https://github.com/krystianokris/aura-domu) by krystianokris (MIT license). |
 
-Each option is also explained in the configuration tab of the app.
+Each option is also explained in the configuration tab of the app. Changed options only take effect after restarting the app; this also applies to switching off “Deletion enabled”.
 
 ## Automations and status report
 
@@ -84,8 +85,13 @@ Every deletion run and every restore first checks the Home Assistant database fi
 
 If the app finds damage, it stops deletion runs and restores, shows a red banner and, with the integration, a message under Settings → System → Repairs.
 Restore a backup from before the damage, then click “Check database”. Only a good full check lifts the block. The “Repack” example automation skips
-the repack while the database is damaged; if you already use it, add the new condition. A database extracted from a backup is checked right after reading.
+the repack while the database is damaged or the app does not answer; if you already use it, add the new condition. A database extracted from a backup is checked right after reading.
 The check covers the file only, not whether the values make sense, and the app does not repair anything.
+
+**Switching off the full check:** on large databases or weak hardware (e.g. a Raspberry Pi with an SD card) the full check can take a long time and
+put a heavy load on the system. The option `vollpruefung` switches it off. Deletion runs from Home Assistant then only do the quick check, and there is
+no check at night. Damage that affects only an index goes unnoticed, and the app deletes anyway; you accept this risk knowingly. The quick check
+cannot be switched off. The button “Check database” still does a full check, and only this button then lifts a block.
 
 ## Security
 

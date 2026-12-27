@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b2 (Beta) – App; Integration nur neue Versionsnummer
+- **Vollprüfung abschaltbar (Punkt 574):** Die neue App-Option „Vollprüfung der Datenbank“ (`vollpruefung`, Vorgabe an) ist für schwache Systeme und große Datenbanken gedacht. Ausgeschaltet machen Löschläufe aus Home Assistant nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Schäden, die nur einen Index betreffen, bleiben dann unentdeckt. Der Knopf „Datenbank prüfen“ macht weiter eine Vollprüfung.
+- **Repack-Beispiel berichtigt:** Die Bedingung aus 0.7.6b1 ließ den Repack zu, wenn die App nicht erreichbar war. Jetzt läuft er nur, wenn sie ausdrücklich keinen Schaden meldet. Wer die Bedingung schon übernommen hat, bitte ersetzen: `{{ state_attr('sensor.rs_db_hygiene_status', 'datenbank_beschaedigt') is false }}`
+- **Hinweise zu den App-Optionen berichtigt:** Geänderte Optionen wirken erst nach einem Neustart der App, auch das Ausschalten von „Löschen freigegeben“. Die Oberfläche sagte bisher „sofort, ohne Neustart“.
+
 ## 0.7.6b1 (Beta) – App und Integration
 Nach dem Update der Integration Home Assistant neu starten.
 - **Datenbank gründlicher auf Schäden prüfen (Punkt 574):** Jeder Löschlauf prüft die Datenbank vorher selbst, ein früheres Ergebnis gilt nicht mehr. Startet Home Assistant den Lauf, ist es eine Vollprüfung, in der App eine schnellere Teilprüfung. Übernahmen aus der Wiederherstellung und ihr „Rückgängig“ machen ebenfalls jedes Mal die Teilprüfung.
