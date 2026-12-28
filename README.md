@@ -40,6 +40,12 @@ They are installed in different places: the app from the App Store, the integrat
 
 **Quality:** The integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
 
+## How it works inside
+
+**Open the interactive module map:** [English](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.html) · [Deutsch](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.de.html)
+
+It shows which module uses which, where the app, the integration and Home Assistant meet, and the main processes step by step. The map shows the current beta version, which can be ahead of the latest release.
+
 ## Screenshots
 
 Click an image to open it in full size. The version shown is noted under each image. These images show the theme `rs-classic`; the same views in the new theme are under [Themes](#themes).
