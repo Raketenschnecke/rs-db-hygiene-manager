@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b8 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Regelwerk-Check warnt, wenn Home Assistant mehr Verlauf braucht (Punkt 517):** Der Check vergleicht die Vorhaltezeiten jetzt mit dem, was Home Assistant tatsächlich nutzt. Hält eine Regel zu kurz, steht an ihr ein grauer Hinweis:
+  - „Karte zeigt mehr“ bei Verlaufs-, Statistik- und Logbuch-Karten und bei Trendlinien in Kacheln. Karten von Drittanbietern meldet er als „evtl.“, wenn Entität und Zeitraum in ihrer Konfiguration stehen.
+  - „Helfer braucht mehr“ bei Helfern mit festem Zeitfenster: Statistik, Verlaufsstatistik und Filter.
+  - „Automation liest mehr“ bei Automationen und Skripten, die mit `recorder.get_statistics` oder `recorder.get_history` alte Werte lesen.
+- **Direkt nach Home Assistant:** Jede Fundstelle hat einen Link, der das Dashboard, den Helfer oder die Automation in einem neuen Tab öffnet. Mit „Regel bearbeiten“ geht es im selben Fenster zur Regel.
+- **Trend-Helfer:** Für Quellen von Trend-Helfern warnt die App nicht mehr. Sie rechnen mit laufenden Änderungen und brauchen keinen Verlauf aus der Datenbank.
+- **Besser lesbar (Punkt 573):** Schriften auf Knöpfen, Chips, Reitern und Gruppenüberschriften haben in beiden Designs mehr Kontrast, hell und dunkel. In rs-aura unterscheiden sich die Graustufen der Diagramme und Legenden deutlicher.
+
 ## 0.7.6b7 (Beta) – App und Integration
 Nach dem Update der Integration Home Assistant neu starten. Ohne neue Integration fehlt nur die Übernahme von Winkeln.
 - **Winkel wiederherstellen:** Langzeitdaten der Windrichtung lassen sich jetzt übernehmen, mit ihrer Gewichtung, damit Tages- und Monatsmittel stimmen. Dafür hat die Integration die neue Aktion `rs_db_hygiene.winkel_importieren`.

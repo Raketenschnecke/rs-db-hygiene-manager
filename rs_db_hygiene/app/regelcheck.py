@@ -16,11 +16,14 @@ noch innerhalb eines Geräts und als Hinweis (grau), Platzhalter-Vorschläge fü
 umwandeln“ (grau) und „Liste unvollständig“ (gelb), wenn eine Entität desselben Geräts bzw. derselben Domain fehlt.
 Regel hält kürzer als das, was ohne sie gälte, spart aber kaum Platz (Option regelcheck_kaum_volumen_mb) – grau.
 Aktive Regel, die keine Entität bzw. keinen Event-Typ trifft (ohne Treffer) – grau.
+Dashboard-Karte, Helfer oder Automation braucht mehr Verlauf, als die geltende Regel hält (kartenbedarf, abfragebedarf) – grau.
 """
 import fnmatch
+import hashlib
 from collections import Counter
 
 import bytewerte
+import kartenbedarf
 import optimierung
 import regeln as rg
 import tote
@@ -43,6 +46,38 @@ DYNAMISCH = ("vielschreiber", "unbenutzt")   # Typen, deren Treffermenge sich mi
 STUFE_RANG = {"rot": 0, "gelb": 1, "grau": 2}
 WERT_NAME = {"kurzzeit": "Kurzzeit", "attribute": "Attribute", "langzeit": "Langzeit"}
 BEISPIELE = 30
+BEDARF_STELLEN = 12          # so viele Fundstellen nennt ein Befund einzeln
+# Bedarf an Verlauf: Kurztext, Kurztext unsicher, Titel, Titel unsicher, Abhilfe.
+# Ganze Sätze statt Bausteine, weil jeder Text der Schlüssel seiner Übersetzung ist
+BEDARF_TEXT = {
+    "karte": ("Karte zeigt mehr", "Karte zeigt evtl. mehr",
+              "Regel {regel}: Dashboard-Karte zeigt mehr Verlauf, als die Regel hält",
+              "Regel {regel}: Dashboard-Karte zeigt möglicherweise mehr Verlauf, als die Regel hält",
+              "Abhilfe: die Regel verlängern, für die Entität eine eigene Regel anlegen oder den Zeitraum der Karte verkürzen. "
+              "Schon gelöschte Werte kommen dadurch nicht zurück."),
+    "helfer": ("Helfer braucht mehr", "Helfer braucht evtl. mehr",
+               "Regel {regel}: Helfer braucht mehr Verlauf, als die Regel hält",
+               "Regel {regel}: Helfer braucht möglicherweise mehr Verlauf, als die Regel hält",
+               "Abhilfe: die Regel verlängern, für die Entität eine eigene Regel anlegen oder das Zeitfenster des Helfers verkürzen. "
+               "Schon gelöschte Werte kommen dadurch nicht zurück."),
+    "abfrage": ("Automation liest mehr", "Automation liest evtl. mehr",
+                "Regel {regel}: Automation oder Skript liest mehr Verlauf, als die Regel hält",
+                "Regel {regel}: Automation oder Skript liest möglicherweise mehr Verlauf, als die Regel hält",
+                "Abhilfe: die Regel verlängern, für die Entität eine eigene Regel anlegen oder den Zeitraum der Abfrage verkürzen. "
+                "Schon gelöschte Werte kommen dadurch nicht zurück."),
+}
+# (Art, Wert, sicher) → Zeile einer Fundstelle; Helfer lesen nur die Kurzzeit
+BEDARF_ZEILE = {
+    ("karte", "kurzzeit", True): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt {bedarf}, die Kurzzeit hält {tage}",
+    ("karte", "langzeit", True): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt {bedarf}, die Langzeit hält {tage}",
+    ("karte", "kurzzeit", False): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt möglicherweise {bedarf}, die Kurzzeit hält {tage}",
+    ("karte", "langzeit", False): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt möglicherweise {bedarf}, die Langzeit hält {tage}",
+    ("helfer", "kurzzeit", True): "{entity}: Helfer „{name}“ rechnet über {bedarf}, die Kurzzeit hält {tage}",
+    ("abfrage", "kurzzeit", True): "„{name}“ in {ort} liest {bedarf}, die Kurzzeit hält {tage}: {entity}",
+    ("abfrage", "langzeit", True): "„{name}“ in {ort} liest {bedarf}, die Langzeit hält {tage}: {entity}",
+    ("abfrage", "kurzzeit", False): "„{name}“ in {ort} liest möglicherweise {bedarf}, die Kurzzeit hält {tage}: {entity}",
+    ("abfrage", "langzeit", False): "„{name}“ in {ort} liest möglicherweise {bedarf}, die Langzeit hält {tage}: {entity}",
+}
 _CACHE = {"schl": None, "daten": None}
 
 
@@ -211,6 +246,47 @@ def _befund(ctx, art, stufe, regeln, kurz, titel, gruende, varianten=(), **mehr)
             "varianten": [v for v in varianten if v], "ignoriert": vid in ctx["ignoriert"], **mehr}
 
 
+def _tage_text(t):
+    if t < 2:
+        return f"{round(t * 24)} Stunden"
+    return f"{t:.1f}".rstrip("0").rstrip(".").replace(".", ",") + " Tage"
+
+
+def _bedarf_zeilen(stellen):
+    """[(Text, Pfad in HA oder "")]: eine Zeile je Karte und Helfer; Abfragen treffen oft viele Entitäten und
+    stehen deshalb zusammengefasst."""
+    out, abfragen = [], {}
+    for b, wert, tage in stellen:
+        satz, werte = BEDARF_ZEILE[b.art, wert, b.sicher], (_tage_text(b.tage), _tage_text(tage))
+        if b.art == "abfrage":
+            abfragen.setdefault((satz, b.name, b.ort, *werte, b.link), []).append(b.entity_id)
+        else:
+            out.append((satz.format(entity=b.entity_id, name=b.name, ort=b.ort, bedarf=werte[0], tage=werte[1]), b.link))
+    for (satz, name, ort, bedarf, tage, link), ids in abfragen.items():
+        mehr = f" … (+{len(ids) - BEDARF_STELLEN})" if len(ids) > BEDARF_STELLEN else ""
+        out.append((satz.format(entity=", ".join(ids[:BEDARF_STELLEN]) + mehr, name=name, ort=ort, bedarf=bedarf, tage=tage), link))
+    return out
+
+
+def _bedarf_befund(ctx, rid, art, stellen):
+    sicher = any(b.sicher for b, _wert, _tage in stellen)
+    stellen = sorted(stellen, key=lambda s: (not s[0].sicher, -s[0].tage, s[0].entity_id))
+    kurz, kurz_evtl, titel, titel_evtl, abhilfe = BEDARF_TEXT[art]
+    zeilen = _bedarf_zeilen(stellen)
+    gruende = [text for text, _link in zeilen[:BEDARF_STELLEN]]
+    if len(zeilen) > BEDARF_STELLEN:
+        gruende.append(f"und {len(zeilen) - BEDARF_STELLEN} weitere Fundstellen")
+    gruende.append(abhilfe)
+    b = _befund(ctx, art, "grau", [rid], kurz if sicher else kurz_evtl, (titel if sicher else titel_evtl).format(regel=rid), gruende,
+                stellen=len(stellen), orte=len({s[0].ort for s in stellen}),
+                links=[link for _text, link in zeilen[:BEDARF_STELLEN]])
+    # Ausblenden gilt nur für die heutigen Fundstellen: Kommt eine Entität oder ein längerer Zeitraum dazu, erscheint der Befund wieder
+    stand = "|".join(sorted({f"{s[0].entity_id}={s[0].tage:g}" for s in stellen}))
+    b["id"] += ":" + hashlib.sha256(stand.encode()).hexdigest()[:10]
+    b["ignoriert"] = b["id"] in ctx["ignoriert"]
+    return b
+
+
 def _ohne_muster(r, muster):
     rest = [m for m in r["muster"] if m not in muster]
     return {"setzen": [{**r, "muster": rest}]} if rest else {"entfernen": [r["id"]]}
@@ -338,9 +414,10 @@ def kuerzer(sieger, unterlegen):
 
 
 
-def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB):
+def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB, karten=()):
     """umbenannt: {alte ID: heutige ID} aus den Tagesständen (main._umbenennungen); None/leer = keine erkannt.
-    kaum_mb: Schwelle „kaum Volumen“ in MB, 0/None = Befund aus."""
+    kaum_mb: Schwelle „kaum Volumen“ in MB, 0/None = Befund aus.
+    karten: Verlauf, den Karten, Helfer und Abfragen brauchen (kartenbedarf.lies, abfragebedarf.lies)."""
     ents = pl.get("entitaeten", [])
     ctx = {"bestand": bestand, "ents": ents, "events": pl.get("events", []), "ignoriert": set(ignoriert),
            "pkd": int((pl.get("stand") or {}).get("purge_keep_days") or 3650),
@@ -737,6 +814,15 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
         out.append(_befund(ctx, "ueberfluessig", "grau", [r["id"]], "überflüssig", f"Regel {r['id']}: überflüssig",
                            [f"gewinnt bei {gewinnt[r['id']]}, aber ohne sie gälte dort dasselbe (über die nächste Regel bzw. den Standard)"], [v]))
 
+    # 8b. Karte, Helfer oder Automation braucht mehr Verlauf, als die Regel hält. Ohne eigene Regel gilt der Standard, dann steht der Befund bei HA:standard
+    je_regel = {}
+    for rid, stellen in kartenbedarf.zu_kurz(karten, ents).items():
+        je_regel.setdefault(rid if rid in nach_id else rg.HA_STANDARD_ID, []).extend(stellen)
+    for rid, stellen in je_regel.items():
+        for art in BEDARF_TEXT:
+            if teil := [s for s in stellen if s[0].art == art]:
+                out.append(_bedarf_befund(ctx, rid, art, teil))
+
     # 9. meist überstimmt (nur Hinweis)
     for r in aktiv:
         g, u = gewinnt[r["id"]], ueberstimmt[r["id"]]
@@ -814,10 +900,10 @@ def zusammenfassung(liste, bestand):
             "vorher": _kennzahl(bestand["regeln"]), "nachher": _kennzahl(daten["regeln"])}
 
 
-def berechne(pl, bestand, ignoriert, schluessel, live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB):
-    """befunde() mit Zwischenspeicher je Stand (Analyse, Regeln, Ignorier-Liste, Live-Stand der Entitäten, Umbenennungen)."""
+def berechne(pl, bestand, ignoriert, schluessel, live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB, karten=()):
+    """befunde() mit Zwischenspeicher je Stand (Analyse, Regeln, Ignorier-Liste, Live-Stand der Entitäten, Umbenennungen, Dashboard-Karten)."""
     if _CACHE["schl"] != schluessel:
-        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live, umbenannt, kaum_mb))
+        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live, umbenannt, kaum_mb, karten))
     return _CACHE["daten"]
 
 

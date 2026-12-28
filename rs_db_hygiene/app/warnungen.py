@@ -3,9 +3,9 @@
 Gelöscht wird nie etwas Inkonsistentes, aber Daten können fehlen, die HA anderswo braucht:
   - Langzeit kurz oder „keine“ bei Zählern (total/total_increasing): Energie-Dashboard verliert Historie
   - Kurzzeit sehr kurz: Verlauf leer
-  - Quellen von Helfern, die aus dem Verlauf rechnen (history_stats, statistics, filter, trend): falsche Werte
+  - Quellen von Helfern, die aus dem Verlauf rechnen (history_stats, statistics, filter): falsche Werte
   - Event-Regeln mit breiten Platzhaltern: treffen auch System-Events
-derivative, integration und utility_meter rechnen aus laufenden Änderungen und sind nicht betroffen.
+derivative, integration, trend und utility_meter rechnen aus laufenden Änderungen und sind nicht betroffen.
 """
 import datetime
 import fnmatch
@@ -18,7 +18,7 @@ import regeln as rg
 
 KURZ_MIN_TAGE = 7
 LANG_MIN_TAGE = 365
-HELFER_PLATTFORMEN = ("history_stats", "statistics", "filter", "trend")
+HELFER_PLATTFORMEN = ("history_stats", "statistics", "filter")
 SYSTEM_EVENTS = ("homeassistant_", "component_loaded", "core_config_updated", "service_", "entity_registry_updated",
                  "device_registry_updated", "area_registry_updated", "floor_registry_updated", "label_registry_updated",
                  "category_registry_updated", "repairs_issue_registry_updated", "recorder_", "user_", "panels_updated",
@@ -157,7 +157,7 @@ def risiken_plan(p, pl, ktx):
         r.append({"text": f"{len(kurz)} Entitäten behalten weniger als {KURZ_MIN_TAGE} Tage Verlauf", "beispiele": kurz[:6], "anzahl": len(kurz)})
     helfer = [c["entity_id"] for c in im_lauf if c["entity_id"] in ktx["helfer"]]
     if helfer:
-        r.append({"text": f"{len(helfer)} Entitäten sind Quelle von Helfern mit Verlauf (history_stats, statistics, filter, trend)",
+        r.append({"text": f"{len(helfer)} Entitäten sind Quelle von Helfern mit Verlauf (history_stats, statistics, filter)",
                   "beispiele": helfer[:6], "anzahl": len(helfer)})
     b = [a for a in p.get("auftraege_b", []) if a.get("art_lauf") not in ("nächster Lauf", "übersprungen")]
     lts = [a for a in b if a["art"] == "lts" and sc.get(a["name"], "").startswith("total")]

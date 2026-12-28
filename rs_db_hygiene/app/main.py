@@ -23,6 +23,7 @@ from collections.abc import Callable
 
 from aiohttp import web
 
+import abfragebedarf
 import analyse
 import aufzeichnung
 import automatik
@@ -34,6 +35,7 @@ import bytewerte
 import db_pruefung
 import eventsplit
 import herkunft
+import kartenbedarf
 import kompatibilitaet as kompat
 import loeschen
 import optimierung
@@ -1489,9 +1491,10 @@ async def _regelcheck_daten():
     live = await asyncio.to_thread(tote.live_oder_none, ENTITY_REGISTRY)     # Tote Muster live prüfen (30 s Zwischenspeicher)
     umb = await asyncio.to_thread(_umbenennungen)                              # Umbenannte getrennt von toten Mustern
     kaum = _kaum_volumen_mb()
+    karten = await asyncio.to_thread(kartenbedarf.lies, HA_CONFIG) + await asyncio.to_thread(abfragebedarf.lies, HA_CONFIG)
     schl = (id(r), (r.get("stand") or {}).get("analyse_zeit"), Z.mtime(REGELN), tuple(sorted(ign)), id(live[0]) if live else None,
-            tuple(sorted(umb.items())), kaum)
-    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb, kaum)
+            tuple(sorted(umb.items())), kaum, karten)
+    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb, kaum, karten)
 
 
 def _kaum_volumen_mb():

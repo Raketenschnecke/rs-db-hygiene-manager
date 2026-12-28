@@ -11,7 +11,7 @@
 <style>
 :root {
   --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5d6676; --line: #e1e4ea;
-  --accent: #1f6feb; --accent-weak: #e7f0ff; --warn: #9a6700; --warn-bg: #fff6dd;
+  --accent: #1a63d6; --auf-akzent: #ffffff; --auf-rot: #ffffff; --accent-weak: #e7f0ff; --warn: #9a6700; --warn-bg: #fff6dd;
   --ok: #1a7f37; --bad: #c62828; --tot: #b4137f; --chip: #eef1f5; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --kleb-h: 120px; --zeile-hell: #ffffff; --zeile-dunkel: #f2f4f7;
   --reiter: #e3e7ee; --reiter-hover: #d5dbe5; --reiter-rand: #c9d0db;
@@ -28,7 +28,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #111418; --panel: #1a1f26; --text: #e6e9ee; --muted: #9aa3b1; --line: #2b323c;
-          --accent: #5b9bff; --accent-weak: #1d2a40; --warn: #e3b341; --warn-bg: #33290f;
+          --accent: #5b9bff; --auf-akzent: #0b1626; --auf-rot: #2a0808; --accent-weak: #1d2a40; --warn: #e3b341; --warn-bg: #33290f;
           --ok: #3fb950; --bad: #ff6b6b; --tot: #f06bc4; --chip: #242b35; --zeile-hell: #1f252d; --zeile-dunkel: #161b21;
           --reiter: #232a34; --reiter-hover: #2d3643; --reiter-rand: #3a4452;
           --zf-ist: #b5615c; --zf-loesch: #b8912a; --zf-prog: #3d8a55;
@@ -138,7 +138,7 @@ h1 { margin: 0; line-height: 0; flex: none; }
 #btnQuittiert::after { content: "!"; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
   background: #f5c400; color: #1d2330; border: 2px solid var(--bg); font-size: 11px; line-height: 16px; font-weight: 800; }
 #btnQuittiert.rot { border-top-color: var(--bad); }
-#btnQuittiert.rot::after { background: var(--bad); color: #fff; }
+#btnQuittiert.rot::after { background: var(--bad); color: var(--auf-rot); }
 #btnQuittiert.rot:hover:not(:disabled), #btnQuittiert.rot:focus-visible { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
 /* Sprachwahl DE/EN im Kopf */
 /* eigene Tooltip-Anzeige – „Thema:“ fett, Inhalt normal; Popover liegt auch über Dialogen */
@@ -212,12 +212,13 @@ main { padding: 0 20px 24px; }
 .vl-leg > button.prog { border-left-style: dashed; }
 /* Zeitphasen der Kachel-Charts: vor der App grau, mit App blau, Prognose schraffiert; Zeitleiste darüber */
 .vl, .zw { --ph-vor: color-mix(in srgb, var(--muted) 12%, transparent); --ph-mit: color-mix(in srgb, #2f7fd1 12%, transparent);
-  --ph-blau: #2f7fd1; --ph-lv: #8a919c; --ph-lz: #b8c0ca; --ph-schr: color-mix(in srgb, var(--muted) 30%, transparent); }
-@media (prefers-color-scheme: dark) { .vl, .zw { --ph-blau: #5aa2ee; --ph-lv: #5d6470; --ph-lz: #464d58;
+  --ph-blau: #2a74c0; --ph-lv: #6b727d; --ph-lz: #b8c0ca; --ph-schr: color-mix(in srgb, var(--muted) 30%, transparent); }
+@media (prefers-color-scheme: dark) { .vl, .zw { --ph-blau: #3674bb; --ph-lv: #5d6470; --ph-lz: #464d58;
   --ph-mit: color-mix(in srgb, #5aa2ee 16%, transparent); } }
 .ph-vor { fill: var(--ph-vor); } .ph-mit { fill: var(--ph-mit); } .ph-schr { stroke: var(--ph-schr); stroke-width: 1; }
 .ph-lv { fill: var(--ph-lv); } .ph-lm { fill: var(--ph-blau); } .ph-lz { fill: var(--ph-lz); }
 .vl text.ph-lt { fill: #fff; font-size: 11px; font-weight: 600; }
+.vl .ph-lz + text.ph-lt { fill: var(--text); }
 .ph-ein { stroke: var(--ph-blau); stroke-width: 1.5; }
 .ph-schild rect { fill: var(--ph-blau); } .vl .ph-schild text { fill: #fff; font-size: 11px; font-weight: 600; }
 .ph-leg { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--muted); }
@@ -299,19 +300,19 @@ main { padding: 0 20px 24px; }
 button, select, input, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
 button { cursor: pointer; }
 button.filter-aktiv { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); font-weight: 600; }   /* Filter zurücksetzen bei gefilterter Tabelle */
-button.primaer { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primaer { background: var(--accent); border-color: var(--accent); color: var(--auf-akzent); }
 /* Aktivität nach Klick auf den blauen Knopf eines Dialogs: Ring vor dem Text, Doppelklick wird ignoriert */
 button.primaer.laeuft { cursor: progress; opacity: .85; }
 button.primaer.laeuft::before { content: ""; display: inline-block; width: .9em; height: .9em; margin-right: .5em; vertical-align: -.12em;
-  border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: dlg-dreh .8s linear infinite; }
+  border: 2px solid color-mix(in srgb, currentColor 40%, transparent); border-top-color: currentColor; border-radius: 50%; animation: dlg-dreh .8s linear infinite; }
 @keyframes dlg-dreh { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { button.primaer.laeuft::before { animation-duration: 2.4s; } }
 /* Ansichtsknöpfe im Spaltendialog präsenter; die Ansicht, die genau den Häkchen entspricht, ist gefüllt */
 button.ansicht { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-button.ansicht:hover { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
-button.ansicht.an { background: var(--accent); color: #fff; }
+button.ansicht:hover { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+button.ansicht.an { background: var(--accent); color: var(--auf-akzent); }
 .spgruppe { grid-column: 1 / -1; margin: 8px 0 0; padding: 3px 8px; border-left: 4px solid var(--gf); border-radius: 4px; font-weight: 700;
-  background: color-mix(in srgb, var(--gf) 12%, transparent); color: color-mix(in srgb, var(--gf) 55%, var(--text)); }
+  background: color-mix(in srgb, var(--gf) 12%, transparent); color: color-mix(in srgb, var(--gf) 35%, var(--text)); }
 .spgruppe:first-child { margin-top: 0; }
 /* Verweis im Banner auf die Hilfe */
 .banner a.hverweis { color: inherit; font-weight: 600; margin-left: 4px; white-space: nowrap; }
@@ -356,6 +357,7 @@ input[type=number] { width: 72px; }
 /* YAML-Beispiele in der FAQ Erstinbetriebnahme */
 .hilfe pre { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 8px 10px; border-radius: 6px; overflow-x: auto; margin: 4px 0 10px; }
 /* Verweise innerhalb der Hilfe; Sprungziel kurz hervorheben, nicht unter der Kopfzeile verschwinden */
+a.halink { color: var(--accent); white-space: nowrap; }
 .hilfe a.hverweis { color: var(--accent); text-decoration: underline dotted; }
 .hilfe [id^="h-"] { scroll-margin-top: calc(var(--kleb-h, 0px) + 12px); }   /* Sprungziel nicht unter der klebenden Leiste */
 .hilfe .hziel { animation: hziel 2s ease-out; border-radius: 4px; }
@@ -369,7 +371,7 @@ input[type=number] { width: 72px; }
 .tabs button.rf-ana { --rf: var(--zf-ana); }
 .tabs button.rf-dash { --rf: var(--muted); }   /* Dashboard grau, ganz links */
 .tabs button[class*="rf-"] { border-top-color: color-mix(in srgb, var(--rf) 75%, var(--reiter)); }
-.tabs button.an[class*="rf-"] { color: color-mix(in srgb, var(--rf) 70%, var(--text)); border-top-color: var(--rf); }
+.tabs button.an[class*="rf-"] { color: color-mix(in srgb, var(--rf) 45%, var(--text)); border-top-color: var(--rf); }
 .tabs button.an.rf-ana { color: var(--zf-ana-fg); }
 /* Eigener Scrollbereich bis zur Fensterhöhe: darin bleibt der Tabellenkopf stehen */
 .tabelle { overflow: auto; max-height: calc(100vh - var(--kleb-h) - var(--unten, 56px));   /* --unten: gesetzt von tabelleUnten() */ min-height: 240px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
@@ -451,7 +453,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .gr-prog { --gf: var(--zf-prog); } .gr-neutral { --gf: var(--reiter-rand); }
 .gr-ana { --gf: var(--zf-ana); }   /* Reiter Analyse */
 tr.gruppenzeile th.gruppe { text-align: center; font-size: 16px; font-weight: 700; padding: 5px 9px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  color: color-mix(in srgb, var(--gf) 55%, var(--text)); background: color-mix(in srgb, var(--gf) 22%, var(--panel)); border-top: 3px solid var(--gf); }
+  color: color-mix(in srgb, var(--gf) 35%, var(--text)); background: color-mix(in srgb, var(--gf) 22%, var(--panel)); border-top: 3px solid var(--gf); }
 tr.gruppenzeile th.gruppe-leer { border-top: 3px solid transparent; }
 table.gruppiert thead tr:not(.gruppenzeile) th.gr { background: color-mix(in srgb, var(--gf) 12%, var(--panel)); }
 .tabelle tbody tr:nth-child(odd) td.gr { background: color-mix(in srgb, var(--gf) 4%, var(--zeile-hell)); }
@@ -477,7 +479,7 @@ table.gruppiert th.gstart, table.gruppiert td.gstart { border-left: 1px solid co
 /* HA-Symbol in Schrifthöhe, im HA-Blau */
 .ha-icon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: #18bcf2; flex: none; }
 .chip.rklick { cursor: pointer; }
-.chip.rklick:hover { background: var(--accent); color: #fff; }
+.chip.rklick:hover { background: var(--accent); color: var(--auf-akzent); }
 .wzelle { display: flex; align-items: center; min-width: 0; }
 .wzelle .wtext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .wzelle .chip { flex: none; max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -502,7 +504,7 @@ tr.summenzeile th .ts-wert { display: block; }   /* Anzahl ausgewählter Zeilen 
 td.geraetklick { cursor: zoom-in; }
 td.geraetklick:hover { text-decoration: underline; }
 .art[data-herkunft-art] { cursor: pointer; }
-.art[data-herkunft-art]:hover { background: var(--accent); color: #fff; }
+.art[data-herkunft-art]:hover { background: var(--accent); color: var(--auf-akzent); }
 .trefferzeile { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 0 2px 6px; color: var(--muted); }
 .trefferzeile b { color: var(--text); }
 .filterchip { display: inline-flex; gap: 6px; align-items: center; padding: 1px 4px 1px 9px; border-radius: 12px; background: var(--accent-weak); color: var(--accent); }
@@ -519,11 +521,11 @@ td.geraetklick:hover { text-decoration: underline; }
 .chipzeile .chip[data-chip="ha"]::after, .chipzeile .chip[data-chip="attr"]::after { content: "✎"; margin-left: 8px; font-weight: 400; opacity: .7; }
 .chipzeile .chip[data-chip]:hover::after { opacity: 1; }
 .chip.regelklick { cursor: pointer; }
-.chip.regelklick:hover, .chip.regelklick:focus-visible { background: var(--accent); color: #fff; outline: none; }
+.chip.regelklick:hover, .chip.regelklick:focus-visible { background: var(--accent); color: var(--auf-akzent); outline: none; }
 .chip.warn { background: var(--warn-bg); color: var(--warn); }
 /* Status-Chips im Löschplan – grün = vollständig, rot = übersprungen */
-.chip.ok { background: color-mix(in srgb, var(--ok) 16%, var(--panel)); color: var(--ok); }
-.chip.bad { background: color-mix(in srgb, var(--bad) 16%, var(--panel)); color: var(--bad); }
+.chip.ok { background: color-mix(in srgb, var(--ok) 16%, var(--panel)); color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
+.chip.bad { background: color-mix(in srgb, var(--bad) 16%, var(--panel)); color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
 /* Regelwerk-Check – Chips in der Spalte Empfehlung und im Kasten über der Tabelle */
 .chip.bad.check, .chip.tot { font-weight: 700; }   /* rot und magenta fett */
 .chip.tot { background: color-mix(in srgb, var(--tot) 16%, var(--panel)); color: var(--tot); }   /* tote Muster in Magenta, Stufe bleibt grau */
@@ -542,7 +544,7 @@ td.geraetklick:hover { text-decoration: underline; }
 /* Labels – an der Entität gefüllt, nur am Gerät mit gestrichelter Linie; Klick filtert */
 .chip[data-label] { cursor: pointer; margin: 0 4px 0 0; background: var(--accent-weak); color: var(--accent); border: 1px solid transparent; }
 .chip.label-geraet { background: transparent; border: 1px dashed var(--accent); }
-.chip[data-label]:hover { background: var(--accent); color: #fff; }
+.chip[data-label]:hover { background: var(--accent); color: var(--auf-akzent); }
 .status-verwaist, .status-verwaist_geloescht { color: var(--bad); }
 .status-deaktiviert { color: var(--warn); }
 .blaettern { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0 0; color: var(--muted); }
@@ -694,10 +696,10 @@ input[type=checkbox].wahl { width: 16px; height: 16px; margin: 0; cursor: pointe
 section[id^="tab-"] { min-height: calc(100vh - var(--kleb-oben-h, 101px) - 24px); }   /* gemessen: Reiterstreifen bis Reiterinhalt = Höhe von .kleb-oben, nicht --kleb-h (das enthält die Leiste im Reiter) */
 /* die Seite muss weit genug scrollen können, damit der Kasten oben „einrastet“ */
 #tab-loeschen { min-height: calc(100vh + var(--lk-ueber, 0px) - var(--kleb-h) - 24px); }   /* 24 px = Polster unten von main */
-button.gefahr { background: var(--bad); border-color: var(--bad); color: #fff; }
+button.gefahr { background: var(--bad); border-color: var(--bad); color: var(--auf-rot); }
 button.gefahr:disabled { opacity: .45; }
 #frage.rot { border: 2px solid var(--bad); }
-#frage.rot .dlg-kopf { background: var(--bad); color: #fff; }
+#frage.rot .dlg-kopf { background: var(--bad); color: var(--auf-rot); }
 .wh-fundort { white-space: normal; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 8px; background: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
 .wh-fundort p { margin: 5px 0; }
 .wh-fundort ul { margin: 5px 0 9px; padding-left: 20px; }
@@ -1083,22 +1085,22 @@ html.rs-aura input[type=checkbox]:focus-visible, html.rs-aura input[type=radio]:
 html.rs-aura input[type=checkbox]:disabled, html.rs-aura input[type=radio]:disabled { opacity: .5; cursor: default; }
 html.rs-aura .mf-pop.aus input[type=checkbox] { color: var(--aus); }
 /* einziger Schalter, der vorhandene Werte überschreibt: eingeschaltet in der Farbe der Fläche „wird ersetzt“ */
-html.rs-aura #whErsetzen:checked { background: var(--accent); color: #fff; }
-html.rs-aura button.primaer { color: var(--accent); font-weight: 600; }
+html.rs-aura #whErsetzen:checked { background: var(--accent); color: var(--auf-akzent); }
+html.rs-aura button.primaer { color: var(--chip-kupfer); font-weight: 600; }
 html.rs-aura button.primaer.laeuft::before { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
-html.rs-aura button.gefahr { color: var(--bad); font-weight: 600; }
+html.rs-aura button.gefahr { color: color-mix(in srgb, var(--bad) 80%, var(--text)); font-weight: 600; }
 /* Warnbanner erhaben mit Streifen und Titel in der Signalfarbe, Hinweisboxen vertieft ohne Farbe */
 html.rs-aura .banner { --sig: var(--warn); position: relative; padding: 10px 14px 10px 22px; border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
 html.rs-aura .banner.rot, html.rs-aura .banner.offline { --sig: var(--bad); }
 html.rs-aura .banner.grau { --sig: var(--muted); color: var(--muted); }
 html.rs-aura .banner.offline { background: color-mix(in srgb, var(--bad) 14%, var(--a-grund)); }
 html.rs-aura .banner::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--sig); }
-html.rs-aura .banner > b:first-child { color: var(--sig); }
+html.rs-aura .banner > b:first-child { color: color-mix(in srgb, var(--sig) 80%, var(--text)); }
 /* Laufanzeige und Leiste der Mehrfachauswahl: erhaben und neutral, nur ein fehlgeschlagener Lauf trägt Rot */
 html.rs-aura .lauf, html.rs-aura .massen { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
 html.rs-aura .lauf.fehlerbox { position: relative; padding-left: 22px; }
 html.rs-aura .lauf.fehlerbox::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--bad); }
-html.rs-aura .lauf.fehlerbox b { color: var(--bad); }
+html.rs-aura .lauf.fehlerbox b { color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
 html.rs-aura .lauf .balken { background: var(--a-grund); box-shadow: var(--vertieft); }
 html.rs-aura .lauf .balken > i { background: var(--zf-ana); }
 html.rs-aura .spinner { border-color: var(--zf-ana); border-right-color: transparent; }
@@ -1121,14 +1123,14 @@ html.rs-aura .filterchip, html.rs-aura .ana-chip, html.rs-aura .chip { border: 0
 html.rs-aura td .chip, html.rs-aura th .chip { background: var(--chip-gewoelbt); color: var(--text); }
 html.rs-aura td .chip:is(.bad, .warn, .ok, .tot) { background: var(--gewoelbt); }   /* dunklerer Grund, sonst ist die Signalfarbe im dunklen Design schlecht lesbar */
 /* Regelstatus: Knopf im Aussehen der Chips, aktiv in Kupfer, passiv in Grau */
-html.rs-aura .tabelle button.schalter { padding: 1px 8px; border-radius: 9px; font-size: 11px; background: var(--chip-gewoelbt); box-shadow: var(--erhaben-klein); color: var(--muted); }
+html.rs-aura .tabelle button.schalter { padding: 1px 8px; border-radius: 9px; font-size: 11px; background: var(--chip-gewoelbt); box-shadow: var(--erhaben-klein); color: color-mix(in srgb, var(--muted) 80%, var(--text)); }
 html.rs-aura .tabelle button.schalter.an { color: var(--chip-kupfer); }
 html.rs-aura .tabelle button.schalter:hover:not(:disabled), html.rs-aura .tabelle button.schalter:focus-visible { box-shadow: var(--erhaben-klein), 0 0 0 1px currentColor; }
 html.rs-aura td .chip.label-geraet:not(:hover) { background: transparent; box-shadow: none; border: 1px dashed var(--muted); }   /* Label nur am Gerät */
-html.rs-aura .chip.bad { color: var(--bad); }
-html.rs-aura .chip.warn { color: var(--warn); }
-html.rs-aura .chip.ok { color: var(--ok); }
-html.rs-aura .chip.tot { color: var(--tot); }
+html.rs-aura .chip.bad { color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
+html.rs-aura .chip.warn { color: color-mix(in srgb, var(--warn) 80%, var(--text)); }
+html.rs-aura .chip.ok { color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
+html.rs-aura .chip.tot { color: color-mix(in srgb, var(--tot) 80%, var(--text)); }
 html.rs-aura .chip.rklick:hover, html.rs-aura .chip.regelklick:hover, html.rs-aura .chip.regelklick:focus-visible, html.rs-aura .chip[data-label]:hover, html.rs-aura .art[data-herkunft-art]:hover { background: var(--accent-weak); color: var(--accent); }
 html.rs-aura .art:not(.art-verwaist):not(.art-nicht_gefunden) { background: var(--chip-gewoelbt); box-shadow: var(--erhaben-klein); color: var(--text); }
 /* Dialoge, Abschnitte, Charts */
@@ -1139,25 +1141,26 @@ html.rs-aura .dd-box { border: 0; border-left: 3px solid var(--c); border-radius
 html.rs-aura .dd-sw { outline: 1px solid var(--line); }   /* Legendenkästchen auch bei sehr hellen/dunklen Grautönen sichtbar */
 html.rs-aura .dash figure, html.rs-aura .dash .d-karte { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); }
 /* Chart-Paletten in Graustufen (hell angehoben, dunkel abgesenkt); Linien etwas kräftiger als Flächen */
-html.rs-aura .dd { --dd-s1:#8d939a; --dd-s2:#c3c7cb; --dd-s3:#a3a8ae; --dd-s4:#cbcfd3; --dd-s5:#7c8289; --dd-s6:#b4b8bd; --dd-s7:#d4d7da; --dd-s8:#989da3; --dd-grau:#d0d4d9; --dd-kante:#b4b9c0; }
+html.rs-aura .dd { --dd-s1:#8e8e8e; --dd-s2:#676767; --dd-s3:#b8b8b8; --dd-s4:#747474; --dd-s5:#aaaaaa; --dd-s6:#818181; --dd-s7:#d4d4d4; --dd-s8:#9c9c9c; --dd-grau:#c6c6c6; --dd-kante:#b4b9c0; }
 /* Kante trennt helle Segmente vom Grund; die Musterflächen des Außenrings bleiben ohne */
 html.rs-aura path.dd-seg:not(.dd-muster) { stroke: var(--dd-kante); stroke-width: 1; }
 html.rs-aura .dd-ring { filter: drop-shadow(3px 4px 4px #21314959); }
-html.rs-aura .dz { --dd-ev: #8d939a; }
+html.rs-aura .dz { --dd-ev: #5b5b5b; }
 html.rs-aura .dash { --d-st: #3d434a; --d-ev: #6b7178; --d-lt: #8d939a; --d-adm: #a9aeb4; }
 html.rs-aura .vl { --vl-hist: #3d434a; --vl-ohne: #6b7178; --vl-ha: #a9aeb4; --vl-aktiv: #8d939a; --vl-alle: #555b62; }
-html.rs-aura .vl, html.rs-aura .zw { --ph-mit: color-mix(in srgb, var(--muted) 8%, transparent); --ph-blau: #6b7178; }
+html.rs-aura .vl, html.rs-aura .zw { --ph-mit: color-mix(in srgb, var(--muted) 8%, transparent); --ph-blau: #4f555c; }
 html.rs-aura .zw { --zw-states: #3d434a; --zw-kurz: #8d939a; --zw-lts: #555b62; --zw-attr: #a9aeb4; --zw-events: #6b7178;
   --ev-0:#3d434a; --ev-1:#8d939a; --ev-2:#555b62; --ev-3:#a9aeb4; --ev-4:#6b7178; --ev-5:#bcc0c5; --ev-6:#4a5057; --ev-7:#9aa0a6; --ev-8:#60666d; --ev-9:#b0b5ba; --ev-10:#73797f; --ev-11:#c8cbcf; }
 html.rs-aura #whFenster, html.rs-aura .zw { --wh-weg: var(--accent); }
 html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; stroke: #ffffff99; }
 @media (prefers-color-scheme: dark) {
-  html.rs-aura .dd { --dd-s1:#6e6e6e; --dd-s2:#494b4e; --dd-s3:#5f5f5f; --dd-s4:#45474a; --dd-s5:#7c7c7c; --dd-s6:#515151; --dd-s7:#414346; --dd-s8:#686868; --dd-grau:#434548; --dd-kante:#626468; --dd-hl:#ffffff14; }
+  html.rs-aura .dd { /* gleichmäßige Helligkeitsstufen, im Ring benachbarte Plätze weit auseinander */
+    --dd-s1:#909090; --dd-s2:#bebebe; --dd-s3:#656565; --dd-s4:#afafaf; --dd-s5:#737373; --dd-s6:#9f9f9f; --dd-s7:#4a4a4a; --dd-s8:#828282; --dd-grau:#585858; --dd-kante:#626468; --dd-hl:#ffffff14; }
   html.rs-aura .dd-ring { filter: none; }
-  html.rs-aura .dz { --dd-ev: #8a9097; }
+  html.rs-aura .dz { --dd-ev: #cecece; }
   html.rs-aura .dash { --d-st: #dfe2e5; --d-ev: #b0b5bb; --d-lt: #8a9097; --d-adm: #767c83; }
   html.rs-aura .vl { --vl-hist: #dfe2e5; --vl-ohne: #b0b5bb; --vl-ha: #767c83; --vl-aktiv: #8a9097; --vl-alle: #c8ccd0; }
-  html.rs-aura .vl, html.rs-aura .zw { --ph-blau: #7a8087; --ph-mit: color-mix(in srgb, var(--muted) 10%, transparent); }
+  html.rs-aura .vl, html.rs-aura .zw { --ph-blau: #6f757c; --ph-lv: #4f5459; --ph-mit: color-mix(in srgb, var(--muted) 10%, transparent); }
   html.rs-aura .zw { --zw-states: #dfe2e5; --zw-kurz: #8a9097; --zw-lts: #c8ccd0; --zw-attr: #767c83; --zw-events: #b0b5bb;
     --ev-0:#dfe2e5; --ev-1:#8a9097; --ev-2:#c8ccd0; --ev-3:#747a81; --ev-4:#b0b5bb; --ev-5:#646a71; --ev-6:#d2d5d9; --ev-7:#7a8087; --ev-8:#bdc1c6; --ev-9:#6c7279; --ev-10:#a2a7ad; --ev-11:#5c6269; }
   html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #eef0f2; stroke: #0000008c; }
@@ -1389,6 +1392,9 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <li><b>gelb:</b> Pflegeaufforderung ohne drohenden Datenverlust, z. B. eine unwirksame Regel, deren Ersatz mindestens so lange hält, ein Muster doppelt, eine Überschneidung, bei der die vordere Regel länger hält, eine Regel mit Langzeit kürzer als Kurzzeit, eine umbenannte Entität ohne kürzere Vorhaltung, oder eine Entity-Liste, der eine neue Entität desselben Geräts (bzw. derselben Domain) fehlt („Liste unvollständig“). Gleich lange Werte in einer Überschneidung meldet der Check nicht – sie haben keine Folgen;</li>
           <li><b>grau:</b> Hinweis, z. B. ein totes Muster, eine Regel ohne Treffer, eine meist überstimmte Regel, eine Regel mit genau den Werten von HA:standard, eine Liste, die genau alle Entitäten von Geräten nennt („in Geräteregel umwandeln“), Regeln desselben Geräts mit gleichen Werten, oder eine Regel, die kürzer hält, aber kaum Platz spart (Mehrmenge bei Wegfall unter der App-Option „Regelcheck: Schwelle kaum Volumen“, Vorgabe 20 MB).</li>
         </ul>
+        <p id="h-karten"><b>Dashboard-Karten:</b> Reicht der angezeigte Verlauf einer Dashboard-Karte weiter zurück, als die geltende Regel hält, steht an der Regel „Karte zeigt mehr“ (grau). Geprüft werden Verlaufs-, Statistik- und Logbuch-Karten sowie Trendlinien in Kacheln. Kann Home Assistant ältere Zeit mit Stundenwerten der Langzeitstatistik auffüllen, gibt es keinen Hinweis.</p>
+        <p><b>Helfer und Automationen:</b> Ebenso prüft der Check Helfer mit festem Zeitfenster (Statistik, Verlaufsstatistik und Filter mit gleitendem Zeitfenster) sowie Automationen und Skripte, die mit recorder.get_statistics oder recorder.get_history alte Werte lesen. Steht der Zeitraum oder die Entitätsliste in einem Template, erkennt die App nur einfache Formen und meldet Filter auf Entitäten als „möglicherweise“.</p>
+        <p>Karten von Drittanbietern meldet der Check als „möglicherweise“, wenn Entität und Zeitraum in ihrer Konfiguration stehen. Nicht erkennbar sind Karten und Integrationen, die ihren Bedarf nur im Programmcode festlegen, sowie Dashboards im YAML-Modus. Für solche Entitäten eine eigene Regel mit ausreichender Vorhaltezeit anlegen.</p>
         <p><b>Grundsatz der Farben</b> (Regelwerk-Check und Ampel des Statusberichts): Rot heißt immer, dass das Regelwerk möglicherweise ungewollt Daten durch den Manager löschen lässt. Alles andere ist gelb: eine Aufforderung zur Pflege, ohne drohenden Datenverlust.</p>
         <p><b>Tote Muster:</b> Wird eine Entität gelöscht oder umbenannt, bleibt ihre ID in den Regeln stehen. Der Check prüft alle Muster, die eine einzelne Entität nennen (Typ entity, E:-Regeln, glob und schutz ohne Platzhalter), live gegen die Registry und die Zustände in HA; nur deaktivierte Entitäten gelten als lebendig. Der Knopf <b>Tote Muster …</b> im Kasten listet die toten Einträge über alle Regeln – mit Befund (in der Registry gelöscht oder nirgends bekannt) und den Daten, die noch in der DB liegen; dort lassen sie sich auswählen und entfernen. Entitäten, die in HA nur umbenannt wurden, zeigt der eigene Knopf <b>Umbenannte Entitäten …</b> mit alter und neuer ID. Umbenennungen erkennt die App über die Registry-Einträge der gespeicherten Tagesstände (bis 31 Tage zurück); der Link „Verdacht auf Umbenennung“ im Statusbericht öffnet diesen Dialog. Mit „Ausgewählte ersetzen“ stellt die App gewählte Einträge in der Regel auf die neue ID um; entfernen lassen sie sich dort ebenfalls. Bleibt einer Regel kein Muster, entfällt sie. Die Regeln werden vorher gesichert, an HA und den Daten ändert sich nichts.</p>
         <p>Ein Klick auf den Chip zeigt Begründung und Wirkung, wo möglich mit „Übernehmen“. Jede Variante ist auf allen Entitäten durchgerechnet: Sie ist entweder „wirkungsneutral“ oder nennt die Entitäten, bei denen sich etwas ändert. Vor dem Übernehmen sichert die App die Regeln. „Bewusst so“ blendet einen Befund aus; die Zähler im Kasten filtern die Tabelle nach Befunden.</p>
@@ -6549,6 +6555,7 @@ function checkChips(r) {
   return checkVon(r).map(b => {
     const andere = b.regeln.filter(i => i !== r.id);
     const tip = b.art === "umbenannt" ? `${b.stufe === "rot" ? CHECK_STUFE.rot[1] + ": " : ""}${b.titel}\n${b.gruende.join("\n")}\nKlick: Dialog „Umbenannte Entitäten“ für diese Regel`
+      : b.stellen ? `${CHECK_STUFE[b.stufe][1]}: ${b.titel}\n${b.art === "karte" ? `Kartenstellen: ${zahl(b.stellen)} · Dashboards: ${zahl(b.orte)}` : `Fundstellen: ${zahl(b.stellen)}`}${b.ignoriert ? "\nausgeblendet (bewusst so)" : ""}\nKlick: Details`   // die Liste kann lang werden und steht nur im Dialog
       : `${CHECK_STUFE[b.stufe][1]}: ${b.titel}\n${b.gruende.join("\n")}${b.ignoriert ? "\nausgeblendet (bewusst so)" : ""}\nKlick: Details${b.varianten.length ? " und Übernehmen" : ""}`;
     // Vorrang: an der unwirksamen Regel „teilweise unwirksam · R15“, an der wirksamen „hat Vorrang vor R29“
     const text = b.art === "vorrang" && r.id === b.regeln[1] ? `hat Vorrang vor ${b.regeln[0]}`
@@ -6701,6 +6708,8 @@ function rcDiffHtml(v) {
     <div class="rc-diff"><table><tr><th>Entität / Event-Typ</th><th>heute (Kurzzeit / Langzeit)</th><th></th><th>danach</th><th>Zuwachs</th></tr>${zeilen}${ev}</table></div>
     ${d.anzahl > d.beispiele.length ? `<div class="sub">… die ${zahl(d.beispiele.length)} mit dem größten Zuwachs von ${zahl(d.anzahl)}</div>` : ""}`;
 }
+const HA_ZIEL = { karte: "Dashboard in HA öffnen ↗", helfer: "Helfer in HA öffnen ↗", abfrage: "Automation in HA öffnen ↗" };
+const haLink = (b, pfad) => pfad ? ` <a class="halink" href="${esc(pfad)}" target="_blank" rel="noopener" title="In Home Assistant in einem neuen Tab öffnen">${pfad.startsWith("/config/script/") ? "Skript in HA öffnen ↗" : HA_ZIEL[b.art]}</a>` : "";
 async function zeigeBefund(id) {
   const b = S.check?.nachId[id]; if (!b) return;
   const regeln = Object.fromEntries(S.regeln.regeln.map(r => [r.id, r]));
@@ -6715,9 +6724,10 @@ async function zeigeBefund(id) {
   const zus = b.art === "zusammen" ? `<div class="rc-wahl"><b>Regeln:</b>${b.regeln.map(i =>
       `<label><input type="checkbox" class="rcRegel" value="${esc(i)}" checked> <span class="mono">${esc(i)}</span> ${esc(regeln[i]?.name || "")} <span class="sub">(${zahl(regeln[i]?.muster.length || 0)} Muster)</span></label>`).join("")}</div>
     <label class="feld">Name der zusammengelegten Regel<input id="rcName" value="${esc(b.name_vorschlag || "")}"></label>` : "";
+  const einzeln = b.regeln.length === 1 ? S.regeln.regeln.findIndex(r => r.id === b.regeln[0]) : -1;
   dialog(b.titel, `<p><span class="chip ${CHECK_STUFE[b.stufe][0]}" style="margin-left:0">${esc(CHECK_STUFE[b.stufe][1])}</span>
       Regeln: ${b.regeln.map(i => `<span class="mono">${esc(i)}</span>${regeln[i] ? ` <span class="sub">${esc(regeln[i].name)}</span>` : ""}`).join(" · ")}</p>
-    <ul>${b.gruende.map(g => `<li>${esc(g)}</li>`).join("")}</ul>${bsp}${wahl}${zus}
+    <ul>${b.gruende.map((g, i) => `<li><span>${esc(g)}</span>${haLink(b, b.links?.[i])}</li>`).join("")}</ul>${bsp}${wahl}${zus}
     <div id="rcWirkung">${v ? rcDiffHtml(v) : b.wahl_pflicht ? `<span class="sub">Nach der Wahl steht hier, was sich ändert.</span>` : ""}</div>
     ${b.ignoriert ? `<p class="sub">Dieser Befund ist ausgeblendet („bewusst so“).</p>` : ""}
     <div id="dlgFehler" class="fehler"></div>`, [
@@ -6725,6 +6735,7 @@ async function zeigeBefund(id) {
       try { await api("optimierungen/ignorieren", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: b.id, ignorieren: !b.ignoriert }) });
         $("#dlg").close(); ladeRegelCheck(); } catch (e) { $("#dlgFehler").textContent = e.message; } }],
     ["Abbrechen", () => $("#dlg").close()],
+    ...(einzeln >= 0 ? [["Regel bearbeiten", () => bearbeiteRegel(einzeln), !b.varianten.length]] : []),
     ...(b.varianten.length ? [[v?.knopf || "Übernehmen", async () => {
       if (!v) return $("#dlgFehler").textContent = "Bitte zuerst wählen, wie der Befund aufgelöst werden soll.";
       if (!v.neutral && !await frage("Wirkung ändert sich", `Diese Änderung setzt bei ${v.diff.anzahl ? mzahl(v.diff.anzahl, "Entität", "Entitäten") : ""}${v.diff.anzahl && v.diff.events ? " und " : ""}${v.diff.events ? mzahl(v.diff.events, "Event-Typ", "Event-Typen") : ""} andere Vorhaltezeiten. Gelöscht wird erst beim nächsten Lauf. Übernehmen?`, "Übernehmen")) return;

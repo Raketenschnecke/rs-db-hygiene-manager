@@ -141,7 +141,7 @@ LOG_AUFRUFE = {"info", "warning", "error", "debug", "exception", "critical"}
 PY_CODE = re.compile(r"^\s*(?:SELECT|INSERT|CREATE|PRAGMA|ALTER|DELETE|UPDATE|CASE|COALESCE|WITH|DROP|VACUUM|ANALYZE|ATTACH|WHEN|WHERE|PRIMARY KEY)\b|^--\s|^X-[A-Za-z-]+$"
                      r"|^[A-Z]+\(|^\(?SELECT\b|^\? |\\[bsdw]|^\^|\$$|^%[-(A-Za-z]|^[A-Z][A-Z0-9_]+$|^[A-Z][a-z]+(?:-[A-Z][a-z]+)+$"
                      r"|\b(?:INTEGER|TEXT|REAL)\b(?:.*,\s*$|\);?$)|\bGLOB\b|\bGROUP BY\b|\bLEFT JOIN\b|\(\?:|json_extract\(|^\(tag |^[a-z_]+(?:,[a-z_]+)+$|^[a-z_|]+\|[a-z_|]+$")
-PY_KEIN_TEXT = {"Authorization", "attachment; filename={x}", "Bearer {x}", "std, regel:", "oder wert:", "regeln_{x}_{x}", "rs_db_hygiene_regeln_{x}.json",
+PY_KEIN_TEXT = {"Authorization", "attachment; filename={x}", "Bearer {x}", "std, regel:", "oder wert:", "regeln_{x}_{x}", "rs_db_hygiene_regeln_{x}.json", "lovelace.{x}", "today_at(",
                 "KiB", "MiB", "GiB", "TiB", "PiB", "kB", "Mbit", "Gbit"}
 
 
