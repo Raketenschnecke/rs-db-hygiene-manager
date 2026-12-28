@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS DB Hygiene Manager module map</title>
+<meta name="author" content="Raketenschnecke">
+<style>
+/* Layout: header with key figures, below it the map (SVG, scrollable) with a details column on the right, then workflows and findings */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --surface-2:#eef1f4; --ink:#18202b; --muted:#5a6573; --line:#cfd6de; --zone:#e6eaef;
+  --accent:#0f6e8c;
+  --r-app:#0f6e9c; --r-int:#2f7d32; --r-ha:#6a3fb5; --z-app:#e3f0f7; --z-int:#e4f3e3; --z-ha:#eee8f9; --r-du:#a85b00; --z-du:#faf0e0; --rot:#b3322a;
+  --e-imp:#7d8796; --e-http:#d26b12; --e-dat:#8a6d4c; --e-evt:#c2347f;
+  --ok:#2e7d4f; --warn:#b26a00;
+  --f-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-cond:"IBM Plex Sans Condensed","IBM Plex Sans","Arial Narrow",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12171d; --surface:#1b222b; --surface-2:#222a34; --ink:#e4e9ef; --muted:#9aa6b4; --line:#344150; --zone:#19202a;
+  --accent:#4fb3d1;
+  --r-app:#58b7e0; --r-int:#7cc97a; --r-ha:#b79af2; --z-app:#14252f; --z-int:#17281a; --z-ha:#231d33; --r-du:#eab05c; --z-du:#2b2316; --rot:#f08a80;
+  --e-imp:#7f8b9b; --e-http:#f0943f; --e-dat:#c3a27c; --e-evt:#f07ab5; --ok:#5cc28a; --warn:#e6a23c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12171d; --surface:#1b222b; --surface-2:#222a34; --ink:#e4e9ef; --muted:#9aa6b4; --line:#344150; --zone:#19202a;
+  --accent:#4fb3d1;
+  --r-app:#58b7e0; --r-int:#7cc97a; --r-ha:#b79af2; --z-app:#14252f; --z-int:#17281a; --z-ha:#231d33; --r-du:#eab05c; --z-du:#2b2316; --rot:#f08a80;
+  --e-imp:#7f8b9b; --e-http:#f0943f; --e-dat:#c3a27c; --e-evt:#f07ab5; --ok:#5cc28a; --warn:#e6a23c; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-sans);font-size:15px;line-height:1.5}
+.eyebrow a{color:var(--accent)}
+.wrap{max-width:1960px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+header{display:grid;gap:10px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-cond);font-size:clamp(26px,3.2vw,38px);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--f-cond);font-size:22px;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:78ch;color:var(--muted);margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;font-variant-numeric:tabular-nums;margin-top:4px}
+.stats div{display:flex;align-items:baseline;gap:6px}
+.stats b{font-family:var(--f-mono);font-size:20px;font-weight:600}
+.stats span{color:var(--muted);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+.chip[aria-pressed="false"]{opacity:.45}
+.chip:focus-visible,.flow:focus-visible,.n:focus-visible,.lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sw{width:22px;height:0;border-top:2px solid currentColor}
+.sw.imp{color:var(--e-imp)} .sw.http{color:var(--e-http);border-top-width:3px} .sw.dat{color:var(--e-dat);border-top-style:dotted;border-top-width:3px} .sw.evt{color:var(--e-evt);border-top-style:dashed}
+.hint{font-size:13px;color:var(--muted)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+@media (max-width:1300px){.main{grid-template-columns:minmax(0,1fr)}}
+.map{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-x:auto;min-width:0}
+.map svg{display:block;width:100%;min-width:1250px;height:auto}
+aside.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100vh - 24px);overflow:auto;min-width:0}
+.panel h3{font-family:var(--f-mono);font-size:17px;margin:0;word-break:break-word}
+.panel .pfad{font-family:var(--f-mono);font-size:12px;color:var(--muted);word-break:break-all;margin:2px 0 10px}
+.panel p{margin:0 0 12px}
+.panel h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+.panel ul,.panel ol{margin:0;padding-left:18px;display:grid;gap:6px}
+.panel li{font-size:14px}
+.tag{display:inline-block;font-size:11px;font-family:var(--f-mono);border-radius:4px;padding:0 5px;margin-right:6px;border:1px solid currentColor}
+.tag.imp{color:var(--e-imp)} .tag.http{color:var(--e-http)} .tag.dat{color:var(--e-dat)} .tag.evt{color:var(--e-evt)}
+.lnk{font:inherit;font-family:var(--f-mono);font-size:13px;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.lbl{color:var(--muted);font-size:13px}
+.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;min-width:0}
+.flows{display:grid;gap:8px}
+.flow{font:inherit;text-align:left;background:var(--surface-2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px 12px;cursor:pointer;display:grid;gap:2px}
+.flow b{font-size:15px} .flow span{font-size:13px;color:var(--muted)}
+.flow[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.befund{display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.befund li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.sev{font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:4px;border:1px solid currentColor;white-space:nowrap;margin-top:2px}
+.sev.w{color:var(--warn)} .sev.o{color:var(--ok)} .sev.i{color:var(--muted)}
+.befund p{margin:0} .befund b{display:block}
+code{font-family:var(--f-mono);font-size:.9em;background:var(--surface-2);padding:0 4px;border-radius:3px;word-break:break-word}
+.quelle{font-size:13px;color:var(--muted);max-width:110ch}
+/* SVG */
+.zone{stroke-width:2.5}
+.zone.app{fill:var(--z-app);stroke:var(--r-app)} .zone.int{fill:var(--z-int);stroke:var(--r-int)} .zone.ha{fill:var(--z-ha);stroke:var(--r-ha)}
+.zone.sub{fill:none;stroke:var(--r-app);stroke-width:1;stroke-dasharray:3 4;opacity:.6}
+.zk.app{fill:var(--r-app)} .zk.int{fill:var(--r-int)} .zk.ha{fill:var(--r-ha)}
+.zkt{font-family:var(--f-cond);font-size:19px;font-weight:600;fill:var(--surface);letter-spacing:.03em}
+.zks{font-family:var(--f-sans);font-size:13px;fill:var(--surface)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.dot.app{background:var(--r-app)} .dot.int{background:var(--r-int)} .dot.ha{background:var(--r-ha)}
+.reg{font-size:13px;display:inline-flex;align-items:center;font-weight:600;margin-right:10px}
+.zt{font-family:var(--f-cond);font-size:15px;font-weight:600;fill:var(--muted);letter-spacing:.02em}
+.ct{font-family:var(--f-cond);font-size:14px;font-weight:600;fill:var(--muted)}
+.nb{fill:var(--surface);stroke-width:1.2}
+.n.app .nb{stroke:var(--r-app)} .n.int .nb{stroke:var(--r-int)} .n.ha .nb{stroke:var(--r-ha)}
+.n.dat .nb{stroke-dasharray:4 3}
+.n.cli .nb{stroke-dasharray:6 4}
+.nn{font-family:var(--f-mono);font-size:15px;font-weight:600;fill:var(--ink)}
+.ns{font-family:var(--f-sans);font-size:12.5px;fill:var(--muted)}
+.nz{font-family:var(--f-mono);font-size:11px;fill:var(--muted)}
+.n{cursor:pointer;transition:opacity .15s}
+.n:hover .nb{stroke-width:2.5}
+.n.cur .nb{stroke-width:3.5}
+.e{fill:none;stroke-width:1.5;opacity:.5;transition:opacity .15s}
+.e.imp{stroke:var(--e-imp)} .e.http{stroke:var(--e-http);stroke-width:2;opacity:.75}
+.e.dat{stroke:var(--e-dat);stroke-dasharray:1.5 4;stroke-linecap:round;stroke-width:2}
+.e.evt{stroke:var(--e-evt);stroke-dasharray:8 5;opacity:.75}
+.e.hub{display:none}
+svg.showhub .e.hub{display:inline}
+svg.sel .e{opacity:.06} svg.sel .e.on{opacity:1;stroke-width:2.6;display:inline}
+svg.sel .n{opacity:.25} svg.sel .n.on{opacity:1}
+svg.no-imp .e.imp:not(.on),svg.no-http .e.http:not(.on),svg.no-dat .e.dat:not(.on),svg.no-evt .e.evt:not(.on){display:none}
+.bus{stroke:var(--r-app);stroke-width:3;fill:none;opacity:.8}
+.bust{font-family:var(--f-sans);font-size:12.5px;fill:var(--r-app)}
+.note{font-family:var(--f-sans);font-size:12.5px;fill:var(--muted)}
+.note b{font-weight:600}
+/* Processes */
+.zone.du{fill:var(--z-du);stroke:var(--r-du)} .zk.du{fill:var(--r-du)} .dot.du{background:var(--r-du)}
+.pkopf{margin-bottom:14px} .pkopf p{margin:0;max-width:95ch;color:var(--muted)}
+.ptabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}
+.ptab{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+.ptab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.ptab:focus-visible,.ps:focus-visible,.pc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.map svg#prozess{min-width:1100px;max-width:1500px;margin:0 auto;padding:8px;box-sizing:border-box}
+#prozess .zone{stroke-width:1.5}
+.pb{fill:var(--surface);stroke-width:1.6} .ps{cursor:pointer}
+.ps.du .pb{stroke:var(--r-du)} .ps.app .pb{stroke:var(--r-app)} .ps.int .pb{stroke:var(--r-int)} .ps.ha .pb{stroke:var(--r-ha)}
+.ps.ab .pb{stroke-dasharray:5 4} .ps:hover .pb{stroke-width:2.6} .ps.cur .pb{stroke-width:3.6;stroke-dasharray:none}
+.pt{font-family:var(--f-sans);font-size:14.5px;font-weight:600;fill:var(--ink)} .ps.ab .pt{font-size:13.5px}
+.pnr{font-family:var(--f-sans);font-size:12px;font-weight:700;fill:var(--surface)}
+.pab{font-family:var(--f-sans);font-size:12.5px;font-weight:600;fill:var(--muted)} .ps.rot .pab{fill:var(--rot)}
+.pl{font-family:var(--f-sans);font-size:12.5px;fill:var(--muted)}
+.par{fill:none;stroke:var(--muted);stroke-width:1.8} .pm{fill:var(--muted)}
+.pc{cursor:pointer} .pc rect{stroke-width:.9} .pmt{font-family:var(--f-mono);font-size:12px;fill:var(--ink)}
+.pc.app rect{fill:var(--z-app);stroke:var(--r-app)} .pc.int rect{fill:var(--z-int);stroke:var(--r-int)} .pc.ha rect{fill:var(--z-ha);stroke:var(--r-ha)}
+.pc:hover rect{stroke-width:2.2}
+.panel .pnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px} .chip:disabled{opacity:.4;cursor:default} .rueck{margin-bottom:12px}
+#ppanel h3{font-family:var(--f-sans);margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){.n,.e{transition:none}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">RS DB Hygiene Manager · Version 0.7.6b7 · <a href="module-map.de.html" hreflang="de" lang="de">Deutsch</a></div>
+  <h1>Module map: what uses what, and where the app and Home Assistant meet</h1>
+  <p class="lead">Three colours, three blocks: blue is the app, green the integration, violet Home Assistant itself. Every box of the app and the integration is a file from <code>rs_db_hygiene/app</code> or <code>custom_components/rs_db_hygiene</code>; dashed boxes are data files of the app or tools that are not needed during normal operation. Arrows point from the user to what is used. Click a module to see its connections and details on the right; click a workflow below to highlight the whole path. Click an empty area to reset. Below the map, six <a href="#prozesse">processes</a> show step by step what you, the app, the integration and Home Assistant do. Many names in the code are German, they are shown here as they are.</p>
+  <div class="stats">
+    <div><b>32</b><span>Python modules of the app (16,429 lines)</span></div>
+    <div><b>11</b><span>modules of the integration (1,092 lines)</span></div>
+    <div><b>321</b><span>automated tests (267 app, 14 integration, 10 import in HA, 30 units)</span></div>
+    <div><b>75</b><span>HTTP routes in main.py (66 GUI API, 6 integration, 3 files)</span></div>
+    <div><b>7</b><span>HA services of the integration</span></div><div><b>15</b><span>sensors of the integration</span></div>
+    <div><b>4,654</b><span>English entries in i18n/en.json, plus 183 in bericht_en.json</span></div>
+    <div><b>0</b><span>import cycles</span></div>
+  </div>
+</header>
+
+<div class="bar" aria-label="Colours of the areas">
+  <span class="reg"><span class="dot app"></span>App</span><span class="reg"><span class="dot int"></span>Integration</span><span class="reg"><span class="dot ha"></span>Home Assistant</span>
+</div>
+<div class="bar" role="group" aria-label="Show and hide connection types">
+  <button class="chip" id="f-imp" data-t="imp" aria-pressed="true"><span class="sw imp"></span>Python import</button>
+  <button class="chip" id="f-http" data-t="http" aria-pressed="true"><span class="sw http"></span>HTTP / HA service call</button>
+  <button class="chip" id="f-dat" data-t="dat" aria-pressed="true"><span class="sw dat"></span>reads / writes file or DB</button>
+  <button class="chip" id="f-evt" data-t="evt" aria-pressed="true"><span class="sw evt"></span>Event, schedule, discovery</button>
+  <button class="chip" id="f-hub" aria-pressed="false"><span class="sw imp"></span>all 27 imports of main.py</button>
+  <span class="hint">On narrow screens the map can be scrolled sideways.</span>
+</div>
+
+<div class="main">
+  <div class="map"><svg id="karte" viewBox="0 0 1660 1210" role="img" aria-label="Module map with dependencies"></svg></div>
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+
+<section id="prozesse">
+  <div class="pkopf"><h2>Processes step by step</h2>
+    <p>Orange is what you do yourself. Click a step for an explanation, click a module to show it in the map.</p>
+    <div class="ptabs" id="ptabs" role="tablist" aria-label="Choose a process"></div>
+    <p id="pinfo"></p></div>
+  <div class="main">
+    <div class="map"><svg id="prozess" viewBox="0 0 1280 900" role="group"></svg></div>
+    <aside class="panel" id="ppanel" aria-live="polite"></aside>
+  </div>
+</section>
+
+<div class="lower">
+  <section class="card">
+    <h2>Workflows</h2>
+    <div class="flows" id="flows"></div>
+  </section>
+  <section class="card">
+    <h2>Findings from the structure analysis</h2>
+    <ul class="befund">
+      <li><span class="sev w">Note</span><p><b>Permission: role <code>backup</code>.</b> The Supervisor has no read-only role; technically the app could also create, delete and restore backups. That is why all requests go through <em>one</em> function (<code>backupquelle._hole</code>), which only allows list, details and download, plus re-reading the list as the only POST request. A test guards this. The backup key is neither stored nor logged. <code>/share</code> is mounted read-only.</p></li>
+      <li><span class="sev o">Good</span><p><b>Only Home Assistant writes, even when restoring.</b> Measurements and counters go through the WebSocket command <code>recorder/import_statistics</code>, HA shifts later counter sums with <code>recorder/adjust_sum_statistics</code>. Angles go through the action <code>winkel_importieren</code> of the integration, because HA's command does not accept the weighting; the integration adds the weighting in the recorder queue. The app then reads the database to check that exactly these values are there. It backs up replaced values beforehand (undo for the last 20 restores); added hours cannot be undone.</p></li>
+      <li><span class="sev w">Note</span><p><b>Check for damage: two levels.</b> Runs from HA and the nightly check do a full check (<code>integrity_check</code>), deletion runs from the app and restores the faster quick check (<code>quick_check</code>). If only an index points to wrong rows, only the full check finds it. Switching off the option <code>vollpruefung</code> means losing this detection. A check before a restore is valid for further restores for 1 hour, deletion runs always check again.</p></li>
+      <li><span class="sev i">Info</span><p><b>Packages in the image.</b> For reading encrypted backups: <code>cryptography</code> and <code>PyNaCl</code> from Alpine, <code>securetar</code> from PyPI with a pinned version and checksum. Plus <code>aiohttp</code>.</p></li>
+      <li><span class="sev i">Info</span><p><b>Two dictionaries, two ways of translating.</b> The interface translates in the browser (<code>i18n.js</code> with <code>static/i18n/en.json</code>, language from the HA profile). The status report translates in Python (<code>berichttext.py</code> with <code>bericht_en.json</code>, language from the <em>system language</em> of HA in <code>.storage/core.config</code>, numbers and dates in the format of the language). The deletion log stays German. The integration has its own HA translations.</p></li>
+      <li><span class="sev w">Note</span><p><b>A German text is also the dictionary key, in both dictionaries.</b> Anyone who changes a visible text in <code>index.html</code>, a message in Python or in <code>bericht.py</code>/<code>bericht_mail.py</code> has to update the entry in <code>en.json</code> or <code>bericht_en.json</code> as well. <code>tools/i18n_pruefen.py</code> checks both in the GitHub Action “Check translations”.</p></li>
+      <li><span class="sev o">Good</span><p><b>Clean boundary to the recorder database.</b> The app sees <code>/homeassistant</code> read-only (<code>map: homeassistant_config:ro</code>, also <code>share:ro</code>) and opens the DB with <code>mode=ro</code>. Deletion only takes place through HA services that run in the recorder's queue. This also applies to deleting statistics without entity: <code>purge</code> with <code>mit_meta</code> calls HA's <code>clear_statistics</code>, sources of the energy dashboard and of helpers are protected, and before each batch a live check shows whether the entity exists again.</p></li>
+      <li><span class="sev o">Good</span><p><b>Secured interfaces.</b> <code>/api/auto/*</code> only with the header <code>X-DBH-Schluessel</code> (compared via <code>hmac.compare_digest</code>); all other routes only from the Ingress address 172.30.32.2, writing ones additionally with a CSRF check. The links in the status mail only use the internal HA URL (or the option <code>bericht_link_adresse</code>, otherwise host IP and port from the Supervisor) and are checked with a regular expression. <code>kompatibilitaet.json</code> exists twice, but is identical and covered by a test.</p></li>
+    </ul>
+  </section>
+</div>
+
+<p class="quelle">As of version 0.7.6b7. The HA automations in the map are the three examples from <code>docs/example_automation_*.yaml</code>.</p>
+</div>
+
+<script>
+(function(){
+const NS="http://www.w3.org/2000/svg";
+const svg=document.getElementById("karte");
+const panel=document.getElementById("panel");
+const A="rs_db_hygiene/app/", I="custom_components/rs_db_hygiene/";
+const GN={gui:"Interface in the browser",core:"App core",ana:"Analysis & statistics",reg:"Rules & dry run",aus:"Evaluation & report",del:"Deletion & bridge",wh:"Restore & check",dat:"App data (/data)",int:"",ha:""};
+const RN={app:"App",int:"Integration",ha:"Home Assistant"};
+const reg=n=>n.g==="int"||n.g==="ha"?n.g:"app";
+const wo=n=>RN[reg(n)]+(GN[n.g]?" · "+GN[n.g]:"");
+const dot=id=>`<span class="dot ${reg(N[id])}"></span>`;
+const W=210,H=44;
+function col(c,r){return {x:[50,310,570,830][c],y:330+60*r,w:W,h:H}}
+const N={
+ index:{l:"static/index.html",s:"Web GUI · 9,838 lines",g:"gui",x:60,y:102,w:380,h:58,f:A+"static/index.html",d:"The entire interface as one file (HTML, CSS, JavaScript), written in German. Runs in the browser through HA Ingress and only talks to main.py via relative URLs api/…, e.g. regeln, probelauf, loeschen/plan, verursacher, lts_ohne_entitaet. Loads i18n.js as its first script. Contains the cockpit (with repack potential) and the dashboard with sparklines and time phases in the charts; the Entities table with trend arrows for the write rate (7 days against the 7 before), column filters (multiple selection, “all except”) and the label “RecEx”; the rule management with a replace button for dead patterns; a tab for statistics without entity; the deletion log with a jump to the rule form; the “Restore” window (import source, comparison per entity, preview with zoom, undo; also counters, angles, converted units and “Without entity in HA …”); the help and the design rs-aura. Shows banners: before the first deletion per entity (the “NOTAM” button brings back warnings acknowledged with “Got it”), red for a damaged database with the button “Check database again”, yellow when HA has renamed the database and started a new one. Reads ?reiter=…&filter=… or the jump ID from the address of the HA window, so that the links in the status mail lead straight to the right place."},
+ i18n:{l:"static/i18n.js",s:"Translation · 438 lines",g:"gui",x:480,y:102,w:260,h:58,f:A+"static/i18n.js",d:"Translates the interface in the browser. Language: lang of the HA page, then selectedLanguage in the localStorage of the HA frontend, then api/sprache, then the browser language, otherwise German. Date, numbers and time zone follow hass.locale of the HA page (parent frame). Replaces only text nodes and attributes, never innerHTML; code, input fields, [data-no-i18n] and lines of the deletion log are excluded."},
+ en:{l:"static/i18n/en.json",s:"Dictionary · 4,654 entries",g:"gui",x:780,y:102,w:270,h:58,f:A+"static/i18n/en.json",d:"English dictionary of the interface (about 520 KB): German text → English text, also for messages from the Python modules. Only loaded if the language is not German. Served as a file by main.py (Cache-Control no-cache). The status report has its own dictionary (bericht_en.json)."},
+ supervisor:{l:"Supervisor API",s:"REST proxy to HA",g:"ha",x:1200,y:634,w:195,h:52,f:"http://supervisor (SUPERVISOR_TOKEN)",d:"Through http://supervisor the app reaches the HA REST API (/core/api/states, /core/api/services/…), discovery (/discovery), information about itself (/addons/self/info, at startup /addons/self/options if outdated options have to be removed), about HA and the network (/core/info, /network/info as a fallback for the links in the status mail) and about running backups (/jobs/info). Enabled by homeassistant_api and hassio_api in config.yaml. Also the backups (/backups, details, download, re-reading the list; role backup) and access to the WebSocket API of HA (/core/websocket)."},
+ zeitplan:{l:"App schedule",s:"nachtlauf() · fixed 23:55",g:"core",x:80,y:220,w:260,h:44,f:A+"main.py › nachtlauf()",d:"Endless loop in main.py: checks every 30 s whether 23:55 has been reached (constant ANALYSE_UHRZEIT) and then starts analysis + attribute analysis as one job. Shortly before midnight, so that the daily snapshot for the sparklines is close to the state at 24:00. On the first start or with an old cache structure it starts the analysis immediately. After every analysis the app also asks which entities HA does not record (aufzeichnung). This is followed by a full check of the database for damage (_nachtpruefung), unless a deletion run has already fully checked it within the last 24 hours. A deletion run from HA takes precedence and ends the check."},
+ main:{l:"main.py",s:"3,226 l. · 75 routes · jobs",g:"core",x:400,y:214,w:300,h:56,z:3226,f:A+"main.py",d:"Entry point (run.sh starts python3 /app/main.py). aiohttp server on port 8099 with 75 routes, middleware nur_ingress (Ingress IP, CSRF, key for /api/auto/*), job control (only one job at a time), schedule, precalculation of the status report and all paths under /data. Runs an analysis before every deletion run from HA, and analysis and attribute analysis after every deletion run. Saving rules is blocked during a deletion run. Reads purge_keep_days from configuration.yaml and removes outdated app options at startup. Shows and deletes statistics without entity. Calculates the trend of the write rate per entity from zuwachs.db and passes the repack potential on to the integration. Determines the language of the report (core.config or parameter sprache) and the links in the mail (gui_link, host_adresse). /api/sprung resolves the short codes j01–j32 of the mail links against the latest report, /api/idliste stores ID lists for the filter, /api/vorlauf/vorschau shows the effect before HA:standard is shortened. Restoring under /api/wiederherstellung: reading a backup runs alongside analyses and deletion runs, only the restore itself is a job. main.py deletes the database it has read 2 hours after it was last used. The check for damage (db_pruefung) runs before a deletion run and a restore; recorded damage blocks both. After the block is lifted the app runs a new analysis. Damaged import sources go to rettung; if there is no space for a copy, the app reads a single database file directly. /api/wiederherstellung/weitere provides statistics without entity."},
+ analyse:{...col(0,0),l:"analyse.py",s:"DB analysis (read-only)",g:"ana",z:648,d:"Reads home-assistant_v2.db with mode=ro and writes key figures per entity to cache.db, the attribute analysis to attribute.db. Also the table lts_ohne_entitaet: statistics whose entity no longer exists in HA, with row counts and a counter flag. For this it fetches /api/states through the Supervisor and reads the entity registry. Also updates growth, current rows and structure along the way. lies_recorder reads the recorder settings from configuration.yaml and from packages (homeassistant: packages:, inline, !include, !include_dir_named, !include_dir_merge_named)."},
+ struktur:{...col(0,1),l:"struktur.py",s:"Table sizes, repack potential",g:"ana",z:314,d:"Daily snapshot of the recorder tables for the Dashboard tab, stored in struktur.db. verlauf() returns the bytes per tile column for the last 30 completed days for the sparklines; the current day never counts. Also measures free pages (freelist) and unused bytes in used pages (dbstat unused); from this repack_potenzial() returns the space a repack would free, for the cockpit and the sensor repack_potenzial (cached by the modification time of struktur.db)."},
+ zuwachs:{...col(0,2),l:"zuwachs.py",s:"New rows per day/entity",g:"ana",z:306,d:"Growth statistics: new rows per day and entity, kept permanently in zuwachs.db. Reads the recorder DB read-only for this. Basis for history, current rows and report. The report uses luecken_tage() too."},
+ bestand:{...col(0,3),l:"bestand.py",s:"Current rows per entity/day",g:"ana",z:204,d:"Counterpart to growth: current rows per entity and day in bestand.db. Uses the helper functions info_lesen and info_setzen from zuwachs.py."},
+ herkunft:{...col(0,4),l:"herkunft.py",s:"Device, integration, YAML",g:"ana",z:262,d:"Origin of every entity from the .storage registries (entity, device, area, label, config entries) and YAML files. Read-only, standard library only. Provides json_lesen(), which warnungen and optimierung use too."},
+ eventsplit:{...col(0,5),l:"eventsplit.py",s:"Break down events by type",g:"ana",z:96,d:"Drill-down in the Events tab: which service or automation drives an event type. Opens the recorder DB via analyse.oeffne_ha_db."},
+ werte:{...col(0,6),l:"werte.py",s:"Values of an entity",g:"ana",z:59,d:"Stored values of an entity for the chart in the entity dialog. Opens the recorder DB via analyse.oeffne_ha_db."},
+ nachtrag:{...col(0,7),l:"nachtrag.py",s:"Fill in old growth days",g:"ana",cli:1,z:148,d:"Helper script for a special case, never runs by itself. Fills in missing old days in the growth charts: it counts in an older copy of the HA database (e.g. from a backup) how many rows were added per day and enters the numbers in zuwachs.db. It does not restore measured values. Started only by hand in the app container."},
+ regeln:{...col(1,0),l:"regeln.py",s:"Rule model, load/save",g:"reg",z:782,d:"Rule model of the retention periods: loading, checking, normalising and saving regeln.json, backups, resolver for patterns. The most used specialist module (imported by 8 modules)."},
+ probelauf:{...col(1,1),l:"probelauf.py",s:"Apply rules to the cache",g:"reg",z:520,d:"Applies the rules to cache.db and attribute.db and calculates the amount to delete, without deleting. Provides stichtag(): the later of analysis day and today's date, also used by loeschen and optimierung."},
+ optimierung:{...col(1,2),l:"optimierung.py",s:"Recommendations, effect",g:"reg",z:1225,d:"Recommendations (Recommendations tab) and effect of a rule. Reads cache.db and checks in dashboards, automations, scripts etc. whether entities are used."},
+ regelcheck:{...col(1,3),l:"regelcheck.py",s:"Findings on the rules",g:"reg",z:849,d:"Rules check: findings and suggestions for the existing rules. Uses optimierung (vorfilter), regeln, tote and bytewerte. Levels: red only if an applicable rule keeps data for a shorter time anywhere than the one it overrides (possible data loss); ineffective or partly ineffective rules without data loss are yellow. Also: similar entity rules with a shorter winner red, overlaps without a shorter retention yellow, grey for “same as default” and “shorter, little volume” (option regelcheck_kaum_volumen_mb, default 20 MB), “convert to device rule” if a list names exactly all entities of a device. Grey finding “no matches” for active rules that match nothing (not for HA:standard, Heavy writers, Unused, Orphaned)."},
+ tote:{...col(1,4),l:"tote.py",s:"Dead patterns, renamed IDs",g:"reg",z:214,d:"Finds rules whose entities no longer exist and detects renamed entities (same registry id, separate chips for dead patterns and renamed ones). Provides ersetze() for the replace button and feste_ids() for the report. Changes nothing itself; removing and replacing goes through main.py and the backups of the rule management."},
+ warnungen:{...col(1,5),l:"warnungen.py",s:"Risks, deletion warning",g:"reg",z:603,d:"Warnings before risky rules and runs, and a check of the recorder setup (purge_keep_days, auto_purge). Reads the energy dashboard, config entries and YAML. vorlauf_pruefung() warns per entity only before the FIRST deletion by purge_keep_days or HA:standard, yellow from 14, red from 7 days; if regular deletion is already running for an entity, the creation date from the entity registry counts (erstellt_aus_registry). Without a new entity in the window, banner and NOTAM disappear by themselves; new entities are grouped by device or integration. kontext() also provides the protected energy and helper sources for deleting statistics without entity. The warning states the number and date of origin of the entities that will be deleted for the first time next."},
+ bytewerte:{...col(1,7),l:"bytewerte.py",s:"Bytes per row (estimates)",g:"reg",z:73,d:"Bytes per row of the recorder tables (B_STATE, B_ATTR_FAKTOR, B_KURZ, B_LTS, B_EVENT …) and messwerte_setzen(), which updates the values at runtime from the table sizes. Read by probelauf, optimierung, verlauf, verursacher, bericht and main, always as bytewerte.B_… (never by from-import, otherwise the value would be frozen). gewichte() is used by bericht and verlauf."},
+ spaltenfilter:{...col(1,6),l:"spaltenfilter.py",s:"Filters of the Entities table",g:"reg",z:332,d:"Column filters of the Entities table, with multiple selection, “all except” and the filter “new since” (entity had no short-term data before the reference date). No dependency on other app modules. The status filter knows “RecEx” (excluded from the recorder)."},
+ verursacher:{...col(2,0),l:"verursacher.py",s:"What drives the data volume?",g:"aus",z:316,d:"Analysis tab: integration → device → entity with Pareto and first occurrence. Uses the byte estimates from bytewerte."},
+ verlauf:{...col(2,1),l:"verlauf.py",s:"Dashboard over time",g:"aus",z:341,d:"Dashboard tab › over time: when was how much added, and by what. Reads zuwachs.db."},
+ bericht:{...col(2,3),l:"bericht.py",s:"Status report (calculates)",g:"aus",z:1158,d:"Status report on the rules as a pure function. Stores a daily snapshot after every analysis (bericht_staende/): the 31 most recent daily snapshots plus the last snapshot of each of the 25 most recent completed months. Compares with the snapshot from zeitraum_tage days ago or, with vergleich_monate, with the most recent snapshot before the start of the month. Sections include upcoming deletion limits and renamed entities (red if the new ID is kept for a shorter time). Traffic light principle: red only for possible data loss, otherwise yellow. Texts via berichttext.tr in the language of the report. Reads zuwachs.db read-only. Also provides lists for the jump links (field sprung, stays in the app), states_trend() for the trend arrows of the GUI (same logic as the write rate jump). vergleich_monate takes precedence over zeitraum_tage, with a note in the report. It also reports a damaged database, and the traffic light is then red."},
+ bericht_mail:{...col(2,4),l:"bericht_mail.py",s:"Mail: subject, text, HTML",g:"aus",z:684,d:"Builds the finished mail from the report (field mail with betreff, text, html) in the language of the report: topic blocks, traffic light as a card, runs as a list with value colours, links into the app only with their own filter target, a small arrow after linked items, section “Note” explaining red/yellow, period as “3 months (since …)” with vergleich_monate. No logo. Jump links carry only a neutral short code (j01–j32, never change them) and the report date; sprung_name() translates short code → internal name for main.py. The HA automation merely sends the mail."},
+ berichttext:{...col(2,5),l:"berichttext.py",s:"Language of the report",g:"aus",z:108,d:"Texts, numbers and dates of the status report in German or English. tr(sprache, text, …) looks up the German text in bericht_en.json, zahl/vz/datum format by language (German 1.234,5; English 1,234.5, date “Dec 1, 2026”). If an entry is missing, the German text remains. Standard library only, used by bericht and bericht_mail."},
+ bericht_en:{...col(2,6),l:"bericht_en.json",s:"Report dictionary · 183",g:"aus",datei:1,f:A+"bericht_en.json",d:"English dictionary of the status mail next to berichttext.py (deliberately not in static/i18n/en.json, because the report never appears in the interface). Placeholders {n} for numbers and {x} for other values. Included in the image."},
+ loeschen:{...col(3,0),l:"loeschen.py",s:"Deletion plan and run",g:"del",z:1478,d:"Deletion plan, reasons for blocking and the actual run (class Lauf). For each task it calls the services rs_db_hygiene.purge / purge_states through the Supervisor, without the integration recorder.purge_entities. Checks beforehand whether a backup is running. There are also tasks “including statistics_meta” for statistics without entity and empty statistics entries; before each such batch it checks live whether the entity exists in HA again, and energy and helper sources are protected. The live check also applies to long-term, 5-minute and attribute tasks of orphaned entities. Reference date of the plan from probelauf.stichtag. Writes logs to laeufe/, with the field regeln per entity and data type (“Rule” column in the log). With long-term “none”, meta rows only after the 5-minute rows. Before the first task every run checks the database file for damage and deletes nothing if it finds any; an earlier result does not count (full check from HA, quick check from the app). stand_in_ha() provides the state of the entities for restoring too, einsatz_seit() the start of use for the time phases."},
+ kompatibilitaet:{...col(3,1),l:"kompatibilitaet.py",s:"Schema approval (app)",g:"del",z:113,d:"Deletes only if the recorder schema of the DB is approved (kompatibilitaet.json, currently schema 53). Own approval without a release via /homeassistant/rs_db_hygiene_kompatibilitaet.json."},
+ uebers:{...col(3,5),l:"translations/*.yaml",s:"Option texts de · en",g:"core",cli:1,f:"rs_db_hygiene/translations/de.yaml, en.yaml",d:"Names and descriptions of the 17 options in the configuration dialog of the app in HA, in German and English. HA reads them through the Supervisor from the app folder; not in the image and not read by any module of the app. The app description in config.yaml is in English because HA does not translate it."},
+ pruefen:{...col(3,6),l:"tools/i18n_pruefen.py",s:"CI: Check translations",g:"core",cli:1,z:315,f:"tools/i18n_pruefen.py, .github/workflows/i18n.yml",d:"Check script (not in the image), runs in the GitHub Action “Check translations” on every push to static/, app/*.py, bericht_en.json, translations/ or config.yaml. Collects the visible texts from index.html (scripts parsed with acorn via npx) and from the Python modules of the app and reports every text without an entry in en.json. It also checks bericht.py and bericht_mail.py separately against bericht_en.json (missing and surplus entries), and de.yaml and en.yaml against config.yaml."},
+ wiederherstellung:{l:"wiederherstellung.py",s:"Compare, preview, restore",g:"wh",x:50,y:822,w:W,h:H,z:855,f:A+"wiederherstellung.py",d:"Restores missing hours of the long-term statistics from a source: backup, database file or another entity of the live database (sensor replacement). Compares per entity what is missing and names reasons for blocking, for example units that cannot be converted, excluded from the recorder, or counter and measurement mixed. It also handles counters (sums via zaehler), angles with weighting (via the integration, otherwise blocked), other units (via einheiten), external statistics and entities that no longer exist in HA. Rules do not block the import, the list merely points out that the next deletion run will remove hours that are too old. Existing hours stay unless the user has them replaced; the app then backs them up first. Passes at most 5,000 hours per call to HA and then reads the database to verify. An aborted run can be repeated safely."},
+ backupquelle:{l:"backupquelle.py",s:"Find and read backups",g:"wh",x:310,y:822,w:W,h:H,z:451,f:A+"backupquelle.py",d:"Finds import sources and brings their database into the app's data folder. Sources are the backups known to the Supervisor (local and on network storage), plus .tar files and single SQLite files under /share. Decrypts piece by piece in memory; only the database is written to disk, at least 1 GB stays free. All requests for backups go through _hole(), which only allows reading. The key is neither stored nor logged. Also finds databases that HA renamed because of damage (home-assistant_v2.db.corrupt.<time>), merges a -wal file into the copy and allows direct reading without a copy if there is not enough space."},
+ db_pruefung:{l:"db_pruefung.py",s:"Damage to the DB file",g:"wh",x:570,y:822,w:W,h:H,z:142,f:A+"db_pruefung.py",d:"Checks whether an SQLite file is damaged (only the file, not the values). Two levels: quick check (quick_check) before deletion runs from the app and before restores, full check (integrity_check) before runs from HA, at night and via “Check database again”. Damage stays recorded and blocks deletion runs and restores, even after a restart of the app, until a full check ends without findings. A good check before a restore is valid for further restores for 1 hour, not for deletion runs. The app repairs nothing. For the import source it checks only statistics and statistics_meta, but those thoroughly."},
+ aufzeichnung:{l:"aufzeichnung.py",s:"RecEx: not recorded",g:"wh",x:830,y:822,w:W,h:H,z:83,f:A+"aufzeichnung.py",d:"After every analysis it asks HA via the WebSocket command recorder/entity_options/get which entities the recorder does not record because of include/exclude. Basis for the “RecEx” chip and for blocking such targets when restoring. Also provides the login to the WebSocket connection."},
+ rettung:{l:"rettung.py",s:"Read a damaged DB",g:"wh",x:50,y:882,w:W,h:H,z:479,f:A+"rettung.py",d:"Reads the long-term statistics from a damaged database, without SQLite, page by page directly from the file. The result is a small, intact database with statistics and statistics_meta (quelle.db), with which the restore continues as normal. What was on destroyed pages is lost; what cannot be assigned clearly is left out and counted. The source is only read. Standard library only."},
+ zaehler:{l:"zaehler.py",s:"Sums of counters",g:"wh",x:310,y:882,w:W,h:H,z:155,f:A+"zaehler.py",d:"Inserts missing hours of electricity, gas and water meters so that every hour keeps its consumption. If the statistics started over, it calculates the amount by which HA raises all later sums; otherwise a negative bar would appear in the energy dashboard. Pure calculation without a database and without HA."},
+ einheiten:{l:"einheiten.py",s:"Convert units",g:"wh",x:570,y:882,w:W,h:H,z:86,f:A+"einheiten.py",d:"Converts values of the source to the unit of the target, for example Wh to kWh or °F to °C. HA does not convert on import and would adopt the foreign unit. The factors are the same as in HA, 30 tests compare the tables."},
+ quelledb:{l:"quelle.db",s:"Import source, up to 2 h",g:"dat",x:50,y:1104,w:180,h:40,f:"/data/wiederherstellung/quelle.db",d:"The database taken from a backup or a file. Temporary only: it is deleted 2 hours after it was last used and when a new source is read. Not included in HA backups (backup_exclude). This is also where the data goes that rettung has read out of a damaged file. If there is no space for a copy, the file is omitted and the app reads directly at the original location."},
+ whjson:{l:"wiederherstellung.json",s:"Restores + backups",g:"dat",x:255,y:1104,w:210,h:40,f:"/data/wiederherstellung.json, /data/wiederherstellung_sicherungen/",d:"Log of the last 20 restores and the import source last used. The folder wiederherstellung_sicherungen/ holds the replaced values for “Undo” as long as the restore is in the list."},
+ pruefjson:{l:"db_pruefung.json",s:"Damage, full check",g:"dat",x:490,y:1104,w:180,h:40,f:"/data/db_pruefung.json",d:"Recorded damage of the HA database file (message, first finding, last check) and the time of the last full check by a deletion run. The damage keeps the block in place even after a restart of the app."},
+ aufzjson:{l:"aufzeichnung.json",s:"RecEx list",g:"dat",x:695,y:1104,w:180,h:40,f:"/data/aufzeichnung.json",d:"Entities that according to HA the recorder does not record, as of the last query."},
+ reparaturen:{l:"Reparaturen",s:"Messages in HA",g:"ha",x:1415,y:704,w:195,h:52,f:"Einstellungen → System → Reparaturen",d:"This is where the integration reports two things: the recorder schema is not approved (deletion paused), and the database is damaged. The messages disappear by themselves as soon as the cause is gone."},
+ ws:{l:"WebSocket API",s:"Import, sums, RecEx",g:"ha",x:1415,y:634,w:195,h:52,f:"http://supervisor/core/websocket",d:"Access through the Supervisor. Commands: recorder/import_statistics (pass hourly values; HA overwrites existing hours in the process, so the app only sends the wanted ones), recorder/adjust_sum_statistics (shift later counter sums), recorder/get_statistics_metadata, call_service for rs_db_hygiene.winkel_importieren and recorder/entity_options/get (which entities are not recorded)."},
+ share:{l:"/share",s:"Backups, DB files (ro)",g:"ha",x:1200,y:914,w:195,h:52,f:"/share (map: share:ro)",d:"For backup files and single database files that Home Assistant does not know itself, for example from an old system. Mounted read-only."},
+ automatik:{...col(3,3),l:"automatik.py",s:"Key, discovery",g:"del",z:119,d:"Interface to the integration: creates the key, registers the app with HA via Supervisor discovery (host, port, schluessel) and checks the header X-DBH-Schluessel with hmac.compare_digest. status() also reports database damage and thereby blocks runs from HA."},
+ cache:{l:"cache.db",s:"Analysis cache",g:"dat",x:50,y:996,w:180,h:40,f:"/data/cache.db",d:"Key figures per entity from the last analysis, with the table lts_ohne_entitaet (statistics without entity). Basis for dry run, plan and recommendations."},
+ attr:{l:"attribute.db",s:"Attribute analysis",g:"dat",x:255,y:996,w:180,h:40,f:"/data/attribute.db",d:"Result of the attribute analysis; the deletion run removes finished rows immediately."},
+ zuwachsdb:{l:"zuwachs.db",s:"Daily growth",g:"dat",x:460,y:996,w:180,h:40,f:"/data/zuwachs.db",d:"New rows per day and entity, retention via the option zuwachs_monate (default 24)."},
+ bestanddb:{l:"bestand.db",s:"Daily current rows",g:"dat",x:665,y:996,w:180,h:40,f:"/data/bestand.db",d:"Current rows per entity and day."},
+ strukturdb:{l:"struktur.db",s:"Table sizes",g:"dat",x:870,y:996,w:180,h:40,f:"/data/struktur.db",d:"Daily snapshot of the recorder tables."},
+ regeljson:{l:"regeln.json",s:"+ regeln_sicherungen/",g:"dat",x:50,y:1050,w:180,h:40,f:"/data/regeln.json",d:"The rules; backups in regeln_sicherungen/. Also vielschreiber_halten.json and unbenutzt_halten.json (hysteresis, grace period) and optimierung_ignoriert."},
+ laeufe:{l:"laeufe/",s:"Run logs",g:"dat",x:255,y:1050,w:180,h:40,f:"/data/laeufe/, laeufe_summe.json",d:"Log per deletion run and list of totals."},
+ berichtdat:{l:"bericht_staende/",s:"bericht*.json",g:"dat",x:460,y:1050,w:180,h:40,f:"/data/bericht_staende/, bericht.json, bericht_basis.json",d:"Daily snapshots as a basis for comparison (stand_YYYYMMDD.json.gz, 31 days plus one monthly snapshot each for 25 months), latest report and precalculated parts."},
+ vorlauf:{l:"vorlauf_quittiert.json",s:"Acknowledged warnings",g:"dat",x:860,y:1050,w:200,h:40,f:"/data/vorlauf_quittiert.json",d:"Acknowledged deletion warnings per key with time (key pkd/ha_standard:kurzzeit|langzeit:limit, and per device/integration for new entities). An acknowledged warning returns when HA:standard changes, when there are new entities in the window or when it goes from yellow to red; the shortening dialog does not acknowledge. The “NOTAM” button brings acknowledged ones back."},
+ options:{l:"options.json",s:"App options",g:"dat",x:665,y:1050,w:180,h:40,f:"/data/options.json",d:"The 17 options from the app configuration in HA (written by the Supervisor), e.g. deletion enabled, automation enabled, thresholds of the report, bericht_link_adresse, regelcheck_kaum_volumen_mb, design, vollpruefung. Changes take effect only after a restart of the app."},
+ automation:{l:"HA automations",s:"Daily 00:30, Sun 04:00, 05:30",g:"ha",x:1200,y:560,w:410,h:56,f:"docs/example_automation_deletion_run.yaml, _repack.yaml, _status_report.yaml",d:"Three example YAMLs: deletion run daily at 00:30 (waits for a free status, calls loeschlauf_starten, waits for rs_db_hygiene_lauf_beendet, notice via persistent_notification on failure), repack on Sundays at 04:00 (recorder.purge with repack: true without keep_days, then analyse_starten with continue_on_error) and status report on Sundays at 05:30 (bericht_erstellen, sent via smtp.send_message, error mail with continue_on_error). All mode: single, texts bilingual through the variable sprache. The repack in the example only runs if the status sensor explicitly reports no damage (datenbank_beschaedigt is false)."},
+ smtp:{l:"smtp.send_message",s:"Mail sent by HA",g:"ha",x:1200,y:704,w:195,h:52,f:"HA-Aktion (SMTP-Integration), persistent_notification",d:"Sends b.mail.betreff, b.mail.text and b.mail.html from the response of bericht_erstellen. The app itself sends nothing to the network. The deletion run example reports problems as a persistent_notification in HA instead."},
+ init:{l:"__init__.py",s:"Services + recorder tasks",g:"int",x:1200,y:78,w:410,h:56,z:427,f:I+"__init__.py",d:"Registers the admin services purge (with mit_meta: followed by clear_statistics) and purge_states (deletion in the recorder queue) as well as the bridge services loeschlauf_starten, analyse_starten, attribut_analyse_starten, bericht_erstellen (zeitraum_tage or vergleich_monate, top_n, details, sprache; stichtag_setzen is accepted but has no effect). purge and purge_states are always registered (async_setup, Bronze rule action-setup), even without a config entry. Errors via translation_key from translations/de.json and en.json. Checks the recorder (SQLite only) and the schema approval. Also the admin service winkel_importieren (wind direction with weighting, via HA's import plus GewichtTask in the recorder queue)."},
+ coordinator:{l:"coordinator.py",s:"Polls every 30 s / 5 s",g:"int",x:1200,y:154,w:195,h:44,z:145,f:I+"coordinator.py",d:"DataUpdateCoordinator: polls /api/auto/status of the app (30 s, during a run 5 s), sends commands, fetches the report (timeout 120 s) and fires the event rs_db_hygiene_lauf_beendet at the end of a run. It creates a repair issue in HA for a damaged database and removes it again."},
+ bruecke:{l:"bruecke.py",s:"Status → entities",g:"int",x:1415,y:154,w:195,h:44,z:62,f:I+"bruecke.py",d:"Maps the app status to values and attributes of the entities and detects the end of a run. No HA dependency, hence testable. Sets the attribute datenbank_beschaedigt on the status sensor, for example as a condition for the repack."},
+ config_flow:{l:"config_flow.py",s:"Setup, discovery",g:"int",x:1200,y:214,w:195,h:44,z:59,f:I+"config_flow.py",d:"Setup via the UI and via discovery of the app (async_step_hassio). Only one entry (unique_id = DOMAIN); it checks before creating the entry whether the app is reachable (coordinator.app_erreichbar, Bronze rule test-before-configure) and updates the existing entry on new discovery."},
+ const:{l:"const.py",s:"Constants",g:"int",x:1415,y:214,w:195,h:44,z:8,f:I+"const.py",d:"DOMAIN, header names (X-DBH-Schluessel, version, schema), event name rs_db_hygiene_lauf_beendet."},
+ entitaeten:{l:"Entities",s:"Sensors, buttons",g:"int",x:1200,y:274,w:195,h:44,z:121,f:I+"sensor.py, binary_sensor.py, button.py",d:"15 sensors (including status, ampel, tote_muster, regelcheck_rot, neu_ohne_regel, geplante_zeilen, prognose, db_groesse, repack_potenzial in GB), binary_sensor laeuft and 4 buttons (deletion run, analysis, attribute analysis, cancel). Fixed entity IDs of the form <domain>.rs_db_hygiene_<key>."},
+ entitaet:{l:"entity.py",s:"Base, device, fixed IDs",g:"int",x:1415,y:274,w:195,h:44,z:42,f:I+"entity.py",d:"Common base: one device “RS DB Hygiene Manager”, data from the coordinator, attributes not in the recorder. Sets entity_id = <platform>.rs_db_hygiene_<key> as a suggestion; existing registry entries keep their ID."},
+ kern:{l:"kern.py",s:"Deletion SQL, in batches",g:"int",x:1200,y:350,w:195,h:44,z:190,f:I+"kern.py",d:"Pure SQL without an HA dependency: deletes statistics, statistics_short_term, events (then unreferenced event_data) and detaches states_attribute, 5,000 rows at a time with a commit. Runs within the recorder session."},
+ kompat_i:{l:"kompatibilitaet.py",s:"Schema approval (int.)",g:"int",x:1415,y:350,w:195,h:44,z:38,f:I+"kompatibilitaet.py",d:"Loads kompatibilitaet.json of the integration (identical to the app's file) and sends the approved range as the header X-DBH-Integration-Schema to the app."},
+ tests:{l:"tests/ (321 Tests)",s:"CI: Test integration",g:"int",cli:1,x:1200,y:410,w:195,h:44,f:"tests/test_init.py, test_config_flow.py, test_import.py, tests/app/, .github/workflows/tests.yml",d:"321 tests in the GitHub Action “Test integration” with a pinned HA version (tests/requirements.txt). 14 for the integration (setup, discovery, unloading, recovery, repair issue), 10 in test_import.py against the real HA import including angles, 30 in test_einheiten.py against the conversion tables of HA and 267 under tests/app/ for restore, backups, rescue, counters, database check and RecEx. Not in the image and not in the integration. The integration tests do not run on Windows (fcntl)."},
+ qscale:{l:"quality_scale.yaml",s:"Bronze achieved",g:"int",cli:1,x:1415,y:410,w:195,h:44,f:I+"quality_scale.yaml",d:"Status of the HA Integration Quality Scale per rule. Bronze: all 20 rules met (“assessment based on the HA criteria”). Silver and Gold are not currently being pursued."},
+ recorder:{l:"Recorder",s:"Queue · purge · repack",g:"ha",x:1200,y:774,w:410,h:52,f:"homeassistant.components.recorder",d:"HA's recorder. Runs PurgeTask (kern) and PurgeEntitiesTask (purge_states) in its own queue, plus recorder.purge with repack from the automation. It also writes the hourly values passed by the app and adds the weighting of angles."},
+ ha_db:{l:"home-assistant_v2.db",s:"SQLite · Schema 53",g:"ha",x:1200,y:844,w:195,h:52,f:"/homeassistant/home-assistant_v2.db",d:"The recorder database. The app only reads it (mode=ro, mount ro); only the recorder writes to it. The app checks the file for damage before deletion runs, before restores and at night. With some kinds of damage HA renames it itself (….corrupt.<time>) and starts with an empty one; the app points this out and offers the old file as an import source."},
+ ha_config:{l:"/homeassistant",s:".storage, YAML (App: ro)",g:"ha",x:1415,y:844,w:195,h:52,f:"/homeassistant (map: homeassistant_config:ro)",d:"HA configuration: registries in .storage, YAML files, dashboards. Mounted read-only for the app."}
+};
+// [from, to, type, label]
+const E=[
+ ["main","analyse","imp","analyse, attribut_analyse, hole_zustaende, lies_registry … (13)",1],
+ ["main","automatik","imp","melde_discovery, zugang_ok, status, supervisor_api (6)",1],
+ ["main","bericht","imp","baue, stand_sichern, staende, states_trend, lies_json … (18)",1],
+ ["main","bericht_mail","imp","mail, sprung_name",1],["main","bestand","imp","attribute_nachtragen",1],
+ ["main","eventsplit","imp","lies, unterstuetzt",1],["main","herkunft","imp","ermittle, labels, LABEL_DATEIEN",1],
+ ["main","kompatibilitaet","imp","lade, bewerte, schema_der_db (5)",1],
+ ["main","loeschen","imp","Lauf, plan, sperre, protokolle, backup_laeuft, entitaeten_in_ha … (20)",1],
+ ["main","optimierung","imp","vorschlaege, wirkung, pareto … (9)",1],["main","probelauf","imp","rechne, verlauf, heute_lokal",1],["main","bytewerte","imp","messwerte_setzen, MESSUNG, B_STATE, B_ATTR_FAKTOR (4)",1],
+ ["main","regelcheck","imp","berechne, anwenden, finde, variante_fuer, KAUM_VOLUMEN_MB (5)",1],["main","regeln","imp","lade, speichere, entity_ueberschneidungen, fingerabdruck … (17)",1],
+ ["main","spaltenfilter","imp","baue, optionen",1],["main","struktur","imp","lies, verlauf (Sparklines), repack_potenzial",1],["main","tote","imp","finde, entferne, ersetze, fuege_ids_hinzu … (10)",1],
+ ["main","verlauf","imp","baue",1],["main","verursacher","imp","baue, baum, vorhaltung",1],
+ ["main","warnungen","imp","pkd_pruefung, vorlauf_pruefung, erstellt_aus_registry, kontext … (6)",1],["main","werte","imp","lies",1],["main","zuwachs","imp","lies, lies_events (4)",1],
+ ["main","wiederherstellung","imp","vergleiche, vorschau, quellen, Uebernahme, Rueckgaengig, nur_in_quelle … (16)",1],["main","backupquelle","imp","finde, finde_ha, ziehe_db, kopiere_datei, beiseitegelegt … (16)",1],
+ ["main","db_pruefung","imp","pruefe, pruefe_uebernahme, schaden, frueherkennung_faellig … (8)",1],["main","rettung","imp","rette, NichtRettbar, Abgebrochen",1],["main","aufzeichnung","imp","aktualisiere, lade",1],
+ ["wiederherstellung","analyse","imp","oeffne_ha_db"],["wiederherstellung","aufzeichnung","imp","URL, melde_an (WebSocket login)"],["wiederherstellung","bericht","imp","schreibe_json"],["wiederherstellung","db_pruefung","imp","Abgebrochen"],["wiederherstellung","zaehler","imp","plane, verbrauch, Plan, Zeile"],["wiederherstellung","einheiten","imp","umrechnung, klasse_von, gleichen"],["backupquelle","rettung","imp","seitengroesse"],["automatik","db_pruefung","imp","sperrtext"],
+ ["db_pruefung","analyse","imp","oeffne_ha_db"],["db_pruefung","bericht","imp","schreibe_json"],["aufzeichnung","bericht","imp","schreibe_json"],
+ ["analyse","bestand","imp","erfasse"],["analyse","struktur","imp","erfasse"],["analyse","zuwachs","imp","fortschreiben"],["analyse","herkunft","imp","ermittle"],
+ ["bericht","zuwachs","imp","luecken_tage"],["bericht","bytewerte","imp","gewichte, KURZ_PRO_TAG, LTS_PRO_TAG"],["bericht","berichttext","imp","tr, t_, zahl, vz, datum … (7)"],["bericht","regeln","imp","Aufloeser, ist_verwaist, umbenennung_kuerzer, WECHSELNDE_TYPEN … (5)"],["bericht","tote","imp","feste_ids"],
+ ["bericht_mail","berichttext","imp","tr, t_, einsetzen, zahl, datum … (8)"],["berichttext","bericht_en","dat","reads on first call"],
+ ["bestand","zuwachs","imp","info_lesen, info_setzen, grenze_tag … (7)"],
+ ["eventsplit","analyse","imp","oeffne_ha_db"],["werte","analyse","imp","oeffne_ha_db"],
+ ["loeschen","regeln","imp","anzeige, ist_verwaist"],["loeschen","probelauf","imp","stichtag"],
+ ["nachtrag","zuwachs","imp","migriere, schreibe_zeilen, info_* … (7)"],["nachtrag","analyse","imp","lokaler_tag, tag_sql, versatz_abschnitte"],
+ ["optimierung","herkunft","imp","verwendungs_dateien, json_lesen"],["optimierung","probelauf","imp","aelter, histogramm, stichtag, MIN_KEEP_DAYS … (7)"],["optimierung","bytewerte","imp","B_*, KURZ_PRO_TAG, LTS_PRO_TAG (7)"],["optimierung","regeln","imp","Aufloeser, wirksame_tage … (13)"],
+ ["probelauf","regeln","imp","Aufloeser, halte_vielschreiber, halte_unbenutzt … (12)"],["probelauf","bytewerte","imp","B_*, MESSUNG (9)"],["bytewerte","struktur","imp","lies (table sizes for messwerte_setzen)"],
+ ["regelcheck","optimierung","imp","vorfilter"],["regelcheck","bytewerte","imp","B_STATE, B_KURZ, B_LTS, B_ATTR_* … (7)"],["regelcheck","regeln","imp","Aufloeser, rang, HYSTERESE, umbenennung_kuerzer … (14)"],["regelcheck","tote","imp","finde, tote_muster … (4)"],
+ ["struktur","zuwachs","imp","grenze_tag, ZUWACHS_MONATE"],
+ ["tote","analyse","imp","hole_zustaende, lies_registry"],["tote","regeln","imp","ist_verwaist"],
+ ["verlauf","bytewerte","imp","gewichte"],["verlauf","verursacher","imp","farben, OHNE"],["verlauf","zuwachs","imp","QUELLEN"],
+ ["verursacher","bytewerte","imp","B_*, KURZ_PRO_TAG … (7)"],
+ ["warnungen","herkunft","imp","yaml_dateien, json_lesen"],["warnungen","regeln","imp","Aufloeser, HA_STANDARD_ID, in_tagen … (6)"],
+ ["init","coordinator","imp","DbhCoordinator: befehl(), bericht()"],["init","kern","imp","loesche() in PurgeTask"],["init","kompat_i","imp","lade, freigegeben, kopf"],
+ ["init","const","imp","DOMAIN, KOPF_*"],["init","entitaeten","imp","load the platforms sensor, binary_sensor, button (forward_entry_setups)"],
+ ["coordinator","bruecke","imp","lauf_beendet"],["coordinator","const","imp","KOPF, EVENT_LAUF_BEENDET"],
+ ["entitaet","coordinator","imp","DbhCoordinator"],["entitaet","bruecke","imp","werte()"],["entitaet","const","imp","DOMAIN, NAME"],
+ ["entitaeten","entitaet","imp","DbhEntitaet"],["entitaeten","bruecke","imp","AMPEL, ZUSTAENDE"],["entitaeten","const","imp","DOMAIN"],
+ ["config_flow","const","imp","DOMAIN, NAME"],["config_flow","coordinator","imp","app_erreichbar (check before creating the entry)"],["tests","init","imp","async_setup_component, unloading"],["tests","config_flow","imp","Flow user/hassio"],
+ ["index","main","http","Ingress: 66 GUI routes /api/… (fetch)"],
+ ["index","i18n","http","<script src=i18n.js>: translates the rendered texts"],
+ ["i18n","en","http","fetch i18n/en.json (only if the language is not German)"],
+ ["i18n","main","http","GET api/sprache (fallback if the HA page provides no language)"],
+ ["main","en","dat","serves /i18n.js and /i18n/en.json"],
+ ["main","ha_config","dat",".storage/core.config (language for /api/sprache and the report, internal_url for the links in the mail)"],
+ ["pruefen","en","dat","checks: every visible text has an entry"],
+ ["pruefen","uebers","dat","checks de.yaml and en.yaml against config.yaml"],
+ ["coordinator","main","http","GET /api/auto/status (30 s, during a run 5 s; contains repack_potenzial and db_schaden); POST loeschlauf, analyse, attribut_analyse, abbrechen; GET bericht (120 s, with sprache and vergleich_monate); header X-DBH-Schluessel"],
+ ["automatik","supervisor","http","POST /discovery, GET /addons/self/info"],["main","supervisor","http","GET /addons/self/info, /core/info, /network/info; POST /addons/self/options (via automatik.supervisor_api)"],
+ ["analyse","supervisor","http","GET /core/api/states"],
+ ["loeschen","supervisor","http","POST services rs_db_hygiene/purge (also mit_meta), purge_states, recorder/purge_entities; GET states, services, /jobs/info"],
+ ["supervisor","init","http","HA REST API calls the services purge / purge_states"],
+ ["supervisor","recorder","http","recorder.purge_entities (only without the integration)"],
+ ["automation","init","http","loeschlauf_starten 00:30, analyse_starten after the repack, bericht_erstellen Sun 05:30"],
+ ["automation","recorder","http","recorder.purge repack: true (Sun 04:00, without keep_days)"],
+ ["automation","smtp","http","smtp.send_message with b.mail.*"],
+ ["init","recorder","http","queue_task(PurgeTask / PurgeEntitiesTask / GewichtTask), async_import_statistics"],
+ ["supervisor","config_flow","evt","Discovery → async_step_hassio (host, port, schluessel)"],
+ ["coordinator","automation","evt","Event rs_db_hygiene_lauf_beendet"],
+ ["entitaeten","automation","evt","sensor.rs_db_hygiene_status in wait_template and conditions"],
+ ["zeitplan","main","evt","daily 23:55: analysis + attribute analysis, then precalculate the report and full check of the database"],
+ ["analyse","ha_db","dat","reads (mode=ro)"],["analyse","ha_config","dat","core.entity_registry, recorder configuration also from packages"],
+ ["analyse","cache","dat","writes (also lts_ohne_entitaet)"],["analyse","attr","dat","writes (attribute analysis)"],
+ ["herkunft","ha_config","dat",".storage registries, YAML"],["warnungen","ha_config","dat",".storage/energy, config_entries, helpers, YAML, created_at of the entity registry"],
+ ["optimierung","ha_config","dat","dashboards, automations, scripts (usage)"],["optimierung","cache","dat","reads"],
+ ["kompatibilitaet","ha_db","dat","read schema version"],["kompatibilitaet","ha_config","dat","own approval file"],
+ ["zuwachs","ha_db","dat","reads (mode=ro)"],["zuwachs","zuwachsdb","dat","updates"],
+ ["bestand","bestanddb","dat","writes"],["struktur","strukturdb","dat","writes"],
+ ["probelauf","cache","dat","reads"],["probelauf","attr","dat","reads"],
+ ["verlauf","zuwachsdb","dat","reads"],["bericht","zuwachsdb","dat","reads"],["bericht","berichtdat","dat","daily snapshots, latest report"],
+ ["loeschen","ha_db","dat","reads (mode=ro) for the plan"],["loeschen","cache","dat","reads"],["loeschen","attr","dat","removes finished rows"],["loeschen","laeufe","dat","log per run, with the field regeln"],
+ ["regeln","regeljson","dat","loads, saves, backs up"],["main","options","dat","reads app options"],["main","vorlauf","dat","acknowledged deletion warnings"],["main","cache","dat","reads lts_ohne_entitaet"],["main","zuwachsdb","dat","reads for trend arrows (7 d against 7 d)"],["main","strukturdb","dat","repack potential (latest snapshot)"],["main","berichtdat","dat","latest report for /api/sprung"],
+ ["backupquelle","supervisor","http","GET /backups, details, download; POST /backups/reload (only re-reads the list)"],["backupquelle","share","dat","reads .tar and SQLite files (ro)"],["backupquelle","quelledb","dat","writes the database of the source"],["backupquelle","ha_config","dat","finds and reads home-assistant_v2.db.corrupt.* (ro)"],["rettung","share","dat","reads the damaged file page by page (or its copy)"],["rettung","quelledb","dat","writes an intact database with what is readable"],["wiederherstellung","share","dat","reads directly if there is no space for a copy"],
+ ["wiederherstellung","quelledb","dat","reads the hours of the source"],["wiederherstellung","ha_db","dat","reads (mode=ro): comparison before, verification after"],["wiederherstellung","whjson","dat","log and backed-up values"],
+ ["wiederherstellung","ws","http","recorder/import_statistics (at most 5,000 hours per call), adjust_sum_statistics, call_service winkel_importieren"],["ws","init","http","calls rs_db_hygiene.winkel_importieren"],["coordinator","reparaturen","http","issue “Database damaged”"],["init","reparaturen","http","issue “Schema not approved”"],["aufzeichnung","ws","http","recorder/entity_options/get"],["ws","recorder","http","import runs in the queue of the recorder"],
+ ["aufzeichnung","cache","dat","reads the entities of the last analysis"],["aufzeichnung","aufzjson","dat","writes"],["db_pruefung","ha_db","dat","quick_check or integrity_check (mode=ro)"],["db_pruefung","pruefjson","dat","records damage and last full check"],["db_pruefung","quelledb","dat","integrity_check of the statistics tables"],
+ ["kern","ha_db","dat","DELETE 5,000 rows at a time in the recorder session"],["init","ha_db","dat","clear_statistics with mit_meta, mean_weight for angles (in the recorder queue)"],["recorder","ha_db","dat","writes, purges, repack"]
+].map((a,i)=>({i,f:a[0],t:a[1],ty:a[2],lab:a[3],hub:!!a[4]}));
+const FLOWS=[
+ {k:"start",t:"Start: app registers with HA",s:"Discovery, key, status polling",steps:[
+   "run.sh starts main.py; the key is read from /data or newly created.",
+   "automatik.melde_discovery reports host, port and schluessel to the Supervisor (/discovery).",
+   "HA calls config_flow.async_step_hassio; the entry stores the connection data.",
+   "__init__.py creates the coordinator, loads the entities and registers the bridge services.",
+   "From now on the coordinator polls GET /api/auto/status every 30 s with the header X-DBH-Schluessel."],
+  e:[["main","automatik"],["automatik","supervisor"],["supervisor","config_flow"],["init","coordinator"],["init","entitaeten"],["coordinator","main"],["main","options"]]},
+ {k:"nacht",t:"Night run from HA",s:"Deletion run, purge, repack, analyses",steps:[
+   "At 00:30 the example automation waits until no job is running and calls rs_db_hygiene.loeschlauf_starten.",
+   "The coordinator sends POST /api/auto/loeschlauf to main.py.",
+   "main.py checks for blocks (loeschen.sperre, schema approval in kompatibilitaet). It then always runs a new analysis first and starts loeschen.Lauf with the fresh plan as of the reference date (probelauf.stichtag).",
+   "Before the first task db_pruefung checks the database file, with the full check for runs from HA. If there is damage, the run deletes nothing.",
+   "For each task loeschen calls rs_db_hygiene.purge or purge_states through the Supervisor (without the integration: recorder.purge_entities). Orphaned statistics with long-term “none” go with mit_meta, including statistics_meta.",
+   "__init__.py puts a PurgeTask into the recorder queue; kern.loesche deletes in the DB in batches.",
+   "After the run main.py itself starts analysis and attribute analysis as one job.",
+   "During the run the coordinator polls every 5 s, detects the end and fires rs_db_hygiene_lauf_beendet.",
+   "The automation waits for rs_db_hygiene_lauf_beendet (at most 4 h) and reports the result as a persistent_notification.",
+   "On Sundays at 04:00 the repack example starts recorder.purge with repack: true (without keep_days, i.e. up to purge_keep_days) and then analyse_starten with continue_on_error. It does not run if database damage is reported."],
+  e:[["automation","init"],["init","coordinator"],["coordinator","main"],["main","loeschen"],["main","kompatibilitaet"],["main","db_pruefung"],["db_pruefung","ha_db"],["loeschen","supervisor"],["supervisor","init"],["init","recorder"],["init","kern"],["kern","ha_db"],["loeschen","laeufe"],["loeschen","attr"],["main","analyse"],["main","probelauf"],["loeschen","probelauf"],["coordinator","automation"],["automation","recorder"],["recorder","ha_db"]]},
+ {k:"bericht",t:"Weekly status report",s:"Example Sundays 05:30, mail from the app",steps:[
+   "The automation waits until the app is ready and calls rs_db_hygiene.bericht_erstellen.",
+   "The coordinator fetches GET /api/auto/bericht (up to 120 s), optionally with sprache and vergleich_monate.",
+   "main.py determines the language (parameter sprache, otherwise the system language from core.config), has bericht.baue calculate and compares with the daily snapshot from 7 days ago in bericht_staende/ (with vergleich_monate: snapshot before the start of the month). The section on upcoming deletions comes from warnungen.vorlauf_pruefung.",
+   "bericht_mail.mail assembles subject, text and HTML (texts via berichttext and bericht_en.json, links via gui_link); the response ends up in the variable b.",
+   "The automation sends b.mail via smtp.send_message. None of it ends up in a sensor attribute.",
+   "If someone clicks a link in the mail, the GUI opens the app with short code and report date; main.py resolves it via /api/sprung against the most recently stored report (older link: notice, current state)."],
+  e:[["automation","init"],["init","coordinator"],["coordinator","main"],["main","ha_config"],["main","bericht"],["main","warnungen"],["bericht","berichtdat"],["bericht","zuwachsdb"],["bericht","berichttext"],["main","bericht_mail"],["bericht_mail","berichttext"],["berichttext","bericht_en"],["automation","smtp"],["index","main"],["main","berichtdat"]]},
+ {k:"analyse",t:"Analysis (inside the app)",s:"Schedule 23:55 or button",steps:[
+   "The schedule in main.py (fixed 23:55), the end of a deletion run, the button in the GUI or analyse_starten from HA starts the job.",
+   "analyse fetches /api/states through the Supervisor and reads registry and origin from /homeassistant.",
+   "analyse reads the recorder DB read-only and writes cache.db including lts_ohne_entitaet; the attribute analysis writes attribute.db.",
+   "Growth, current rows and structure are updated along the way; struktur.db then provides the sparklines in the tile grid.",
+   "After that main.py precalculates the status report in the background."],
+  e:[["zeitplan","main"],["main","analyse"],["analyse","supervisor"],["analyse","herkunft"],["herkunft","ha_config"],["analyse","ha_config"],["analyse","ha_db"],["analyse","cache"],["analyse","attr"],["analyse","zuwachs"],["zuwachs","zuwachsdb"],["analyse","bestand"],["bestand","bestanddb"],["analyse","struktur"],["struktur","strukturdb"],["main","bericht"]]},
+ {k:"repack",t:"Repack potential",s:"Analysis → sensor",steps:[
+   "On every analysis struktur.py records the table sizes including free pages (PRAGMA freelist_count) and unused bytes in used pages (dbstat unused) and stores them in struktur.db.",
+   "struktur.repack_potenzial reads the latest snapshot (cached by the modification time of the file).",
+   "main.py shows the value in the cockpit and passes it to the integration in /api/auto/status.",
+   "bruecke.py turns it into the sensor sensor.rs_db_hygiene_repack_potenzial (GB); without a measurement it stays unknown."],
+  e:[["main","analyse"],["analyse","struktur"],["struktur","strukturdb"],["main","struktur"],["main","strukturdb"],["coordinator","main"],["coordinator","bruecke"],["entitaeten","bruecke"]]},
+ {k:"schaden",t:"Check database for damage",s:"Block, banner, repair issue",steps:[
+   "The check runs before every deletion run (full check from HA, quick check from the app), before restores (quick check) and at night after the analysis at 23:55 (full check, unless a deletion run has already done one within the last 24 hours).",
+   "If db_pruefung finds damage, it records it in db_pruefung.json. main.py then blocks deletion runs and restores, even after a restart of the app.",
+   "The interface shows a red banner, the status report turns red.",
+   "The coordinator sees the damage in the status and creates a repair issue in HA; the status sensor gets datenbank_beschaedigt, and the repack example then does not run.",
+   "The app repairs nothing. After a backup has been restored, a full check without findings lifts the block, then the app runs a new analysis.",
+   "If HA has renamed the database itself and started a new one, the app checks the new one on its own and offers the old one as an import source."],
+  e:[["zeitplan","main"],["main","db_pruefung"],["db_pruefung","ha_db"],["db_pruefung","pruefjson"],["automatik","db_pruefung"],["main","automatik"],["index","main"],["main","bericht"],["coordinator","main"],["coordinator","reparaturen"],["coordinator","bruecke"],["entitaeten","bruecke"],["entitaeten","automation"],["main","analyse"],["main","backupquelle"],["backupquelle","ha_config"]]},
+ {k:"wh",t:"Restore long-term data",s:"Backup, database file or old sensor",steps:[
+   "Tick entities in the Entities table and choose “Restore …”. main.py checks which entities are ruled out from the start (for example no long-term data or not recorded).",
+   "backupquelle lists the backups of the Supervisor, the files under /share and databases renamed by HA. When moving from an old sensor this step is omitted, the source is then the live database.",
+   "The backup is read and decrypted directly from the download; only the database ends up as quelle.db under /data. If there is no space for a single database file, the app reads it where it is.",
+   "db_pruefung checks the statistics tables of the source. If they are damaged, rettung extracts page by page what is still readable.",
+   "wiederherstellung.vergleiche shows per entity which hours are missing and what speaks against it; vorschau provides the chart. einheiten converts if necessary, zaehler adjusts the sums of counters.",
+   "At the start main.py checks everything once more, plus running jobs, schema approval and running backups. db_pruefung checks the HA database (quick check, valid for further restores for 1 hour).",
+   "If values are to be replaced, the app backs up the old ones first. It then passes the hours to HA in batches: measurements and counters via recorder/import_statistics, angles via winkel_importieren of the integration. The recorder does the writing.",
+   "After each batch the app reads the database until exactly these values are there. The log is in wiederherstellung.json, then an analysis runs."],
+  e:[["index","main"],["main","wiederherstellung"],["main","backupquelle"],["backupquelle","supervisor"],["backupquelle","share"],["backupquelle","ha_config"],["backupquelle","quelledb"],["main","rettung"],["rettung","share"],["rettung","quelledb"],["main","db_pruefung"],["db_pruefung","quelledb"],["db_pruefung","ha_db"],["db_pruefung","pruefjson"],["wiederherstellung","quelledb"],["wiederherstellung","ha_db"],["wiederherstellung","aufzeichnung"],["wiederherstellung","zaehler"],["wiederherstellung","einheiten"],["wiederherstellung","ws"],["ws","recorder"],["ws","init"],["init","recorder"],["recorder","ha_db"],["wiederherstellung","whjson"],["main","analyse"]]},
+ {k:"lts",t:"Delete statistics without entity",s:"From the tab in the GUI",steps:[
+   "The analysis creates the table lts_ohne_entitaet in cache.db: statistics whose entity no longer exists in HA.",
+   "The GUI shows them via GET /api/lts_ohne_entitaet; main.py marks counters and protects sources of the energy dashboard and of helpers (warnungen.kontext).",
+   "POST /api/lts_ohne_entitaet/loeschen checks main switch, running job, integration, schema approval and backup, at most 500 statistics, counters only with a separate confirmation.",
+   "Before each batch loeschen.Lauf checks live whether the entity exists again and calls rs_db_hygiene.purge with alle and mit_meta.",
+   "The integration deletes the rows in the recorder queue and then removes the entry from statistics_meta with HA's clear_statistics. The run is logged under laeufe/."],
+  e:[["analyse","cache"],["index","main"],["main","cache"],["main","warnungen"],["warnungen","ha_config"],["main","loeschen"],["loeschen","supervisor"],["supervisor","init"],["init","recorder"],["init","kern"],["kern","ha_db"],["init","ha_db"],["loeschen","laeufe"]]},
+ {k:"gui",t:"Edit rules in the GUI",s:"Ingress, dry run, rules",steps:[
+   "The browser loads index.html and i18n.js. If the profile language is not German, i18n.js fetches the dictionary en.json and translates the texts in the browser; date and numbers follow the HA profile.",
+   "The browser calls the routes /api/regeln, /api/probelauf, /api/regelcheck etc. through Ingress. Responses and messages arrive in German and are only translated for display.",
+   "main.py loads and saves the rules via regeln.py (with a backup).",
+   "probelauf calculates the effect based on cache.db and attribute.db, without deleting.",
+   "regelcheck, optimierung, tote and warnungen provide findings, recommendations, renamed entities and warnings, plus the deletion warning banner (only before the first deletion per entity, can be acknowledged in vorlauf_quittiert.json, NOTAM brings acknowledged ones back)."],
+  e:[["index","i18n"],["i18n","en"],["i18n","main"],["index","main"],["main","regeln"],["regeln","regeljson"],["main","probelauf"],["probelauf","regeln"],["probelauf","bytewerte"],["probelauf","cache"],["probelauf","attr"],["main","regelcheck"],["regelcheck","bytewerte"],["regelcheck","optimierung"],["regelcheck","tote"],["main","warnungen"],["main","vorlauf"],["main","optimierung"]]}
+];
+
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+const defs=el("defs",{},svg);
+for(const [t,v] of [["imp","--e-imp"],["http","--e-http"],["dat","--e-dat"],["evt","--e-evt"]]){
+  const m=el("marker",{id:"m-"+t,viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"9",markerHeight:"9",markerUnits:"userSpaceOnUse",orient:"auto-start-reverse"},defs);
+  el("path",{d:"M0,1 L10,5 L0,9 z",style:"fill:var("+v+")"},m);
+}
+// Zones
+const zones=[
+ ["app",30,30,1050,1160,"APP","rs_db_hygiene · own container, Python 3, port 8099; the interface runs in the browser"],
+ ["int",1180,30,450,440,"INTEGRATION","runs in Home Assistant"],
+ ["ha",1180,512,450,678,"HOME ASSISTANT","Core, Supervisor, files"]];
+const subs=[[42,76,1026,96,"Interface (in the browser)"],[42,960,1026,218,"/data: the app's own files"]];
+const zg=el("g",{},svg), kg=el("g",{});
+for(const [c,x,y,w,h,t,s] of zones){
+  el("rect",{x,y,width:w,height:h,rx:12,class:"zone "+c},zg);
+  el("path",{d:`M${x},${y+34} V${y+12} a12,12 0 0 1 12,-12 H${x+w-12} a12,12 0 0 1 12,12 V${y+34} z`,class:"zk "+c},kg);
+  const a=el("text",{x:x+16,y:y+24,class:"zkt"},kg);a.textContent=t;
+  const b=el("text",{x:x+w-14,y:y+23,class:"zks","text-anchor":"end"},kg);b.textContent=s}
+for(const [x,y,w,h,t] of subs){el("rect",{x,y,width:w,height:h,rx:8,class:"zone sub"},zg);const tx=el("text",{x:x+14,y:y+19,class:"zt"},zg);tx.textContent=t}
+// Column titles and hub bus
+const cg=el("g",{},svg);
+["Analysis & statistics","Rules & dry run","Evaluation & report","Deletion & bridge"].forEach((t,i)=>{const x=[50,310,570,830][i];const tx=el("text",{x,y:322,class:"ct"},cg);tx.textContent=t});
+el("path",{d:"M550,270 V292 M155,292 H935",class:"bus"},cg);
+{const tx=el("text",{x:830,y:622,class:"ct"},cg);tx.textContent="Translation (repo only)"}
+{const tx=el("text",{x:50,y:814,class:"ct"},cg);tx.textContent="Restore & check"}
+const bt=el("text",{x:720,y:286,class:"bust"},cg);bt.textContent="main.py imports 27 of the 31 other modules";
+// Notes in the empty area
+const notes=["Interfaces app ↔ HA","• GUI: only via Ingress (172.30.32.2), CSRF check","• Integration → app: /api/auto/* with X-DBH-Schluessel","• App → HA: Supervisor REST and WebSocket, SUPERVISOR_TOKEN","• Deleting and importing only via HA in the recorder","• Backups: only list and read (role backup)","• /homeassistant and /share read-only for the app","• Blocked without schema approval (schema 53)","• Blocked if the database file is damaged"].map((s,i)=>[1200,994+i*22,s]);
+const ng=el("g",{},svg);
+notes.forEach(([x,y,t],i)=>{const tx=el("text",{x,y,class:"note"},ng);tx.textContent=t;if(!i){tx.setAttribute("style","font-weight:600;fill:var(--ink)")}});
+
+const eg=el("g",{},svg);svg.appendChild(kg);const nodeG=el("g",{},svg);
+for(const id in N){const n=N[id];n.id=id;n.cx=n.x+n.w/2;n.cy=n.y+n.h/2}
+const bulgeUse={};
+function pathFor(e){
+  const a=N[e.f],b=N[e.t];
+  if(e.hub){const sx=a.cx+(b.cx-a.cx)*0.12,sy=a.y+a.h,tx=b.cx,ty=b.y;return `M${sx},${sy} C${sx},${sy+70} ${tx},${ty-70} ${tx},${ty}`}
+  const ov=a.x<b.x+b.w&&b.x<a.x+a.w;
+  if(!ov){const r=a.cx<b.cx;const sx=r?a.x+a.w:a.x,tx=r?b.x:b.x+b.w,sy=a.cy,ty=b.cy;const k=Math.max(36,Math.abs(tx-sx)*0.45);
+    return `M${sx},${sy} C${sx+(r?k:-k)},${sy} ${tx-(r?k:-k)},${ty} ${tx},${ty}`}
+  const down=b.cy>a.cy;const gap=down?b.y-(a.y+a.h):a.y-(b.y+b.h);
+  if(gap<=24){const sx=Math.max(a.x,b.x)+Math.min(a.w,b.w)/2,sy=down?a.y+a.h:a.y,ty=down?b.y:b.y+b.h;return `M${sx},${sy} L${sx},${ty}`}
+  const right=b.cx-a.cx>40;const key=(right?"r":"l")+Math.round((right?Math.max(a.x+a.w,b.x+b.w):Math.min(a.x,b.x))/20);
+  const k=bulgeUse[key]=(bulgeUse[key]||0)+1;const bl=14+((k-1)%4)*6+Math.min(16,Math.abs(b.cy-a.cy)*0.03);
+  if(right){const sx=a.x+a.w,tx=b.x+b.w;return `M${sx},${a.cy} C${Math.max(sx,tx)+bl},${a.cy} ${Math.max(sx,tx)+bl},${b.cy} ${tx},${b.cy}`}
+  const sx=a.x,tx=b.x;return `M${sx},${a.cy} C${Math.min(sx,tx)-bl},${a.cy} ${Math.min(sx,tx)-bl},${b.cy} ${tx},${b.cy}`;
+}
+for(const e of E){
+  e.el=el("path",{d:pathFor(e),class:"e "+e.ty+(e.hub?" hub":""),"marker-end":"url(#m-"+e.ty+")"},eg);
+  const t=el("title",{},e.el);t.textContent=N[e.f].l+" → "+N[e.t].l+": "+e.lab;
+}
+for(const id in N){const n=N[id];
+  const g=el("g",{class:"n "+reg(n)+" "+(n.g==="dat"||n.datei?"dat ":"")+(n.cli?"cli":""),tabindex:"0",role:"button","aria-label":n.l+", "+n.s},nodeG);
+  el("rect",{x:n.x,y:n.y,width:n.w,height:n.h,rx:6,class:"nb"},g);
+  el("rect",{x:n.x,y:n.y+6,width:5,height:n.h-12,rx:2,class:"zk "+reg(n)},g);
+  const big=n.h>=54;
+  const lang=n.l.length>=17&&n.w<=210;
+  const t1=el("text",{x:n.x+14,y:n.y+(big?24:19),class:"nn"},g);t1.textContent=n.l;if(lang)t1.setAttribute("style","font-size:13px");
+  const t2=el("text",{x:n.x+14,y:n.y+(big?44:36),class:"ns"},g);t2.textContent=n.s;
+  if(n.z&&!big&&!lang){const tz=el("text",{x:n.x+n.w-8,y:n.y+19,class:"nz","text-anchor":"end"},g);tz.textContent=n.z}
+  n.el=g;
+  g.addEventListener("click",ev=>{ev.stopPropagation();selectNode(id)});
+  g.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();selectNode(id)}});
+}
+svg.addEventListener("click",()=>reset());
+
+const TYN={imp:"Import",http:"HTTP/service",dat:"Data",evt:"Event"};
+function clearMarks(){svg.classList.remove("sel");E.forEach(e=>e.el.classList.remove("on"));for(const id in N)N[id].el.classList.remove("on","cur");document.querySelectorAll(".flow").forEach(b=>b.setAttribute("aria-pressed","false"))}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function item(e,other){return `<li><span class="tag ${e.ty}">${TYN[e.ty]}</span>${dot(other)}<button class="lnk" data-n="${other}">${esc(N[other].l)}</button> <span class="lbl">${esc(e.lab)}</span></li>`}
+function selectNode(id){
+  clearMarks();const n=N[id];svg.classList.add("sel");n.el.classList.add("on","cur");
+  const out=[],inn=[];
+  for(const e of E){if(e.f===id){out.push(e);e.el.classList.add("on");N[e.t].el.classList.add("on")}if(e.t===id){inn.push(e);e.el.classList.add("on");N[e.f].el.classList.add("on")}}
+  const ord={http:0,evt:1,imp:2,dat:3};const so=(x,y)=>ord[x.ty]-ord[y.ty];out.sort(so);inn.sort(so);
+  panel.innerHTML=`<div class="eyebrow">${dot(id)}${esc(wo(n))}${n.z?" · "+n.z.toLocaleString("en-US")+" lines":""}</div><h3>${esc(n.l)}</h3><div class="pfad">${esc(n.f||"")}</div><p>${esc(n.d)}</p>`+
+   (out.length?`<h4>Uses (${out.length})</h4><ul>${out.map(e=>item(e,e.t)).join("")}</ul>`:"")+
+   (inn.length?`<h4>Used by (${inn.length})</h4><ul>${inn.map(e=>item(e,e.f)).join("")}</ul>`:"");
+  bindLinks();
+}
+function selectFlow(f,btn){
+  clearMarks();svg.classList.add("sel");btn.setAttribute("aria-pressed","true");
+  for(const [a,b] of f.e){const e=E.find(x=>x.f===a&&x.t===b);if(e){e.el.classList.add("on");N[a].el.classList.add("on");N[b].el.classList.add("on")}}
+  panel.innerHTML=`<div class="eyebrow">Workflow</div><h3>${esc(f.t)}</h3><div class="pfad">${esc(f.s)}</div><ol>${f.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol><h4>Modules involved</h4><ul>${[...new Set(f.e.flat())].map(id=>`<li>${dot(id)}<button class="lnk" data-n="${id}">${esc(N[id].l)}</button></li>`).join("")}</ul>`;
+  bindLinks();
+  if(window.matchMedia("(max-width:1300px)").matches)svg.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function bindLinks(){panel.querySelectorAll(".lnk").forEach(b=>b.addEventListener("click",()=>selectNode(b.dataset.n)))}
+function reset(){clearMarks();panel.innerHTML=`<div class="eyebrow">Details</div><h3>Choose a module or workflow</h3><p style="margin-top:10px">Click a box to see what the module does, which modules, services and files it uses and what uses it. The number at the top right of the box is the number of lines.</p><h4>Colours</h4><ul>${Object.keys(RN).map(k=>`<li><span class="dot ${k}"></span>${RN[k]}</li>`).join("")}</ul><p class="lbl" style="margin-top:8px">Dashed border: data file or tool, not a running module.</p><h4>Most used</h4><ul><li><button class="lnk" data-n="regeln">regeln.py</button> <span class="lbl">imported by 8 modules</span></li><li><button class="lnk" data-n="bytewerte">bytewerte.py</button> <span class="lbl">imported by 7 modules</span></li><li><button class="lnk" data-n="zuwachs">zuwachs.py</button> <span class="lbl">imported by 7 modules</span></li><li><button class="lnk" data-n="analyse">analyse.py</button> <span class="lbl">imported by 7 modules</span></li></ul>`;bindLinks()}
+const fl=document.getElementById("flows");
+FLOWS.forEach(f=>{const b=document.createElement("button");b.className="flow";b.id="flow-"+f.k;b.setAttribute("aria-pressed","false");b.innerHTML=`<b>${esc(f.t)}</b><span>${esc(f.s)}</span>`;b.addEventListener("click",()=>selectFlow(f,b));fl.appendChild(b)});
+document.querySelectorAll(".chip[data-t]").forEach(c=>c.addEventListener("click",()=>{const on=c.getAttribute("aria-pressed")==="true";c.setAttribute("aria-pressed",String(!on));svg.classList.toggle("no-"+c.dataset.t,on)}));
+const hb=document.getElementById("f-hub");hb.addEventListener("click",()=>{const on=hb.getAttribute("aria-pressed")==="true";hb.setAttribute("aria-pressed",String(!on));svg.classList.toggle("showhub",!on)});
+reset();
+// Processes: steps in columns (you, app, integration, Home Assistant). r = row, m = modules of the map.
+// l = condition (branch), li/re = past the next box on the left or right. Lines: v = down, h = horizontal, hd = horizontal then down, dh = down then horizontal, up = back up
+const PROC=[
+ {k:"start",t:"App startup",flow:"start",s:"On every start, for example after an update or a restart of Home Assistant. Nothing is deleted from or written to the HA database.",st:[
+  {i:"1",c:"ha",r:0,t:"Start the app",m:["supervisor"],d:"The Supervisor starts the app's container: when Home Assistant boots, after an update or when you press restart. Changed app options only apply after a restart."},
+  {i:"2",c:"app",r:0,t:"Clean up",m:["main","laeufe","quelledb"],d:"Deletion logs older than the configured period (default 365 days) are removed, their totals stay. The app also deletes a leftover import copy quelle.db. If a deletion run was in progress when the app stopped, it is then marked “interrupted” in the log. It does not continue by itself."},
+  {i:"3",c:"app",r:1,t:"Check recorder settings",m:["main","warnungen","ha_config"],d:"The app reads the recorder settings from configuration.yaml and packages and compares purge_keep_days with your rules."},
+  {i:"x",c:"ab",r:1,l:"doesn't fit?",t:"Banner in the app",m:["index"],d:"Startup continues normally. The interface shows what you should change, and the notice is also in the app log."},
+  {i:"4",c:"app",r:2,t:"Read the key",m:["automatik"],d:"The integration uses this key to identify itself to the app. It is stored in /data/schluessel.txt. The app creates it on the very first start."},
+  {i:"5",c:"app",r:3,t:"Register with Home Assistant",m:["automatik"],d:"Runs in the background, startup does not wait for it. If the Supervisor is not ready yet, the app tries up to 10 times at intervals of 15 seconds."},
+  {i:"6",c:"ha",r:3,t:"Pass on",m:["supervisor"],d:"The Supervisor passes the registration on to Home Assistant (discovery). This starts the setup of the integration."},
+  {i:"7",c:"int",r:4,t:"Adopt the app",m:["config_flow"],d:"If the integration is already set up, it only compares the connection data. If they have changed, it reloads itself."},
+  {i:"y",c:"du",r:5,l:"Integration not set up yet?",t:"Confirm the setup",m:["config_flow"],d:"Only the first time: Home Assistant shows the discovered integration under “Devices & services”, you confirm it once."},
+  {i:"8",c:"app",r:4,t:"Check existing data",m:["main","cache"],d:"Is there already an analysis, and does its structure match the installed version? Then the last state stays until the next analysis. An analysis missed at 23:55 is not made up for at startup."},
+  {i:"z",c:"ab",r:4,l:"missing, outdated?",t:"Analyse immediately",m:["analyse"],d:"On the first start or if an update has changed the structure of the data. This takes a while depending on the size of the database, only then are there numbers in the tables. This first run does not evaluate the attributes."},
+  {i:"9",c:"app",r:6,t:"Schedule starts",m:["zeitplan","main"],d:"Every 30 seconds the app checks whether something is due: the analysis at 23:55, the nightly database check or an expired import copy. If damage is reported, it also checks whether Home Assistant has started a new database."},
+  {i:"10",c:"int",r:6,t:"Poll the status",m:["coordinator","entitaeten"],d:"The integration polls the app every 30 seconds, during a deletion run every 5, and fills its sensors with the result."},
+  {i:"11",c:"du",r:7,t:"Use the app",m:["index"],d:"Everything is ready now. The other processes show what happens next."}],
+  ln:[["h","1","2","starts"],["v","2","3"],["h","3","x"],["v","3","4"],["v","4","5"],["h","5","6","address and key"],["v","6","7"],["dh","7","y","only the first time",-60],["v","7","10"],["v","5","8"],["h","8","z"],["v","8","9"],["h","10","9","every 30 seconds"],["v","9","11"]]},
+
+ {k:"import",t:"Import long-term data",flow:"wh",s:"From a backup or a database file. When moving from an old sensor, steps 2 to 6 are omitted, the source is then the live database.",st:[
+  {i:"1",c:"du",r:0,t:"Select entities",m:["index"],d:"You tick the entities in the table and open “Restore …”. Unsuitable ones are ruled out right away, for example those without long-term data or not recorded."},
+  {i:"2",c:"app",r:1,t:"Find import sources",m:["main","backupquelle"],d:"The app looks in three places: backups known to Home Assistant, files under /share and databases that Home Assistant has put aside as damaged. It also shows how much space is free on the HA disk."},
+  {i:"a",c:"ha",r:1,t:"Local and NAS",m:["supervisor","share"],d:"Backups are stored locally or on network storage that is connected in Home Assistant for backups; the list comes from the Supervisor. Your own files are under /share, also on a NAS connected as a “share”."},
+  {i:"3",c:"du",r:2,t:"Choose import source",m:["index"],d:"You choose a backup or a database file. If the backup is encrypted, you enter the key. It stays in the browser tab only and is not stored."},
+  {i:"4",c:"app",r:3,t:"Check space on the HA disk",m:["backupquelle"],d:"Does the database fit on the Home Assistant disk with 1 GB still free afterwards? This determines where the app works with the import data."},
+  {i:"z",c:"du",r:3,l:"Backup, but no space?",t:"Unpack it on the PC",m:["share"],rot:1,d:"The app has to unpack the database from a backup onto the HA disk, even if the backup is on the NAS. If there is not enough space, it stops with instructions: download the backup, unpack it on the PC, put home-assistant_v2.db on a NAS that is connected in Home Assistant as a “share”, and select it here as a database file. If Home Assistant runs in a VM, a larger disk is easier."},
+  {i:"5a",c:"app",r:4,t:"Fits: copy on the HA disk",m:["backupquelle","quelledb"],d:"Location: /data/wiederherstellung/quelle.db, i.e. the app's data folder on the HA disk. A backup is decrypted while it is loading and only the database is stored, a database file is copied. There is only ever one copy, a new one replaces the old one."},
+  {i:"b",c:"ha",r:4,t:"Deliver data",m:["supervisor","share"],d:"Backups come as a download from the Supervisor, database files directly from /share. The original stays unchanged."},
+  {i:"5b",c:"app",r:5,t:"Doesn't fit: read from NAS",m:["wiederherstellung","share"],d:"Only for database files: if there is not enough space, the app does not make a copy but reads the file where it is, read-only. This takes longer over the network. If the file changes or the connection drops, the app reports it. If there is a -wal file next to it, it only works with a copy."},
+  {i:"c",c:"ha",r:5,t:"Stays on the NAS",m:["share"],d:"The import data stays on the NAS. No copy is made on the HA disk."},
+  {i:"6",c:"app",r:6,t:"Check the import source",m:["db_pruefung"],d:"The tables with the long-term data are checked, in the copy or directly on the NAS. The check only covers whether the file is intact, not whether the values are correct."},
+  {i:"x",c:"ab",r:6,l:"damaged?",t:"Read what is left",m:["rettung","quelledb"],d:"rettung extracts what is still readable and stores only this long-term data as quelle.db on the HA disk. This also works for a file on the NAS, 1 GB must stay free. If nothing can be rescued, the import ends here."},
+  {i:"7",c:"app",r:7,w:486,t:"Compare and show a preview",m:["wiederherstellung","zaehler","einheiten"],d:"Per entity: which hours are missing, what speaks against restoring them? einheiten converts units, zaehler adjusts the sums of counters."},
+  {i:"8",c:"du",r:8,t:"Review and start",m:["index"],d:"You see the chart, choose the matching entity and the period if necessary, decide per entity whether existing values are replaced, and start."},
+  {i:"9",c:"app",r:9,t:"Check the HA database",m:["main","db_pruefung","ha_db"],d:"First the app compares everything once more. Then comes the quick check of the live database. A good result is valid for further restores for 1 hour."},
+  {i:"y",c:"ab",r:9,l:"blocked, damaged?",t:"No import",m:[],rot:1,d:"The app writes nothing as long as another job or a backup is running, the version of the HA database is not approved or damage is reported. In case of damage, continue with the process “Check database for damage”."},
+  {i:"10",c:"app",r:10,t:"Back up old values",m:["whjson"],d:"Only if values are replaced: the previous ones are first stored in the app's data folder under /data/wiederherstellung_sicherungen. They are kept for the last 20 restores."},
+  {i:"11",c:"app",r:11,t:"Pass on hours in batches",m:["wiederherstellung"],d:"Angles go through the integration, everything else directly to Home Assistant. For counters the app first raises the later sums so that the consumption at the seam is correct."},
+  {i:"12",c:"int",r:11,t:"Weighted angles",m:["init"],d:"Only for angle values such as wind direction: the integration passes them to the recorder with their weight."},
+  {i:"13",c:"ha",r:12,t:"Write values",m:["ws","recorder"],d:"The target is the live database home-assistant_v2.db. Only the Home Assistant recorder writes there, never the app."},
+  {i:"14",c:"app",r:13,t:"Verify and log",m:["wiederherstellung"],d:"After each batch the app reads the database to check that exactly these values are there. If some are still missing after 15 minutes, the restore ends with an error. The progress is continuously recorded in wiederherstellung.json, an aborted restore can simply be repeated."},
+  {i:"15",c:"app",r:14,t:"Refresh and clean up",m:["analyse","quelledb"],d:"A new analysis updates the numbers. The app deletes the copy quelle.db by itself 2 hours after it was last used. A file on the NAS stays there, you remove it yourself."},
+  {i:"16",c:"du",r:15,t:"View the result",m:["index"],d:"You get replaced values back with “Undo …”. This again goes through steps 9 and 11 to 15. Added hours stay."}],
+  ln:[["v","1","2"],["h","2","a","queries"],["v","2","3"],["v","3","4"],["h","4","z"],["up","z","3","choose again"],["v","4","5a"],["h","b","5a","read"],["li","4","5b"],["h","c","5b","read"],["re","5a","6"],["v","5b","6"],["h","6","x"],["v","6","7"],["v","x","7"],["v","7","8"],["v","8","9"],["h","9","y"],["v","9","10"],["v","10","11"],["h","11","12","angles only"],["hd","12","13"],["dh","11","13","measurements and counters",80],["dh","13","14","values are in the database"],["up","14","11","next batch"],["v","14","15"],["v","15","16"]]},
+
+ {k:"analyse",t:"Nightly analysis",flow:"analyse",s:"Every night at 23:55, built into the app. It only reads and deletes nothing. The deletion run at 00:30 then reads once more itself. All results are in the app's data folder (/data), not in the HA database.",st:[
+  {i:"1",c:"app",r:0,t:"23:55: start analysis",m:["zeitplan","main"],d:"The schedule is part of the app, no automation is needed. This close to midnight the daily snapshot is near the end of the day. First the app checks how the recorder is configured."},
+  {i:"x",c:"ab",r:0,l:"something running?",t:"Analysis is skipped",m:[],rot:1,d:"If another job is already running at 23:55, for example a deletion run, the analysis does not start that night. The check in step 8 stays scheduled nevertheless."},
+  {i:"2",c:"app",r:1,t:"Assign entities",m:["analyse","herkunft","ha_config"],d:"Which entities are there, which device and integration do they belong to? The app reads this from the registry and the YAML files under /homeassistant."},
+  {i:"a",c:"ha",r:1,t:"Deliver states",m:["supervisor"],d:"Home Assistant provides all current states through the Supervisor. This is how the app recognises entities that no longer exist."},
+  {i:"3",c:"app",r:2,t:"Evaluate the database",m:["analyse","ha_db","cache"],d:"The app counts the rows of short-term and long-term data per entity, read-only. The result is stored in cache.db and is the basis for tables, dry run and deletion plan."},
+  {i:"y",c:"ab",r:2,l:"error?",t:"Old numbers stay",m:[],rot:1,d:"If the evaluation aborts, the last good state stays and the interface shows the error. The database check in step 8 still takes place."},
+  {i:"4",c:"app",r:3,t:"Record daily values",m:["struktur","zuwachs","bestand"],d:"struktur records the size of the tables, zuwachs the new rows and bestand the current rows per entity. They are stored in struktur.db, zuwachs.db and bestand.db. Histories, trend arrows and the forecast are based on them."},
+  {i:"5",c:"app",r:4,t:"Query recorder filter",m:["aufzeichnung"],d:"Which entities does Home Assistant not record at all? They get the label “RecEx” in the table. The list is in aufzeichnung.json."},
+  {i:"b",c:"ha",r:4,t:"Deliver the filter",m:["ws"],d:"Home Assistant answers the question via the WebSocket API. If that fails, the last state stays and the analysis continues."},
+  {i:"6",c:"app",r:5,t:"Evaluate attributes",m:["analyse","attr"],d:"Second part of the same job: how much space do the attributes take up per entity? The result is stored in attribute.db."},
+  {i:"7",c:"app",r:6,t:"Precalculate status report",m:["bericht","berichtdat"],d:"The app precalculates the report in the background and stores the daily snapshot that later reports compare with."},
+  {i:"c",c:"int",r:6,t:"Fill the sensors",m:["coordinator","entitaeten"],d:"The integration polls the app every 30 seconds and puts the new values into its sensors."},
+  {i:"8",c:"app",r:7,t:"Check the database file",m:["db_pruefung","ha_db"],d:"The full check follows shortly after the end of the analysis. It is omitted if a deletion run has already done a full check within the last 24 hours or the option “Full database check” is off. If the deletion run starts at 00:30, the check makes way for it."},
+  {i:"z",c:"ab",r:7,l:"damaged?",t:"Block and message",m:[],rot:1,d:"Continue with the process “Check database for damage”."},
+  {i:"9",c:"du",r:8,t:"View the new numbers",m:["index"],d:"In the morning cockpit, tables and charts show the new state. You can start the same analysis by hand with the button “Start analysis”, then without the check in step 8. An analysis also runs by itself on the first start of the app and after every deletion run and import."}],
+  ln:[["h","1","x"],["v","1","2"],["h","a","2","all states"],["v","2","3"],["h","3","y"],["v","3","4"],["v","4","5"],["h","b","5","not recorded"],["v","5","6"],["v","6","7"],["h","7","c","status poll"],["v","7","8"],["h","8","z"],["v","8","9"]]},
+
+ {k:"loeschen",t:"Deletion run from Home Assistant",flow:"nacht",s:"Every night at 00:30 with the example automation. If you start the run in the app itself, you see the plan first; the new analysis in step 5 is then omitted.",st:[
+  {i:"1",c:"du",r:0,t:"Set rules and approvals",m:["index","options"],d:"One-time preparation: create rules and switch on “Deletion enabled (main switch)” and “Automation enabled” in the app options. Otherwise nothing is deleted at night."},
+  {i:"2",c:"ha",r:1,t:"00:30: trigger run",m:["automation"],d:"The automation waits at most 1 hour for the nightly analysis to finish. If there is nothing to delete, it ends silently. If the app is blocked or not reachable, it reports that."},
+  {i:"3",c:"int",r:1,t:"Pass on",m:["init","coordinator"],d:"The service loeschlauf_starten sends the request to the app."},
+  {i:"4",c:"app",r:1,t:"Accept the request",m:["main","loeschen"],d:"The app checks approvals and blocks. It cancels a nightly database check that is still running, because the deletion run will do its own check shortly. If an approval is missing, a backup is running, damage is reported or the version of the HA database is not approved, it refuses."},
+  {i:"5",c:"app",r:2,t:"Analyse again and plan",m:["analyse","probelauf"],d:"Before every run from Home Assistant the app reads the database again and calculates a fresh deletion plan. Only this plan is used for deleting."},
+  {i:"x",c:"ab",r:2,l:"error or blocked?",t:"Nothing is deleted",m:[],rot:1,d:"The log says “not started” with the reason, and the automation is told about it. If the analysis failed, the app then checks the database."},
+  {i:"6",c:"app",r:3,t:"Check the database file",m:["db_pruefung","ha_db"],d:"Full check, unless you have switched it off in the app options. In that case, and for runs from the app, it is the faster quick check."},
+  {i:"y",c:"ab",r:3,l:"damaged?",t:"Nothing is deleted",m:[],rot:1,d:"The run ends before it has deleted anything. Continue with the process “Check database for damage”."},
+  {i:"7",c:"app",r:4,t:"Send deletion tasks",m:["loeschen","supervisor"],d:"First statistics and events, then short-term data, then attributes, finally empty statistics entries. Before the short-term data the app recounts and keeps to the maximum. If a backup is running, it waits up to 2 hours. It skips entities that exist again in the meantime. You can cancel the run in the app at any time."},
+  {i:"8",c:"int",r:4,t:"Queue the task",m:["init","kern"],d:"The integration puts the task into the recorder's queue. kern contains the delete commands, which run in batches of 5,000 rows."},
+  {i:"9",c:"ha",r:4,t:"Delete rows",m:["recorder","ha_db"],d:"Deletion takes place in the Home Assistant recorder. This way deleting and recording do not get in each other's way."},
+  {i:"10",c:"app",r:5,t:"Recount and log",m:["loeschen","laeufe"],d:"The app recounts whether the rows are really gone and writes every batch to the log under /data/laeufe immediately. Then the next one follows."},
+  {i:"11",c:"app",r:6,t:"Complete the log",m:["loeschen","laeufe"],d:"When all tasks are done, the run is in the log with rows, duration and status. Whatever the maximum no longer allowed is left for the next run."},
+  {i:"w",c:"ab",r:6,l:"rows remain?",t:"Run ends with an error",m:[],rot:1,d:"If deletion makes no progress, the app ends the run and writes the reason to the log. What has been deleted by then stays deleted. The next run continues with the rest."},
+  {i:"12",c:"int",r:7,t:"Detect the end",m:["coordinator"],d:"During the run the integration asks for the progress every 5 seconds. At the end it fires the event rs_db_hygiene_lauf_beendet."},
+  {i:"13",c:"ha",r:7,t:"Report the result",m:["automation"],d:"The automation waits at most 4 hours for the event and then shows a notification with status, rows and duration."},
+  {i:"14",c:"app",r:7,t:"Refresh the numbers",m:["main","analyse","bericht"],d:"Old logs are cleaned up, then a new analysis and the precalculation of the status report follow."},
+  {i:"15",c:"du",r:8,t:"View the log",m:["index","laeufe"],d:"The deletion log shows per entity how many rows were deleted and which rule applied."}],
+  ln:[["v","1","4"],["h","2","3"],["h","3","4","request"],["v","4","5"],["h","5","x"],["v","5","6"],["h","6","y"],["v","6","7"],["h","7","8","through the Supervisor"],["h","8","9"],["dh","9","10","deleted"],["up","10","7","next batch"],["v","10","11"],["h","11","w"],["v","11","12"],["h","12","13"],["v","11","14"],["v","14","15"]]},
+
+ {k:"schaden",t:"Check database for damage",flow:"schaden",s:"Every night, before every deletion run, before restores and at the push of a button.",st:[
+  {i:"a",c:"du",r:0,t:"Or: press the button",m:["index"],d:"The button “Check database again” is in the red banner, so it only appears after damage has been reported. It always starts a full check."},
+  {i:"1",c:"app",r:0,t:"Check begins",m:["zeitplan","main"],d:"At night after the analysis at 23:55, if no deletion run has done a full check within the last 24 hours and the option “Full database check” is on. Also before every deletion run and before restores."},
+  {i:"b",c:"ha",r:0,t:"Or: deletion run",m:["automation"],d:"The app also checks before every deletion run from Home Assistant, normally with the full check."},
+  {i:"2",c:"app",r:1,t:"Check the database file",m:["db_pruefung"],d:"A nightly check makes way for a deletion run from Home Assistant, which then does its own check. The full check also finds errors in the indexes and takes longer. The quick check is faster and is sufficient before restores."},
+  {i:"c",c:"ha",r:1,t:"Read the database",m:["ha_db"],d:"The app only reads the file. It changes and repairs nothing."},
+  {i:"3",c:"app",r:2,t:"Record the finding",m:["db_pruefung","pruefjson"],d:"Damage is recorded in a separate file of the app. It therefore still applies after a restart."},
+  {i:"x",c:"ab",r:2,l:"no damage?",t:"Done, all is well",m:[],d:"Nothing else happens. If damage was reported before, only a full check lifts the block, a quick check is not enough."},
+  {i:"4",c:"app",r:3,t:"Block deletion and import",m:["main","loeschen"],d:"As long as the damage is recorded, no deletion run and no restore starts."},
+  {i:"5",c:"int",r:3,t:"Pass on",m:["coordinator"],d:"The integration sees the damage at the next status poll. The status sensor gets the attribute datenbank_beschaedigt, and the repack example then does not run."},
+  {i:"6",c:"ha",r:3,t:"Show the message",m:["reparaturen"],d:"In Home Assistant the message is under Settings, System, Repairs."},
+  {i:"7",c:"app",r:4,t:"Show red banner",m:["index","bericht"],d:"The interface shows the red banner with instructions, the status report turns red."},
+  {i:"8",c:"du",r:5,t:"Restore a backup",m:["ha_db"],d:"First copy the damaged database to another place, long-term data can often still be rescued from it. Then restore a backup from before the damage."},
+  {i:"d",c:"ha",r:5,t:"Or: HA starts over",m:["ha_config"],d:"If Home Assistant detects the damage itself, it renames the file to home-assistant_v2.db.corrupt.<time> and starts with an empty one. The app notices this and checks the new file on its own. Steps 8 and 9 are then omitted."},
+  {i:"9",c:"du",r:6,t:"Check again",m:["index"],d:"Button “Check database again” in the red banner. If you do not press it, the nightly check makes up for it if the option “Full database check” is on."},
+  {i:"10",c:"app",r:6,t:"Full check",m:["db_pruefung","ha_db"],d:"The whole file is read thoroughly. Depending on size and storage this takes seconds to minutes."},
+  {i:"y",c:"ab",r:6,l:"still damaged?",t:"Block stays",m:[],rot:1,d:"Nothing changes. Try an older backup."},
+  {i:"11",c:"app",r:7,t:"Unblock and analyse",m:["main","analyse"],d:"Deletion runs and restores are possible again. The app reads all numbers again, the old ones come from the damaged database."},
+  {i:"12",c:"int",r:7,t:"Pass on",m:["coordinator"],d:"The integration removes the message."},
+  {i:"13",c:"ha",r:7,t:"Message disappears",m:["reparaturen"],d:"There is nothing left under Repairs."},
+  {i:"14",c:"du",r:8,t:"Recover long-term data",m:["index","backupquelle"],d:"What is missing since the backup can often be recovered from the damaged database. It appears as an import source if Home Assistant has renamed it or you put it under /share. Continue with the process “Import long-term data”."}],
+  ln:[["h","a","1"],["h","b","1","before deleting"],["v","1","2"],["h","c","2","read-only"],["v","2","3"],["h","3","x"],["v","3","4"],["h","4","5","status poll"],["h","5","6"],["v","4","7"],["v","7","8"],["v","8","9"],["h","9","10"],["v","d","10"],["h","10","y"],["v","10","11"],["v","11","14"],["h","11","12","status poll"],["h","12","13"]]},
+
+ {k:"bericht",t:"Status report by mail",flow:"bericht",s:"With the example automation on Sundays at 05:30. The app writes the whole mail, Home Assistant only sends it.",st:[
+  {i:"1",c:"ha",r:0,t:"Request the report",m:["automation"],d:"The automation waits at most 1 hour for deletion run, repack and analyses to finish and calls bericht_erstellen."},
+  {i:"2",c:"int",r:0,t:"Pass on",m:["init","coordinator"],d:"The integration requests the report from the app and waits up to 120 seconds."},
+  {i:"3",c:"app",r:0,t:"Check the request",m:["main","ha_config"],d:"Period and language are checked. If not specified, the system language of Home Assistant applies. If the app is already calculating the report in the background, it waits for that."},
+  {i:"4",c:"app",r:1,w:486,t:"Collect findings",m:["probelauf","regelcheck","warnungen","zuwachs"],d:"This includes deletion potential, findings on the rules, deletion warnings, growth, recent runs and any reported database damage."},
+  {i:"5",c:"app",r:2,t:"Calculate and compare",m:["bericht","berichtdat"],d:"bericht determines traffic light, key figures and recommendations and compares with the state from 7 days ago or, if configured, with an earlier month."},
+  {i:"x",c:"ab",r:2,l:"error?",t:"Short notice by mail",m:["automation"],rot:1,d:"If no report comes back, the automation sends a short notice instead. Possible reasons are: no analysis yet, app not reachable or timeout. The cause is in the trace of the automation and in the Home Assistant log."},
+  {i:"6",c:"app",r:3,t:"Assemble the mail",m:["bericht_mail","berichttext"],d:"Subject, text and HTML with links into the app. The mail only gives counts, no lists of entities."},
+  {i:"7",c:"app",r:4,t:"Store the report",m:["main","berichtdat"],d:"The report is in the app's data folder (/data). Only the latest one is kept, the links in the mail refer to it."},
+  {i:"8",c:"int",r:4,t:"Return it",m:["coordinator"],d:"The finished report goes to the automation as a response. It does not end up in any sensor and therefore not in the database."},
+  {i:"9",c:"ha",r:4,t:"Send the mail",m:["automation","smtp"],d:"It is sent via the SMTP integration of Home Assistant. The app itself sends nothing to the network."},
+  {i:"10",c:"du",r:5,t:"Read and click a link",m:[],d:"Every finding in the mail is a link. It contains only a short code and the date of the report and leads to the internal address of Home Assistant."},
+  {i:"11",c:"app",r:6,t:"Open the right place",m:["index","main","berichtdat"],d:"The app resolves the short code against the most recently stored report and opens the matching tab with a filter."},
+  {i:"y",c:"ab",r:6,l:"older mail?",t:"Current state",m:[],d:"The app does not keep old reports. It shows the current state and points out that the link comes from an older report."}],
+  ln:[["h","1","2"],["h","2","3","request"],["v","3","4"],["v","4","5"],["h","5","x"],["v","5","6"],["v","6","7"],["h","7","8","finished mail"],["h","8","9"],["dh","9","10","mail arrives"],["v","10","11"],["h","11","y"]]}
+];
+const PX={du:10,app:304,int:826,ha:1064},PB={du:282,app:510,int:226,ha:236},PW={du:258,app:286,int:202,ha:212},PN={du:"YOU",app:"APP",int:"INTEGRATION",ha:"HOME ASSISTANT"},PH=66,PY=r=>62+r*88;
+const PM={ha_db:"HA database",smtp:"smtp"},pn=id=>PM[id]||N[id].l.replace(/^.*\/(?=[^/]+\.\w+$)/,"").replace(/\.py$/,"");
+const pz=document.getElementById("prozess"),pp=document.getElementById("ppanel"),pt=document.getElementById("ptabs"),pi=document.getElementById("pinfo");
+function pBox(p,s){
+  const ab=s.c==="ab",x=ab?PX.app+12+PW.app+22:PX[s.c]+12,w=s.w||(ab?180:PW[s.c]);
+  return {x,y:PY(s.r),w,h:PH,cx:x+(s.w?PW.app:w)/2,k:ab?"app":s.c};
+}
+function showProc(p,btn){
+  pt.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",String(b===btn)));
+  pi.textContent=p.s;pz.textContent="";
+  const R=Math.max(...p.st.map(s=>s.r))+1,H=PY(R)-6;pz.setAttribute("viewBox",`0 0 1310 ${H}`);pz.setAttribute("aria-label","Process: "+p.t);
+  const df=el("defs",{},pz),mk=el("marker",{id:"m-p",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:9,markerHeight:9,markerUnits:"userSpaceOnUse",orient:"auto"},df);el("path",{d:"M0,1L10,5L0,9z",class:"pm"},mk);
+  const txt=(g,x,y,c,t,a)=>{const e=el("text",{x,y,class:c,...(a||{})},g);e.textContent=t;return e};
+  for(const k in PX){el("rect",{x:PX[k],y:10,width:PB[k],height:H-14,rx:10,class:"zone "+k},pz);
+    el("path",{d:`M${PX[k]},42V20a10,10 0 0 1 10,-10H${PX[k]+PB[k]-10}a10,10 0 0 1 10,10V42z`,class:"zk "+k},pz);txt(pz,PX[k]+14,33,"zkt",PN[k])}
+  const lg=el("g",{},pz),B={};p.st.forEach(s=>B[s.i]=pBox(p,s));
+  for(const [ty,f,t,lab,ox=0,oy=0] of p.ln){const a=B[f],b=B[t],am=a.y+PH/2,bm=b.y+PH/2,re=b.x>a.x;let d,lx,ly;
+    if(ty==="v"){d=a.cx===b.cx||b.w>PW.app?`M${a.cx},${a.y+PH}V${b.y-2}`:`M${a.cx},${a.y+PH}V${b.y-11}H${b.cx}V${b.y-2}`}
+    else if(ty==="h"){d=re?`M${a.x+a.w},${am}H${b.x-2}`:`M${a.x},${am}H${b.x+b.w+2}`;lx=(re?a.x+a.w:b.x+b.w)+18;ly=am-7}
+    else if(ty==="hd"){d=`M${a.x+a.w},${am+oy}H${b.cx}V${b.y-2}`;lx=a.x+a.w+18;ly=am+oy-7}
+    else if(ty==="dh"){d=`M${a.cx+ox},${a.y+PH}V${bm+oy}H${re?b.x-2:b.x+b.w+2}`;lx=(re?a.x+a.w:b.x+b.w)+(b.k==="du"?48:18);ly=bm+oy-7}
+    else if(ty==="li"){d=`M${a.x},${am+20}H${a.x-7}V${bm}H${b.x-2}`}
+    else if(ty==="re"){d=`M${a.x+a.w},${am+20}H${a.x+a.w+12}V${b.y-11}H${b.cx+40}V${b.y-2}`}
+    else{d=`M${b.x+28},${a.y}V${b.y+PH+2}`;lx=b.x+36;ly=(a.y+b.y+PH)/2+5}
+    el("path",{d,class:"par","marker-end":"url(#m-p)"},lg);if(lab)txt(lg,lx,ly,"pl",lab)}
+  p.st.forEach(s=>{const b=B[s.i],ab=!!s.l,num=/^\d/.test(s.i);
+    const g=el("g",{class:"ps "+b.k+(ab?" ab":"")+(s.rot?" rot":""),tabindex:0,role:"button","aria-label":(num?"Step "+s.i+": ":s.l?s.l+" ":"")+s.t},pz);s.el=g;
+    el("rect",{x:b.x,y:b.y,width:b.w,height:PH,rx:7,class:"pb"},g);
+    if(num){el("circle",{cx:b.x+19,cy:b.y+19,r:11,class:"zk "+b.k},g);txt(g,b.x+19,b.y+23.5,"pnr",s.i,{"text-anchor":"middle"})}
+    if(ab)txt(g,b.x+10,b.y+18,"pab",s.l);
+    txt(g,b.x+(num?37:ab?10:12),b.y+(ab?35:24),"pt",s.t);
+    let cx=b.x+(ab?10:12);
+    for(const id of s.m){const l=pn(id),w=l.length*7.3+13,c=el("g",{class:"pc "+reg(N[id]),tabindex:0,role:"button","aria-label":"Show "+l+" in the map"},pz);
+      el("rect",{x:cx,y:b.y+(ab?42:37),width:w,height:ab?19:21,rx:4},c);txt(c,cx+7,b.y+(ab?56:52),"pmt",l);cx+=w+5;
+      klick(c,()=>zurKarte(id))}
+    klick(g,()=>showStep(p,s))});
+  showStep(p,p.st.find(s=>s.i==="1"));
+}
+function klick(g,f){g.addEventListener("click",f);g.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();f()}})}
+function showStep(p,s){
+  p.st.forEach(x=>x.el.classList.toggle("cur",x===s));
+  const F=p.st.filter(x=>/^\d/.test(x.i)),i=F.indexOf(s),ka=s.c==="ab"?"app":s.c;
+  pp.innerHTML=`<div class="eyebrow"><span class="dot ${ka}"></span>${i<0?(s.l?"Branch":PN[ka]):`Step ${s.i} of ${F[F.length-1].i} · ${PN[ka]}`}</div><h3>${esc((s.l?s.l+" ":"")+s.t)}</h3><p>${esc(s.d)}</p>`+
+   (s.m.length?`<h4>Modules involved</h4><ul>${s.m.map(id=>`<li>${dot(id)}<button class="lnk" data-n="${id}">${esc(pn(id))}</button> <span class="lbl">${esc(N[id].s)}</span></li>`).join("")}</ul>`:"")+
+   `<div class="pnav"><button class="chip" data-s="-1"${i===0?" disabled":""}>Back</button><button class="chip" data-s="1"${i===F.length-1?" disabled":""}>Next</button><button class="chip" data-w="1">Show the whole path in the map</button></div>`;
+  pp.querySelectorAll(".lnk").forEach(b=>b.addEventListener("click",()=>zurKarte(b.dataset.n)));
+  pp.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{
+    const z=i<0?(b.dataset.s==="1"?F.find(x=>x.r>s.r)||F[F.length-1]:F.filter(x=>x.r<=s.r).pop()):F[i+ +b.dataset.s];if(!z)return;showStep(p,z);const n=pp.querySelector(`[data-s="${b.dataset.s}"]`);if(!n.disabled)n.focus({preventScroll:true})}));
+  pp.querySelector("[data-w]").addEventListener("click",()=>{selectFlow(FLOWS.find(f=>f.k===p.flow),document.getElementById("flow-"+p.flow));rueck()});
+}
+function rueck(){
+  const b=document.createElement("button");b.className="chip rueck";b.textContent="Back to the process";
+  b.addEventListener("click",()=>document.getElementById("prozesse").scrollIntoView({block:"start"}));panel.prepend(b);
+  document.querySelector(".main").scrollIntoView({block:"start"});
+}
+function zurKarte(id){selectNode(id);rueck()}
+PROC.forEach(p=>{const b=document.createElement("button");b.className="ptab";b.id="proz-"+p.k;b.setAttribute("role","tab");b.textContent=p.t;b.addEventListener("click",()=>showProc(p,b));pt.appendChild(b)});
+showProc(PROC[0],pt.firstChild);
+})();
+</script>
