@@ -40,6 +40,12 @@ They are installed in different places: the app from the App Store, the integrat
 
 **Quality:** The integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
 
+## How it works inside
+
+**Open the interactive module map:** [English](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.html) · [Deutsch](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.de.html)
+
+It shows which module uses which, where the app, the integration and Home Assistant meet, and the main processes step by step.
+
 ## Screenshots
 
 Click an image to open it in full size. The version shown is noted under each image. These images show the theme `rs-classic`; the same views in the new theme are under [Themes](#themes).
@@ -287,12 +293,6 @@ Whether a small device is up to the job is your decision. Points to consider:
 - Analysis, deletion runs and the repack read and write large parts of the recorder database. On a Raspberry Pi with an SD card and 1–4 GB RAM this can take much longer than on an x86 machine and slow down Home Assistant while it runs.
 - A repack (`recorder.purge` with `repack: true`) needs free disk space of about the size of the database.
 - With a large database, start with smaller limits per run (`loeschen_max_zeilen`, `loeschen_max_zeilen_b`, `loeschen_max_zeilen_attr`) and schedule runs at night.
-
-## How it works inside
-
-**Open the interactive module map:** [English](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.html) · [Deutsch](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.de.html)
-
-It shows which module uses which, where the app, the integration and Home Assistant meet, and the main processes step by step.
 
 ## Forks and derived projects
 
