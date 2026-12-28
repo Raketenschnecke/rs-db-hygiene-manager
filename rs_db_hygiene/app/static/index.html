@@ -1588,7 +1588,7 @@ actions:
           <li><b>Inhalt:</b> <code>details: zahlen</code> enthält keine Entity-IDs, <code>ids</code> nennt sie. Die Links in der Mail führen über die interne Adresse von HA in die App; eine andere Adresse lässt sich in der App-Option <code>bericht_link_adresse</code> eintragen – sie steht dann im Klartext in jeder Mail.</li>
         </ul>
         <h3 id="h-faq-notad">Was bedeuten die Warnung zum Vorlauf und der Knopf „NOTAM“?</h3>
-        <p>Die App warnt, bevor eine Löschgrenze zum ersten Mal Daten einer Entität bzw. eines Event-Typs trifft: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Ist die erste Löschung höchstens 14 Tage entfernt, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt die Entitäten im Reiter Entitäten. Löscht die Grenze bei einer Entität schon, warnt die App für sie nicht mehr; laufen keine neuen Daten in die 14 Tage, gibt es weder Banner noch NOTAM. Läuft die Löschung schon, erkennt die App neue Entitäten an ihrem Erstellzeitpunkt in der Registry; neue Event-Typen meldet sie dann nicht mehr. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung), eine weitere Entität ins Warnfenster kommt oder eine von gelb auf rot springt. Der Knopf <b>NOTAM</b> (Notice to Ad-Min) erscheint, solange Warnungen ausgeblendet sind; seine Markierung oben rechts ist gelb oder rot wie die schwerste davon. Ein Klick blendet sie wieder ein.</p>
+        <p>Die App warnt, bevor eine Löschgrenze zum ersten Mal Daten einer Entität bzw. eines Event-Typs trifft: <code>purge_keep_days</code> aus der configuration.yaml (danach löscht HA selbst) und die Kurzzeit bzw. Langzeit der aktiven Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> (danach löscht die App). Ist die erste Löschung höchstens 14 Tage entfernt, erscheint oben ein gelbes Banner, ab 7 Tagen oder weniger ein rotes; der Knopf „Betroffene Entitäten“ zeigt genau diese Entitäten im Reiter Entitäten. Löscht die Grenze bei einer Entität schon, warnt die App für sie nicht mehr; laufen keine neuen Daten in die 14 Tage, gibt es weder Banner noch NOTAM. Läuft die Löschung schon, erkennt die App neue Entitäten an ihrem Erstellzeitpunkt in der Registry; neue Event-Typen meldet sie dann nicht mehr. „Verstanden“ blendet die Warnung aus; sie zählt dann nicht mehr in der Ampel des Statusberichts. Sie erscheint wieder, wenn sich die Grenze ändert (auch bei einer Verlängerung), eine weitere Entität ins Warnfenster kommt oder eine von gelb auf rot springt. Der Knopf <b>NOTAM</b> (Notice to Ad-Min) erscheint, solange Warnungen ausgeblendet sind; seine Markierung oben rechts ist gelb oder rot wie die schwerste davon. Ein Klick blendet sie wieder ein.</p>
         <p>Bei HA-Standard zeigt der Dialog HA-Standard beim Kürzen eine Vorschau der Menge, die der nächste Löschlauf entfernt; die Warnung blendet erst „Verstanden“ aus. Kommen nach „Verstanden“ neue Entitäten hinzu, die auf HA-Standard fallen, meldet die App sie, sobald ihre erste Löschung höchstens 14 Tage entfernt ist (rot ab 7 Tagen), gebündelt nach Gerät (ohne Gerät nach Integration); der Knopf „Neue Entitäten …“ bietet je Bündel „Geräteregel anlegen“ oder „Standard passt“. „Standard passt“ gilt, bis sich die Kurzzeit von HA-Standard ändert oder das Bündel rot wird.</p>
         <h3 id="h-faq-repack">Warum wird die Datei nach dem Löschen nicht kleiner?</h3>
         <p>SQLite gibt freien Platz erst bei einem <b>Repack</b> (<code>recorder.purge</code> mit <code>repack: true</code>) an das Dateisystem zurück. Bis dahin wird der freie Platz für neue Daten wiederverwendet.
@@ -2604,17 +2604,17 @@ $("#btnQuittiert").addEventListener("click", async ev => {
   } catch (e) { meldung("Wieder einblenden fehlgeschlagen", e.message); }
   finally { k.disabled = false; }
 });
-// Knopf „Betroffene Entitäten“ – Tabelle Entitäten mit dem Filter der Warnung (Feld tabelle), älteste zuerst.
-// Die Spalten von Filter und Sortierung werden eingeblendet (sonst wirkt ihr Filter nicht), wie bei den Links der Statusmail.
+// Knopf „Betroffene Entitäten“ – Tabelle Entitäten mit genau den Entitäten der Warnung (Feld tabelle), älteste zuerst.
+// Die Sortierspalte wird eingeblendet, wie bei den Links der Statusmail.
 function zeigeVorlaufEntitaeten(schl) {
   const w = (S.status?.vorlauf || []).find(x => x.schluessel === schl); if (!w?.tabelle) return;
   document.querySelector('#tabs button[data-tab="ent"]').click();
   anaFilterLeeren();
   const f = w.tabelle.filter || {}, k = w.tabelle.sort;
-  const neu = [...Object.keys(f), k].filter(x => x && !S.sichtbar.has(x));
-  neu.forEach(x => S.sichtbar.add(x)); if (neu.length) baueKopf();
+  if (k && !S.sichtbar.has(k)) { S.sichtbar.add(k); baueKopf(); }
+  S.listeName = "Löschwarnung: betroffene Entitäten";
   if (k) { S.sortierung = [{ k, desc: false }]; zeigeSortierung(); }
-  Object.entries(f).forEach(([sp, v]) => { S.f[sp] = v; const el = $(`#tEntKopf [data-f="${sp}"]`); if (el) el.value = v; });
+  Object.assign(S.f, f);
   ladeEntitaeten();
   $("#tabs").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -6731,7 +6731,7 @@ async function zeigeBefund(id) {
     <div id="rcWirkung">${v ? rcDiffHtml(v) : b.wahl_pflicht ? `<span class="sub">Nach der Wahl steht hier, was sich ändert.</span>` : ""}</div>
     ${b.ignoriert ? `<p class="sub">Dieser Befund ist ausgeblendet („bewusst so“).</p>` : ""}
     <div id="dlgFehler" class="fehler"></div>`, [
-    [b.ignoriert ? "Wieder einblenden" : b.art === "vorrang" ? `Bewusst so (${b.regeln[1]} gilt)` : "Bewusst so", async () => {
+    [b.ignoriert ? "Wieder einblenden" : ["vorrang", "ueberschneidung"].includes(b.art) ? `Bewusst so (${b.regeln[1]} gilt)` : "Bewusst so", async () => {
       try { await api("optimierungen/ignorieren", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: b.id, ignorieren: !b.ignoriert }) });
         $("#dlg").close(); ladeRegelCheck(); } catch (e) { $("#dlgFehler").textContent = e.message; } }],
     ["Abbrechen", () => $("#dlg").close()],

@@ -560,6 +560,9 @@ def pkd_pruefung():
 _VORLAUF = {"schl": None, "erg": [], "task": None}
 
 
+_VORLAUF_IDS: dict[str, frozenset[str]] = {}      # Entitäten je Warnung (f_liste=vorlauf:<Schlüssel>), Stand der letzten Rechnung
+
+
 def _vorlauf_quittiert():
     d = bericht.lies_json(VORLAUF_QUITT)
     return d if isinstance(d, dict) else {}
@@ -572,12 +575,16 @@ def _vorlauf_schluessel():
 
 
 def _vorlauf_rechnen(pl=False):
-    """Warnungen aus warnungen.vorlauf_pruefung; pl=False → Probelauf (aktive Regeln, Zeitraum purge_keep_days) holen."""
+    """Warnungen aus warnungen.vorlauf_pruefung; pl=False → Probelauf (aktive Regeln, Zeitraum purge_keep_days) holen.
+    Die Entity-IDs bleiben im Server: api/status wird laufend abgefragt, die Listen können Tausende Einträge haben."""
+    global _VORLAUF_IDS
     if pl is False:
         pl = Z.probelauf(None, False)
     rec = analyse.lies_recorder(f"{HA_CONFIG}/configuration.yaml")
-    return warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert(),
-                                      erstellt=warnungen.erstellt_aus_registry(ENTITY_REGISTRY))
+    erg = warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert(),
+                                     erstellt=warnungen.erstellt_aus_registry(ENTITY_REGISTRY))
+    _VORLAUF_IDS = {w["schluessel"]: frozenset(w.pop("ids")) for w in erg}
+    return erg
 
 
 async def vorlauf_status(warten=False):
@@ -1104,9 +1111,14 @@ def _gefiltert(r, q, fehler_ziel=None):
     _mit_aufzeichnung(r)
     such = (q.get("q") or "").lower()
     liste_k = (q.get("f_liste") or "").strip()
-    liste = _IDLISTEN.get(liste_k) if liste_k else None
-    if liste_k and liste is None and fehler_ziel is not None:
-        fehler_ziel["liste"] = "Liste nicht mehr vorhanden, bitte „Ansehen“ erneut wählen"
+    liste = None
+    if liste_k.startswith(warnungen.LISTE_PRAEFIX):
+        # Ohne Warnung ist niemand mehr betroffen: leere Tabelle statt aller Entitäten
+        liste = _VORLAUF_IDS.get(liste_k.removeprefix(warnungen.LISTE_PRAEFIX), frozenset())
+    elif liste_k:
+        liste = _IDLISTEN.get(liste_k)
+        if liste is None and fehler_ziel is not None:
+            fehler_ziel["liste"] = "Liste nicht mehr vorhanden, bitte „Ansehen“ erneut wählen"
     domain, status_f, regel_f = q.get("domain"), q.get("status"), q.get("regel")
     neu_seit = (q.get("neu_seit") or "").strip()
     basis = _neu_basis(neu_seit) if neu_seit else None

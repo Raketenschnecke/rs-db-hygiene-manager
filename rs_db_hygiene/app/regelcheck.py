@@ -101,7 +101,8 @@ def _kennzahl(regeln):
 
 
 def _anwenden(bestand, aenderung):
-    """Regelliste nach einer Änderung {entfernen: [ids], setzen: [Regeln]} – ersetzte Regeln behalten ihren Platz."""
+    """Regelliste nach einer Änderung {entfernen: [ids], setzen: [Regeln], vor: [id, Ziel-ID]} – ersetzte Regeln behalten
+    ihren Platz, „vor“ stellt eine Regel direkt vor eine andere."""
     weg, setzen = set(aenderung.get("entfernen") or []), {r["id"]: r for r in aenderung.get("setzen") or []}
     out = []
     for r in bestand["regeln"]:
@@ -109,6 +110,11 @@ def _anwenden(bestand, aenderung):
             continue
         out.append(setzen.pop(r["id"], r))
     out.extend(setzen.values())
+    if aenderung.get("vor"):
+        rid, ziel = aenderung["vor"]
+        regel = next(r for r in out if r["id"] == rid)
+        out.remove(regel)
+        out.insert(next(i for i, r in enumerate(out) if r["id"] == ziel), regel)
     return {**bestand, "regeln": out}
 
 
@@ -170,6 +176,8 @@ def diff(alt, neu, regeln, ctx):
 def knopftext(aenderung, bestand):
     """Beschriftung des Knopfs im Dialog – sagt, was die Variante mit den Regeln macht (statt nur „Übernehmen“)."""
     alt = {r["id"]: r for r in bestand["regeln"]}
+    if aenderung.get("vor"):
+        return f"{aenderung['vor'][0]} vor {aenderung['vor'][1]} stellen"
     weg, setzen = aenderung.get("entfernen") or [], aenderung.get("setzen") or []
     if weg and not setzen:
         return f"Regel {weg[0]} löschen" if len(weg) == 1 else f"Regeln {', '.join(weg)} löschen"
@@ -197,6 +205,9 @@ def folgen(aenderung, bestand):
     alt = {r["id"]: r for r in bestand["regeln"]}
     out = [{"art": "geloescht", "id": i, "name": alt[i]["name"], "text": "wird gelöscht"}
            for i in aenderung.get("entfernen") or [] if i in alt]
+    if aenderung.get("vor"):
+        rid, ziel = aenderung["vor"]
+        out.append({"art": "geaendert", "id": rid, "name": alt[rid]["name"], "text": f"rückt in der Reihenfolge vor {ziel}"})
     for r in aenderung.get("setzen") or []:
         a = alt.get(r["id"])
         if not a:
@@ -229,7 +240,7 @@ def variante(titel, aenderung, ctx, erklaerung=""):
                                              for r in aenderung["setzen"]]}
     neu = _anwenden(bestand, aenderung)
     alt_r = {r["id"]: r for r in bestand["regeln"]}
-    betroffen = [alt_r[i] for i in aenderung.get("entfernen") or [] if i in alt_r]
+    betroffen = [alt_r[i] for i in [*(aenderung.get("entfernen") or []), *(aenderung.get("vor") or [])[:1]] if i in alt_r]
     for r in aenderung.get("setzen") or []:
         betroffen.append(r)
         if r["id"] in alt_r:
@@ -305,40 +316,85 @@ def _naechste_id(regeln):
     return f"R{n + 1:02d}"
 
 
-def _vorrang_varianten(ru, rs, eids, arten, ctx):
-    """ru wird bei eids von rs (anderer, ranghöherer Typ) überstimmt. Drei Wege, ru gelten zu lassen bzw. anzugleichen."""
+def _ausnahme_variante(ru, rs, eids, ctx):
+    """entity-Regel mit den Werten von ru für eids – eine schon vom Check angelegte Ausnahme für ru wird erweitert
+    (keine fremde entity-Regel mit zufällig gleichen Werten, sonst landen Entitäten in einer thematisch anderen Regel)."""
     bestand = ctx["bestand"]
     werte = {a: ru[a] for a in rg.WERTE}
-    out = []
-    # a) Ausnahme: entity-Regel mit den Werten von ru – eine schon vom Check angelegte Ausnahme für ru wird erweitert
-    #    (keine fremde entity-Regel mit zufällig gleichen Werten, sonst landen Entitäten in einer thematisch anderen Regel)
     gleich = next((r for r in bestand["regeln"] if r["aktiv"] and r["typ"] == "entity" and r["name"].startswith(f"Ausnahme: {ru['name']}")
                    and all(r[a] == werte[a] for a in rg.WERTE)), None)
     if gleich:
-        out.append(variante(f"{ru['id']} soll gelten: {len(eids)} Entitäten in {gleich['id']} aufnehmen",
-                            {"setzen": [{**gleich, "muster": list(dict.fromkeys(gleich["muster"] + eids))}]}, ctx,
-                            f"{gleich['id']} (entity) hat dieselben Werte wie {ru['id']} und Vorrang vor {rs['id']} – keine neue Regel nötig."))
-    else:
-        rid = _naechste_id(bestand["regeln"])
-        neu = {"id": rid, "name": f"Ausnahme: {ru['name']} (vor {rs['id']})", "typ": "entity", "muster": eids, "aktiv": True,
-               "notiz": f"Regelwerk-Check: {ru['id']} gilt hier statt {rs['id']}", **werte}
-        out.append(variante(f"{ru['id']} soll gelten: neue Regel {rid} (entity) mit den Werten von {ru['id']}",
-                            {"setzen": [neu]}, ctx, f"entity hat Vorrang vor {rs['typ']} – nur diese {len(eids)} Entitäten ändern sich."))
-    # b) und c) Werte angleichen – wirkt auf alle Treffer der geänderten Regel, die Liste zeigt es
-    namen = " und ".join(WERT_NAME[a] for a in arten)
-    out.append(variante(f"{rs['id']} übernimmt {namen} von {ru['id']}", {"setzen": [{**rs, **{a: ru[a] for a in arten}}]}, ctx,
-                        f"ändert {rs['id']} für alle Entitäten, die sie bestimmt."))
-    out.append(variante(f"{ru['id']} übernimmt {namen} von {rs['id']}", {"setzen": [{**ru, **{a: rs[a] for a in arten}}]}, ctx,
-                        f"dann gibt es keinen Unterschied mehr; ändert {ru['id']} für alle Entitäten, die sie bestimmt."))
-    # d) die Entitäten aus rs herausnehmen: die Muster von rs entfernen, die diese Entitäten treffen – dann greift ru dort
-    nach_eid = {e["entity_id"]: e for e in ctx["ents"]}
+        return variante(f"{ru['id']} soll gelten: {len(eids)} Entitäten in {gleich['id']} aufnehmen",
+                        {"setzen": [{**gleich, "muster": list(dict.fromkeys(gleich["muster"] + eids))}]}, ctx,
+                        f"{gleich['id']} (entity) hat dieselben Werte wie {ru['id']} und Vorrang vor {rs['id']} – keine neue Regel nötig.")
+    rid = _naechste_id(bestand["regeln"])
+    neu = {"id": rid, "name": f"Ausnahme: {ru['name']} (vor {rs['id']})", "typ": "entity", "muster": eids, "aktiv": True,
+           "notiz": f"Regelwerk-Check: {ru['id']} gilt hier statt {rs['id']}", **werte}
+    return variante(f"{ru['id']} soll gelten: neue Regel {rid} (entity) mit den Werten von {ru['id']}",
+                    {"setzen": [neu]}, ctx, f"entity hat Vorrang vor {rs['typ']} – nur diese {len(eids)} Entitäten ändern sich.")
+
+
+def _werte_text(arten):
+    """Aufzählung der Werte in fester Reihenfolge, z. B. „Kurzzeit, Attribute und Langzeit“."""
+    namen = [WERT_NAME[a] for a in rg.WERTE if a in arten]
+    return " und ".join([", ".join(namen[:-1]), namen[-1]] if len(namen) > 1 else namen)
+
+
+def _angleichen_varianten(ru, rs, arten, ctx):
+    """Werte angleichen – wirkt auf alle Treffer der geänderten Regel, die Liste zeigt es."""
+    namen = _werte_text(arten)
+    return [variante(f"{rs['id']} übernimmt {namen} von {ru['id']}", {"setzen": [{**rs, **{a: ru[a] for a in arten}}]}, ctx,
+                     f"ändert {rs['id']} für alle Entitäten, die sie bestimmt."),
+            variante(f"{ru['id']} übernimmt {namen} von {rs['id']}", {"setzen": [{**ru, **{a: rs[a] for a in arten}}]}, ctx,
+                     f"dann gibt es keinen Unterschied mehr; ändert {ru['id']} für alle Entitäten, die sie bestimmt.")]
+
+
+def _trifft_e(r, muster, e):
+    """Trifft die Regel r mit nur diesem Muster die Entität e?"""
+    return bool(rg.Aufloeser._trifft({**r, "muster": [muster]}, e["entity_id"], e["entity_id"].split(".", 1)[0], e.get("device_class") or "",
+                                     e.get("status") or "aktiv", e.get("rows_24h"), e.get("plattform") or "", e.get("device_id")))
+
+
+def _nur_eigene_muster(r, eids, ctx):
+    """Muster von r, ohne die r keine der eids mehr trifft – nur wenn sie sonst nichts treffen, sonst []."""
     weg = []
-    for m in rs["muster"]:
-        einzeln = {**rs, "muster": [m]}
-        if any(rg.Aufloeser._trifft(einzeln, eid, eid.split(".", 1)[0], nach_eid[eid].get("device_class") or "",
-                                    nach_eid[eid].get("status") or "aktiv", nach_eid[eid].get("rows_24h"),
-                                    nach_eid[eid].get("plattform") or "", nach_eid[eid].get("device_id")) for eid in eids if eid in nach_eid):
+    for m in r["muster"]:
+        treffer = {e["entity_id"] for e in ctx["ents"] if _trifft_e(r, m, e)}
+        if treffer & eids:
+            if treffer - eids:
+                return []          # das Muster trifft auch andere Entitäten
             weg.append(m)
+    return weg
+
+
+def _ueberschneidung_varianten(ru, rs, eids, arten, ctx):
+    """ru und rs (gleicher Typ) treffen beide eids, es gilt rs, weil sie weiter vorn steht. Wege, ru gelten zu lassen,
+    rs bewusst gelten zu lassen oder die Werte anzugleichen."""
+    u, s = ru["id"], rs["id"]
+    out = []
+    aus_rs, aus_ru = _nur_eigene_muster(rs, set(eids), ctx), _nur_eigene_muster(ru, set(eids), ctx)
+    if aus_rs:
+        out.append(variante(f"{u} soll gelten: {', '.join(aus_rs[:6])}{' …' if len(aus_rs) > 6 else ''} aus {s} entfernen",
+                            _ohne_muster(rs, aus_rs), ctx, f"{s} trifft damit sonst nichts."))
+    else:
+        v = variante(f"{u} soll gelten: {u} vor {s} stellen", {"vor": [u, s]}, ctx,
+                     "Gilt auch für künftige Entitäten, die beide Regeln treffen.")
+        out.append(v)
+        # Die Ausnahme nur anbieten, wenn das Umstellen auch andere Entitäten ändert – sonst wäre sie nur eine Regel mehr
+        if ru["typ"] != "entity" and v["diff"]["anzahl"] > len(eids):
+            out.append(_ausnahme_variante(ru, rs, eids, ctx))
+    if aus_ru:
+        out.append(variante(f"{s} soll gelten: {', '.join(aus_ru[:6])}{' …' if len(aus_ru) > 6 else ''} aus {u} entfernen",
+                            _ohne_muster(ru, aus_ru), ctx, f"{u} trifft damit sonst nichts."))
+    return out + _angleichen_varianten(ru, rs, arten, ctx)
+
+
+def _vorrang_varianten(ru, rs, eids, arten, ctx):
+    """ru wird bei eids von rs (anderer, ranghöherer Typ) überstimmt. Drei Wege, ru gelten zu lassen bzw. anzugleichen."""
+    out = [_ausnahme_variante(ru, rs, eids, ctx), *_angleichen_varianten(ru, rs, arten, ctx)]
+    # Die Entitäten aus rs herausnehmen: die Muster von rs entfernen, die diese Entitäten treffen – dann greift ru dort
+    nach_eid = {e["entity_id"]: e for e in ctx["ents"]}
+    weg = [m for m in rs["muster"] if any(_trifft_e(rs, m, nach_eid[eid]) for eid in eids if eid in nach_eid)]
     if weg:
         breit = any(_platzhalter(m) for m in weg)
         out.append(variante(f"{rs['id']}: {len(eids)} Entitäten herausnehmen – {len(weg)} Muster aus {rs['id']} entfernen",
@@ -434,7 +490,16 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     verlust = set()   # Regeln, die irgendwo von einer kürzer haltenden Regel überstimmt werden
     bewusst = {}      # Dto., aber nur durch bewusste Einzelentscheidungen bzw. als dynamische Regel → {Regel: {Sieger}}
     konflikt = {}   # (X, Y) → [Beispiele]: X wird von Y (anderer Typ) mit anderem Wert überstimmt
+    arten_je = {}   # (X, Y) → {Werte, in denen sich die beiden unterscheiden}
     ueber = {}      # (X, Y) → {Entität: Beispiel}: X wird von Y (GLEICHER Typ, anderes Muster) mit anderem Wert überstimmt
+
+    def merke(ziel, u, s, e, a, wa, wu, kurz):
+        arten_je.setdefault((u, s), set()).add(a)
+        je = ziel.setdefault((u, s), {})
+        alt = je.get(e["entity_id"])
+        if not alt or kurz and not alt[4]:    # die Tabelle zeigt einen Wert je Entität, ein kürzer gehaltener geht vor
+            je[e["entity_id"]] = (a, wa, wu, e.get("rows_24h") or 0, kurz)
+
     for e in ents:
         w = e.get("werte") or {}
         sieger = {(w.get(a) or {}).get("regel") for a in ("kurzzeit", "attribute", "langzeit")} - {None}   # Auch Attribute
@@ -470,13 +535,11 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                 rs = nach_id.get(s)
                 # Gleicher Typ, teilweise überschneidende Muster, anderer Wert – die vordere setzt sich still durch
                 if rs and rs["typ"] == ru["typ"] and wa != wu and not s.startswith("E:") and rs["typ"] not in DYNAMISCH + ("ha_standard", "schutz"):
-                    alt = ueber.setdefault((u, s), {}).get(e["entity_id"])
-                    ueber[(u, s)][e["entity_id"]] = (a, wa, wu, e.get("rows_24h") or 0, kurz or bool(alt and alt[4]))
+                    merke(ueber, u, s, e, a, wa, wu, kurz)
                 # entity-Regeln (auch Ausnahmen aus diesem Check) sind bewusste Einzelentscheidungen – kein Konflikt
                 if not rs or rs["typ"] in ("schutz", "ha_standard", "entity", "geraet") or s.startswith("E:") or rs["typ"] == ru["typ"] or wa == wu:
                     continue
-                alt = konflikt.setdefault((u, s), {}).get(e["entity_id"])
-                konflikt[(u, s)][e["entity_id"]] = (a, wa, wu, e["rows_24h"] or 0, kurz or bool(alt and alt[4]))
+                merke(konflikt, u, s, e, a, wa, wu, kurz)
     # Event-Regeln: Gewinne und Überstimmungen je Event-Typ
     for t in ctx["events"]:
         x = rg.event_regel(bestand, t["event_type"], ctx["pkd"])
@@ -572,7 +635,8 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                            [f"{s_} und {u} (beide Typ {'integration' if rs['typ'] == 'herkunft' else rs['typ']}) treffen {n_} gemeinsam, mit "
                             f"verschiedenen Werten. Dort gilt {s_} – sie steht weiter vorn; {u} wirkt nur bei ihren übrigen Treffern.",
                             f"Bei {n_kurz} davon hält {s_} kürzer als {u} – möglicher ungewollter Datenverlust." if n_kurz else KEIN_VERLUST_TEXT,
-                            "Lösen: Muster so fassen, dass sie sich nicht überschneiden, die Reihenfolge ändern oder die Werte angleichen."],
+                            f"Soll {s_} dort gelten, „bewusst so“ wählen – sonst einen Vorschlag."],
+                           _ueberschneidung_varianten(ru, rs, [eid for eid, _x in bsp], sorted(arten_je[(u, s_)]), ctx), wahl_pflicht=True,
                            beispiele=[{"entity_id": eid, "wert": WERT_NAME[a],
                                        "gilt": wa, "statt": wu, "rows_24h": n, "kuerzer": k} for eid, (a, wa, wu, n, k) in bsp[:BEISPIELE]]))
 
@@ -596,7 +660,7 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     for (u, s), betr in sorted(konflikt.items(), key=lambda kv: -len(kv[1])):
         ru, rs = nach_id[u], nach_id[s]
         bsp = sorted(betr.items(), key=lambda kv: (not kv[1][4], -kv[1][3]))
-        arten = sorted({a for a, *_r in betr.values()})
+        arten = sorted(arten_je[(u, s)])
         n_ = f"{len(betr)} {'Entität' if len(betr) == 1 else 'Entitäten'}"
         n_kurz = sum(1 for x in betr.values() if x[4])      # Dort hält die geltende Regel kürzer
         out.append(_befund(ctx, "vorrang", "rot" if n_kurz else "gelb", [u, s], "teilweise unwirksam",

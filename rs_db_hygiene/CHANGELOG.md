@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b9 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Überschneidung von Regeln direkt auflösen (Punkt 581):** Treffen zwei Regeln desselben Typs dieselbe Entität mit verschiedenen Werten, bietet der Regelwerk-Check jetzt fertige Lösungen zum Übernehmen an: die Reihenfolge ändern, einen Eintrag aus einer Regel entfernen, eine Ausnahme-Regel anlegen oder die Werte angleichen. Es erscheinen nur die Wege, die im konkreten Fall passen. Vor dem Übernehmen siehst du, welche Entitäten sich ändern. Soll es bleiben, wie es ist, wählst du „Bewusst so“.
+- **Werte angleichen vollständig:** Unterscheiden sich zwei Regeln in mehreren Werten, gleicht der Vorschlag jetzt alle an, nicht nur einen. Die Tabelle zeigt je Entität den Wert, der kürzer gehalten wird.
+- **Löschwarnung und Tabelle passen zusammen (Punkt 580):** Der Knopf „Betroffene Entitäten“ zeigt jetzt genau die Entitäten, die das Banner zählt. Bisher standen dort auch ältere Entitäten, deren Daten schon regelmäßig gelöscht werden. Der Text im Banner nennt klarer, wie viele Entitäten als Nächstes und wie viele in den nächsten 14 Tagen betroffen sind und für wie viele die Regel gilt.
+- **Englische Oberfläche:** Bei Ausnahme-Regeln steht jetzt „before R82“ statt „R82 ago“.
+
 ## 0.7.6b8 (Beta) – nur App, Integration bleibt 0.7.6b7
 - **Regelwerk-Check warnt, wenn Home Assistant mehr Verlauf braucht (Punkt 517):** Der Check vergleicht die Vorhaltezeiten jetzt mit dem, was Home Assistant tatsächlich nutzt. Hält eine Regel zu kurz, steht an ihr ein grauer Hinweis:
   - „Karte zeigt mehr“ bei Verlaufs-, Statistik- und Logbuch-Karten und bei Trendlinien in Kacheln. Karten von Drittanbietern meldet er als „evtl.“, wenn Entität und Zeitraum in ihrer Konfiguration stehen.
