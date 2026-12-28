@@ -7,24 +7,38 @@
 [![hassfest](https://img.shields.io/github/actions/workflow/status/Raketenschnecke/rs-db-hygiene-manager/hassfest.yml?branch=main&label=hassfest)](https://github.com/Raketenschnecke/rs-db-hygiene-manager/actions/workflows/hassfest.yml)
 [![License](https://img.shields.io/github/license/Raketenschnecke/rs-db-hygiene-manager)](LICENSE)
 
-Retention times per entity for the Home Assistant recorder database.
+Keeps the Home Assistant database lean and healthy: individual retention times per entity, recovery of long-term data and checks for damage.
 
-<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with RS DB Hygiene Manager every entity can have its own retention times" width="100%"></a>
+<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-data-retention.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-data-retention.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with RS DB Hygiene Manager every entity can have its own retention times" width="100%"></a>
 
-The repository consists of two parts that share one version number:
+*How data retention works: Home Assistant compared with RS DB Hygiene Manager*
 
-- **App** `rs_db_hygiene/`: web interface (Ingress) with analysis, rules, dry run and deletion run. From 0.7.5 it also restores long-term data from a backup or moves it to a new sensor.
-- **Integration** `custom_components/rs_db_hygiene/`: device “RS DB Hygiene” with sensors, buttons and services. It deletes statistics and events through the recorder queue.
+## How the app and the integration work together
 
-> **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
+RS DB Hygiene Manager consists of two components: the app and the integration.
 
-Quality: the integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
+**The app does the actual work.** It analyses the database, manages your rules, shows in advance what would be deleted and controls the deletion run. It also restores long-term data and checks the database for damage. You do everything in its web interface.
 
-Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite, 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
+**A tool for the engine room.** Once set up, the app works quietly in the background, ideally controlled only by your automations. That is why all analyses and charts are in the app, not on your dashboards.
 
-Languages: the app, the status report and the integration are available in German and English. The app follows the language of your Home Assistant user profile, the status report the system language of Home Assistant (or the field `sprache`).
+**The integration connects the app and Home Assistant.** It works in two directions:
 
-Design: two themes, `rs-classic` (default) and the new `rs-aura`, each in light and dark. See [Themes](#themes).
+- **From the app to Home Assistant:** the app only reads the database and never writes to it. During a deletion run it passes the jobs to the integration, and Home Assistant deletes the data.
+- **From Home Assistant to the app:** the integration lets you control the app from Home Assistant, for example with an automation that starts the deletion run every night. Its sensors report the status and the result.
+
+**Install both parts.** Without the integration, the app can only delete states, but no 5-minute statistics, long-term statistics or events, and automations cannot control it. Without the app, the integration has nothing to do.
+
+They are installed in different places: the app from the App Store, the integration from the Marketplace. See [Installation](#installation).
+
+## At a glance
+
+**Requirements:** Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite, 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
+
+**Languages:** The app, the status report and the integration are available in German and English. The app follows the language of your Home Assistant user profile, the status report the system language of Home Assistant (or the field `sprache`).
+
+**Design:** Two themes, `rs-classic` (default) and the new `rs-aura`, each in light and dark. See [Themes](#themes).
+
+**Quality:** The integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
 
 ## Screenshots
 
@@ -95,7 +109,7 @@ Both parts are installed in different places. Install the app first, then the in
 | Part | Installed via | Purpose |
 |---|---|---|
 | **App** “RS DB Hygiene Manager” | Home Assistant **App Store** (add the repository URL below) – **not** the Marketplace | Web interface, analysis, rules, deletion run |
-| **Integration** “RS DB Hygiene” | **Marketplace** (formerly HACS) | Device with sensors, buttons and services for automations |
+| **Integration** “RS DB Hygiene” | **Marketplace** (formerly HACS) | Connects the app and Home Assistant: deletes data on behalf of the app, provides sensors, buttons and actions for automations |
 
 1. **App (via the App Store, not the Marketplace):** Settings → Apps → App Store → ⋮ → Repositories → add `https://github.com/Raketenschnecke/rs-db-hygiene-manager`. Then install and start the app “RS DB Hygiene Manager”.
 
