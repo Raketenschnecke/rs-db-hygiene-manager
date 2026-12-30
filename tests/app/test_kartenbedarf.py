@@ -108,6 +108,28 @@ def test_befund_grau_und_ausblendbar() -> None:
     assert (befunde(lang)[0]["stellen"], befunde(lang)[0]["orte"]) == (2, 1)
 
 
+def test_verlauf_unter_ha_standard() -> None:
+    """Ohne eigene Regel steht ein gemeinsamer Befund bei HA:standard: je Entität und Datenart eine Zeile, einzeln ausblendbar."""
+    bestand = rg.normalisiere({"regeln": []})
+    e = _entitaet(7, 30, device_id="d1", herkunft="Gerät", plattform="mqtt")
+    e["werte"]["kurzzeit"]["regel"] = e["werte"]["langzeit"]["regel"] = rg.HA_STANDARD_ID
+    pl = {"entitaeten": [e], "events": [], "stand": {"purge_keep_days": 3650}}
+    karten = (kb.Bedarf(SENSOR, 9.5, "roh", True, "Kurz", "Wohnzimmer"), kb.Bedarf(SENSOR, 21, "kurz", True, "Filter", "", "helfer"),
+              kb.Bedarf(SENSOR, 90, "langzeit", True, "3 Monate", "Wohnzimmer"))
+
+    def befund(ignoriert: tuple[str, ...] = ()) -> dict[str, Any]:
+        (b,) = [b for b in regelcheck.befunde(pl, bestand, ignoriert, karten=karten)["befunde"] if b["art"] in ("verlauf", "karte", "helfer")]
+        return b
+
+    b = befund()
+    assert (b["art"], b["regeln"], b["kurz"], b["ignoriert"]) == ("verlauf", [rg.HA_STANDARD_ID], "Verlauf zu kurz (2)", False)
+    assert [(z["wert"], z["haelt"], z["braucht"], len(z["quellen"])) for z in b["zeilen"]] == [("kurzzeit", 7, 21, 2), ("langzeit", 30, 90, 1)]
+    ids = tuple(z["id"] for z in b["zeilen"])
+    assert [z["ignoriert"] for z in befund(ids[:1])["zeilen"]] == [True, False]
+    assert befund(ids[:1])["ignoriert"] is False
+    assert befund(ids)["ignoriert"] is True
+
+
 def test_link_zur_ansicht() -> None:
     karte = {"type": "history-graph", "entities": [SENSOR], "hours_to_show": 48}
     ansichten = [{"cards": [karte]}, {"path": "keller", "sections": [{"cards": [karte]}]}]

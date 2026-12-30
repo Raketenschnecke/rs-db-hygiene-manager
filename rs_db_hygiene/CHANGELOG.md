@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b10 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **HA-Standard steht jetzt in der Regeltabelle (Punkt 582):** Die Zeile bleibt immer ganz oben, unabhängig von Sortierung, Filter und Scrollen, und zählt in den Summen nicht mit. Bisher zählte der Regelwerk-Check Hinweise zu HA-Standard zwar mit, zeigte sie aber nirgends an.
+- **Neuer Hinweis „Verlauf zu kurz“ bei HA-Standard:** Ein Klick öffnet alle Entitäten ohne eigene Regel, für die eine Karte, ein Helfer oder eine Automation mehr Verlauf braucht, mit Gerät, Integration, Bedarf und Link zur Quelle. Aus einer Auswahl legst du eine neue Regel an oder erweiterst eine bestehende. Danach geht es mit den übrigen Entitäten weiter. „Bewusst so“ blendet einzelne Entitäten aus.
+- **Regel erweitern zeigt, was passiert:** Die Auswahl der Regel ist jetzt überall gleich, ob aus „Verlauf zu kurz“ oder aus der Entitätentabelle. Sie nennt aktive und passive Regeln mit Status und Vorhaltezeiten und warnt, wenn eine Regel Kurzzeit, Attribute oder Langzeit der ausgewählten Entitäten verkürzt. „Weiter“ öffnet die Regel mit den ergänzten Einträgen zum Ansehen, gespeichert wird erst dort. Auch „In … aufnehmen“ im Reiter Empfehlungen öffnet jetzt die Regel statt einer Rückfrage. „Aus Regel entfernen“ zeigt dieselben Spalten.
+
 ## 0.7.6b9 (Beta) – nur App, Integration bleibt 0.7.6b7
 - **Überschneidung von Regeln direkt auflösen (Punkt 581):** Treffen zwei Regeln desselben Typs dieselbe Entität mit verschiedenen Werten, bietet der Regelwerk-Check jetzt fertige Lösungen zum Übernehmen an: die Reihenfolge ändern, einen Eintrag aus einer Regel entfernen, eine Ausnahme-Regel anlegen oder die Werte angleichen. Es erscheinen nur die Wege, die im konkreten Fall passen. Vor dem Übernehmen siehst du, welche Entitäten sich ändern. Soll es bleiben, wie es ist, wählst du „Bewusst so“.
 - **Werte angleichen vollständig:** Unterscheiden sich zwei Regeln in mehreren Werten, gleicht der Vorschlag jetzt alle an, nicht nur einen. Die Tabelle zeigt je Entität den Wert, der kürzer gehalten wird.

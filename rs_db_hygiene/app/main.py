@@ -1195,12 +1195,7 @@ async def entitaeten(request):
     fehler = {}
     liste = _gefiltert(r, request.query, fehler)
     if request.query.get("nur_ids") == "1":    # „alle N gefilterten auswählen“
-        # Dazu je Regel, wie viele der gefilterten Entitäten sie trifft – Vorschlagsliste für „Regel erweitern“
-        zaehler = {}
-        for e in liste:
-            for regel in {v["regel"] for v in (e["werte"] or {}).values() if v["regel"]}:
-                zaehler[regel] = zaehler.get(regel, 0) + 1
-        return web.json_response({"gesamt": len(liste), "ids": [e["entity_id"] for e in liste], "regeln": zaehler})
+        return web.json_response({"gesamt": len(liste), "ids": [e["entity_id"] for e in liste]})
     off =max(0, int(request.query.get("offset", 0) or 0))
     lim = int(request.query.get("limit", 100) or 0)          # 0 = alle
     seite = liste[off:off + lim] if lim > 0 else liste[off:]
@@ -1489,7 +1484,8 @@ async def idliste_ablegen(request):
 
 async def optimierung_ignorieren(request):
     body = await request.json()
-    s = await asyncio.to_thread(optimierung.setze_ignoriert, DATA, str(body.get("id") or ""), bool(body.get("ignorieren", True)))
+    ids = body["ids"] if isinstance(body.get("ids"), list) else [body.get("id") or ""]     # ids: mehrere Zeilen eines Befunds auf einmal
+    s = await asyncio.to_thread(optimierung.setze_ignoriert, DATA, [str(i) for i in ids], bool(body.get("ignorieren", True)))
     return web.json_response({"ignoriert": sorted(s)})
 
 
@@ -1635,6 +1631,17 @@ async def regeln_entitaeten_entfernen(request):
         return web.json_response({"fehler": str(e)}, status=400)
     _LOG.info("Entitäten aus Regel %s entfernt: %d Einträge, Regel ganz entfernt: %s", regel_id, bericht["muster"], bericht["regel_entfernt"])
     return web.json_response({**json.loads(antwort.text), "bericht": bericht})
+
+
+async def regeln_passende(request):
+    """Regeln mit Entitätenliste samt Bewertung für die Auswahl („Regel erweitern“). Liest nur."""
+    body = await request.json()
+    r = await asyncio.to_thread(Z.probelauf, None, False)
+    if not r:
+        return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=404)
+    regeln = await asyncio.to_thread(regelcheck.passende_regeln, rg.lade(REGELN, VORLAGE), r["entitaeten"], [str(i) for i in body.get("ids") or []],
+                                     r["stand"]["purge_keep_days"], body.get("bedarf"))
+    return web.json_response({"regeln": regeln})
 
 
 async def regeln_entitaeten_hinzufuegen(request):
@@ -3198,6 +3205,7 @@ def erstelle_app():
         web.post("/api/regeln/tote/entfernen", regeln_tote_entfernen),
         web.post("/api/regeln/tote/ersetzen", regeln_tote_ersetzen),
         web.post("/api/regeln/entitaeten_entfernen", regeln_entitaeten_entfernen),
+        web.post("/api/regeln/passende", regeln_passende),
         web.post("/api/regeln/entitaeten_hinzufuegen", regeln_entitaeten_hinzufuegen),
         web.post("/api/muster/verdichten", muster_verdichten),
         web.get("/api/entitaet_liste", entitaet_liste),

@@ -20,6 +20,7 @@ Dashboard-Karte, Helfer oder Automation braucht mehr Verlauf, als die geltende R
 """
 import fnmatch
 import hashlib
+import math
 from collections import Counter
 
 import bytewerte
@@ -298,6 +299,78 @@ def _bedarf_befund(ctx, rid, art, stellen):
     return b
 
 
+def _verlauf_befund(ctx, stellen):
+    """Ein Befund für HA:standard statt je Quelle einer: dort hilft kein „Regel bearbeiten“ (es träfe alles ohne eigene Regel), sondern eine
+    neue oder erweiterte Regel für einzelne Entitäten. Deshalb eine Zeile je Entität und Datenart mit allen Quellen, einzeln ausblendbar."""
+    ents = {e["entity_id"].lower(): e for e in ctx["ents"]}
+    je = {}
+    for b, wert, tage in stellen:
+        je.setdefault((b.entity_id, wert), (tage, []))[1].append(b)
+    zeilen = []
+    for (eid, wert), (tage, quellen) in je.items():
+        e = ents[eid]
+        quellen.sort(key=lambda b: (-b.tage, not b.sicher, b.art, b.name))
+        # Die Kennung enthält den Bedarf: Braucht eine Quelle später mehr, erscheint die ausgeblendete Zeile wieder
+        zid = PRAEFIX + ":".join(("verlauf", eid, wert, format(quellen[0].tage, "g")))
+        zeilen.append({"id": zid, "entity_id": e["entity_id"], "geraet": e.get("herkunft") or "",
+                       "integration": e.get("plattform") or "", "wert": wert, "haelt": tage, "braucht": math.ceil(quellen[0].tage), "sicher": quellen[0].sicher,
+                       "ignoriert": zid in ctx["ignoriert"],
+                       "quellen": [{"art": b.art, "name": b.name, "ort": b.ort, "tage": b.tage, "sicher": b.sicher, "link": b.link} for b in quellen]})
+    zeilen.sort(key=lambda z: (z["integration"], z["geraet"].lower(), z["entity_id"], z["wert"]))
+    offen = sum(not z["ignoriert"] for z in zeilen)
+    b = _befund(ctx, "verlauf", "grau", [rg.HA_STANDARD_ID], f"Verlauf zu kurz ({offen or len(zeilen)})", "HA-Standard: Verlauf zu kurz", [], zeilen=zeilen)
+    b["ignoriert"] = not offen
+    return b
+
+
+LISTEN_TYPEN = ("entity", "glob", "schutz")      # Regeln, die einzelne Entitäten als feste Einträge aufnehmen
+
+
+def passende_regeln(bestand, ents, ids, pkd, bedarf=None):
+    """Regeln mit Entitätenliste, auch passive, für „Regel erweitern“: Nähe zur Auswahl und was sich für sie ändern würde.
+    [{id, geraet, integration, enthalten, verkuerzt: [{wert, alt, neu}], reicht}]
+      geraet, integration  wie viele weitere Entitäten desselben Geräts bzw. derselben Integration die Regel trifft
+      enthalten            wie viele der gewählten sie schon trifft
+      verkuerzt            Werte in Tagen, die für mindestens eine gewählte Entität kürzer würden (None = unbegrenzt)
+      reicht               bedarf {Entität: {Datenart: Tage}} danach gedeckt; ohne bedarf None
+    Eine passive Regel wird bewertet, als wäre sie aktiv."""
+    gewaehlt = set(ids)
+    wahl = [e for e in ents if e["entity_id"] in gewaehlt and e.get("werte")]
+    geraete, integrationen = ({e[k] for e in wahl if e.get(k)} for k in ("device_id", "plattform"))
+    nachbarn = [e for e in ents if e["entity_id"] not in gewaehlt and (e.get("device_id") in geraete or e.get("plattform") in integrationen)]
+    platz = {r["id"]: (rg.rang(r), i) for i, r in enumerate(bestand["regeln"])}
+    out = []
+    for r in bestand["regeln"]:
+        if r["typ"] not in LISTEN_TYPEN:
+            continue
+        feste = set(r["muster"])
+        trifft = (lambda e, f=feste: e["entity_id"] in f) if r["typ"] == "entity" else (lambda e, r=r: _trifft_regel(r, e))
+        nah = [e for e in nachbarn if trifft(e)]
+        verkuerzt, reicht = {}, True
+        for e in wahl:
+            neu = _tage_mit_regel(r, e, platz, pkd)
+            for a in rg.WERTE:
+                alt = e["werte"][a]["tage"]
+                if (a == "langzeit" and not e.get("lts_rows")) or neu[a] is None or (alt is not None and neu[a] >= alt):
+                    continue
+                bisher = verkuerzt.get(a)
+                if bisher is None or (bisher["alt"] is not None and (alt is None or alt > bisher["alt"])):
+                    verkuerzt[a] = {"wert": a, "alt": alt, "neu": neu[a]}
+            reicht = reicht and all(neu[a] is None or neu[a] >= tage for a, tage in (bedarf or {}).get(e["entity_id"], {}).items())
+        out.append({"id": r["id"], "geraet": sum(e.get("device_id") in geraete for e in nah), "integration": sum(e.get("plattform") in integrationen for e in nah),
+                    "enthalten": sum(trifft(e) for e in wahl), "verkuerzt": list(verkuerzt.values()), "reicht": reicht if bedarf else None})
+    return out
+
+
+def _tage_mit_regel(r, e, platz, pkd):
+    """Wirksame Tage der Entität, wenn r sie zusätzlich trifft. Regeln, die weiter vorn gelten, behalten ihren Vorrang."""
+    werte = e["werte"]
+    # Glob-Regeln gelten weder für Zähler noch für verwaiste Entitäten (wie Aufloeser.loese)
+    greift = r["typ"] != "glob" or ((e.get("status") or "aktiv") == "aktiv" and not (e.get("state_class") or "").startswith("total"))
+    neu = {a: {"wert": r[a] if greift and r[a] and platz[r["id"]] <= platz.get(werte[a]["regel"], (math.inf,)) else werte[a]["wert"]} for a in rg.WERTE}
+    return rg.wirksame_tage(neu, pkd)[0]
+
+
 def _ohne_muster(r, muster):
     rest = [m for m in r["muster"] if m not in muster]
     return {"setzen": [{**r, "muster": rest}]} if rest else {"entfernen": [r["id"]]}
@@ -351,7 +424,11 @@ def _angleichen_varianten(ru, rs, arten, ctx):
 
 def _trifft_e(r, muster, e):
     """Trifft die Regel r mit nur diesem Muster die Entität e?"""
-    return bool(rg.Aufloeser._trifft({**r, "muster": [muster]}, e["entity_id"], e["entity_id"].split(".", 1)[0], e.get("device_class") or "",
+    return _trifft_regel({**r, "muster": [muster]}, e)
+
+
+def _trifft_regel(r, e):
+    return bool(rg.Aufloeser._trifft(r, e["entity_id"], e["entity_id"].split(".", 1)[0], e.get("device_class") or "",
                                      e.get("status") or "aktiv", e.get("rows_24h"), e.get("plattform") or "", e.get("device_id")))
 
 
@@ -882,6 +959,8 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     je_regel = {}
     for rid, stellen in kartenbedarf.zu_kurz(karten, ents).items():
         je_regel.setdefault(rid if rid in nach_id else rg.HA_STANDARD_ID, []).extend(stellen)
+    if stellen := je_regel.pop(rg.HA_STANDARD_ID, None):
+        out.append(_verlauf_befund(ctx, stellen))
     for rid, stellen in je_regel.items():
         for art in BEDARF_TEXT:
             if teil := [s for s in stellen if s[0].art == art]:

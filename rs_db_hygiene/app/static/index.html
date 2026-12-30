@@ -668,6 +668,17 @@ table.gruppiert thead tr.titelzeile th { white-space: nowrap; }
 table.baustein thead th[data-sort] { cursor: pointer; }
 .schalter { min-width: 64px; padding: 2px 8px; border-radius: 12px; font-size: 12px; }
 .schalter.an { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); }
+.schalter.nur-anzeige:disabled { opacity: 1; cursor: default; }
+/* HA-Standard als feste Zeile unter der Summenzeile der Regeltabelle */
+.tabelle tr.festzeile td { padding: 7px 9px; font-weight: 400; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 13%, var(--panel)); border-top: 1px solid color-mix(in srgb, var(--text) 35%, var(--panel)); border-bottom: 3px double color-mix(in srgb, var(--text) 45%, var(--panel)); }
+.tabelle tr.festzeile td.n { text-align: right; } .tabelle tr.festzeile td.mitte { text-align: center; }
+.tabelle tr.festzeile:hover td { background: color-mix(in srgb, var(--text) 19%, var(--panel)); }
+/* Pop-up „Verlauf zu kurz“ */
+#vlBox { max-height: 50vh; min-height: 120px; margin-top: 12px; }
+#vlBox td { vertical-align: top; } #vlBox .vl-quelle + .vl-quelle { margin-top: 5px; }
+#vlBox .vl-mehr { cursor: pointer; } #vlBox tr.aus td { opacity: .55; }
+.vl-leiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .schalter.aus { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
 .massen { padding: 6px 10px; border-radius: 8px; background: var(--accent-weak); border: 1px solid var(--accent); }
 /* Rang „Stufe.Position“ neben dem Regel-Chip */
@@ -1393,6 +1404,8 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <li><b>grau:</b> Hinweis, z. B. ein totes Muster, eine Regel ohne Treffer, eine meist überstimmte Regel, eine Regel mit genau den Werten von HA:standard, eine Liste, die genau alle Entitäten von Geräten nennt („in Geräteregel umwandeln“), Regeln desselben Geräts mit gleichen Werten, oder eine Regel, die kürzer hält, aber kaum Platz spart (Mehrmenge bei Wegfall unter der App-Option „Regelcheck: Schwelle kaum Volumen“, Vorgabe 20 MB).</li>
         </ul>
         <p id="h-karten"><b>Dashboard-Karten:</b> Reicht der angezeigte Verlauf einer Dashboard-Karte weiter zurück, als die geltende Regel hält, steht an der Regel „Karte zeigt mehr“ (grau). Geprüft werden Verlaufs-, Statistik- und Logbuch-Karten sowie Trendlinien in Kacheln. Kann Home Assistant ältere Zeit mit Stundenwerten der Langzeitstatistik auffüllen, gibt es keinen Hinweis.</p>
+        <p id="h-verlauf"><b>Verlauf zu kurz bei HA-Standard:</b> Gilt für die Entitäten keine eigene Regel, steht der Hinweis in der Zeile HA-Standard ganz oben in der Regeltabelle. Diese Zeile bleibt immer stehen und zählt in den Summen nicht mit. Ein Klick auf „Verlauf zu kurz“ öffnet die Liste der Entitäten mit Quelle und Bedarf. Dort wählst du Entitäten aus und legst eine Regel an, erweiterst eine bestehende Regel oder blendest sie mit „Bewusst so“ aus. Braucht eine Quelle später mehr Verlauf, erscheint die Entität wieder.</p>
+        <p><b>Regel erweitern:</b> Aus dieser Liste und aus der Entitätentabelle öffnet „Regel erweitern …“ dieselbe Auswahl. Sie zeigt aktive und passive Regeln mit ihren Vorhaltezeiten. Die Spalte Wirkung warnt, wenn die Regel zu kurz hält oder einen Wert der ausgewählten Entitäten verkürzt. „Weiter“ öffnet die Regel mit den ergänzten Einträgen, gespeichert wird erst dort.</p>
         <p><b>Helfer und Automationen:</b> Ebenso prüft der Check Helfer mit festem Zeitfenster (Statistik, Verlaufsstatistik und Filter mit gleitendem Zeitfenster) sowie Automationen und Skripte, die mit recorder.get_statistics oder recorder.get_history alte Werte lesen. Steht der Zeitraum oder die Entitätsliste in einem Template, erkennt die App nur einfache Formen und meldet Filter auf Entitäten als „möglicherweise“.</p>
         <p>Karten von Drittanbietern meldet der Check als „möglicherweise“, wenn Entität und Zeitraum in ihrer Konfiguration stehen. Nicht erkennbar sind Karten und Integrationen, die ihren Bedarf nur im Programmcode festlegen, sowie Dashboards im YAML-Modus. Für solche Entitäten eine eigene Regel mit ausreichender Vorhaltezeit anlegen.</p>
         <p><b>Grundsatz der Farben</b> (Regelwerk-Check und Ampel des Statusberichts): Rot heißt immer, dass das Regelwerk möglicherweise ungewollt Daten durch den Manager löschen lässt. Alles andere ist gelb: eine Aufforderung zur Pflege, ohne drohenden Datenverlust.</p>
@@ -2426,6 +2439,14 @@ class LokaleTabelle {
     const kurz = l => JSON.stringify(l.map(s => [s.k, !!s.desc]));
     return this.zeigbar().every(s => !String(this.f[s.k] || "").trim()) && kurz(this.sortierung) === kurz(this.sortStdListe);
   }
+  // Option festeZeile: ein Eintrag, der unter der Summenzeile stehen bleibt – unabhängig von Sortierung, Filter und Seite und in keiner
+  // Summe enthalten. Sie sitzt im Tabellenkopf, damit sie beim Scrollen sichtbar bleibt; festZelle = abweichender Zellinhalt
+  zeigeFesteZeile(sp, gk) {
+    this.el.querySelector(".festzeile")?.remove();
+    const r = this.festeZeile?.(); if (!r) return;
+    this.el.querySelector("thead").insertAdjacentHTML("beforeend", `<tr class="festzeile" ${this.zeileAttr ? this.zeileAttr(r).replace('class="klick"', "") : ""}>${sp.map((s, i) =>
+      `<td class="${s.n ? "n" : ""}${s.mitte ? " mitte" : ""}${gk[i]}" title="${esc(s.tip ? s.tip(r) : "")}">${(s.festZelle || s.zelle)(r)}</td>`).join("")}</tr>`);
+  }
   zeige() {
     const l = this.gefiltert();
     this.angezeigt = l;
@@ -2454,6 +2475,7 @@ class LokaleTabelle {
       ? sicht.map(r => `<tr ${this.zeileAttr ? this.zeileAttr(r) : ""}>${sp.map((s, i) =>
           `<td class="${s.n ? "n" : ""}${s.mitte ? " mitte" : ""}${s.tdKlasse ? " " + s.tdKlasse : ""}${gk[i]}"${s.roh ? " data-no-i18n" : ""} title="${esc(s.tip ? s.tip(r) : (s.typ === "text" ? s.wert(r) : ""))}">${s.zelle(r)}</td>`).join("")}</tr>${this.unterZeilen ? this.unterZeilen(r, sp.length) : ""}`).join("")
       : `<tr><td colspan="${sp.length}" class="leer">${esc(this.leer || "keine Einträge")}</td></tr>`;
+    this.zeigeFesteZeile(sp, gk);
     const aus = this.spalten.filter(s => !s.fest && !this.sichtbar.has(s.k) && (this.f[s.k] || "").trim());
     // Anzahl steht in der Summenzeile; bei Tabellen mit Seiten bleibt die Auswahl „Zeilen“ samt Bereich
     if (this.treffer) this.treffer.innerHTML = "" +
@@ -4255,13 +4277,17 @@ T.regeln = new LokaleTabelle({
   gruppen: [["Stammdaten", "stamm", ["wahl", "aktiv", "rang", "id", "name", "muster"]], ["Vorhaltezeiten", "vorh", ["kurzzeit", "attribute", "langzeit"]], ["Treffer", "ist", ["treffer"]],
     ["Regelwerk-Check", "loesch", ["empfehlung"]]],   // Farbe wie der Reiter Empfehlungen
   fix: ["wahl", "aktiv", "rang", "id"],
-  leer: "keine Regeln",
+  leer: "keine weiteren Regeln",
+  // HA-Standard steht zusätzlich zum Chip über der Tabelle, damit seine Befunde einen Platz haben
+  festeZeile: () => S.regeln?.regeln.find(r => r.typ === "ha_standard"),
   spalten: [
     { k: "wahl", titel: "Auswahl", kopf: `<input type="checkbox" class="wahl" id="wahlAlle" title="alle angezeigten Regeln auswählen">`, typ: "keine",
-      fest: 1, breite: 40, mitte: 1, wert: () => 0, zelle: r => `<input type="checkbox" class="wahl" data-wahl="${esc(r.id)}" ${S.auswahl.has(r.id) ? "checked" : ""} aria-label="Regel ${esc(r.id)} auswählen">`,
+      fest: 1, breite: 40, mitte: 1, wert: () => 0, zelle: r => `<input type="checkbox" class="wahl" data-wahl="${esc(r.id)}" ${S.auswahl.has(r.id) ? "checked" : ""} aria-label="Regel ${esc(r.id)} auswählen">`, festZelle: () => "",
       summe: (g) => [S.auswahl.size ? `${zahl(S.auswahl.size)} ✓` : "", "–"] },
     { k: "aktiv", titel: "aktiv", typ: "auswahl", breite: 90, mitte: 1, wert: r => r.aktiv ? "aktiv" : "passiv",
       zelle: r => `<button class="schalter ${r.aktiv ? "an" : "aus"}" data-umschalten="${esc(r.id)}" title="Klick: auf ${r.aktiv ? "passiv" : "aktiv"} schalten${!r.aktiv && r.id.startsWith("E:") ? "\npassiv – für diese Entität gelten wieder Muster-Regeln bzw. der Standard" : ""}">${r.aktiv ? "aktiv" : "passiv"}</button>`,
+      // Umschalten nur im Dialog: ein Fehlklick beträfe alle Entitäten ohne eigene Regel
+      festZelle: r => `<button class="schalter ${r.aktiv ? "an" : "aus"} nur-anzeige" disabled>${r.aktiv ? "aktiv" : "passiv"}</button>`,
       csv: r => r.aktiv ? "aktiv" : "passiv", optionen: () => [["aktiv", "aktiv"], ["passiv", "passiv"]],
       summe: (g, a) => [zahl(g.length), zahl(a.length), `Anzahl Regeln – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)\nangezeigt: aktiv ${zahl(g.filter(r => r.aktiv).length)} · passiv ${zahl(g.filter(r => !r.aktiv).length)}\nalle: aktiv ${zahl(a.filter(r => r.aktiv).length)} · passiv ${zahl(a.filter(r => !r.aktiv).length)}`] },
     // Rang „Stufe.Position“ – Sortierung nach Rang zeigt die tatsächliche Vorrangfolge; ▲ tauscht mit der vorigen Regel derselben Stufe
@@ -4276,6 +4302,7 @@ T.regeln = new LokaleTabelle({
         const i = regelIndex(r), vor = vorigeGleicheStufe(i), frei = T.regeln.istUrzustand();
         return `${chip} <button data-hoch="${i}" ${vor >= 0 && frei ? "" : "disabled"} title="${frei ? (vor >= 0 ? "eine Position nach oben (innerhalb der Stufe)" : "schon die erste Regel dieser Stufe") : "nur ohne Filter und bei Sortierung nach Rang"}">▲</button>`;
       },
+      festZelle: () => `<span class="sub" title="Niedrigster Rang (99): Jede andere Regel geht vor">gilt zuletzt</span>`,
       csv: r => regelRang(r.id)?.text ?? "",
       summe: (g, a) => [zahl(g.length), zahl(a.length), `Anzahl Regeln – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)
 je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - y).map(st => `${st} ${I18N.t(RANG_NAME[st] ?? "?")} ${zahl(g.filter(r => regelRang(r.id)?.stufe === st).length)}`).join(" · ")}`] },
@@ -4291,7 +4318,7 @@ je Stufe: ${[...new Set(g.map(r => regelRang(r.id)?.stufe))].sort((x, y) => x - 
           (ueber.length ? `<span class="chip warn" title="${esc(ueber.map(([eid, ids]) => `${eid}: ${ids.join(" › ")}`).join("\n"))}">Überschneidung</span>` : "") +
           unbenutztChips(r);
       } },
-    { k: "muster", titel: "Muster", typ: "text", breite: 260, wert: r => r.typ === "geraet" ? r.muster.map(geraetName).join(" ") : r.muster.join(" "),
+    { k: "muster", titel: "Muster", typ: "text", breite: 260, festZelle: () => `<span class="sub">alles ohne eigene Regel</span>`, wert: r => r.typ === "geraet" ? r.muster.map(geraetName).join(" ") : r.muster.join(" "),
       tip: r => r.typ === "geraet" ? r.muster.map(m => `${geraetName(m)} (${m})`).join("\n") : r.muster.join("\n"),
       zelle: r => r.typ === "unbenutzt" && !r.muster.length   // leeres Muster = alle unbenutzten Entitäten
         ? `<span class="sub" title="Kein Muster: die Regel trifft alle unbenutzten Entitäten (nach 7 Tagen Karenz)">alle unbenutzten</span>`
@@ -4412,7 +4439,7 @@ function erweiternTip(v) {
   return `Erweitern statt neu: ${e.id} „${e.name}“ (${e.aktiv ? "aktiv" : "passiv"}) hat denselben Typ und ${e.gleich ? "dieselbe Kurzzeit" : erweiternWerte(e)}.\n` +
     (e.gleich ? "" : `Abweichung: Vorschlag ${wertAnzeige(v.regel.kurzzeit)}${e.langzeit ? " ohne Langzeit" : ""} – aufgenommen gelten die Werte von ${e.id}.\n`) +
     (e.langzeit ? `⚠ Langzeit: ${e.id} kürzt auch die Stundenstatistik auf ${wertAnzeige(e.langzeit)} – Empfehlungen lassen die Langzeit sonst unverändert.\n` : "") +
-    `Neue Muster: ${e.muster_neu.join(", ")}\nErsparnis ${gbmb(e.ersparnis_bytes)} · sofort löschbar ${mb(e.loesch_bytes)}${e.aktiv ? "" : "\npassiv – wirkt erst nach dem Einschalten"}\nKlick: Rückfrage, dann in ${e.id} aufnehmen`;
+    `Neue Muster: ${e.muster_neu.join(", ")}\nErsparnis ${gbmb(e.ersparnis_bytes)} · sofort löschbar ${mb(e.loesch_bytes)}${e.aktiv ? "" : "\npassiv – wirkt erst nach dem Einschalten"}\nKlick: Regel ${e.id} mit den neuen Mustern ansehen, gespeichert wird erst dort`;
 }
 async function erweitereRegeln(vorschlaege) {
   // je Zielregel die neuen Muster sammeln; Regel aus dem aktuellen Stand (nicht aus dem Vorschlag) – kein veralteter Inhalt
@@ -4714,13 +4741,11 @@ $("#tOpt").addEventListener("click", async ev => {
   const v = (S.opt || []).find(x => x.id === b.dataset.vid); if (!v) return;
   const was = b.dataset.opt;
   if (was === "erweitern") {
-    const e = v.erweitern;
-    if (!await frage(`In ${e.id} aufnehmen`, `${e.muster_neu.join(", ")}\n\nin Regel ${e.id} „${e.name}“ (${e.aktiv ? "aktiv" : "passiv"}, ${erweiternWerte(e)}) aufnehmen – keine neue Regel.` +
-      (e.gleich ? "" : `\n\nAchtung: Es gelten die Werte von ${e.id}, nicht die des Vorschlags (Kurzzeit ${wertAnzeige(v.regel.kurzzeit)}${e.langzeit ? ", keine Langzeit" : ""}).`) +
-      `\n\nErsparnis ${gbmb(e.ersparnis_bytes)} · sofort löschbar ${mb(e.loesch_bytes)}.` + (e.aktiv ? " Wirkt ab dem nächsten Löschlauf." : " Die Regel ist passiv – sie wirkt erst nach dem Einschalten."), "Aufnehmen")) return;
-    try { const l = await erweitereRegeln([v]); if (l) { meldung("Empfehlungen", `Aufgenommen – ${l.join(", ")}.`); ladeOpt(); } }
-    catch (e) { meldung("Empfehlungen", e.message); }
-    return;
+    const e = v.erweitern, i = regelIdx(e.id); if (i < 0) return;
+    return bearbeiteRegel(i, null, { neu: e.muster_neu.filter(m => !S.regeln.regeln[i].muster.includes(m)), hinweise: [
+      ...(e.gleich ? [] : [`Achtung: Es gelten die Werte von ${e.id}, nicht die des Vorschlags (Kurzzeit ${wertAnzeige(v.regel.kurzzeit)}${e.langzeit ? ", keine Langzeit" : ""}).`]),
+      ...(e.langzeit ? [`Langzeit: ${e.id} kürzt auch die Stundenstatistik auf ${wertAnzeige(e.langzeit)}.`] : []),
+      `Ersparnis ${gbmb(e.ersparnis_bytes)} · sofort löschbar ${mb(e.loesch_bytes)}.`] });
   }
   if (was === "nehmen") {
     const id = v.regel.typ === "event" && !S.regeln.regeln.some(x => x.id === `EV:${v.regel.muster[0]}`) ? `EV:${v.regel.muster[0]}` : naechsteId();
@@ -5043,54 +5068,53 @@ function dlgRegelTabelle(o) {
     },
   };
 }
-// Auswahl in eine bestehende Regel mit Entitätenliste aufnehmen (Gegenstück zu „Aus Regel entfernen“).
-// Vorgeschlagen werden die Regeln, die in der gefilterten Entitätentabelle vorkommen; „alle Regeln mit Entitätenliste zeigen“ erweitert auf jede Regel mit Entitätenliste.
-async function regelErweiternDialog(ids) {
-  let vorkommen = {};
-  try { vorkommen = (await api("entitaeten?" + S.entFilter + "&nur_ids=1")).regeln || {}; }
-  catch (e) { return meldung("Regel erweitern", e.message); }
-  const geeignet = (S.regeln?.regeln || []).filter(r => ["entity", "glob", "schutz"].includes(r.typ));
-  if (!geeignet.length) return meldung("Regel erweitern", "Es gibt noch keine Regel mit Entitätenliste (Typ entity, glob oder schutz).");
-  // Standard: Treffer absteigend, bei Gleichstand die Reihenfolge der Regeln
-  const tab = dlgRegelTabelle({ id: "erw", schluessel: "dbh_sort_erw", std: [{ k: "treffer", desc: true }],
-    spalten: [{ k: "regel", t: "Regel", wert: r => r.id }, { k: "name", t: "Name", wert: r => r.name || "" }, { k: "typ", t: "Typ", wert: r => r.typ },
-      { k: "treffer", t: "Treffer", rechts: 1, wert: r => vorkommen[r.id] || 0 }],
-    schluesselVon: r => r.id,
-    leer: `<tr><td colspan="5" class="leer">Keine Regel der gefilterten Tabelle hat eine Entitätenliste – „alle Regeln mit Entitätenliste zeigen“ anhaken.</td></tr>`,
-    zeile: (r, radio) => {
-      const schon = ids.filter(id => r.muster.includes(id)).length;
-      return `<tr><td>${radio}</td>
-        <td class="mono">${esc(r.id)}</td><td>${esc(r.name)}${r.aktiv ? "" : ' <span class="sub">(passiv)</span>'}</td><td class="sub">${esc(r.typ)}</td>
-        <td class="n">${vorkommen[r.id] ? zahl(vorkommen[r.id]) + " in Tabelle" : "–"}${schon ? ` <span class="chip">${zahl(schon)} schon enthalten</span>` : ""}</td></tr>`;
-    } });
-  const liste = alle => geeignet.filter(r => alle || vorkommen[r.id]);
+// Gemeinsame Spalten der Regeltabellen in „Regel erweitern“ und „Aus Regel entfernen“
+const regelHaelt = (r, a) => r[a] === "unbegrenzt" ? Infinity : r[a] === "global" ? S.probe?.stand?.purge_keep_days ?? -1 : wertTage(r[a]) ?? -1;
+const REGEL_SPALTEN = [{ k: "regel", t: "Regel", wert: r => r.id }, { k: "name", t: "Name", wert: r => r.name || "" }, { k: "typ", t: "Typ", wert: r => r.typ },
+  { k: "aktiv", t: "Status", wert: r => +!!r.aktiv }, { k: "kurz", t: "Kurzzeit", wert: r => regelHaelt(r, "kurzzeit") }, { k: "lang", t: "Langzeit", wert: r => regelHaelt(r, "langzeit") }];
+const regelZellen = r => `<td class="mono">${esc(r.id)}</td><td>${esc(r.name)}</td><td class="sub">${esc(r.typ)}</td>
+  <td><span class="chip${r.aktiv ? " ok" : ""}" style="margin-left:0">${r.aktiv ? "aktiv" : "passiv"}</span></td>
+  <td>${esc(wertAnzeige(r.kurzzeit) || "–")}</td><td>${esc(wertAnzeige(r.langzeit) || "–")}</td>`;
+const VERKUERZT = { kurzzeit: "verkürzt Kurzzeit", attribute: "verkürzt Attribute", langzeit: "verkürzt Langzeit" };
+// Auswahl in eine bestehende Regel mit Entitätenliste aufnehmen (Gegenstück zu „Aus Regel entfernen“): Regel wählen, dann in der Regelmaske
+// ansehen und erst dort speichern. bedarf (aus „Verlauf zu kurz“) = { Entität: { Datenart: Tage } }. Liefert true, wenn die Auswahl offen ist.
+async function regelErweiternDialog(ids, bedarf = null) {
+  let info;
+  try { info = Object.fromEntries((await postJson("regeln/passende", { ids, bedarf })).regeln.map(x => [x.id, x])); }
+  catch (e) { meldung("Regel erweitern", e.message); return false; }
+  const geeignet = S.regeln.regeln.filter(r => info[r.id]);
+  if (!geeignet.length) { meldung("Regel erweitern", "Es gibt noch keine Regel mit Entitätenliste (Typ entity, glob oder schutz)."); return false; }
+  const tage = t => t == null ? "unbegrenzt" : t ? verlaufDauer(t) : "keine";
+  const urteil = r => info[r.id].reicht === false ? 0 : info[r.id].verkuerzt.length ? 1 : 2;
+  const wirkung = r => [info[r.id].reicht === false ? `<span class="chip warn" style="margin-left:0">zu kurz</span>` : "",
+    ...info[r.id].verkuerzt.map(x => `<span class="chip warn" style="margin-left:0"><span>${VERKUERZT[x.wert]}</span>: <span>${tage(x.alt)}</span> → <span>${tage(x.neu)}</span></span>`)].filter(Boolean).join("<br>")
+    || (info[r.id].reicht ? `<span class="chip ok" style="margin-left:0">reicht</span>` : "–");
+  const naehe = r => [info[r.id].geraet ? `${zahl(info[r.id].geraet)} am selben Gerät` : "", info[r.id].integration ? `${zahl(info[r.id].integration)} in der Integration` : "",
+    info[r.id].enthalten ? `${zahl(info[r.id].enthalten)} schon enthalten` : ""].filter(Boolean).map(t => `<span>${t}</span>`).join(" · ") || "–";
+  const tab = dlgRegelTabelle({ id: "erw", schluessel: "dbh_sort_erw2", std: [{ k: "wirkung", desc: true }, { k: "aktiv", desc: true }, { k: "nah", desc: true }],
+    spalten: [...REGEL_SPALTEN, { k: "wirkung", t: "Wirkung", wert: urteil }, { k: "nah", t: "Entitäten", rechts: 1, wert: r => (info[r.id].geraet + info[r.id].enthalten) * 1e6 + info[r.id].integration }],
+    schluesselVon: r => r.id, leer: "",
+    zeile: (r, radio) => `<tr><td>${radio}</td>${regelZellen(r)}<td>${wirkung(r)}</td><td class="n">${naehe(r)}</td></tr>` });
+  const nahe = geeignet.filter(r => info[r.id].geraet || info[r.id].integration || info[r.id].enthalten), alle = !nahe.length;      // ohne Vorschlag nicht mit leerer Tabelle öffnen
   dialog("Regel erweitern", `
-    <p class="sub">${mzahl(ids.length, "ausgewählte Entität", "ausgewählte Entitäten")} werden als feste Einträge in eine bestehende Regel aufgenommen und erhalten damit deren Vorhaltezeiten.
-      Vorgeschlagen sind die Regeln, die in der gefilterten Tabelle vorkommen. Gilt für die Entität schon eine Regel weiter oben in der Reihenfolge, bleibt diese maßgeblich.
-      Vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen).</p>
-    <p><label for="erwAlle" title="Aus: nur die Regeln, die in der gefilterten Tabelle vorkommen. An: jede Regel mit Entitätenliste (Typ entity, glob oder schutz)." style="display:inline-flex;align-items:center;gap:.5em;cursor:pointer"><input type="checkbox" id="erwAlle"> alle Regeln mit Entitätenliste zeigen</label></p>
-    ${tab.html(liste(false))}
+    <p class="sub">${mzahl(ids.length, "ausgewählte Entität", "ausgewählte Entitäten")}. Wähle die Regel, die sie aufnehmen soll. Mit „Weiter“ öffnet sich die Regel zum Ansehen, gespeichert wird erst dort.<br>
+      ${alle ? "Keine Regel enthält bisher Entitäten derselben Geräte oder Integrationen, deshalb stehen hier alle Regeln mit Entitätenliste." : "Vorgeschlagen sind aktive und passive Regeln, die schon Entitäten derselben Geräte oder Integrationen enthalten."}<br>
+      Die Spalte Wirkung zeigt, was sich für die ausgewählten Entitäten ändert. Passive Regeln sind so bewertet, als wären sie aktiv.</p>
+    <p><label for="erwAlle" title="Aus: nur die vorgeschlagenen Regeln. An: jede Regel mit Entitätenliste (Typ entity, glob oder schutz)." style="display:inline-flex;align-items:center;gap:.5em;cursor:pointer"><input type="checkbox" id="erwAlle" ${alle ? "checked" : ""}> alle Regeln mit Entitätenliste zeigen</label></p>
+    ${tab.html(alle ? geeignet : nahe)}
     <div id="dlgFehler" class="fehler"></div>`, [
     ["Abbrechen", () => $("#dlg").close()],
-    ["Zur Regel hinzufügen", async () => {
+    ["Weiter", () => {
       const regel = $("#dlgInhalt").querySelector("input[name=erwRegel]:checked")?.value, r0 = geeignet.find(r => r.id === regel);
       if (!r0) { $("#dlgFehler").textContent = "Keine Regel gewählt."; return; }
-      const neu = ids.filter(id => !r0.muster.includes(id)).length;
-      if (!neu) { $("#dlgFehler").textContent = "Alle ausgewählten Entitäten stehen schon in dieser Regel."; return; }
-      if (!await frage("Regel erweitern", `${mzahl(neu, "Entität", "Entitäten")} in ${r0.id} „${r0.name}“ aufnehmen.` +
-        (r0.aktiv ? "" : "\n\nDie Regel ist passiv – sie wirkt erst, wenn sie aktiv geschaltet ist.") +
-        "\n\nEs ändert sich nur die Regeldatei der App (mit Sicherung). An HA und den Daten wird nichts gelöscht.", "Hinzufügen")) return;
-      try {
-        const r = await api("regeln/entitaeten_hinzufuegen", { method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ version: S.version, ids, regel }) });
-        S.regeln = r.daten; S.version = r.version; S.ueberschneidungen = r.ueberschneidungen || {};
-        $("#dlg").close(); T.regeln.daten(tabRegeln()); ladeAlles(false); ladeRegelCheck();
-        meldung("Regel erweitert", `${mzahl(r.bericht.muster, "Eintrag", "Einträge")} in ${regel} aufgenommen.` + (r.bericht.schon ? ` ${zahl(r.bericht.schon)} waren schon enthalten.` : ""));
-      } catch (e) { $("#dlgFehler").textContent = e.message; }
+      const muster = r0.typ === "entity" ? null : r0.muster.map(globRe);
+      const neu = ids.filter(id => muster ? !muster.some(re => re.test(id)) : !r0.muster.includes(id));      // was ein Platzhalter schon trifft, nicht doppelt eintragen
+      bearbeiteRegel(regelIdx(regel), null, { neu });
     }, true]]);
   $("#dlg").classList.add("breit");
   tab.binde();
-  $("#erwAlle").addEventListener("change", ev => tab.neu(liste(ev.target.checked)));
+  $("#erwAlle").addEventListener("change", ev => tab.neu(ev.target.checked ? geeignet : nahe));
+  return true;
 }
 // Wiederherstellung und Datenumzug: fehlende Stundenwerte aus einem Backup oder von einer anderen Entität übernehmen.
 // S.wh hält Auswahl und Ergebnisse, damit das Pop-up während des Lesens geschlossen und wieder geöffnet werden kann.
@@ -5997,16 +6021,14 @@ async function ausRegelDialog(ids) {
     return meldung("Aus Regel entfernen", "Keine Regel nennt diese Entitäten mit ihrer festen ID. Treffer über Platzhalter, Klasse oder Integration lassen sich nicht einzeln herausnehmen – dafür die Regel selbst ändern.");
   // Spalten sortierbar wie in „Regel erweitern“; Standard ohne Stufe = Reihenfolge der App (Regelreihenfolge)
   const tab = dlgRegelTabelle({ id: "aus", schluessel: "dbh_sort_aus", std: [],
-    spalten: [{ k: "regel", t: "Regel", wert: r => r.regel }, { k: "name", t: "Name", wert: r => r.name || "" }, { k: "typ", t: "Typ", wert: r => r.typ },
-      { k: "treffer", t: "Treffer", rechts: 1, wert: r => r.ids.length }],
+    spalten: [...REGEL_SPALTEN, { k: "treffer", t: "Treffer", rechts: 1, wert: r => r.ids.length }],
     schluesselVon: r => r.regel, leer: "",
-    zeile: (r, radio) => `<tr><td>${radio}</td>
-    <td class="mono">${esc(r.regel)}</td><td>${esc(r.name)}${r.aktiv ? "" : ' <span class="sub">(passiv)</span>'}</td><td class="sub">${esc(r.typ)}</td>
+    zeile: (r, radio) => `<tr><td>${radio}</td>${regelZellen(r)}
     <td class="n">${zahl(r.ids.length)} von ${zahl(r.muster_gesamt)}${r.ganz ? ' <span class="chip">Regel entfällt</span>' : ""}</td></tr>` });
   dialog("Aus Regel entfernen", `
     <p class="sub">${mzahl(ids.length, "ausgewählte Entität", "ausgewählte Entitäten")}. Diese Regeln nennen davon Entitäten mit fester ID – gewählt wird, aus welcher Regel sie herausgenommen werden.
       Danach gilt für die Entitäten die nächste passende Regel bzw. der Standard. Entfernt wird nur der Eintrag in der Regel; vorher sichert die App die Regeln (Regeln verwalten … › Sicherungen).</p>
-    ${tab.html(t.regeln)}
+    ${tab.html(t.regeln.map(r => ({ ...S.regeln.regeln.find(x => x.id === r.regel), ...r, id: r.regel })))}
     <div id="dlgFehler" class="fehler"></div>`, [
     ["Abbrechen", () => $("#dlg").close()],
     ["Aus Regel entfernen", async () => {
@@ -6095,12 +6117,12 @@ $("#tRegeln").addEventListener("change", ev => {
   T.regeln.zeige();
 });
 $("#tRegeln").addEventListener("click", async ev => {
-  if (ev.target.closest("thead") || ev.target.closest("[data-wahl]")) return;
+  if ((ev.target.closest("thead") && !ev.target.closest("tr.festzeile")) || ev.target.closest("[data-wahl]")) return;
   const bf = ev.target.closest("[data-befund]");   // Chip des Regelwerk-Checks statt Regelmaske
   if (bf) {
     ev.stopPropagation();
     const b = S.check?.nachId[bf.dataset.befund];   // umbenannt → Dialog „Umbenannte Entitäten“ nur für diese Regel
-    return b?.art === "umbenannt" ? toteDialog(true, [], b.regeln[0]) : zeigeBefund(bf.dataset.befund);
+    return b?.art === "umbenannt" ? toteDialog(true, [], b.regeln[0]) : b?.art === "verlauf" ? zeigeVerlauf() : zeigeBefund(bf.dataset.befund);
   }
   const ub = ev.target.closest("[data-unbenutzt]");   // Zu-/Abgänge und Karenz einer unbenutzt-Regel
   if (ub) { ev.stopPropagation(); return zeigeUnbenutzt(ub.dataset.unbenutzt); }
@@ -6555,6 +6577,7 @@ function checkChips(r) {
   return checkVon(r).map(b => {
     const andere = b.regeln.filter(i => i !== r.id);
     const tip = b.art === "umbenannt" ? `${b.stufe === "rot" ? CHECK_STUFE.rot[1] + ": " : ""}${b.titel}\n${b.gruende.join("\n")}\nKlick: Dialog „Umbenannte Entitäten“ für diese Regel`
+      : b.zeilen ? `${b.titel}\nFür Entitäten ohne eigene Regel brauchen Karten, Helfer oder Automationen mehr Verlauf, als HA-Standard hält.\nKlick: Entitäten ansehen und Regeln anlegen`
       : b.stellen ? `${CHECK_STUFE[b.stufe][1]}: ${b.titel}\n${b.art === "karte" ? `Kartenstellen: ${zahl(b.stellen)} · Dashboards: ${zahl(b.orte)}` : `Fundstellen: ${zahl(b.stellen)}`}${b.ignoriert ? "\nausgeblendet (bewusst so)" : ""}\nKlick: Details`   // die Liste kann lang werden und steht nur im Dialog
       : `${CHECK_STUFE[b.stufe][1]}: ${b.titel}\n${b.gruende.join("\n")}${b.ignoriert ? "\nausgeblendet (bewusst so)" : ""}\nKlick: Details${b.varianten.length ? " und Übernehmen" : ""}`;
     // Vorrang: an der unwirksamen Regel „teilweise unwirksam · R15“, an der wirksamen „hat Vorrang vor R29“
@@ -6563,7 +6586,10 @@ function checkChips(r) {
     return `<span class="chip check ${CHECK_STUFE[b.stufe][0]}${b.art === "tot" ? " tot" : b.art === "umbenannt" && b.stufe !== "rot" ? " umb" : ""}" data-befund="${esc(b.id)}" title="${esc(tip)}"${b.ignoriert ? ' style="opacity:.55"' : ""}>${esc(text)}</span>`;
   }).join("") || `<span class="sub">–</span>`;
 }
-async function ladeRegelCheck() {
+// Der letzte Lauf bleibt greifbar, damit ein Dialog auf das Ergebnis zum neuen Regelwerk warten kann
+let regelCheckLauf = Promise.resolve();
+const ladeRegelCheck = () => regelCheckLauf = holeRegelCheck();
+async function holeRegelCheck() {
   let d;
   try { d = await api("regelcheck"); } catch (e) { S.check = null; $("#regelCheck").hidden = true; return; }
   const je = {};
@@ -6710,6 +6736,107 @@ function rcDiffHtml(v) {
 }
 const HA_ZIEL = { karte: "Dashboard in HA öffnen ↗", helfer: "Helfer in HA öffnen ↗", abfrage: "Automation in HA öffnen ↗" };
 const haLink = (b, pfad) => pfad ? ` <a class="halink" href="${esc(pfad)}" target="_blank" rel="noopener" title="In Home Assistant in einem neuen Tab öffnen">${pfad.startsWith("/config/script/") ? "Skript in HA öffnen ↗" : HA_ZIEL[b.art]}</a>` : "";
+
+// Verlauf zu kurz: Entitäten unter HA-Standard, für die Karten, Helfer oder Automationen mehr Verlauf brauchen. Regel bearbeiten hilft hier nicht
+// (es träfe alles ohne eigene Regel) – deshalb Entitäten auswählen, Regel anlegen oder erweitern, danach zurück zur Liste.
+const QUELLE_ART = { karte: "Karte", helfer: "Helfer", abfrage: "Automation" };
+const VL_WERT = { kurzzeit: "Kurzzeit", langzeit: "Langzeit" };
+const verlaufBefund = () => (S.check?.befunde || []).find(b => b.art === "verlauf");
+const verlaufDauer = t => t >= 365 && t % 365 === 0 ? mzahl(t / 365, "Jahr", "Jahre") : t === 1 ? "1 Tag" : t < 2 ? mzahl(Math.round(t * 24), "Stunde", "Stunden") : `${zahl(Math.round(t * 10) / 10)} Tage`;
+function zeigeVerlauf() {
+  const b = verlaufBefund(); if (!b) return;
+  const wahl = new Set(), auf = new Set(), nAus = b.zeilen.filter(z => z.ignoriert).length;
+  let mitAus = b.ignoriert;
+  const quelle = (z, q, mehr) => {
+    const name = q.ort && q.art !== "helfer" ? `${q.ort} / ${q.name}` : q.name, text = `${esc(name)}${z.quellen.length > 1 ? ` <span class="sub">${q.sicher ? "" : "<span>evtl.</span> "}<span>${verlaufDauer(q.tage)}</span></span>` : ""}`;
+    return `<div class="vl-quelle"><span class="chip" style="margin-left:0">${QUELLE_ART[q.art]}</span>${mehr} ${q.link ? `<a class="halink" href="${esc(q.link)}" target="_blank" rel="noopener" title="In Home Assistant in einem neuen Tab öffnen">${text} ↗</a>` : text}</div>`;
+  };
+  dialog(b.titel, `<div id="vlInhalt">
+    <p class="sub">Für diese Entitäten gilt HA-Standard, aber eine Karte, ein Helfer oder eine Automation braucht mehr Verlauf. Wähle zusammengehörige Entitäten aus und lege dafür eine Regel an. Der Rest bleibt für den nächsten Durchgang stehen. Schon gelöschte Werte kommen dadurch nicht zurück.</p>
+    ${nAus ? `<p><label class="sub"><input type="checkbox" id="vl-aus" ${mitAus ? "checked" : ""}> ${zahl(nAus)} ausgeblendete zeigen</label></p>` : ""}
+    <div class="tabelle" id="vlBox"><table id="tVerlauf" class="baustein"></table></div>
+    <div class="vl-leiste" id="vlLeiste"></div></div>
+    <div id="dlgFehler" class="fehler"></div>`, [["Schließen", () => $("#dlg").close()]]);
+  $("#dlg").classList.add("breit");
+  const t = new LokaleTabelle({
+    id: "#tVerlauf", treffer: "#vlTreffer", schluessel: "dbh_breiten_verlauf", sortStd: { k: "integration" }, leer: "keine Entitäten",
+    spalten: [
+      { k: "wahl", titel: "Auswahl", kopf: `<input type="checkbox" id="vl-alle" title="alle angezeigten auswählen" aria-label="alle angezeigten auswählen">`, typ: "keine", fest: 1, breite: 44, mitte: 1, wert: () => 0,
+        zelle: z => `<input type="checkbox" data-vl="${esc(z.id)}" ${wahl.has(z.id) ? "checked" : ""} aria-label="${esc(z.entity_id)} auswählen">`, summe: () => [wahl.size ? zahl(wahl.size) : "", ""] },
+      { k: "entity", titel: "Entität", typ: "text", fest: 1, breite: 310, wert: z => z.entity_id, zelle: z => `<span class="mono">${esc(z.entity_id)}</span>` },
+      { k: "geraet", titel: "Gerät", typ: "text", breite: 180, wert: z => z.geraet, zelle: z => esc(z.geraet) || "–" },
+      // Bei gleicher Integration nach Gerät: die Liste kommt so sortiert vom Server
+      { k: "integration", titel: "Integration", typ: "auswahl", breite: 120, wert: z => z.integration, zelle: z => esc(z.integration) || "–",
+        optionen: l => [...new Set(l.map(z => z.integration))].sort().map(i => [i || "–", i || "–"]), passt: (z, w) => (z.integration || "–") === w },
+      { k: "wert", titel: "Daten", typ: "auswahl", breite: 95, wert: z => VL_WERT[z.wert], zelle: z => esc(VL_WERT[z.wert]), optionen: () => ["kurzzeit", "langzeit"].map(w => [w, VL_WERT[w]]), passt: (z, w) => z.wert === w },
+      { k: "haelt", titel: "Hält", typ: "zahl", breite: 85, wert: z => z.haelt, zelle: z => verlaufDauer(z.haelt) },
+      { k: "braucht", titel: "Braucht", typ: "zahl", breite: 100, wert: z => z.quellen[0].tage, zelle: z => `${z.sicher ? "" : "<span>evtl.</span> "}<b>${verlaufDauer(z.quellen[0].tage)}</b>` },
+      { k: "quelle", titel: "Quelle", typ: "text", breite: 300, wert: z => z.quellen.map(q => `${q.ort} ${q.name}`).join(" "),
+        zelle: z => { const alle = auf.has(z.id), n = z.quellen.length - 1;
+          return (alle ? z.quellen : z.quellen.slice(0, 1)).map((q, i) => quelle(z, q, !i && n ? `<span class="chip vl-mehr" data-vl-mehr="${esc(z.id)}" role="button" title="${alle ? "weitere Quellen ausblenden" : "alle Quellen zeigen"}">${alle ? "–" : "+" + n}</span>` : "")).join(""); } },
+    ],
+    zeileAttr: z => z.ignoriert ? 'class="aus"' : "",
+    nachher: () => leiste(),
+  });
+  const gewaehlt = () => b.zeilen.filter(z => wahl.has(z.id));
+  // längster Bedarf der Auswahl je Datenart – Vorschlag für die neue Regel
+  const bedarf = l => Object.fromEntries(["kurzzeit", "langzeit"].map(w => [w, Math.max(0, ...l.filter(z => z.wert === w).map(z => z.braucht))]).filter(([, n]) => n));
+  const bedarfText = o => Object.entries(o).map(([w, n]) => `${I18N.t(VL_WERT[w])} ${I18N.t(verlaufDauer(n))}`).join(" · ");
+  function leiste() {
+    const l = gewaehlt(), o = bedarf(l), aus = l.length && l.every(z => z.ignoriert), alle = $("#vl-alle"), sicht = t.angezeigt || [], n = sicht.filter(z => wahl.has(z.id)).length;
+    if (alle) { alle.checked = n > 0 && n === sicht.length; alle.indeterminate = n > 0 && n < sicht.length; }
+    $("#vlLeiste").innerHTML = !l.length ? `<span class="sub">Nichts ausgewählt</span>` : `<b>${zahl(l.length)} ausgewählt</b>
+      <button class="primaer" data-vl-tat="regel">Regel aus Auswahl anlegen</button>
+      <button data-vl-tat="erweitern" title="Die ausgewählten Entitäten in eine bestehende Regel mit Entitätenliste aufnehmen">Regel erweitern …</button>
+      <button data-vl-tat="aus" title="${aus ? "Die ausgewählten Zeilen wieder als Hinweis zeigen" : "Die ausgewählten Zeilen ausblenden. Sie erscheinen wieder, wenn eine Quelle später mehr Verlauf braucht"}">${aus ? "Wieder einblenden" : "Bewusst so"}</button>
+      <span class="sub" data-no-i18n>${esc(I18N.t("Vorschlag für die neue Regel:"))} ${esc(bedarfText(o))}</span>
+      ${Object.keys(o).length > 1 ? `<span class="chip warn">Kurz- und Langzeit gemischt: Die Regel setzt beide Werte für alle ausgewählten Entitäten</span>` : ""}`;
+  }
+  const lade = () => { b.zeilen.forEach(z => { if (z.ignoriert && !mitAus) wahl.delete(z.id); }); t.daten(b.zeilen.filter(z => mitAus || !z.ignoriert)); };
+  lade();
+  $("#vlBox").onclick = ev => {
+    const m = ev.target.closest("[data-vl-mehr]"); if (!m) return;
+    const id = m.dataset.vlMehr; auf.has(id) ? auf.delete(id) : auf.add(id); t.zeige();
+  };
+  $("#vlInhalt").onchange = ev => {
+    const e = ev.target;
+    if (e.id === "vl-aus") { mitAus = e.checked; return lade(); }
+    if (e.id === "vl-alle") { t.angezeigt.forEach(z => e.checked ? wahl.add(z.id) : wahl.delete(z.id)); return t.zeige(); }
+    if (e.dataset.vl) { e.checked ? wahl.add(e.dataset.vl) : wahl.delete(e.dataset.vl); t.zeige(); }
+  };
+  $("#vlLeiste").onclick = async ev => {
+    const tat = ev.target.closest("[data-vl-tat]")?.dataset.vlTat; if (!tat) return;
+    const l = gewaehlt(), ids = [...new Set(l.map(z => z.entity_id))].sort(), o = bedarf(l);
+    if (tat === "aus") {
+      try { await postJson("optimierungen/ignorieren", { ids: l.map(z => z.id), ignorieren: !l.every(z => z.ignoriert) }); await ladeRegelCheck(); return zeigeVerlauf(); }
+      catch (e) { return $("#dlgFehler").textContent = e.message; }
+    }
+    if (tat === "regel") {
+      const eins = f => { const s = new Set(l.map(f)); return s.size === 1 ? [...s][0] : ""; };
+      bearbeiteRegel(-1, { typ: "entity", muster: ids, name: (ids.length === 1 && ids[0]) || eins(z => z.geraet) || eins(z => z.integration) || `Auswahl ${zahl(ids.length)} Entitäten`,
+        kurzzeit: o.kurzzeit ? o.kurzzeit + "d" : null, langzeit: o.langzeit ? o.langzeit + "d" : null, notiz: `Längster Bedarf der ausgewählten Entitäten: ${bedarfText(o)}` });
+    } else {
+      const je = {}; l.forEach(z => { (je[z.entity_id] ||= {})[z.wert] = z.braucht; });
+      if (!await regelErweiternDialog(ids, je)) return;
+    }
+    zurueckZumVerlauf();
+  };
+}
+// Nach dem Schließen der Regelmaske wieder zur Liste; nach dem Speichern erst mit dem Befund zum neuen Regelwerk
+function zurueckZumVerlauf() {
+  const version = S.version;
+  $("#dlg").addEventListener("close", async () => {
+    const f = $("#frage");
+    if (f.open) await new Promise(ok => f.addEventListener("close", ok, { once: true }));
+    if (S.version === version) return zeigeVerlauf();
+    dialog("HA-Standard: Verlauf zu kurz", `<p class="sub">Die Liste wird mit dem neuen Regelwerk berechnet …</p>`, [["Schließen", () => $("#dlg").close()]]);
+    const inhalt = $("#dlgInhalt").firstElementChild;
+    await regelCheckLauf;
+    if (!$("#dlg").open || $("#dlgInhalt").firstElementChild !== inhalt) return;      // inzwischen geschlossen oder ein anderer Dialog
+    if (verlaufBefund()) return zeigeVerlauf();
+    $("#dlg").close(); meldung("Verlauf zu kurz", "Alle Entitäten haben jetzt genug Verlauf.");
+  }, { once: true });
+}
 async function zeigeBefund(id) {
   const b = S.check?.nachId[id]; if (!b) return;
   const regeln = Object.fromEntries(S.regeln.regeln.map(r => [r.id, r]));
@@ -7053,12 +7180,17 @@ async function entListe() {
 const globRe = g => new RegExp("^" + g.replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$");
 // glob und klasse treffen nur aktive Entitäten ohne Zähler (Zähler-Schutz) – wie im Aufloeser
 const globTreffer = (liste, muster) => { const re = globRe(muster); return liste.filter(e => e.aktiv && !e.zaehler && re.test(e.id)); };
-function bearbeiteRegel(i, vorlage) {
+const ergaenzungHinweis = (r, { neu, hinweise = [] }) => `<div class="hinweisbox">
+    ${neu.length ? `<div><b>${mzahl(neu.length, "Eintrag kommt dazu", "Einträge kommen dazu")}</b></div><div class="mono" style="max-height:8em;overflow:auto">${neu.map(esc).join("<br>")}</div>
+      <div>Noch nicht gespeichert. „Abbrechen“ lässt die Regel, wie sie ist.</div>` : `<div>Die Regel trifft alle ausgewählten Entitäten schon.</div>`}
+    ${hinweise.map(h => `<div>${esc(h)}</div>`).join("")}${r.aktiv ? "" : `<div>Die Regel ist passiv. Sie wirkt erst, wenn du unten „aktiv“ anhakst.</div>`}</div>`;
+// ergaenzung { neu, hinweise } (nur bestehende Regel): Muster, die schon eingetragen, aber noch nicht gespeichert sind; hinweise = weitere Sätze dazu
+function bearbeiteRegel(i, vorlage, ergaenzung) {
   if (i >= 0 && S.regeln.regeln[i]?.typ === "ha_standard") return zeigeHaStandard(S.regeln.regeln[i]);
   const neu = i < 0;
   const vorschlagId = naechsteId();
   const r = neu ? { id: vorschlagId, name: "", typ: "glob", muster: [], aktiv: true, kurzzeit: null, attribute: null, langzeit: null, notiz: "", ...(vorlage || {}) }
-                : S.regeln.regeln[i];
+                : ergaenzung ? { ...S.regeln.regeln[i], muster: [...S.regeln.regeln[i].muster, ...ergaenzung.neu] } : S.regeln.regeln[i];
   // vorbelegter Name und Notiz einer neuen Regel in der Sprache der Oberfläche (gespeichert wird, was im Feld steht);
   // das Dauer-Suffix („– 14T/∞“) bleibt unübersetzt, weil App und Python es beim Speichern daran wiedererkennen
   if (neu && I18N.sprache !== "de") {
@@ -7068,7 +7200,7 @@ function bearbeiteRegel(i, vorlage) {
   }
   // Typ-Automatik nur bei neuen Regeln, deren Typ nicht vorgegeben oder von Hand gewählt ist
   let typManuell = !neu || !!r.typManuell || ["verwaist", "event", "schutz", "herkunft", "geraet", "unbenutzt", "vielschreiber"].includes(r.typ);
-  dialog(neu ? "Neue Regel" : "Regel " + r.id, `<div id="rMaske" style="display:contents">
+  dialog(neu ? "Neue Regel" : "Regel " + r.id, `<div id="rMaske" style="display:contents">${ergaenzung ? ergaenzungHinweis(r, ergaenzung) : ""}
     <details id="rEvZuwachs" ${r.typ === "event" ? "" : "hidden"}><summary>Zeilen pro Tag (Zuwachs)</summary>
       <div class="sub" id="rEvZwInfo"></div><div id="rEvZwBox"></div></details>
     <div id="rFeld">
