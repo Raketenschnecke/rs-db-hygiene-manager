@@ -196,6 +196,7 @@ New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? T
 <a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif" alt="Restore in six steps: select entities, read a backup, check the missing hours, preview, add the data, done" width="800"></a>
 
 - **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system.
+- **Import your own data:** long-term data from any other source as a CSV file in a fixed format, even from before your Home Assistant installation. The app offers a template, its help explains the columns.
 - **Move to a new sensor:** the new sensor takes over the long-term data of the old one. If that data is still in Home Assistant, no backup is needed.
 - **Replace faulty values:** existing values stay unchanged unless you choose to replace them for a period in the preview. The app saves the old values first, so you can undo this for the last 20 restores.
 - **Check before changes:** before every deletion run and every restore the app checks the database for damage. If it finds any, it changes nothing and tells you.
@@ -316,7 +317,7 @@ This project is released under the MIT license, so forks are permitted. Derived 
 | Supervisor API (`hassio_api`) | Information about the system, running backups and the app itself; connection to the integration |
 | Supervisor role `backup` (from 0.7.5) | List your backups and read the one you select, for restoring long-term data |
 | Home Assistant configuration folder, read-only | The database, the entity list and the check where entities are used |
-| `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files to restore from |
+| `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files or CSV files to import from |
 
 **About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list (including a refresh of the list), details and download are blocked in the code, and an automatic test checks this with every change.
 

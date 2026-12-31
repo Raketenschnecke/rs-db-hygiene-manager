@@ -51,7 +51,7 @@ Example automations for the nightly deletion run, the repack and the weekly stat
 ## Restore and move long-term data
 
 Select entities in the tab “Entitäten” (entities) and choose **Restore …**. The app adds missing hourly values (long-term statistics) to
-an existing entity, either from a Home Assistant backup, from a single database file or from another entity in the running database, for example after
+an existing entity, either from a Home Assistant backup, from a single database file, from a CSV file with your own data or from another entity in the running database, for example after
 replacing a sensor. Existing values stay unchanged unless you choose to replace them in the preview of a single entity. Measurements, meters (energy, gas, water …), angles such as wind direction and external statistics are supported, short-term states are not.
 Home Assistant writes the values itself; the app only hands them over.
 
@@ -65,6 +65,10 @@ Home Assistant writes the values itself; the app only hands them over.
   cloud must be downloaded first; put the file into the `share` folder, or add network storage with the usage “Share”.
 - **Database file:** put `home-assistant_v2.db` into the `share` folder and it is listed next to the backups. The app only reads it and works on a
   copy if there is enough space. The name may have additions, such as `home-assistant_v2.db.old`. Files the app cannot use are listed with the reason. Copy the file while Home Assistant is stopped. If there is a file ending in `-wal` next to it, always copy it as well; it holds the latest changes.
+- **CSV file with your own data:** put a CSV file into the `share` folder to import long-term data from any other source, even from before your Home Assistant installation. There is one
+  fixed format with the column names of Home Assistant's long-term statistics: `statistic_id`, `unit`, `start`, then `mean`, `min`, `max`, `mean_weight` for measurements and angles or
+  `state`, `sum`, `delta`, `last_reset` for meters. `start` is always the start of the hour: 14:00 stands for 14:00 to 15:00, and a meter reading is the one at the end of that hour. The app offers a template for
+  download, its help explains every column. If a line is wrong, nothing is read and the errors are listed with their line numbers.
 - **Database started anew:** with some kinds of damage Home Assistant renames the database itself (`home-assistant_v2.db.corrupt.<time>`) and starts with an empty one.
   The app shows a note and lists the old file as an import source, as long as its long-term data is intact. If damage had already been reported, it checks the new database right away and lifts the lock if that one is fine.
 - **Disk space:** the app puts a copy of the database into its data folder. This needs as much free space as the database is large plus 1 GB; in a

@@ -1,6 +1,7 @@
 """Wiederherstellung und Datenumzug: fehlende Stunden der Langzeitstatistik aus einer Quelle in eine vorhandene Entität übernehmen.
 
-Quelle ist die laufende Datenbank (Umzug von einer anderen Entität) oder eine aus einem Backup oder einer Datei geholte (backupquelle.py).
+Quelle ist die laufende Datenbank (Umzug von einer anderen Entität), eine aus einem Backup oder einer Datei geholte (backupquelle.py) oder eine aus
+einer CSV-Datei erzeugte (csvquelle.py).
 Vorhandene Stunden bleiben unverändert, außer der User lässt sie für eine Entität ausdrücklich ersetzen; dann sichert die App sie vorher.
 Die App liest nur; Home Assistant schreibt selbst, über den WebSocket-Befehl recorder/import_statistics. Er überschreibt vorhandene
 Stunden und übernähme eine fremde Einheit, deshalb schickt die App nur die gewünschten Stunden, umgerechnet in die Einheit des Ziels, und immer
@@ -30,6 +31,7 @@ import aufzeichnung
 import bericht
 import db_pruefung
 import einheiten
+import rettung
 import zaehler
 
 _LOG = logging.getLogger("wiederherstellung")
@@ -103,6 +105,12 @@ def _meta(con: sqlite3.Connection, statistic_id: str) -> dict[str, Any] | None:
     return z and {"id": z[0], "einheit": z[1], "zaehler": bool(z[2]), "mittelwertart": int(z[3] or 0), "klasse": z[4], "name": z[5]}
 
 
+def arten(con: sqlite3.Connection) -> dict[str, int]:
+    """{statistic_id: mean_type} aller Statistiken mit Mittelwert"""
+    art = "mean_type" if "mean_type" in _spalten(con, "statistics_meta") else "has_mean"
+    return {sid: int(a) for sid, a in con.execute(f"SELECT statistic_id, {art} FROM statistics_meta WHERE {art} > 0")}
+
+
 def _ziel_meta(con: sqlite3.Connection, ziel: str, ha: dict[str, Any] | None, q: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Wie _meta(); führt HA noch keine Statistik, dann die, die es beim Import anlegt (id None, also keine Stunden).
     q: Statistik der Quelle. Nach ihr richtet sich ein Ziel, das es in HA gar nicht gibt."""
@@ -160,19 +168,29 @@ def _zaehlerzeilen(con: sqlite3.Connection, meta_id: int | None, extern: bool = 
         (meta_id,)) if stand is not None and summe is not None and t % STUNDE == 0 and math.isfinite(stand) and math.isfinite(summe)]
 
 
+def _fremd(con: sqlite3.Connection, meta: dict[str, Any], umrechnung: Sequence[float] | None = None) -> zaehler.Fremd | None:
+    """Was eine CSV-Datei (csvquelle.py) über den Zähler weiß; None bei einer Datenbank von Home Assistant."""
+    if "verbrauch" not in _spalten(con, "statistics"):
+        return None
+    faktor = umrechnung[0] if umrechnung else 1.0
+    return zaehler.Fremd(bool(con.execute("SELECT ohne_stand FROM statistics_meta WHERE id = ?", (meta["id"],)).fetchone()[0]),
+                         {int(t): m * faktor for t, m in con.execute("SELECT start_ts, verbrauch FROM statistics WHERE metadata_id = ? AND verbrauch IS NOT NULL", (meta["id"],))})
+
+
 def _echter_stand(plan: zaehler.Plan, staende: dict[int, float | None], faktor: float = 1.0) -> None:
     """Setzt bei externen Statistiken nach der Rechnung wieder ein, was in state stand."""
     plan.neu = [(t, None if staende[t] is None else staende[t] * faktor, summe, reset) for t, _, summe, reset in plan.neu]
 
 
 def _zaehlerplan(q: list[zaehler.Zeile], z_con: sqlite3.Connection, ziel_id: int | None, wahl: set[int], gleich: bool,
-                 ersetzt: Collection[int] = (), extern: bool = False, offen: bool = False) -> tuple[list[zaehler.Zeile], zaehler.Plan]:
+                 ersetzt: Collection[int] = (), extern: bool = False, offen: bool = False,
+                 fremd: zaehler.Fremd | None = None) -> tuple[list[zaehler.Zeile], zaehler.Plan]:
     """Vorhandene Stunden des Ziels und wie sich die gewählten der Quelle einreihen. offen: HA selbst zählt das Ziel nicht weiter."""
     zeilen = _zaehlerzeilen(z_con, ziel_id, extern)
     ab = zeilen[-1][0] + STUNDE if zeilen else 0
     danach = z_con.execute("SELECT start_ts, state, sum, last_reset_ts FROM statistics_short_term WHERE metadata_id = ? AND start_ts >= ? "
                            "AND state IS NOT NULL AND sum IS NOT NULL ORDER BY start_ts LIMIT 1", (ziel_id, ab)).fetchone()
-    return zeilen, zaehler.plane(q, zeilen, danach and (int(danach[0]), *danach[1:]), wahl, gleich, ersetzt, offen)
+    return zeilen, zaehler.plane(q, zeilen, danach and (int(danach[0]), *danach[1:]), wahl, gleich, ersetzt, offen, fremd)
 
 
 def einheit_gleich(a: str | None, b: str | None) -> bool:
@@ -259,7 +277,7 @@ def nur_in_quelle(q_con: sqlite3.Connection, in_ha: Collection[str]) -> list[dic
     """Übernehmbare Statistiken der Quelle, zu denen es in HA keine Entität gibt: gelöschte Entitäten und externe Statistiken."""
     out = []
     for (sid,) in q_con.execute("SELECT statistic_id FROM statistics_meta ORDER BY statistic_id").fetchall():
-        meta = None if sid in in_ha else _meta(q_con, sid)
+        meta = None if sid in in_ha or not rettung.NAME.fullmatch(sid) else _meta(q_con, sid)       # in einer CSV-Datei darf auch ein freier Name stehen
         if meta is None or not (meta["zaehler"] or meta["mittelwertart"]):
             continue
         von, bis = _zeitraum(q_con, meta["id"])
@@ -277,7 +295,7 @@ def _passende(q_con: sqlite3.Connection, z: dict[str, Any], ziel: str, text: str
     art = "mean_type" if "mean_type" in _spalten(q_con, "statistics_meta") else "has_mean"
     return [(mid, sid, e) for mid, sid, e in q_con.execute(
         f"SELECT id, statistic_id, unit_of_measurement FROM statistics_meta WHERE (source = 'recorder') = ? AND COALESCE(has_sum, 0) = ? "
-        f"AND (has_sum = 1 OR {art} = ?) AND instr(statistic_id, ?) > 0", (not ist_extern(ziel), int(z["zaehler"]), z["mittelwertart"], text))
+        f"AND (has_sum = 1 OR {art} = ?) AND instr(lower(statistic_id), ?) > 0", (not ist_extern(ziel), int(z["zaehler"]), z["mittelwertart"], text))
         if einheiten.umrechnung(e, z["einheit"], z["klasse"])]
 
 
@@ -349,7 +367,8 @@ def vergleiche(q_con: sqlite3.Connection, z_con: sqlite3.Connection, paar: dict[
     neu = [t for t in wahl if t not in da]
     ersetzt = [t for t in wahl if t in da] if paar.get("ersetzen") else []
     if z["zaehler"] and (neu or ersetzt):
-        _, plan = _zaehlerplan(zeilen, z_con, z["id"], {*neu, *ersetzt}, ziel == quelle, set(ersetzt), erg["extern"], ha is None)
+        _, plan = _zaehlerplan(zeilen, z_con, z["id"], {*neu, *ersetzt}, ziel == quelle, set(ersetzt), erg["extern"], ha is None,
+                                _fremd(q_con, q, erg["umrechnung"]))
         geht = {w[0] for w in plan.neu}
         neu, ersetzt = [t for t in neu if t in geht], [t for t in ersetzt if t in geht]
         erg["angehoben"] = math.fsum(betrag for _, betrag in plan.anheben)
@@ -400,7 +419,8 @@ def _verbrauch(q_con: sqlite3.Connection, z_con: sqlite3.Connection, erg: dict[s
     """Für die Vorschau eines Zählers: [Beginn, Verbrauch] der vorhandenen und der neuen Stunden, wie HA sie nach der Übernahme zeigt, und die Stunden der Quelle."""
     q = _zaehlerzeilen(q_con, quelle_id, erg["extern"], erg["umrechnung"])
     wahl = {w[0] for w in q if erg["von"] <= w[0] <= erg["bis"] and (erg["ersetzt"] or w[0] not in da)} if erg["von"] else set()
-    zeilen, plan = _zaehlerplan(q, z_con, ziel_id, wahl, erg["ziel"] == erg["quelle"], wahl & da, erg["extern"], erg["extern"] or erg["ohne_entitaet"])
+    zeilen, plan = _zaehlerplan(q, z_con, ziel_id, wahl, erg["ziel"] == erg["quelle"], wahl & da, erg["extern"], erg["extern"] or erg["ohne_entitaet"],
+                                 _fremd(q_con, {"id": quelle_id}, erg["umrechnung"]))
     menge, neue = zaehler.verbrauch(zeilen, plan), {w[0] for w in plan.neu}
     bisher = [[t, m] for t, m in zaehler.verbrauch(zeilen).items() if t in neue]
     return sorted([[t, m] for t, m in menge.items() if t not in neue] + bisher), [[t, m] for t, m in menge.items() if t in neue], [w[0] for w in q if w[0] <= erg["rahmen"][1]]
@@ -562,11 +582,14 @@ class _Schreiber:
         self.db, self.protokoll, self.sicherungen, self.token, self.pruefe_db, self.dienst = db_pfad, protokoll, sicherungen, token, pruefe_db, dienst
         self.abbruch = False
         self.neu: dict[str, Any] | None = None      # Metadaten des laufenden Ziels, wenn HA es erst anlegen muss
-        self.fortschritt = {"stunden": 0, "geplant": geplant, "aktuell": ""}
+        self.fortschritt = {"stunden": 0, "geplant": geplant, "aktuell": "", "prueft": False}
 
     def _pruefe(self) -> None:
-        self.fortschritt["aktuell"] = "Datenbankdatei wird auf Schäden geprüft"
-        self.pruefe_db(lambda: self.abbruch)
+        self.fortschritt.update(aktuell="Zielsystem wird geprüft: Datenbank von Home Assistant", prueft=True)
+        try:
+            self.pruefe_db(lambda: self.abbruch)
+        finally:
+            self.fortschritt["prueft"] = False
 
     def _bestand(self, ziel: str, von: float, bis: float, art: str = MITTEL) -> dict[int, tuple[float | None, ...]]:
         con = analyse.oeffne_ha_db(self.db)
@@ -744,7 +767,8 @@ class Uebernahme(_Schreiber):
             ziel_id = (_meta(con, ziel) or {"id": None})["id"]
             da = set(_stunden(con, ziel_id))
             wahl = {w[0] for w in zeilen if p["von"] <= w[0] <= p["bis"] and (p["ersetzt"] or w[0] not in da)}
-            bisher, plan = _zaehlerplan(zeilen, con, ziel_id, wahl, ziel == p["quelle"], wahl & da, extern, extern or p["ohne_entitaet"])
+            bisher, plan = _zaehlerplan(zeilen, con, ziel_id, wahl, ziel == p["quelle"], wahl & da, extern, extern or p["ohne_entitaet"],
+                                         _fremd(q_con, q, p["umrechnung"]))
             alte = _bestand(con, ziel_id, p["von"], p["bis"], ZAEHLER) if p["ersetzt"] else {}
         finally:
             con.close()

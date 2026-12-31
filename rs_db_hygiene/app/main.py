@@ -32,6 +32,7 @@ import bericht
 import bericht_mail
 import bestand
 import bytewerte
+import csvquelle
 import db_pruefung
 import eventsplit
 import herkunft
@@ -1864,6 +1865,14 @@ def _auszug_pfad(auszug):
     return os.path.join(auszug["backup"]["ordner"], auszug["backup"]["datei"]) if auszug.get("direkt") else AUSZUG
 
 
+def _wh_arten():
+    """{Statistik: mean_type}, soweit bekannt: aus der laufenden Datenbank, für Sensoren ohne Statistik nach ihrer state_class."""
+    klassen = {"measurement": wh.ARITHMETISCH, "measurement_angle": wh.WINKELIG}
+    in_ha = loeschen.stand_in_ha(os.environ.get("SUPERVISOR_TOKEN"), ENTITY_REGISTRY) or {}
+    with contextlib.closing(_wh_oeffne("live")) as con:
+        return {**{i: klassen[e["state_class"]] for i, e in in_ha.items() if e.get("state_class") in klassen}, **wh.arten(con)}
+
+
 def _auszug_lesen(auftrag, backup, schluessel, bisher):
     """Arbeitsthread: holt die Datenbank aus dem Backup oder der Datei und schreibt den Fortschritt in auftrag (= Z.auszug).
     Fehlt für die Kopie einer Datenbankdatei der Platz, prüft er sie nur und die App liest sie danach direkt.
@@ -1890,6 +1899,12 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
                 _LOG.warning("Wiederherstellung: gelesene Datenbank beschädigt: %s", schaden)
                 raise wh.QuelleBeschaedigt("Die Datenbank ist beschädigt.")
 
+    def lies_csv():
+        """Die bisher gelesene Datenbank bleibt, bis die Datei fehlerfrei gelesen ist."""
+        auftrag["csv"] = csvquelle.lies(backup, AUSZUG, _wh_arten(), lambda n: auftrag.update(gelesen=n), lambda: auftrag["abbruch"], lambda: backupquelle.pruefe_reserve(AUSZUG))
+        ersetzt.append(True)
+        auftrag["backup"]["datum"] = datetime.datetime.fromtimestamp(auftrag["csv"]["bis"] + 3600, tz=datetime.timezone.utc).isoformat()
+
     def rette():
         """Aus der Kopie, sonst direkt aus der Datei des Users. Die Kopie ist besser, in ihr sind die Änderungen der -wal-Datei eingearbeitet."""
         kopie = bool(ersetzt) and os.path.exists(AUSZUG)
@@ -1904,7 +1919,7 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
         auftrag["backup"]["datum"] = datetime.datetime.fromtimestamp(erg["bis"] + 3600, tz=datetime.timezone.utc).isoformat()
     try:
         try:
-            hole_und_pruefe()
+            lies_csv() if auftrag["backup"].get("csv") else hole_und_pruefe()
         except (wh.QuelleBeschaedigt, backupquelle.DateiBeschaedigt):
             rette()
         if auftrag.get("direkt"):
@@ -1912,9 +1927,9 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
         auftrag.update(status="bereit", zeit=time.time())
         _LOG.info("Wiederherstellung: Datenbank bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
         return
-    except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen, rettung.Abgebrochen):
+    except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen, rettung.Abgebrochen, csvquelle.Abgebrochen):
         fehler = None
-    except (backupquelle.BackupFehler, wh.QuelleFehler, rettung.NichtRettbar) as e:
+    except (backupquelle.BackupFehler, wh.QuelleFehler, rettung.NichtRettbar, csvquelle.CsvFehler) as e:
         fehler = str(e)
         _LOG.warning("Wiederherstellung: Importquelle nicht lesbar: %s", e)
     except Exception:  # noqa: BLE001 – der Stand bliebe sonst dauerhaft auf „liest“
@@ -1978,7 +1993,7 @@ async def wh_backups(_request):
     ordner = {**(ha or {}), **frei}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     gemerkt = stand["ordner"]
-    wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ("grund" not in ordner[o][0], ordner[o][0]["datum"]), default=None)
+    wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ("grund" not in ordner[o][0], "csv" not in ordner[o][0], ordner[o][0]["datum"]), default=None)
     return web.json_response({"ordner": [{"pfad": o, "backups": b} for o, b in ordner.items()], "gewaehlt": wahl, "datei": stand.get("datei") if wahl == gemerkt else None, "supervisor": ha is not None,
                               "gemerkt_fehlt": gemerkt if gemerkt and gemerkt not in ordner else None,
                               "platz": await asyncio.to_thread(backupquelle.freier_platz, AUSZUG)})
@@ -2008,7 +2023,7 @@ async def wh_lesen(request):
     if Z.auszug["status"] == "liest":        # zweite Anfrage während der Suche
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
     bisher = Z.auszug if Z.auszug["status"] == "bereit" else None
-    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei, "db": bool(b.get("db")), "beschaedigt": bool(b.get("beschaedigt"))}, "start": time.time(), "gelesen": 0,
+    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei, "db": bool(b.get("db")), "beschaedigt": bool(b.get("beschaedigt")), "csv": bool(b.get("csv"))}, "start": time.time(), "gelesen": 0,
                           "bytes": b["bytes"], "abbruch": False}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": ort, "datei": datei})

@@ -1,4 +1,5 @@
 """Quellen der Wiederherstellung finden und deren Datenbank in den Datenordner der App holen: Home-Assistant-Backups und Datenbankdateien.
+CSV-Dateien findet es auch, gelesen werden sie in csvquelle.py.
 
 Die Backups kommen vom Supervisor (lokal und auf Netzwerkspeichern, die HA kennt), dazu .tar-Dateien und
 einzelne SQLite-Dateien des Recorders unter /share. Die Rolle „backup“
@@ -27,6 +28,7 @@ from urllib.parse import quote
 import urllib.request
 import zlib
 
+import csvquelle
 import rettung
 
 _LOG = logging.getLogger("backupquelle")
@@ -119,6 +121,20 @@ def _angaben_db(pfad: str) -> dict[str, Any]:
         return beschaedigt()
 
 
+def _angaben_csv(pfad: str) -> dict[str, Any] | None:
+    """Angaben zu einer CSV-Datei mit Langzeitdaten. Fremde CSV-Dateien erscheinen nur direkt im Ordner „share“, mit dem Grund; auf einem
+    eingebundenen Netzlaufwerk können Tausende liegen."""
+    try:
+        erkannt, grund = csvquelle.befund(pfad)
+        zeit = os.path.getmtime(pfad)
+    except OSError:
+        erkannt, grund, zeit = True, KEIN_ZUGRIFF, 0
+    if not erkannt and os.path.dirname(pfad) not in ORTE:
+        return None
+    return {"name": os.path.basename(pfad), "datum": datetime.fromtimestamp(zeit, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "csv": True,
+            **({"grund": grund} if grund else {})}
+
+
 def _wal_pfad(pfad: str) -> str:
     """Legt HA eine beschädigte Datenbank beiseite, hängt es den Zusatz auch an die -wal-Datei: x.db-wal.corrupt.<Zeit>."""
     stamm, zusatz, zeit = pfad.rpartition(BEISEITE)
@@ -141,20 +157,20 @@ def _lies(pfad: str) -> dict[str, Any] | None:
         return None
     stempel = (st.st_size, st.st_mtime_ns)
     if _GELESEN.get(pfad, (None,))[0] != stempel or (_GELESEN[pfad][1] or {}).get("grund") == KEIN_ZUGRIFF:
-        _GELESEN[pfad] = (stempel, _angaben(pfad) if pfad.endswith(".tar") else _angaben_db(pfad))
+        _GELESEN[pfad] = (stempel, _angaben(pfad) if pfad.endswith(".tar") else _angaben_csv(pfad) if pfad.lower().endswith(".csv") else _angaben_db(pfad))
     a = _GELESEN[pfad][1]
     wal = _wal(pfad) if a and a.get("db") else 0
     return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size + wal, "wal": bool(wal)}
 
 
 def _dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
-    """{Ordner: [Pfade der .tar- und Datenbankdateien]}; versteckte Ordner und Systemordner von NAS-Geräten (@…, #…) bleiben außen vor."""
+    """{Ordner: [Pfade der .tar-, .csv- und Datenbankdateien]}; versteckte Ordner und Systemordner von NAS-Geräten (@…, #…) bleiben außen vor."""
     out: dict[str, list[str]] = {}
     for ort in orte:
         for ordner, unter, dateien in os.walk(ort):
             tiefe = len(Path(ordner).relative_to(ort).parts)
             unter[:] = [] if tiefe >= TIEFE_MAX else sorted(u for u in unter if u[0] not in ".@#")
-            if treffer := [os.path.join(ordner, d) for d in sorted(dateien) if d.endswith(".tar") or DB_DATEI.search(d)]:
+            if treffer := [os.path.join(ordner, d) for d in sorted(dateien) if d.endswith(".tar") or d.lower().endswith(".csv") or DB_DATEI.search(d)]:
                 out[ordner] = treffer
     return out
 
@@ -179,7 +195,7 @@ def beiseitegelegt(db: str) -> list[dict[str, Any]]:
 
 def finde(orte: tuple[str, ...] = ORTE, db: str | None = None) -> dict[str, list[dict[str, Any]]]:
     """{Ordner: [Backups mit Datenbank und Datenbankdateien, neueste zuerst]}, nur Ordner mit mindestens einem Eintrag.
-    Beschädigte Datenbankdateien stehen dahinter; am Ende die, die nicht zu gebrauchen sind, mit einem „grund“. Aus dem Ordner der laufenden Datenbank `db`
+    Beschädigte Datenbankdateien und CSV-Dateien stehen dahinter; am Ende die, die nicht zu gebrauchen sind, mit einem „grund“. Aus dem Ordner der laufenden Datenbank `db`
     kommen nur die beiseitegelegten dazu."""
     je_ordner = _dateien(orte)
     if db and (weg := beiseitegelegt(db)):
@@ -190,7 +206,7 @@ def finde(orte: tuple[str, ...] = ORTE, db: str | None = None) -> dict[str, list
     out = {}
     for ordner, liste in je_ordner.items():
         if mit_db := [a for p in liste if (a := angaben[p]) and a["mit_db"]]:
-            out[ordner] = sorted(mit_db, key=lambda a: ("grund" not in a, "beschaedigt" not in a, a["datum"]), reverse=True)
+            out[ordner] = sorted(mit_db, key=lambda a: ("grund" not in a, "csv" not in a, "beschaedigt" not in a, a["datum"]), reverse=True)
     return out
 
 
@@ -355,9 +371,9 @@ def stempel(pfad: str) -> tuple[int, int, int]:
 
 
 def pruefe_reserve(ziel: str) -> None:
-    """Beim Retten steht die Größe des Ergebnisses vorher nicht fest, deshalb wird unterwegs geprüft."""
+    """Beim Retten und bei CSV-Dateien steht die Größe des Ergebnisses vorher nicht fest, deshalb wird unterwegs geprüft."""
     if shutil.disk_usage(os.path.dirname(ziel)).free < RESERVE_BYTES:
-        raise BackupFehler("Zu wenig freier Speicherplatz, um die Langzeitdaten aus der beschädigten Datenbank zu lesen. Mindestens 1 GB muss frei bleiben.")
+        raise BackupFehler("Zu wenig freier Speicherplatz, um die Langzeitdaten zu lesen. Mindestens 1 GB muss frei bleiben.")
 
 
 def _pruefe_platz(ziel: str, bedarf: int, aus_backup: bool = False) -> None:

@@ -30,6 +30,16 @@ class Plan:
     ohne_anschluss: int = 0
 
 
+@dataclass
+class Fremd:
+    """Zusätzliche Angaben zu einer Quelle, die nicht aus Home Assistant stammt (CSV). Ihre Summen haben mit denen des Ziels nichts zu tun.
+
+    ohne_stand: Der Zählerstand ist nur errechnet und mit dem des Ziels nicht vergleichbar. verbrauch: {Stunde: Menge}, wo die Quelle sie nennt."""
+
+    ohne_stand: bool = False
+    verbrauch: dict[int, float] = field(default_factory=dict)
+
+
 def _toleranz(*summen: float) -> float:
     return GENAU * max(1.0, *(abs(s) for s in summen))
 
@@ -77,12 +87,13 @@ def _zuwachs(a: Zeile, b: Zeile, bekannt: float, ersatz: float, verhalten: _Verh
 
 
 def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, wahl: set[int], gleich: bool, ersetzt: Collection[int] = (),
-          offen: bool = False) -> Plan:
+          offen: bool = False, fremd: Fremd | None = None) -> Plan:
     """Reiht die Stunden `wahl` der Quelle zwischen die vorhandenen des Ziels ein.
 
     danach: erster 5-Minuten-Wert des Ziels nach seiner letzten Stunde; von ihm zählt HA weiter. gleich: Quelle und Ziel sind dieselbe Entität.
     ersetzt: vorhandene Stunden des Ziels, deren Werte die Quelle überschreibt.
     offen: HA zählt das Ziel nicht selbst weiter (keine Entität dazu), Stunden dürfen deshalb auch am Ende stehen.
+    fremd: Die Quelle ist keine Datenbank von Home Assistant.
     Ein zweiter Lauf nach dem Anheben kommt beim Ergänzen ohne weiteres Anheben aus, weil die späteren Summen dann schon hoch genug sind."""
     plan = Plan()
     alle = [*ziel, danach] if danach else list(ziel)
@@ -90,6 +101,10 @@ def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, 
     davor = {b[0]: a for a, b in zip(alle, alle[1:]) if a[0] in ersetzt}
     zeit_q, zeit_z = [w[0] for w in quelle], [w[0] for w in anker]
     verhalten = _Verhalten(quelle)
+    if fremd:
+        gleich = False
+        verhalten.springt |= fremd.ohne_stand
+    genannt = fremd.verbrauch if fremd else {}
     bloecke: dict[int, list[int]] = {}
     for i, w in enumerate(quelle):
         if w[0] in wahl:
@@ -106,7 +121,9 @@ def plane(quelle: Sequence[Zeile], ziel: Sequence[Zeile], danach: Zeile | None, 
         if vor:
             i = bisect_left(zeit_q, vor[0])
             bekannt = erste[2] - quelle[i][2]
-            beginn = vor[2] + hub + (bekannt if zeit_q[i] == vor[0] else _zuwachs(vor, erste, bekannt, 0.0, verhalten, gleich))
+            beginn = vor[2] + hub + (bekannt if zeit_q[i] == vor[0] else _zuwachs(vor, erste, genannt.get(erste[0], bekannt), 0.0, verhalten, gleich))
+        elif erste[0] in genannt:
+            beginn = genannt[erste[0]]
         elif block[0] and erste[0] - quelle[block[0] - 1][0] == STUNDE:
             beginn = erste[2] - quelle[block[0] - 1][2]
         else:       # die allererste Zeile zeigt HA mit ihrer ganzen Summe als Verbrauch

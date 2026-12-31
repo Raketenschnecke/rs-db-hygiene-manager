@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b11 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Eigene Langzeitdaten per CSV importieren (Punkt 576):** Die Wiederherstellung liest jetzt auch CSV-Dateien aus dem Ordner „share“, zum Beispiel mit alten Zählerdaten aus der Zeit vor Home Assistant. Es gibt genau ein Format mit den Spaltennamen der Langzeitstatistik. Möglich ist alles, was auch aus einem Backup geht: Messwerte, Zähler, Winkel, gelöschte Entitäten und externe Statistiken.
+- **Vorlage und Hilfe:** Eine Vorlage mit Beispielen lässt sich in der App herunterladen. Die Hilfe erklärt jede Spalte und welcher Zeitpunkt in „start“ gehört: immer der Beginn der Stunde.
+- **Klarer, was geprüft wird:** Vor einer Übernahme steht jetzt „Zielsystem wird geprüft“ mit der laufenden Zeit da. Gemeint ist die Datenbank von Home Assistant, nicht die Importquelle.
+- **Fehler mit Zeilennummer:** Passt eine Zeile nicht, liest die App nichts ein und nennt die Stellen.
+
 ## 0.7.6b10 (Beta) – nur App, Integration bleibt 0.7.6b7
 - **HA-Standard steht jetzt in der Regeltabelle (Punkt 582):** Die Zeile bleibt immer ganz oben, unabhängig von Sortierung, Filter und Scrollen, und zählt in den Summen nicht mit. Bisher zählte der Regelwerk-Check Hinweise zu HA-Standard zwar mit, zeigte sie aber nirgends an.
 - **Neuer Hinweis „Verlauf zu kurz“ bei HA-Standard:** Ein Klick öffnet alle Entitäten ohne eigene Regel, für die eine Karte, ein Helfer oder eine Automation mehr Verlauf braucht, mit Gerät, Integration, Bedarf und Link zur Quelle. Aus einer Auswahl legst du eine neue Regel an oder erweiterst eine bestehende. Danach geht es mit den übrigen Entitäten weiter. „Bewusst so“ blendet einzelne Entitäten aus.

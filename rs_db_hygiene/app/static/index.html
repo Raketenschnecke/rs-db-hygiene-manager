@@ -345,6 +345,7 @@ input[type=number] { width: 72px; }
 .hilfe details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
 .hilfe summary { cursor: pointer; font-weight: 700; font-size: 15.5px; padding: 4px 0; }
 .hilfe h3 { font-size: 14px; margin: 14px 0 4px; }
+.hilfe h4 { font-size: 13px; margin: 10px 0 2px; }
 .hilfe p, .hilfe ul, .hilfe ol { margin: 6px 0; }
 .hilfe table { border-collapse: collapse; width: 100%; margin: 6px 0; }
 .hilfe th, .hilfe td { white-space: normal; vertical-align: top; border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: left; }
@@ -1446,11 +1447,12 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
       </details>
 
       <details id="h-wiederherstellung"><summary>8. Wiederherstellung</summary>
-        <p>Die Wiederherstellung holt Langzeitdaten zurück, die in Home Assistant fehlen. Sie hilft in drei Fällen:</p>
+        <p>Die Wiederherstellung holt Langzeitdaten zurück, die in Home Assistant fehlen. Sie hilft in vier Fällen:</p>
         <ul>
           <li>Daten wurden versehentlich gelöscht.</li>
           <li>Ein Gerät wurde getauscht, und das neue soll die Daten des alten übernehmen.</li>
           <li>Ein Sensor hat falsche Werte geliefert, die du durch richtige ersetzen willst.</li>
+          <li>Du hast ältere Daten aus einer anderen Quelle und willst sie in Home Assistant haben.</li>
         </ul>
         <h3>Was geht, was nicht</h3>
         <ul>
@@ -1467,7 +1469,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <ol>
           <li><b>Aktuelles Backup machen.</b> Ergänzte Stunden lassen sich nicht rückgängig machen.</li>
           <li><b>Entitäten auswählen:</b> im Reiter Entitäten anhaken und „Wiederherstellung …“ wählen.</li>
-          <li><b>Importquelle wählen:</b> ein Backup oder eine einzelne Datenbankdatei. Sie muss älter sein als der Datenverlust.</li>
+          <li><b>Importquelle wählen:</b> ein Backup, eine einzelne Datenbankdatei oder eine CSV-Datei. Backup und Datenbank müssen älter sein als der Datenverlust.</li>
           <li><b>Ergebnis prüfen:</b> Die Liste zeigt je Entität, wie viele Stunden fehlen oder warum nichts übernommen werden kann.</li>
           <li><b>Vorschau ansehen:</b> Das Diagramm zeigt, was dazukommt. Dort grenzt du den Zeitraum ein und kannst vorhandene Werte ersetzen lassen.</li>
           <li><b>Übernehmen.</b> Danach prüft die App, ob alle Werte in der Datenbank stehen.</li>
@@ -1482,6 +1484,54 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <li><b>Zeit ohne Daten:</b> Fehlen Stunden auch in der Importquelle, steht ihr Verbrauch in der ersten Stunde danach, soweit er sich aus Zählerstand oder Summe ergibt. Bei einem neuen Gerät und bei Tageszählern mit neu begonnener Statistik ist er nicht bekannt und fehlt.</li>
           <li><b>Kosten extra übernehmen:</b> Home Assistant rechnet sie nicht nach. Hake die Kosten-Entität mit an.</li>
           <li><b>Falsche Entität übernommen?</b> Übernimm die richtige noch einmal und setze in der Vorschau das Häkchen „Vorhandene Werte in diesem Zeitraum ersetzen“. Der Verbrauch der Stunden danach bleibt gleich. Hat die richtige Entität zu einer Stunde keinen Wert, bleibt der falsche dort stehen.</li>
+        </ul>
+        <h3 id="h-csv">Eigene Daten per CSV importieren</h3>
+        <p>Damit holst du Langzeitdaten aus einer beliebigen anderen Quelle nach Home Assistant, auch aus der Zeit vor deiner Installation. Die App liest genau ein Format, seine Spalten heißen wie in der Langzeitstatistik von Home Assistant. Deine Daten bringst du vorher selbst in dieses Format. <button type="button" data-wh-vorlage>Vorlage herunterladen</button></p>
+        <ol>
+          <li>Lege die Datei in den Ordner „share“ von Home Assistant.</li>
+          <li>Hake im Reiter Entitäten das Ziel an und wähle „Wiederherstellung …“, dann „Aus einem Backup oder einer Datei“.</li>
+          <li>Heißt die Statistik in der Datei anders als die Entität, wählst du sie unter „Daten von“ aus.</li>
+          <li>Prüfe die Vorschau und übernimm die Daten.</li>
+        </ol>
+        <h4>Spalten</h4>
+        <table>
+          <tr><th>Spalte</th><th>Inhalt</th></tr>
+          <tr><td class="mono">statistic_id</td><td>Pflicht. Entität in Home Assistant, zum Beispiel sensor.strom_bezug, oder ein eigener Name. Einen Doppelpunkt haben nur externe Statistiken, zum Beispiel tibber:verbrauch.</td></tr>
+          <tr><td class="mono">unit</td><td>Pflicht. Einheit wie in Home Assistant, zum Beispiel kWh oder °C. Ohne Einheit bleibt das Feld leer.</td></tr>
+          <tr><td class="mono">start</td><td>Pflicht. Beginn der Stunde, siehe unten.</td></tr>
+          <tr><td class="mono">mean, min, max</td><td>Messwerte: Mittelwert der Stunde, dazu kleinster und größter Wert. Nur mean muss gefüllt sein.</td></tr>
+          <tr><td class="mono">mean_weight</td><td>Nur für Winkel wie die Windrichtung, darf fehlen.</td></tr>
+          <tr><td class="mono">state</td><td>Zähler: Zählerstand am Ende der Stunde.</td></tr>
+          <tr><td class="mono">sum</td><td>Zähler: laufende Summe des Verbrauchs am Ende der Stunde.</td></tr>
+          <tr><td class="mono">delta</td><td>Zähler: Verbrauch in dieser Stunde.</td></tr>
+          <tr><td class="mono">last_reset</td><td>Zähler: Zeitpunkt der letzten Rückstellung auf null, darf fehlen.</td></tr>
+        </table>
+        <p>Spalten, die du nicht brauchst, lässt du weg. Eine Datei darf mehrere Statistiken enthalten, die Reihenfolge der Zeilen ist egal. Eine Zeile enthält entweder einen Messwert oder einen Zähler, nie beides.</p>
+        <h4>Welcher Zeitpunkt gehört in „start“?</h4>
+        <ul>
+          <li><b>Immer der Beginn der Stunde:</b> 14:00 steht für die Zeit von 14:00 bis 15:00.</li>
+          <li><b>Mittelwert und Verbrauch</b> aus der Zeit von 14:00 bis 15:00 bekommen also 14:00.</li>
+          <li><b>Zählerstand:</b> Den Stand, den der Zähler um 15:00 anzeigt, trägst du bei 14:00 ein. Er ist der Stand am Ende dieser Stunde.</li>
+          <li><b>Nennt deine Quelle das Ende der Stunde?</b> Das ist zum Beispiel bei manchen Netzbetreibern so. Dann ziehe von jedem Zeitpunkt eine Stunde ab, sonst liegen alle Werte eine Stunde zu spät. Die App kann das nicht erkennen.</li>
+          <li><b>Nur volle Stunden:</b> Aus Viertelstunden- oder Minutenwerten bildest du vorher Stundenwerte. Tageswerte lassen sich nicht importieren.</li>
+          <li><b>Schreibweise:</b> am besten mit Zeitzone, 2024-07-01T14:00:00+02:00 oder in UTC 2024-07-01T12:00:00Z. Ohne Zeitzone gilt die Ortszeit von Home Assistant, dann geht auch 01.07.2024 14:00.</li>
+          <li><b>Ende der Sommerzeit:</b> Ohne Zeitzone kommt die Stunde ab 02:00 in dieser Nacht zweimal vor. Beide Zeilen gehören in die Datei, die frühere zuerst.</li>
+        </ul>
+        <h4>Zähler</h4>
+        <ul>
+          <li><b>Eine Spalte genügt:</b> sum, delta oder state muss in jeder Zeile des Zählers gefüllt sein. Sind mehrere vollständig, gilt zuerst sum, dann delta, dann state.</li>
+          <li><b>Zählerstand wird kleiner:</b> Aus dem Zählerstand rechnet die App den Verbrauch wie Home Assistant. Fällt er um mehr als ein Zehntel, gilt das als Neubeginn bei null, zum Beispiel nach einem Zählertausch. Ein kleinerer Rückgang zählt als negativer Verbrauch.</li>
+          <li><b>Zähler, die rückwärts laufen:</b> Liegt ein Stand unter null, wertet die App bei diesem Zähler keinen Rückgang als Neubeginn. Bleibt ein Saldozähler über null und fällt stark, gib den Verbrauch besser als delta oder sum an.</li>
+          <li><b>Mit last_reset</b> gilt nur ein Wechsel dieses Zeitpunkts als Neubeginn.</li>
+        </ul>
+        <h4>Winkel</h4>
+        <p>Home Assistant gewichtet beim Tagesmittel jede Stunde mit mean_weight. Der Wert zählt Sekunden und liegt zwischen 0 bei ständig wechselnder und 3600 bei gleichbleibender Richtung. Kennst du ihn nicht, lass das Feld leer. Die App trägt dann 3600 ein, und jede Stunde zählt gleich viel.</p>
+        <h4>Dateiformat</h4>
+        <ul>
+          <li><b>Zwei Schreibweisen:</b> Komma zwischen den Spalten und Punkt in Zahlen (21.5) oder Semikolon zwischen den Spalten und Komma in Zahlen (21,5). Ein Tausendertrennzeichen ist nicht erlaubt.</li>
+          <li><b>Excel:</b> Speichere als „CSV UTF-8 (durch Trennzeichen getrennt)“.</li>
+          <li><b>Fehler:</b> Ist eine Zeile falsch, liest die App nichts ein und nennt die ersten Fehler mit Zeilennummer.</li>
+          <li><b>Exporte aus Home Assistant</b> (Verlauf, Energie, Aktivitäten) passen nicht direkt, ihnen fehlen Angaben.</li>
         </ul>
         <h3>Gut zu wissen</h3>
         <ul>
@@ -1708,7 +1758,7 @@ actions:
           <li><b>Backups (Rolle „backup“ beim Supervisor):</b> für die Wiederherstellung. Die App lässt die Liste deiner Backups neu einlesen und liest das Backup, das du auswählst. Die Rolle erlaubt technisch auch, Backups anzulegen, zu löschen und wiederherzustellen, denn eine reine Leserolle bietet Home Assistant nicht an. Die App nutzt das nicht: Alle anderen Abrufe sind im Code gesperrt, ein automatischer Test prüft das bei jeder Änderung.</li>
           <li><b>Home Assistant:</b> Zustände, Statistik und Aktionen abfragen und aufrufen. Darüber lässt die App den Recorder löschen und fehlende Stundenwerte eintragen. Sie schreibt nie selbst in die Datenbank.</li>
           <li><b>Konfigurationsordner:</b> nur lesend, für die Datenbank, die Entitätenliste und die Prüfung, wo Entitäten verwendet werden.</li>
-          <li><b>Ordner „share“:</b> nur lesend, für Backup-Dateien, die Home Assistant nicht selbst kennt, und für einzelne Datenbankdateien.</li>
+          <li><b>Ordner „share“:</b> nur lesend, für Backup-Dateien, die Home Assistant nicht selbst kennt, sowie für einzelne Datenbankdateien und CSV-Dateien.</li>
         </ul>
       </details>
     </div>
@@ -2741,8 +2791,8 @@ function zeigeLauf(s) {
   } else if (j && j.art === "wiederherstellung") {
     const f = j.fortschritt;
     box.innerHTML = `<div><span class="spinner"></span><b>Datenübernahme läuft</b> seit ${dauerText(Date.now() / 1000 - j.start)}:
-      ${zahl(f.stunden)} von ${zahl(f.geplant)} Stunden · ${esc(f.aktuell)}</div>
-      <div class="balken"><i style="width:${100 * f.stunden / f.geplant}%"></i></div>`;
+      ${f.prueft ? "" : `${zahl(f.stunden)} von ${zahl(f.geplant)} Stunden · `}${esc(f.aktuell)}</div>
+      <div class="balken ${f.prueft ? "offen" : ""}"><i style="width:${f.prueft ? "" : 100 * f.stunden / f.geplant + "%"}"></i></div>`;
     box.hidden = false;
   } else if (j && j.art === "pruefung") {
     box.innerHTML = `<div><span class="spinner"></span><b>Datenbank wird auf Schäden geprüft</b> seit ${dauerText(Date.now() / 1000 - j.start)}</div>
@@ -2769,8 +2819,8 @@ function zeigeLauf(s) {
       <div class="sub">${folge} Es wird nur gelesen.</div>`;
     box.hidden = false;
   } else if (s.auszug.status === "liest" || (s.auszug.status === "bereit" && !s.auszug.fertig)) {
-    const a = s.auszug, liest = a.status === "liest", tut = a.rettet ? "Datenbank ist beschädigt, Langzeitdaten werden herausgelesen" : a.prueft ? "Datenbank wird auf Schäden geprüft" : a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
-    box.innerHTML = `<div>${liest ? `<span class="spinner"></span>` : ""}<b>${liest ? tut : a.backup.db ? "Datenbankdatei ist gelesen" : "Backup ist gelesen"}</b>: ${esc(a.backup.name)}
+    const a = s.auszug, liest = a.status === "liest", tut = a.rettet ? "Datenbank ist beschädigt, Langzeitdaten werden herausgelesen" : a.prueft ? "Importquelle wird auf Schäden geprüft" : whLiestText(a.backup);
+    box.innerHTML = `<div>${liest ? `<span class="spinner"></span>` : ""}<b>${liest ? tut : a.backup.csv ? "CSV-Datei ist gelesen" : a.backup.db ? "Datenbankdatei ist gelesen" : "Backup ist gelesen"}</b>: ${esc(a.backup.name)}
       ${liest ? "" : ` · <span class="sub">${a.direkt ? "Wird direkt aus dem Ordner gelesen. Lass die Datei dort, bis du fertig bist." : "Lokale Kopie, wird spätestens 2 Stunden nach der letzten Nutzung gelöscht."}</span>`}
       <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken ${a.direkt ? "offen" : ""}"><i style="width:${a.direkt ? "" : 100 * a.gelesen / a.bytes + "%"}"></i></div>` : ""}`;
     box.hidden = false;
@@ -5127,7 +5177,8 @@ const whListe = w => w.art === "live" || (w.art === "backup" && whFrei(w));     
 const whStunden = e => e.fehlend + e.ersetzt;
 const whZeilen = t => esc(t).replaceAll("\n", "<br>");
 const whLeer = p => Object.assign(p, { erg: null, von: null, bis: null, ersetzen: false });       // Zeitraum und Ergebnis verwerfen, das Häkchen bleibt
-const whQuelleName = b => b.db ? `Datei ${esc(b.name)}` : `Backup ${esc(b.name)}`;
+const whLiestText = b => b.csv ? "CSV-Datei wird gelesen" : b.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen";
+const whQuelleName = b => b.db || b.csv ? `Datei ${esc(b.name)}` : `Backup ${esc(b.name)}`;
 const whFrei = w => w.auszug.status === "bereit" && !w.wechsel;     // Datenbank da und nicht gerade in der Auswahl eines anderen Backups
 const whOffene = w => w.ids.filter(id => !w.sperren[id]);
 let WH_SCHLUESSEL = "";     // nur im Speicher dieses Tabs, bis „Fertig“ oder zum Neuladen
@@ -5153,7 +5204,7 @@ async function whDialog(ids) {
   dialog("Wiederherstellung", `
     <p class="sub" id="whEinleitung">${whEinleitung(w)}</p>
     ${keine ? `<p class="sperre" id="whKeine">Bei diesen Entitäten ist keine Übernahme möglich, die Gründe stehen in der Tabelle. Statistiken ohne Entität in Home Assistant kannst du trotzdem übernehmen: Lies ein Backup ein und wähle dann „Ohne Entität in HA …“.</p>` : ""}<div class="wh-woher">
-      <label><input type="radio" name="whArt" value="backup" ${w.art === "backup" ? "checked" : ""}><span><b>Aus einem Backup oder einer Datenbankdatei</b><br><span class="sub">gelöschte Daten zurückholen</span></span></label>
+      <label><input type="radio" name="whArt" value="backup" ${w.art === "backup" ? "checked" : ""}><span><b>Aus einem Backup oder einer Datei</b><br><span class="sub">gelöschte Daten zurückholen oder eigene Daten per CSV importieren</span></span></label>
       ${keine ? "" : `<label><input type="radio" name="whArt" value="live" ${w.art === "live" ? "checked" : ""}><span><b>Von einer anderen Entität</b><br><span class="sub">z. B. Daten des alten Geräts auf das neue übernehmen</span></span></label>`}
     </div>
     <div id="whAnalyse" class="wh-lauf"></div><div id="whBackup"></div><div id="whTab"></div><div id="whListe" popover="manual" role="listbox" aria-label="Passende Entitäten"></div>
@@ -5167,7 +5218,15 @@ async function whDialog(ids) {
   whZeige(w);
 }
 const whHier = w => S.wh === w && $("#dlg").open && !!$("#whTab");
-const whFehler = text => { const f = $("#dlgFehler"); if (f) f.textContent = text; };
+// Mehrere Meldungen zu einer CSV-Datei stehen untereinander. Zeilennummer und Wert aus der Datei sind eigene Textstücke:
+// Die Meldung wird übersetzt, der Wert bleibt, wie er in der Datei steht.
+const whFehler = text => {
+  const f = $("#dlgFehler"); if (!f) return;
+  f.innerHTML = String(text ?? "").split("\n").map(z => {
+    const [, nr, wert, rest] = /^Zeile (\d+): (?:„(.*?)“(?=:? ))?(.*)$/.exec(z) || [];
+    return nr ? `<span>Zeile ${nr}:</span> ${wert === undefined ? "" : `<span class="mono" data-no-i18n>${esc(wert)}</span>`}<span>${esc(rest)}</span>` : esc(z);
+  }).join("<br>");
+};
 
 const whZeit = l => zeit(l.start) + (l.status === "unterbrochen" ? `<div class="sperre">unterbrochen</div>` : "");
 const WH_GRUND = { abgebrochen: "vom Benutzer abgebrochen", Fehler: "wegen eines Fehlers beendet", unterbrochen: "App wurde beendet", "läuft": "läuft noch" };
@@ -5209,6 +5268,7 @@ function whZeige(w) {
     }
     $("#whBackup").innerHTML = `<div class="wh-quelle"><span>Importquelle: <b>${w.art === "live" ? "andere Entität in Home Assistant" : whQuelleName(b)}</b>${w.art === "live" ? "" : `, ${zeit(Date.parse(b.datum) / 1000)}`}</span><button id="whAndere">Importquelle ändern</button>${w.art === "live" ? "" : `<button id="whMehr" title="Gelöschte Entitäten und externe Statistiken aus der Importquelle auswählen">Ohne Entität in HA …</button>`}<span class="sub" id="whStand"></span><span class="sub wh-filter" id="whFilter"></span></div>`;
     if (w.art === "backup" && w.auszug.rettung) $("#whBackup").insertAdjacentHTML("beforeend", whRettung(w.auszug.rettung));
+    if (w.art === "backup" && w.auszug.csv) $("#whBackup").insertAdjacentHTML("beforeend", whCsv(w.auszug.csv));
     if ($("#whMehr")) $("#whMehr").onclick = () => whWeitere(w);
     $("#whAndere").onclick = () => { if (w.art === "live") w.art = null; else w.wechsel = true; whZeige(w); };
   } else if (w.art === "backup") whZeigeBackup(w);
@@ -5264,6 +5324,29 @@ function whRettung(r) {
     ${r.ohne_wal ? `<div class="sub">Die „-wal“-Datei daneben ließ sich nicht einarbeiten, die letzten Änderungen fehlen.</div>` : ""}
     ${r.geloeschte_moeglich ? `<div class="sub">Früher gelöschte Stunden können wieder dabei sein.</div>` : ""}</div>`;
 }
+// Was in der CSV-Datei steht und wie die App Fehlendes ausgelegt hat
+function whCsv(r) {
+  const dazu = [r.ohne_zeitzone && `<li>${mzahl(r.ohne_zeitzone, "Zeile", "Zeilen")} ohne Zeitzone, gelesen als Ortszeit von Home Assistant.</li>`,
+    r.ohne_gewicht && `<li>${mzahl(r.ohne_gewicht, "Stunde", "Stunden")} mit Winkeln ohne mean_weight. Sie zählen im Tagesmittel alle gleich viel.</li>`,
+    r.neubeginn && `<li>${mzahl(r.neubeginn, "Rückgang", "Rückgänge")} im Zählerstand als Neubeginn bei null gewertet, wie bei einem Zählertausch.</li>`,
+    r.widerspruch && `<li>${mzahl(r.widerspruch, "Stunde", "Stunden")}, in denen delta nicht zu sum passt. Es gilt sum.</li>`].filter(Boolean);
+  return `<div class="hinweisbox wh-rettung"><span><b>In der CSV-Datei:</b> <span>${mzahl(r.stunden, "Stunde", "Stunden")} von ${mzahl(r.entitaeten, "Statistik", "Statistiken")}, ${datum(r.von)} – ${datum(r.bis)}.</span></span>
+    <div class="sub">Prüfe in der Vorschau die Uhrzeiten: 14:00 steht für die Stunde von 14:00 bis 15:00.</div>
+    ${dazu.length ? `<ul class="sub">${dazu.join("")}</ul>` : ""}</div>`;
+}
+// Vorlage mit je einem Beispiel pro Datenart; in deutscher Oberfläche in der Schreibweise des deutschen Excel
+function whVorlage() {
+  const de = I18N.sprache === "de", tag = h => `2024-07-01T${h}:00:00+02:00`;
+  const zeilen = [["sensor.example_temperature", "°C", { mean: 21.4, min: 20.9, max: 22 }, { mean: 21.9, min: 21.3, max: 22.6 }], ["sensor.example_wind_direction", "°", { mean: 271.5, mean_weight: 3120.5 }, { mean: 268 }],
+    ["sensor.example_meter_reading", "kWh", { state: 12345.6 }, { state: 12346.1 }], ["sensor.example_consumption", "kWh", { delta: 0.5 }, { delta: 0.7 }], ["example:consumption", "kWh", { sum: 100.5 }, { sum: 101.2 }]];
+  const kopf = ["statistic_id", "unit", "start", "mean", "min", "max", "mean_weight", "state", "sum", "delta", "last_reset"], trenner = de ? ";" : ",";
+  const text = [kopf, ...zeilen.flatMap(([id, einheit, ...stunden]) => stunden.map((w, i) => [id, einheit, tag(14 + i), ...kopf.slice(3).map(k => w[k] === undefined ? "" : de ? String(w[k]).replace(".", ",") : w[k])]))].map(z => z.join(trenner)).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + text + "\r\n"], { type: "text/csv;charset=utf-8" }));
+  a.download = de ? "vorlage_langzeitdaten.csv" : "template_long_term_data.csv"; document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+document.addEventListener("click", ev => { if (ev.target.closest("[data-wh-vorlage]")) whVorlage(); });
 function whKnoepfe(w) {
   const [zu, los] = $("#dlgFuss").children, fertig = w.art === "backup" && whFrei(w);
   const bereit = whListe(w) ? Object.values(w.paare).filter(whBereit) : [], ersetzt = bereit.reduce((s, p) => s + p.erg.ersetzt, 0);
@@ -5285,7 +5368,7 @@ const WH_AUSWEG = "Läuft Home Assistant in einer VM, vergrößere am einfachste
 async function whZeigeBackup(w) {
   const box = $("#whBackup"), a = w.auszug;
   if (a.status === "liest") {
-    box.innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b id="whLiest">${a.backup.db ? "Datenbankdatei wird gelesen" : "Backup wird gelesen"}</b>: ${esc(a.backup.name)} <button id="whStopp" style="margin-left:8px">Abbrechen</button></div>
+    box.innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b id="whLiest">${whLiestText(a.backup)}</b>: ${esc(a.backup.name)} <button id="whStopp" style="margin-left:8px">Abbrechen</button></div>
       <div class="balken"><i id="whBalken"></i></div><p class="sub" id="whDauer">Das kann einige Minuten dauern. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.</p></div>`;
     $("#whStopp").onclick = () => whPost("abbrechen").catch(e => whFehler(e.message));
     return whWarte(w);
@@ -5303,17 +5386,18 @@ async function whZeigeBackup(w) {
     ${r.supervisor ? "" : `<p class="sperre">Der Supervisor antwortet nicht. Die Backups, die Home Assistant kennt, fehlen deshalb in der Auswahl.</p>`}
     <div class="wh-wahl">
       <label class="feld">Speicherort<select id="whOrdner">${r.ordner.map(o => `<option value="${esc(o.pfad)}" ${o.pfad === wahl ? "selected" : ""}>${esc(whOrt(o.pfad))} · ${whAnzahl(o.backups)}</option>`).join("")}</select></label>
-      <label class="feld">Backup oder Datenbankdatei<select id="whDatei"></select></label>
+      <label class="feld">Backup oder Datei<select id="whDatei"></select></label>
       <label class="feld" id="whSchluesselFeld">Schlüssel des Backups<input type="password" id="whSchluessel" autocomplete="off" value="${esc(WH_SCHLUESSEL)}"></label>
       <button id="whLies">Backup lesen</button>
     </div>
     <p class="sperre" id="whPlatz" hidden></p>
-    <p class="sub">Die Importquelle muss älter sein als der Datenverlust. Der Schlüssel eines Backups wird nicht gespeichert; bis „Fertig“ oder zum Neuladen der Seite merkt ihn sich nur dieser Browser-Tab.</p>`;
+    <p class="sub">Die Importquelle muss älter sein als der Datenverlust. Der Schlüssel eines Backups wird nicht gespeichert; bis „Fertig“ oder zum Neuladen der Seite merkt ihn sich nur dieser Browser-Tab.</p>
+    <p class="sub"><span>Eigene Daten importieren? Lege eine CSV-Datei im Format der App in den Ordner „share“. Die Hilfe erklärt die Spalten.</span> <button type="button" data-wh-vorlage>Vorlage herunterladen</button></p>`;
   const backups = () => r.ordner.find(o => o.pfad === $("#whOrdner").value).backups;
   const gewaehlt = () => backups()[$("#whDatei").selectedIndex];
   const groesse = n => n < 1e9 ? mb(n) : gb(n);
   const schluessel = () => {
-    const b = gewaehlt(), da = !!b && schon(b), eng = !!b && !da && !b.beschaedigt && b.bytes > r.platz;
+    const b = gewaehlt(), da = !!b && schon(b), eng = !!b && !da && !b.beschaedigt && !b.csv && b.bytes > r.platz;
     $("#whLies").disabled = !b || (eng && b.db && b.wal);
     // Im Backup ist die Datenbank gepackt, ihre wahre Größe kennt die App erst beim Lesen
     $("#whPlatz").hidden = !eng || (!b.db && !!gemeldet);
@@ -5322,11 +5406,11 @@ async function whZeigeBackup(w) {
         : `Zu wenig Platz für eine Kopie (${groesse(b.bytes)}, frei nutzbar ${groesse(r.platz)}). Die App liest die Datei deshalb direkt aus dem Ordner. Je nach Netzwerk dauert das Minuten bis deutlich länger, am besten per Kabel statt WLAN. Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte.`;
     if (!b) { $("#whSchluesselFeld").hidden = true; $("#whLies").textContent = "Datei lesen"; return; }
     $("#whSchluesselFeld").hidden = da || !b.geschuetzt;
-    $("#whLies").textContent = b.db ? (da ? "Weiter mit dieser Datei" : "Datei lesen") : da ? "Weiter mit diesem Backup" : "Backup lesen";
+    $("#whLies").textContent = b.db || b.csv ? (da ? "Weiter mit dieser Datei" : "Datei lesen") : da ? "Weiter mit diesem Backup" : "Backup lesen";
   };
   const fuelle = () => {
     const letztes = [w.versuch, a.backup, { ordner: r.gewaehlt, datei: r.datei }].find(b => b?.ordner === $("#whOrdner").value)?.datei;
-    $("#whDatei").innerHTML = backups().map(b => b.grund ? `<option disabled>${esc(b.name)} · nicht verwendbar: ${esc(I18N.t(b.grund))}</option>` : `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${b.beschaedigt ? "Beschädigte Datenbankdatei vom " : b.db ? "Datenbankdatei bis " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${groesse(b.bytes)}</option>`).join("");
+    $("#whDatei").innerHTML = backups().map(b => b.grund ? `<option disabled>${esc(b.name)} · nicht verwendbar: ${esc(I18N.t(b.grund))}</option>` : `<option ${b.datei === letztes ? "selected" : ""}>${schon(b) ? "✓ schon gelesen · " : ""}${b.beschaedigt ? "Beschädigte Datenbankdatei vom " : b.csv ? "CSV-Datei vom " : b.db ? "Datenbankdatei bis " : ""}${zeit(Date.parse(b.datum) / 1000)} · ${esc(b.name)} · ${groesse(b.bytes)}</option>`).join("");
     if (!backups().some(b => !b.grund)) $("#whDatei").selectedIndex = -1;
     schluessel();
   };
@@ -5342,6 +5426,8 @@ async function whZeigeBackup(w) {
       if (!antwort.bereit) { WH_SCHLUESSEL = eingabe; }
       w.wechsel = false;
       w.auszug = (await api("wiederherstellung")).auszug;
+      const { status, backup } = w.auszug;        // eine kleine Datei kann schon abgelehnt sein, dann ist wieder die vorige da
+      if (status === "bereit" && (backup.datei !== w.versuch.datei || backup.ordner !== w.versuch.ordner)) w.wechsel = true;
       if (whHier(w)) whZeige(w);
       pruefe();
     } catch (e) { whFehler(e.message); }
@@ -5359,7 +5445,7 @@ async function whWarte(w) {
       $("#whLiest").textContent = "Datenbank ist beschädigt, Langzeitdaten werden herausgelesen";
       $("#whDauer").textContent = "Die App liest jede Seite der Datei einzeln. Bei großen Datenbanken dauert das mehrere Minuten. Du kannst das Pop-up schließen, es läuft im Hintergrund weiter.";
     }
-    if (w.auszug.prueft) $("#whLiest").textContent = direkt ? `Datenbank wird auf Schäden geprüft, seit ${dauerText(Date.now() / 1000 - w.auszug.start)}` : "Datenbank wird auf Schäden geprüft";
+    if (w.auszug.prueft) $("#whLiest").textContent = direkt ? `Importquelle wird auf Schäden geprüft, seit ${dauerText(Date.now() / 1000 - w.auszug.start)}` : "Importquelle wird auf Schäden geprüft";
     await new Promise(ok => setTimeout(ok, 1000));
     try { w.auszug = (await api("status")).auszug; } catch { /* der Verbindungswächter zeigt es an */ }
   }
@@ -5368,9 +5454,9 @@ async function whWarte(w) {
 }
 const whOrt = pfad => pfad === "/homeassistant" ? "Home Assistant (Konfigurationsordner)" : pfad === "ha:.local" ? "Home Assistant (lokal)" : pfad.startsWith("ha:") ? `Netzwerkspeicher ${pfad.slice(3)}` : `Ordner ${pfad}`;
 function whAnzahl(alle) {
-  const liste = alle.filter(b => !b.grund), weg = alle.length - liste.length, db = liste.filter(b => b.db).length;
-  return [liste.length > db && mzahl(liste.length - db, "Backup", "Backups"), db && mzahl(db, "Datenbankdatei", "Datenbankdateien"),
-    liste.length && `neueste Daten vom ${datum(Date.parse(liste[0].datum) / 1000)}`, weg && `${zahl(weg)} nicht verwendbar`].filter(Boolean).join(" · ");
+  const liste = alle.filter(b => !b.grund), weg = alle.length - liste.length, db = liste.filter(b => b.db).length, csv = liste.filter(b => b.csv).length, rest = liste.length - db - csv;
+  return [rest && mzahl(rest, "Backup", "Backups"), db && mzahl(db, "Datenbankdatei", "Datenbankdateien"), csv && mzahl(csv, "CSV-Datei", "CSV-Dateien"),
+    rest + db > 0 && `neueste Daten vom ${datum(Date.parse(liste[0].datum) / 1000)}`, weg && `${zahl(weg)} nicht verwendbar`].filter(Boolean).join(" · ");
 }
 // Nur wenn kein Backup zu finden ist
 function whEinrichten(w, supervisor, ordner) {
@@ -5380,6 +5466,7 @@ function whEinrichten(w, supervisor, ordner) {
     <p>Liegt das Backup woanders, zum Beispiel nur in der Cloud oder auf einem anderen NAS? Dann mach es für die App sichtbar:</p>
     <ul><li>Lade das Backup herunter und lege die Datei in den Ordner „share“ von Home Assistant.</li>
       <li>Eine einzelne Datenbankdatei (home-assistant_v2.db) geht auch, ebenfalls im Ordner „share“.</li>
+      <li>Eigene Daten aus einer anderen Quelle importierst du als CSV-Datei im Format der App, ebenfalls im Ordner „share“. <button type="button" data-wh-vorlage>Vorlage herunterladen</button></li>
       <li>Oder binde das Netzlaufwerk ein: „Speicher in HA öffnen“, „Speicher hinzufügen“, Verwendung „Freigabe“, am besten schreibgeschützt.</li></ul>
     <p>Danach hier „Erneut suchen“. Die App liest dort nur.</p>
     ${weg.length ? `<p class="sperre">Gefunden, aber nicht verwendbar:</p><ul>${weg.join("")}</ul>` : ""}`, [
@@ -5927,7 +6014,7 @@ async function whJob(w, titel) {
   if (window.scrollY) { S.whRueck = { y: window.scrollY, reiter: whReiter() }; window.scrollTo({ top: 0, behavior: "instant" }); }
   w.offen = null;
   $("#whBackup").innerHTML = "";
-  $("#whTab").innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b>${titel}</b> <button id="whStopp" style="margin-left:8px">Abbrechen</button></div><div class="balken"><i id="whBalken"></i></div><p class="sub" id="whAktuell"></p></div>`;
+  $("#whTab").innerHTML = `<div class="wh-lauf"><div><span class="spinner"></span><b id="whTitel">${titel}</b> <button id="whStopp" style="margin-left:8px">Abbrechen</button></div><div class="balken"><i id="whBalken"></i></div><p class="sub" id="whAktuell"></p></div>`;
   $("#whTab").onchange = $("#whTab").oninput = $("#whTab").onclick = null;
   $("#dlgFuss").children[1].disabled = true;
   $("#whStopp").onclick = () => whPost("abbrechen").catch(e => whFehler(e.message));
@@ -5937,7 +6024,11 @@ async function whJob(w, titel) {
     try { s = await api("status"); } catch { continue; }
     if (!whHier(w)) return null;
     const f = s.job?.art === "wiederherstellung" && s.job.fortschritt;
-    if (f) { $("#whBalken").style.width = `${100 * f.stunden / f.geplant}%`; $("#whAktuell").textContent = f.aktuell; }
+    if (!f) continue;
+    $("#whTitel").textContent = f.prueft ? "Zielsystem wird geprüft" : titel;
+    $("#whBalken").parentElement.classList.toggle("offen", !!f.prueft);
+    $("#whBalken").style.width = f.prueft ? "" : `${100 * f.stunden / f.geplant}%`;
+    $("#whAktuell").innerHTML = f.prueft ? `<span>Vor dem Schreiben prüft die App die Datenbank von Home Assistant auf Schäden, nicht deine Importquelle. Bei großen Datenbanken dauert das einige Minuten.</span> <span>Läuft seit ${dauerText(Date.now() / 1000 - s.job.start)}.</span>` : esc(f.aktuell);
   } while (!s || s.job?.art === "wiederherstellung");
   return s;
 }
