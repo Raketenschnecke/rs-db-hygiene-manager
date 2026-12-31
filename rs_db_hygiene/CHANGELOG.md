@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b13 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Hilfsskript `nachtrag.py` entfernt (Punkt 578):** Das Skript trug alte Tage aus einer Datenbankkopie in die Zuwachs-Statistik nach und ließ sich nur von Hand im Container starten. Bereits nachgetragene Werte bleiben erhalten, und Lücken erscheinen in den Charts weiterhin als Lücke, nicht als 0.
+
 ## 0.7.6b12 (Beta) – nur App, Integration bleibt 0.7.6b7
 - **Verständlichere Fehlermeldungen beim CSV-Import (Punkt 576):** Jede Meldung beginnt mit „Fehler in Zeile …“ und nennt die betroffene Spalte. Mehrere Texte sind klarer formuliert, zum Beispiel bei Zeitpunkten, die nicht auf der vollen Stunde liegen.
 

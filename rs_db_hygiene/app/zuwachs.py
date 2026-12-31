@@ -21,9 +21,8 @@ höhere attributes_id als alle früheren. Gemerkt wird die höchste bis zum letz
 neu an einem Tag sind die Ids darüber, die States dieses Tages benutzen. Erfasst wird daher erst ab dem übernächsten Tag
 nach dem ersten Lauf (attr_von).
 
-Nachtrag (nachtrag.py): Ältere Tage lassen sich aus einer Kopie der Recorder-Datenbank nachtragen. Liegt zwischen
-Nachtrag und bisheriger Abdeckung eine Lücke, steht sie in info als <quelle>_luecken (JSON-Liste [von, bis]); dort liefern
-lies() und lies_events() None statt 0.
+Lücken: Tage ohne Messung innerhalb der Abdeckung können in info als <quelle>_luecken stehen (JSON-Liste [von, bis]). Die App
+legt selbst keine an, vorhandene Dateien können aber welche enthalten; dort liefern lies() und lies_events() None statt 0.
 
 Speicherdauer: Die Tageswerte bleiben ZUWACHS_MONATE Monate (App-Option zuwachs_monate, 1 bis 240). Nach jedem Lauf werden ältere
 Tage entfernt und die Abdeckung der Quellen entsprechend gekürzt; neu erfasst wird nichts, was vor der Grenze liegt.
@@ -110,7 +109,7 @@ def info_lesen(con):
 
 
 def luecken_tage(info, quelle):
-    """Tage ohne Messung innerhalb der Abdeckung (nach einem Nachtrag aus einer alten Datenbank) als Menge."""
+    """Tage ohne Messung innerhalb der Abdeckung (info: <quelle>_luecken) als Menge."""
     try:
         return {t for von, bis in json.loads(info.get(f"{quelle}_luecken") or "[]") for t in range(int(von), int(bis) + 1)}
     except (ValueError, TypeError):
