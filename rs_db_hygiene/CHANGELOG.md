@@ -4,6 +4,9 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b12 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Verständlichere Fehlermeldungen beim CSV-Import (Punkt 576):** Jede Meldung beginnt mit „Fehler in Zeile …“ und nennt die betroffene Spalte. Mehrere Texte sind klarer formuliert, zum Beispiel bei Zeitpunkten, die nicht auf der vollen Stunde liegen.
+
 ## 0.7.6b11 (Beta) – nur App, Integration bleibt 0.7.6b7
 - **Eigene Langzeitdaten per CSV importieren (Punkt 576):** Die Wiederherstellung liest jetzt auch CSV-Dateien aus dem Ordner „share“, zum Beispiel mit alten Zählerdaten aus der Zeit vor Home Assistant. Es gibt genau ein Format mit den Spaltennamen der Langzeitstatistik. Möglich ist alles, was auch aus einem Backup geht: Messwerte, Zähler, Winkel, gelöschte Entitäten und externe Statistiken.
 - **Vorlage und Hilfe:** Eine Vorlage mit Beispielen lässt sich in der App herunterladen. Die Hilfe erklärt jede Spalte und welcher Zeitpunkt in „start“ gehört: immer der Beginn der Stunde.

@@ -92,8 +92,8 @@ def _zahl(text: str, spalte: str, dezimal: str) -> float | None:
     if not text:
         return None
     if not ZAHL[dezimal].fullmatch(text) or not math.isfinite(wert := float(text.replace(",", "."))):
-        raise _Zeilenfehler(f"„{text[:40]}“ in {spalte} ist keine gültige Zahl. Bei Komma als Trennzeichen gehört ein Punkt vor die Nachkommastellen, ohne Tausendertrennung." if dezimal == "."
-                            else f"„{text[:40]}“ in {spalte} ist keine gültige Zahl. Bei Semikolon als Trennzeichen gehört ein Komma vor die Nachkommastellen, ohne Tausendertrennung.")
+        raise _Zeilenfehler(f"Der Wert „{text[:40]}“ in der Spalte „{spalte}“ ist keine gültige Zahl. Bei Komma als Trennzeichen gehört ein Punkt vor die Nachkommastellen, ohne Tausendertrennung." if dezimal == "."
+                            else f"Der Wert „{text[:40]}“ in der Spalte „{spalte}“ ist keine gültige Zahl. Bei Semikolon als Trennzeichen gehört ein Komma vor die Nachkommastellen, ohne Tausendertrennung.")
     return wert
 
 
@@ -111,11 +111,11 @@ def _zeit(text: str, spalte: str) -> tuple[float, bool, bool]:
             raise ValueError
         ts = z.timestamp()
     except (ValueError, OverflowError) as e:
-        raise _Zeilenfehler(f"„{text[:40]}“ in {spalte} ist keine gültige Zeit. Erwartet wird zum Beispiel 2024-07-01T14:00:00+02:00.") from e
+        raise _Zeilenfehler(f"Der Wert „{text[:40]}“ in der Spalte „{spalte}“ ist kein gültiger Zeitpunkt. Erwartet wird zum Beispiel 2024-07-01T14:00:00+02:00.") from e
     if z.tzinfo:
         return ts, True, False
     if datetime.fromtimestamp(ts) != z:
-        raise _Zeilenfehler(f"„{text[:40]}“ in {spalte} gibt es nicht, in dieser Nacht begann die Sommerzeit.")
+        raise _Zeilenfehler(f"„{text[:40]}“ in der Spalte „{spalte}“ gibt es nicht, in dieser Nacht begann die Sommerzeit.")
     return ts, False, z.replace(fold=1).timestamp() != ts
 
 
@@ -129,7 +129,7 @@ class _Leser:
 
     def _name(self, sid: str) -> str:
         if not sid:
-            raise _Zeilenfehler("statistic_id ist leer.")
+            raise _Zeilenfehler("Die Spalte „statistic_id“ ist leer.")
         if len(sid) > NAME_MAX:
             raise _Zeilenfehler(f"statistic_id ist länger als {NAME_MAX} Zeichen.")
         if ":" in sid and not rettung.NAME.fullmatch(sid):
@@ -139,14 +139,14 @@ class _Leser:
     def zeile(self, felder: list[str]) -> tuple[Any, ...]:
         """(Statistik, Beginn, doppelte Ortszeit, *WERTE)"""
         if len(felder) != len(self.spalten):
-            raise _Zeilenfehler(f"{len(felder)} statt {len(self.spalten)} Spalten.")
+            raise _Zeilenfehler(f"Die Zeile hat {len(felder)} statt {len(self.spalten)} Spalten.")
         z = dict(zip(self.spalten, (f.strip() for f in felder)))
         sid = self._name(z["statistic_id"])
         if not z["start"]:
-            raise _Zeilenfehler("start ist leer.")
+            raise _Zeilenfehler("Die Spalte „start“ ist leer.")
         start, zone, doppelt = _zeit(z["start"], "start")
         if start % STUNDE:
-            raise _Zeilenfehler(f"„{z['start'][:40]}“ ist keine volle Stunde. Die App nimmt nur Stundenwerte an.")
+            raise _Zeilenfehler(f"Der Zeitpunkt „{z['start'][:40]}“ muss auf der vollen Stunde liegen.")
         if start > self.jetzt:
             raise _Zeilenfehler(f"„{z['start'][:40]}“ liegt in der Zukunft.")
         werte = {s: _zahl(z.get(s, ""), s, self.dezimal) for s in (*MESSWERT, *ZAEHLER)}
@@ -155,16 +155,17 @@ class _Leser:
         if misst and zaehlt:
             raise _Zeilenfehler("Messwert (mean, min, max) und Zähler (state, sum, delta) stehen in derselben Zeile.")
         if misst and werte["mean"] is None:
-            raise _Zeilenfehler("mean ist leer.")
+            raise _Zeilenfehler("Die Spalte „mean“ ist leer.")
         if not misst and all(werte[s] is None for s in ZAEHLER):
             raise _Zeilenfehler("Die Zeile enthält keinen Wert.")
         if werte["mean_weight"] is not None and werte["mean_weight"] < 0:
-            raise _Zeilenfehler("mean_weight ist negativ.")
+            raise _Zeilenfehler("Der Wert in der Spalte „mean_weight“ ist negativ.")
         r = self.reihen.setdefault(sid, _Reihe(len(self.reihen) + 1, z["unit"], zaehlt))
         if r.einheit != z["unit"]:
-            raise _Zeilenfehler(f"{sid} hat hier eine andere Einheit als weiter oben.")
+            raise _Zeilenfehler(f"Die Statistik „{sid}“ hat hier eine andere Einheit als weiter oben.")
         if r.zaehler != zaehlt:
-            raise _Zeilenfehler(f"{sid} ist hier ein Zähler und an anderer Stelle ein Messwert.")
+            raise _Zeilenfehler(f"Die Statistik „{sid}“ hat hier einen Zählerwert (state, sum, delta), weiter oben aber einen Messwert (mean)." if zaehlt
+                                else f"Die Statistik „{sid}“ hat hier einen Messwert (mean), weiter oben aber einen Zählerwert (state, sum, delta).")
         r.zeilen += 1
         for s, w in werte.items():
             r.gefuellt[s] += w is not None
@@ -196,7 +197,7 @@ def _lies_zeilen(quelle: str, con: sqlite3.Connection, melde: Callable[[int], No
                 try:
                     puffer.append((nr, *leser.zeile(felder)))
                 except _Zeilenfehler as e:
-                    fehler.append(f"Zeile {nr}: {e}")
+                    fehler.append(f"Fehler in Zeile {nr}: {e}")
                     if len(fehler) >= MELDUNGEN_MAX:
                         break
                 if len(puffer) >= PAKET:
@@ -206,11 +207,11 @@ def _lies_zeilen(quelle: str, con: sqlite3.Connection, melde: Callable[[int], No
                     melde(f.buffer.tell())
             leere()
         except UnicodeDecodeError as e:
-            raise CsvFehler("Die Datei ist nicht in UTF-8 gespeichert. Wähle in Excel beim Speichern „CSV UTF-8 (durch Trennzeichen getrennt)“.") from e
+            raise CsvFehler("Die Datei ist nicht in UTF-8 gespeichert. Speichere sie mit der Zeichenkodierung UTF-8 neu.") from e
         except csv.Error as e:
             raise CsvFehler("Die Datei ließ sich nicht lesen. Vermutlich ist ein Anführungszeichen nicht geschlossen.") from e
     if fehler:
-        raise CsvFehler("\n".join(["Die Datei enthält Fehler, es wurde nichts gelesen.", *fehler, *(["Weitere Zeilen sind nicht geprüft."] if len(fehler) >= MELDUNGEN_MAX else [])]))
+        raise CsvFehler("\n".join(["Die Datei enthält Fehler und kann nicht importiert werden.", *fehler, *(["Weitere Zeilen sind nicht geprüft."] if len(fehler) >= MELDUNGEN_MAX else [])]))
     if not leser.reihen:
         raise CsvFehler("Die Datei enthält keine Werte.")
     return leser
@@ -223,7 +224,7 @@ def _in_reihenfolge(con: sqlite3.Connection, sid: str, r: _Reihe) -> Iterator[di
         if start == vorige and doppelt and not verschoben:
             start, verschoben = start + STUNDE, True
         elif vorige is not None and start <= vorige:
-            raise CsvFehler(f"Zeile {nr}: Diese Stunde steht für {sid} mehrfach in der Datei.")
+            raise CsvFehler(f"Fehler in Zeile {nr}: Pro Statistik und Stunde darf nur ein Datensatz vorhanden sein.")
         else:
             verschoben = False
         vorige = start
@@ -234,7 +235,7 @@ def _zaehlerstunden(con: sqlite3.Connection, sid: str, r: _Reihe, info: dict[str
     """(Beginn, last_reset, Stand, Summe, bekannter Verbrauch der Stunde). Die Summe kommt aus sum, sonst aus delta, sonst aus dem Zählerstand."""
     aus = next((s for s in ("sum", "delta", "state") if r.gefuellt[s] == r.zeilen), None)
     if aus is None:
-        raise CsvFehler(f"{sid}: Eine der Spalten sum, delta oder state muss in jeder Zeile dieses Zählers gefüllt sein.")
+        raise CsvFehler(f"Zähler „{sid}“: Eine der Spalten sum, delta oder state muss in jeder Zeile dieses Zählers gefüllt sein.")
     stand_da, extern = r.gefuellt["state"] == r.zeilen, ":" in sid
     saldo = con.execute("SELECT MIN(state) < 0 FROM roh WHERE reihe = ?", (r.nr,)).fetchone()[0]       # einen Stand unter null hat nur, was rückwärts läuft
     summe, vorher = 0.0, None

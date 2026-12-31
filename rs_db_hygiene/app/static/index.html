@@ -1530,7 +1530,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <ul>
           <li><b>Zwei Schreibweisen:</b> Komma zwischen den Spalten und Punkt in Zahlen (21.5) oder Semikolon zwischen den Spalten und Komma in Zahlen (21,5). Ein Tausendertrennzeichen ist nicht erlaubt.</li>
           <li><b>Excel:</b> Speichere als „CSV UTF-8 (durch Trennzeichen getrennt)“.</li>
-          <li><b>Fehler:</b> Ist eine Zeile falsch, liest die App nichts ein und nennt die ersten Fehler mit Zeilennummer.</li>
+          <li><b>Fehler:</b> Ist eine Zeile falsch, importiert die App nichts aus dieser Datei und nennt die ersten Fehler mit Zeilennummer.</li>
           <li><b>Exporte aus Home Assistant</b> (Verlauf, Energie, Aktivitäten) passen nicht direkt, ihnen fehlen Angaben.</li>
         </ul>
         <h3>Gut zu wissen</h3>
@@ -5223,8 +5223,8 @@ const whHier = w => S.wh === w && $("#dlg").open && !!$("#whTab");
 const whFehler = text => {
   const f = $("#dlgFehler"); if (!f) return;
   f.innerHTML = String(text ?? "").split("\n").map(z => {
-    const [, nr, wert, rest] = /^Zeile (\d+): (?:„(.*?)“(?=:? ))?(.*)$/.exec(z) || [];
-    return nr ? `<span>Zeile ${nr}:</span> ${wert === undefined ? "" : `<span class="mono" data-no-i18n>${esc(wert)}</span>`}<span>${esc(rest)}</span>` : esc(z);
+    const [, nr, vor, wert, rest] = /^Fehler in Zeile (\d+): (?:(Der Wert |Der Zeitpunkt )?„(.*?)“(?=:? ))?(.*)$/.exec(z) || [];
+    return nr ? `<span>Fehler in Zeile ${nr}:</span> ${vor ? `<span>${vor.trim()}</span> ` : ""}${wert === undefined ? "" : `<span class="mono" data-no-i18n>"${esc(wert)}"</span>`}<span>${esc(rest)}</span>` : esc(z);
   }).join("<br>");
 };
 
@@ -6028,7 +6028,7 @@ async function whJob(w, titel) {
     $("#whTitel").textContent = f.prueft ? "Zielsystem wird geprüft" : titel;
     $("#whBalken").parentElement.classList.toggle("offen", !!f.prueft);
     $("#whBalken").style.width = f.prueft ? "" : `${100 * f.stunden / f.geplant}%`;
-    $("#whAktuell").innerHTML = f.prueft ? `<span>Vor dem Schreiben prüft die App die Datenbank von Home Assistant auf Schäden, nicht deine Importquelle. Bei großen Datenbanken dauert das einige Minuten.</span> <span>Läuft seit ${dauerText(Date.now() / 1000 - s.job.start)}.</span>` : esc(f.aktuell);
+    $("#whAktuell").innerHTML = f.prueft ? `<span>Vor dem Schreiben prüft die App die Datenbank von Home Assistant auf Schäden. Bei großen Datenbanken dauert das einige Minuten.</span> <span>Läuft seit ${dauerText(Date.now() / 1000 - s.job.start)}.</span>` : esc(f.aktuell);
   } while (!s || s.job?.art === "wiederherstellung");
   return s;
 }
