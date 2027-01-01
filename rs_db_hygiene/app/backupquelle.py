@@ -1,4 +1,5 @@
 """Quellen der Wiederherstellung finden und deren Datenbank in den Datenordner der App holen: Home-Assistant-Backups und Datenbankdateien.
+CSV-Dateien findet es auch, gelesen werden sie in csvquelle.py.
 
 Die Backups kommen vom Supervisor (lokal und auf Netzwerkspeichern, die HA kennt), dazu .tar-Dateien und
 einzelne SQLite-Dateien des Recorders unter /share. Die Rolle „backup“
@@ -27,6 +28,9 @@ from urllib.parse import quote
 import urllib.request
 import zlib
 
+import csvquelle
+import rettung
+
 _LOG = logging.getLogger("backupquelle")
 
 ORTE = ("/share",)
@@ -45,6 +49,7 @@ INNEN = ("homeassistant.tar.gz", "homeassistant.tar")
 DB_NAME = "data/home-assistant_v2.db"
 DB_DATEI = re.compile(r"\.(db|sqlite3?)(\..+)?(?<!-wal)(?<!-shm)(?<!-journal)$", re.IGNORECASE)      # auch umbenannte Kopien wie …db.bak
 DB_KOPF = b"SQLite format 3\0"
+BEISEITE = ".corrupt."             # so benennt HA eine beschädigte Datenbank um: home-assistant_v2.db.corrupt.<Zeit>
 
 _GELESEN: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}     # Pfad → (Größe und Zeit der Datei, Angaben)
 
@@ -55,6 +60,10 @@ _OHNE_DB: dict[str, bool] = {}      # Kennung eines Backups beim Supervisor → 
 
 class BackupFehler(Exception):
     """Backup nicht nutzbar; der Text erscheint in der Oberfläche."""
+
+
+class DateiBeschaedigt(BackupFehler):
+    """Datenbankdatei beschädigt; ihre Langzeitdaten lassen sich vielleicht noch retten."""
 
 
 class Abgebrochen(BackupFehler):
@@ -78,7 +87,8 @@ def _angaben(pfad: str) -> dict[str, Any] | None:
 
 
 def _angaben_db(pfad: str) -> dict[str, Any]:
-    """Name und Datum einer einzelnen Datenbankdatei; ist sie nicht zu gebrauchen, steht in „grund“, warum. Geöffnet wird sie nur lesend und
+    """Name und Datum einer einzelnen Datenbankdatei; ist sie nicht zu gebrauchen, steht in „grund“, warum. Mit „beschaedigt“ ist sie nur noch
+    über rettung.py lesbar, wie viel darin steckt, zeigt sich erst dort. Geöffnet wird sie nur lesend und
     ohne Hilfsdateien daneben anzulegen. Als Datum zählt die letzte Stunde darin, denn die Dateizeit ist oft nur die der Kopie."""
     name = os.path.basename(pfad)
 
@@ -86,13 +96,17 @@ def _angaben_db(pfad: str) -> dict[str, Any]:
         _LOG.info("Datenbankdatei nicht zu gebrauchen: %s (%s)", pfad, grund)
         return {"name": name, "datum": datetime.fromtimestamp(0, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True, "grund": grund}
 
+    def beschaedigt() -> dict[str, Any]:
+        return {"name": name, "datum": datetime.fromtimestamp(os.path.getmtime(pfad), tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "db": True,
+                "beschaedigt": True}
+
     try:
         with open(pfad, "rb") as f:
             kopf = f.read(len(DB_KOPF))
-        if not kopf:
-            return unbrauchbar("die Datei ist leer")
-        if kopf != DB_KOPF:
-            return unbrauchbar("keine SQLite-Datenbank oder Dateianfang beschädigt")
+            if not kopf:
+                return unbrauchbar("die Datei ist leer")
+            if kopf != DB_KOPF:
+                return beschaedigt() if rettung.seitengroesse(f, os.path.getsize(pfad)) else unbrauchbar("keine SQLite-Datenbank")
         with contextlib.closing(sqlite3.connect(f"file:{quote(pfad)}?mode=ro&immutable=1", uri=True)) as con:
             namen = {z[0] for z in con.execute("SELECT name FROM sqlite_master")}
             if not {"statistics", "statistics_meta"} <= namen:
@@ -104,13 +118,33 @@ def _angaben_db(pfad: str) -> dict[str, Any]:
     except OSError:
         return unbrauchbar(KEIN_ZUGRIFF)
     except (sqlite3.Error, ValueError, OverflowError):
-        return unbrauchbar("die Datenbank ist beschädigt")
+        return beschaedigt()
+
+
+def _angaben_csv(pfad: str) -> dict[str, Any] | None:
+    """Angaben zu einer CSV-Datei mit Langzeitdaten. Fremde CSV-Dateien erscheinen nur direkt im Ordner „share“, mit dem Grund; auf einem
+    eingebundenen Netzlaufwerk können Tausende liegen."""
+    try:
+        erkannt, grund = csvquelle.befund(pfad)
+        zeit = os.path.getmtime(pfad)
+    except OSError:
+        erkannt, grund, zeit = True, KEIN_ZUGRIFF, 0
+    if not erkannt and os.path.dirname(pfad) not in ORTE:
+        return None
+    return {"name": os.path.basename(pfad), "datum": datetime.fromtimestamp(zeit, tz=timezone.utc).isoformat(), "geschuetzt": False, "mit_db": True, "csv": True,
+            **({"grund": grund} if grund else {})}
+
+
+def _wal_pfad(pfad: str) -> str:
+    """Legt HA eine beschädigte Datenbank beiseite, hängt es den Zusatz auch an die -wal-Datei: x.db-wal.corrupt.<Zeit>."""
+    stamm, zusatz, zeit = pfad.rpartition(BEISEITE)
+    return f"{stamm}-wal{zusatz}{zeit}" if zusatz else pfad + "-wal"
 
 
 def _wal(pfad: str) -> int:
     """Größe der -wal-Datei daneben. Darin stehen Änderungen, die noch nicht in der Datenbankdatei sind (Kopie bei laufendem HA)."""
     try:
-        return os.path.getsize(pfad + "-wal")
+        return os.path.getsize(_wal_pfad(pfad))
     except OSError:
         return 0
 
@@ -123,34 +157,56 @@ def _lies(pfad: str) -> dict[str, Any] | None:
         return None
     stempel = (st.st_size, st.st_mtime_ns)
     if _GELESEN.get(pfad, (None,))[0] != stempel or (_GELESEN[pfad][1] or {}).get("grund") == KEIN_ZUGRIFF:
-        _GELESEN[pfad] = (stempel, _angaben(pfad) if pfad.endswith(".tar") else _angaben_db(pfad))
+        _GELESEN[pfad] = (stempel, _angaben(pfad) if pfad.endswith(".tar") else _angaben_csv(pfad) if pfad.lower().endswith(".csv") else _angaben_db(pfad))
     a = _GELESEN[pfad][1]
-    return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size + (_wal(pfad) if a.get("db") else 0)}
+    wal = _wal(pfad) if a and a.get("db") else 0
+    return a and {**a, "datei": os.path.basename(pfad), "bytes": st.st_size + wal, "wal": bool(wal)}
 
 
 def _dateien(orte: tuple[str, ...]) -> dict[str, list[str]]:
-    """{Ordner: [Pfade der .tar- und Datenbankdateien]}; versteckte Ordner und Systemordner von NAS-Geräten (@…, #…) bleiben außen vor."""
+    """{Ordner: [Pfade der .tar-, .csv- und Datenbankdateien]}; versteckte Ordner und Systemordner von NAS-Geräten (@…, #…) bleiben außen vor."""
     out: dict[str, list[str]] = {}
     for ort in orte:
         for ordner, unter, dateien in os.walk(ort):
             tiefe = len(Path(ordner).relative_to(ort).parts)
             unter[:] = [] if tiefe >= TIEFE_MAX else sorted(u for u in unter if u[0] not in ".@#")
-            if treffer := [os.path.join(ordner, d) for d in sorted(dateien) if d.endswith(".tar") or DB_DATEI.search(d)]:
+            if treffer := [os.path.join(ordner, d) for d in sorted(dateien) if d.endswith(".tar") or d.lower().endswith(".csv") or DB_DATEI.search(d)]:
                 out[ordner] = treffer
     return out
 
 
-def finde(orte: tuple[str, ...] = ORTE) -> dict[str, list[dict[str, Any]]]:
+def beiseitegelegt(db: str) -> list[dict[str, Any]]:
+    """Datenbanken, die HA wegen eines Schadens umbenannt hat, neueste zuerst: {datei, bytes, zeit}. HA beginnt danach mit einer leeren."""
+    out = []
+    try:
+        with os.scandir(os.path.dirname(db)) as eintraege:
+            for e in eintraege:
+                if e.name.startswith(os.path.basename(db) + BEISEITE) and e.is_file():
+                    st = e.stat()
+                    try:
+                        zeit = datetime.fromisoformat(e.name.rpartition(BEISEITE)[2]).timestamp()
+                    except ValueError:
+                        zeit = st.st_mtime
+                    out.append({"datei": e.name, "bytes": st.st_size, "zeit": zeit})
+    except OSError as e:
+        _LOG.warning("Ordner der Datenbank nicht lesbar: %s", e)
+    return sorted(out, key=lambda b: b["zeit"], reverse=True)
+
+
+def finde(orte: tuple[str, ...] = ORTE, db: str | None = None) -> dict[str, list[dict[str, Any]]]:
     """{Ordner: [Backups mit Datenbank und Datenbankdateien, neueste zuerst]}, nur Ordner mit mindestens einem Eintrag.
-    Datenbankdateien, die nicht zu gebrauchen sind, stehen am Ende und tragen einen „grund“."""
+    Beschädigte Datenbankdateien und CSV-Dateien stehen dahinter; am Ende die, die nicht zu gebrauchen sind, mit einem „grund“. Aus dem Ordner der laufenden Datenbank `db`
+    kommen nur die beiseitegelegten dazu."""
     je_ordner = _dateien(orte)
+    if db and (weg := beiseitegelegt(db)):
+        je_ordner[os.path.dirname(db)] = [os.path.join(os.path.dirname(db), b["datei"]) for b in weg]
     pfade = [p for liste in je_ordner.values() for p in liste]
     with ThreadPoolExecutor(8) as pool:         # über ein Netzlaufwerk zählt vor allem die Wartezeit je Datei
         angaben = dict(zip(pfade, pool.map(_lies, pfade)))
     out = {}
     for ordner, liste in je_ordner.items():
         if mit_db := [a for p in liste if (a := angaben[p]) and a["mit_db"]]:
-            out[ordner] = sorted(mit_db, key=lambda a: ("grund" not in a, a["datum"]), reverse=True)
+            out[ordner] = sorted(mit_db, key=lambda a: ("grund" not in a, "csv" not in a, "beschaedigt" not in a, a["datum"]), reverse=True)
     return out
 
 
@@ -297,17 +353,43 @@ def freier_platz(ziel: str) -> int:
     return max(0, shutil.disk_usage(ordner).free + alt - RESERVE_BYTES)
 
 
-def _pruefe_platz(ziel: str, bedarf: int) -> None:
+def nur_direkt(quelle: str, ziel: str) -> bool:
+    """Ob die Datenbankdatei ohne Kopie gelesen werden muss, weil der Platz fehlt. Mit einer -wal-Datei daneben geht das nicht: Beim direkten
+    Lesen blieben deren Änderungen unbemerkt weg."""
+    return not _wal(quelle) and os.path.getsize(quelle) > freier_platz(ziel)
+
+
+def wal_einarbeitbar(quelle: str, ziel: str) -> bool:
+    """Eine beschädigt wirkende Datei kann mit ihrer -wal-Datei zusammen heil sein, etwa nach einem Absturz beim Zurückschreiben der Änderungen."""
+    return bool(_wal(quelle)) and os.path.getsize(quelle) + _wal(quelle) <= freier_platz(ziel)
+
+
+def stempel(pfad: str) -> tuple[int, int, int]:
+    """Ändert sich, sobald jemand die Datei austauscht oder in die Datenbank schreibt."""
+    st = os.stat(pfad)
+    return st.st_size, st.st_mtime_ns, _wal(pfad)
+
+
+def pruefe_reserve(ziel: str) -> None:
+    """Beim Retten und bei CSV-Dateien steht die Größe des Ergebnisses vorher nicht fest, deshalb wird unterwegs geprüft."""
+    if shutil.disk_usage(os.path.dirname(ziel)).free < RESERVE_BYTES:
+        raise BackupFehler("Zu wenig freier Speicherplatz, um die Langzeitdaten zu lesen. Mindestens 1 GB muss frei bleiben.")
+
+
+def _pruefe_platz(ziel: str, bedarf: int, aus_backup: bool = False) -> None:
     frei = shutil.disk_usage(os.path.dirname(ziel)).free
     if frei < bedarf + RESERVE_BYTES:
-        raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank ist {bedarf / 1e9:.1f} GB groß, frei sind {frei / 1e9:.1f} GB. "
-                           f"Mindestens {RESERVE_BYTES / 1e9:.0f} GB müssen danach frei bleiben.")
+        gross, da, rest = (f"{n / 1e9:.1f}".replace(".", ",") for n in (bedarf, frei, RESERVE_BYTES))
+        if aus_backup:
+            raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank ist {gross} GB groß, frei sind {da} GB. Mindestens {rest} GB müssen danach frei bleiben.\n"
+                               "Läuft Home Assistant in einer VM, vergrößere am einfachsten deren Festplatte. Sonst geht es so: Lade das Backup in Home Assistant herunter und entpacke es auf dem PC. Die Datei home-assistant_v2.db liegt darin in homeassistant.tar.gz im Ordner data. Lege sie auf einen Netzwerkspeicher, der in Home Assistant als „Freigabe“ eingebunden ist. Hier wählst du sie dann als Datenbankdatei aus, die App liest sie dort direkt.")
+        raise BackupFehler(f"Zu wenig freier Speicherplatz: Die Datenbank ist {gross} GB groß, frei sind {da} GB. Mindestens {rest} GB müssen danach frei bleiben.")
 
 
 def _kopiere_db(innen: tarfile.TarFile, ziel: str) -> None:
     for eintrag in innen:
         if eintrag.name == DB_NAME:
-            _pruefe_platz(ziel, eintrag.size)
+            _pruefe_platz(ziel, eintrag.size, aus_backup=True)
             with open(ziel, "wb") as aus:
                 os.fchmod(aus.fileno(), 0o600)
                 shutil.copyfileobj(innen.extractfile(eintrag), aus, BLOCK)
@@ -355,7 +437,7 @@ def kopiere_datei(quelle: str, ziel: str, melde: Callable[[int], None] = lambda 
     """Kopiert eine einzelne Datenbankdatei nach `ziel`, die Quelle bleibt unberührt. Liegt eine -wal-Datei daneben, arbeitet SQLite deren
     Änderungen in die Kopie ein. Bei einem Fehler bleibt keine halbe Datei zurück."""
     teil = ziel + ".teil"
-    teile = [(quelle, teil)] + ([(quelle + "-wal", teil + "-wal")] if _wal(quelle) else [])
+    teile = [(quelle, teil)] + ([(_wal_pfad(quelle), teil + "-wal")] if _wal(quelle) else [])
     try:
         bedarf = sum(os.path.getsize(q) for q, _ in teile)
         vor_schreiben()
@@ -376,7 +458,7 @@ def kopiere_datei(quelle: str, ziel: str, melde: Callable[[int], None] = lambda 
                 con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         os.replace(teil, ziel)
     except sqlite3.Error as e:
-        raise BackupFehler("Die Datenbank ist beschädigt.") from e
+        raise DateiBeschaedigt("Die Datenbank ist beschädigt.") from e
     except OSError as e:
         raise BackupFehler(f"Die Datei ließ sich nicht vollständig lesen oder speichern ({e.strerror or type(e).__name__}).") from e
     finally:

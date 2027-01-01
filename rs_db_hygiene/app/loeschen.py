@@ -117,7 +117,8 @@ def backup_laeuft(token, cache_s=20):
     _BACKUP.update(zeit=time.time(), wert=erg)
     return erg
 DIENST_URL = "http://supervisor/core/api/services/recorder/purge_entities"
-JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf"}
+JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf",
+            "pruefung": "Datenbankprüfung"}
 
 
 class LoeschFehler(Exception):
@@ -556,7 +557,7 @@ def sperren(p, freigegeben, job, token, aktuell_pkd=None, analyse_pruefen=True):
     startet in diesem Fall vorher selbst eine Analyse."""
     s = []
     if not freigegeben:
-        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt erst nach einem Neustart der App.")
     if job:
         s.append(f"Es läuft bereits: {JOBNAMEN.get(job.get('art'), job.get('art'))}.")
     if analyse_pruefen and time.time() - float(p["analyse_zeit"]) > ANALYSE_MAX_ALTER_S:
@@ -1244,8 +1245,9 @@ class Lauf:
                   "lokale Mitternacht (volle Kalendertage)" if self.exakt else "jetzt minus keep_days (Integration ohne purge_states)")
         try:
             if self.db_pruefung:
-                self.fortschritt["aktuell"] = "Datenbankdatei wird auf Schäden geprüft"
+                self.fortschritt.update(aktuell="Datenbankdatei wird auf Schäden geprüft", prueft=True)
                 self.db_pruefung(lambda: self.abbruch)
+                self.fortschritt.update(aktuell="", prueft=False)
             # Stufe B zuerst und mit eigener Obergrenze – sie ist klein und schnell und kommt so auch
             # dann an die Reihe, wenn die States die Grenze füllen oder ein States-Paket den Lauf beendet
             self._fuehre_b_aus(self.p.get("grenze_b", self.p["grenze"]))

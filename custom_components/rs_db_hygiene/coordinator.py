@@ -12,6 +12,7 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -27,6 +28,7 @@ FEHLER_BIS_UNVERFUEGBAR = 3
 ANFRAGE_TIMEOUT_S = 30
 BERICHT_TIMEOUT_S = 120   # Die Berechnung des Berichts in der App kann dauern
 PRUEF_TIMEOUT_S = 10
+ISSUE_SCHADEN = "datenbank_beschaedigt"
 
 
 async def app_erreichbar(hass: HomeAssistant, host: str, port: int, schluessel: str) -> bool:
@@ -97,7 +99,16 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if ereignis:
             self.hass.bus.async_fire(EVENT_LAUF_BEENDET, ereignis)
         self.update_interval = IM_LAUF if d.get("laeuft") else NORMAL
+        self._melde_schaden(d.get("db_schaden"))
         return d
+
+    def _melde_schaden(self, schaden: dict[str, Any] | None) -> None:
+        """Reparaturmeldung zur beschädigten Datenbank, damit niemand dafür eine eigene Automation braucht."""
+        if schaden is None:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_SCHADEN)
+            return
+        ir.async_create_issue(self.hass, DOMAIN, ISSUE_SCHADEN, is_fixable=False, severity=ir.IssueSeverity.CRITICAL,
+                              translation_key=ISSUE_SCHADEN, translation_placeholders={"meldung": schaden["text"]})
 
     async def befehl(self, pfad: str, daten: dict | None = None) -> dict:
         """Befehl an die App; Sperrgründe der App werden als Fehlermeldung weitergegeben."""

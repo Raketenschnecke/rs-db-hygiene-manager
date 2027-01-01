@@ -7,11 +7,13 @@ on:
   push:
     paths:
       - "custom_components/**"
+      - "rs_db_hygiene/app/**"
       - "tests/**"
       - ".github/workflows/tests.yml"
   pull_request:
     paths:
       - "custom_components/**"
+      - "rs_db_hygiene/app/**"
       - "tests/**"
       - ".github/workflows/tests.yml"
   workflow_dispatch:

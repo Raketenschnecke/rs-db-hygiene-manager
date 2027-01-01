@@ -16,11 +16,15 @@ noch innerhalb eines Geräts und als Hinweis (grau), Platzhalter-Vorschläge fü
 umwandeln“ (grau) und „Liste unvollständig“ (gelb), wenn eine Entität desselben Geräts bzw. derselben Domain fehlt.
 Regel hält kürzer als das, was ohne sie gälte, spart aber kaum Platz (Option regelcheck_kaum_volumen_mb) – grau.
 Aktive Regel, die keine Entität bzw. keinen Event-Typ trifft (ohne Treffer) – grau.
+Dashboard-Karte, Helfer oder Automation braucht mehr Verlauf, als die geltende Regel hält (kartenbedarf, abfragebedarf) – grau.
 """
 import fnmatch
+import hashlib
+import math
 from collections import Counter
 
 import bytewerte
+import kartenbedarf
 import optimierung
 import regeln as rg
 import tote
@@ -43,6 +47,38 @@ DYNAMISCH = ("vielschreiber", "unbenutzt")   # Typen, deren Treffermenge sich mi
 STUFE_RANG = {"rot": 0, "gelb": 1, "grau": 2}
 WERT_NAME = {"kurzzeit": "Kurzzeit", "attribute": "Attribute", "langzeit": "Langzeit"}
 BEISPIELE = 30
+BEDARF_STELLEN = 12          # so viele Fundstellen nennt ein Befund einzeln
+# Bedarf an Verlauf: Kurztext, Kurztext unsicher, Titel, Titel unsicher, Abhilfe.
+# Ganze Sätze statt Bausteine, weil jeder Text der Schlüssel seiner Übersetzung ist
+BEDARF_TEXT = {
+    "karte": ("Karte zeigt mehr", "Karte zeigt evtl. mehr",
+              "Regel {regel}: Dashboard-Karte zeigt mehr Verlauf, als die Regel hält",
+              "Regel {regel}: Dashboard-Karte zeigt möglicherweise mehr Verlauf, als die Regel hält",
+              "Abhilfe: die Regel verlängern, für die Entität eine eigene Regel anlegen oder den Zeitraum der Karte verkürzen. "
+              "Schon gelöschte Werte kommen dadurch nicht zurück."),
+    "helfer": ("Helfer braucht mehr", "Helfer braucht evtl. mehr",
+               "Regel {regel}: Helfer braucht mehr Verlauf, als die Regel hält",
+               "Regel {regel}: Helfer braucht möglicherweise mehr Verlauf, als die Regel hält",
+               "Abhilfe: die Regel verlängern, für die Entität eine eigene Regel anlegen oder das Zeitfenster des Helfers verkürzen. "
+               "Schon gelöschte Werte kommen dadurch nicht zurück."),
+    "abfrage": ("Automation liest mehr", "Automation liest evtl. mehr",
+                "Regel {regel}: Automation oder Skript liest mehr Verlauf, als die Regel hält",
+                "Regel {regel}: Automation oder Skript liest möglicherweise mehr Verlauf, als die Regel hält",
+                "Abhilfe: die Regel verlängern, für die Entität eine eigene Regel anlegen oder den Zeitraum der Abfrage verkürzen. "
+                "Schon gelöschte Werte kommen dadurch nicht zurück."),
+}
+# (Art, Wert, sicher) → Zeile einer Fundstelle; Helfer lesen nur die Kurzzeit
+BEDARF_ZEILE = {
+    ("karte", "kurzzeit", True): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt {bedarf}, die Kurzzeit hält {tage}",
+    ("karte", "langzeit", True): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt {bedarf}, die Langzeit hält {tage}",
+    ("karte", "kurzzeit", False): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt möglicherweise {bedarf}, die Kurzzeit hält {tage}",
+    ("karte", "langzeit", False): "{entity}: Karte „{name}“ im Dashboard „{ort}“ zeigt möglicherweise {bedarf}, die Langzeit hält {tage}",
+    ("helfer", "kurzzeit", True): "{entity}: Helfer „{name}“ rechnet über {bedarf}, die Kurzzeit hält {tage}",
+    ("abfrage", "kurzzeit", True): "„{name}“ in {ort} liest {bedarf}, die Kurzzeit hält {tage}: {entity}",
+    ("abfrage", "langzeit", True): "„{name}“ in {ort} liest {bedarf}, die Langzeit hält {tage}: {entity}",
+    ("abfrage", "kurzzeit", False): "„{name}“ in {ort} liest möglicherweise {bedarf}, die Kurzzeit hält {tage}: {entity}",
+    ("abfrage", "langzeit", False): "„{name}“ in {ort} liest möglicherweise {bedarf}, die Langzeit hält {tage}: {entity}",
+}
 _CACHE = {"schl": None, "daten": None}
 
 
@@ -66,7 +102,8 @@ def _kennzahl(regeln):
 
 
 def _anwenden(bestand, aenderung):
-    """Regelliste nach einer Änderung {entfernen: [ids], setzen: [Regeln]} – ersetzte Regeln behalten ihren Platz."""
+    """Regelliste nach einer Änderung {entfernen: [ids], setzen: [Regeln], vor: [id, Ziel-ID]} – ersetzte Regeln behalten
+    ihren Platz, „vor“ stellt eine Regel direkt vor eine andere."""
     weg, setzen = set(aenderung.get("entfernen") or []), {r["id"]: r for r in aenderung.get("setzen") or []}
     out = []
     for r in bestand["regeln"]:
@@ -74,6 +111,11 @@ def _anwenden(bestand, aenderung):
             continue
         out.append(setzen.pop(r["id"], r))
     out.extend(setzen.values())
+    if aenderung.get("vor"):
+        rid, ziel = aenderung["vor"]
+        regel = next(r for r in out if r["id"] == rid)
+        out.remove(regel)
+        out.insert(next(i for i, r in enumerate(out) if r["id"] == ziel), regel)
     return {**bestand, "regeln": out}
 
 
@@ -135,6 +177,8 @@ def diff(alt, neu, regeln, ctx):
 def knopftext(aenderung, bestand):
     """Beschriftung des Knopfs im Dialog – sagt, was die Variante mit den Regeln macht (statt nur „Übernehmen“)."""
     alt = {r["id"]: r for r in bestand["regeln"]}
+    if aenderung.get("vor"):
+        return f"{aenderung['vor'][0]} vor {aenderung['vor'][1]} stellen"
     weg, setzen = aenderung.get("entfernen") or [], aenderung.get("setzen") or []
     if weg and not setzen:
         return f"Regel {weg[0]} löschen" if len(weg) == 1 else f"Regeln {', '.join(weg)} löschen"
@@ -162,6 +206,9 @@ def folgen(aenderung, bestand):
     alt = {r["id"]: r for r in bestand["regeln"]}
     out = [{"art": "geloescht", "id": i, "name": alt[i]["name"], "text": "wird gelöscht"}
            for i in aenderung.get("entfernen") or [] if i in alt]
+    if aenderung.get("vor"):
+        rid, ziel = aenderung["vor"]
+        out.append({"art": "geaendert", "id": rid, "name": alt[rid]["name"], "text": f"rückt in der Reihenfolge vor {ziel}"})
     for r in aenderung.get("setzen") or []:
         a = alt.get(r["id"])
         if not a:
@@ -194,7 +241,7 @@ def variante(titel, aenderung, ctx, erklaerung=""):
                                              for r in aenderung["setzen"]]}
     neu = _anwenden(bestand, aenderung)
     alt_r = {r["id"]: r for r in bestand["regeln"]}
-    betroffen = [alt_r[i] for i in aenderung.get("entfernen") or [] if i in alt_r]
+    betroffen = [alt_r[i] for i in [*(aenderung.get("entfernen") or []), *(aenderung.get("vor") or [])[:1]] if i in alt_r]
     for r in aenderung.get("setzen") or []:
         betroffen.append(r)
         if r["id"] in alt_r:
@@ -209,6 +256,119 @@ def _befund(ctx, art, stufe, regeln, kurz, titel, gruende, varianten=(), **mehr)
     vid = f"{PRAEFIX}{art}:{'+'.join(regeln)}"
     return {"id": vid, "art": art, "stufe": stufe, "regeln": list(regeln), "kurz": kurz, "titel": titel, "gruende": gruende,
             "varianten": [v for v in varianten if v], "ignoriert": vid in ctx["ignoriert"], **mehr}
+
+
+def _tage_text(t):
+    if t < 2:
+        return f"{round(t * 24)} Stunden"
+    return f"{t:.1f}".rstrip("0").rstrip(".").replace(".", ",") + " Tage"
+
+
+def _bedarf_zeilen(stellen):
+    """[(Text, Pfad in HA oder "")]: eine Zeile je Karte und Helfer; Abfragen treffen oft viele Entitäten und
+    stehen deshalb zusammengefasst."""
+    out, abfragen = [], {}
+    for b, wert, tage in stellen:
+        satz, werte = BEDARF_ZEILE[b.art, wert, b.sicher], (_tage_text(b.tage), _tage_text(tage))
+        if b.art == "abfrage":
+            abfragen.setdefault((satz, b.name, b.ort, *werte, b.link), []).append(b.entity_id)
+        else:
+            out.append((satz.format(entity=b.entity_id, name=b.name, ort=b.ort, bedarf=werte[0], tage=werte[1]), b.link))
+    for (satz, name, ort, bedarf, tage, link), ids in abfragen.items():
+        mehr = f" … (+{len(ids) - BEDARF_STELLEN})" if len(ids) > BEDARF_STELLEN else ""
+        out.append((satz.format(entity=", ".join(ids[:BEDARF_STELLEN]) + mehr, name=name, ort=ort, bedarf=bedarf, tage=tage), link))
+    return out
+
+
+def _bedarf_befund(ctx, rid, art, stellen):
+    sicher = any(b.sicher for b, _wert, _tage in stellen)
+    stellen = sorted(stellen, key=lambda s: (not s[0].sicher, -s[0].tage, s[0].entity_id))
+    kurz, kurz_evtl, titel, titel_evtl, abhilfe = BEDARF_TEXT[art]
+    zeilen = _bedarf_zeilen(stellen)
+    gruende = [text for text, _link in zeilen[:BEDARF_STELLEN]]
+    if len(zeilen) > BEDARF_STELLEN:
+        gruende.append(f"und {len(zeilen) - BEDARF_STELLEN} weitere Fundstellen")
+    gruende.append(abhilfe)
+    b = _befund(ctx, art, "grau", [rid], kurz if sicher else kurz_evtl, (titel if sicher else titel_evtl).format(regel=rid), gruende,
+                stellen=len(stellen), orte=len({s[0].ort for s in stellen}),
+                links=[link for _text, link in zeilen[:BEDARF_STELLEN]])
+    # Ausblenden gilt nur für die heutigen Fundstellen: Kommt eine Entität oder ein längerer Zeitraum dazu, erscheint der Befund wieder
+    stand = "|".join(sorted({f"{s[0].entity_id}={s[0].tage:g}" for s in stellen}))
+    b["id"] += ":" + hashlib.sha256(stand.encode()).hexdigest()[:10]
+    b["ignoriert"] = b["id"] in ctx["ignoriert"]
+    return b
+
+
+def _verlauf_befund(ctx, stellen):
+    """Ein Befund für HA:standard statt je Quelle einer: dort hilft kein „Regel bearbeiten“ (es träfe alles ohne eigene Regel), sondern eine
+    neue oder erweiterte Regel für einzelne Entitäten. Deshalb eine Zeile je Entität und Datenart mit allen Quellen, einzeln ausblendbar."""
+    ents = {e["entity_id"].lower(): e for e in ctx["ents"]}
+    je = {}
+    for b, wert, tage in stellen:
+        je.setdefault((b.entity_id, wert), (tage, []))[1].append(b)
+    zeilen = []
+    for (eid, wert), (tage, quellen) in je.items():
+        e = ents[eid]
+        quellen.sort(key=lambda b: (-b.tage, not b.sicher, b.art, b.name))
+        # Die Kennung enthält den Bedarf: Braucht eine Quelle später mehr, erscheint die ausgeblendete Zeile wieder
+        zid = PRAEFIX + ":".join(("verlauf", eid, wert, format(quellen[0].tage, "g")))
+        zeilen.append({"id": zid, "entity_id": e["entity_id"], "geraet": e.get("herkunft") or "",
+                       "integration": e.get("plattform") or "", "wert": wert, "haelt": tage, "braucht": math.ceil(quellen[0].tage), "sicher": quellen[0].sicher,
+                       "ignoriert": zid in ctx["ignoriert"],
+                       "quellen": [{"art": b.art, "name": b.name, "ort": b.ort, "tage": b.tage, "sicher": b.sicher, "link": b.link} for b in quellen]})
+    zeilen.sort(key=lambda z: (z["integration"], z["geraet"].lower(), z["entity_id"], z["wert"]))
+    offen = sum(not z["ignoriert"] for z in zeilen)
+    b = _befund(ctx, "verlauf", "grau", [rg.HA_STANDARD_ID], f"Verlauf zu kurz ({offen or len(zeilen)})", "HA-Standard: Verlauf zu kurz", [], zeilen=zeilen)
+    b["ignoriert"] = not offen
+    return b
+
+
+LISTEN_TYPEN = ("entity", "glob", "schutz")      # Regeln, die einzelne Entitäten als feste Einträge aufnehmen
+
+
+def passende_regeln(bestand, ents, ids, pkd, bedarf=None):
+    """Regeln mit Entitätenliste, auch passive, für „Regel erweitern“: Nähe zur Auswahl und was sich für sie ändern würde.
+    [{id, geraet, integration, enthalten, verkuerzt: [{wert, alt, neu}], reicht}]
+      geraet, integration  wie viele weitere Entitäten desselben Geräts bzw. derselben Integration die Regel trifft
+      enthalten            wie viele der gewählten sie schon trifft
+      verkuerzt            Werte in Tagen, die für mindestens eine gewählte Entität kürzer würden (None = unbegrenzt)
+      reicht               bedarf {Entität: {Datenart: Tage}} danach gedeckt; ohne bedarf None
+    Eine passive Regel wird bewertet, als wäre sie aktiv."""
+    gewaehlt = set(ids)
+    wahl = [e for e in ents if e["entity_id"] in gewaehlt and e.get("werte")]
+    geraete, integrationen = ({e[k] for e in wahl if e.get(k)} for k in ("device_id", "plattform"))
+    nachbarn = [e for e in ents if e["entity_id"] not in gewaehlt and (e.get("device_id") in geraete or e.get("plattform") in integrationen)]
+    platz = {r["id"]: (rg.rang(r), i) for i, r in enumerate(bestand["regeln"])}
+    out = []
+    for r in bestand["regeln"]:
+        if r["typ"] not in LISTEN_TYPEN:
+            continue
+        feste = set(r["muster"])
+        trifft = (lambda e, f=feste: e["entity_id"] in f) if r["typ"] == "entity" else (lambda e, r=r: _trifft_regel(r, e))
+        nah = [e for e in nachbarn if trifft(e)]
+        verkuerzt, reicht = {}, True
+        for e in wahl:
+            neu = _tage_mit_regel(r, e, platz, pkd)
+            for a in rg.WERTE:
+                alt = e["werte"][a]["tage"]
+                if (a == "langzeit" and not e.get("lts_rows")) or neu[a] is None or (alt is not None and neu[a] >= alt):
+                    continue
+                bisher = verkuerzt.get(a)
+                if bisher is None or (bisher["alt"] is not None and (alt is None or alt > bisher["alt"])):
+                    verkuerzt[a] = {"wert": a, "alt": alt, "neu": neu[a]}
+            reicht = reicht and all(neu[a] is None or neu[a] >= tage for a, tage in (bedarf or {}).get(e["entity_id"], {}).items())
+        out.append({"id": r["id"], "geraet": sum(e.get("device_id") in geraete for e in nah), "integration": sum(e.get("plattform") in integrationen for e in nah),
+                    "enthalten": sum(trifft(e) for e in wahl), "verkuerzt": list(verkuerzt.values()), "reicht": reicht if bedarf else None})
+    return out
+
+
+def _tage_mit_regel(r, e, platz, pkd):
+    """Wirksame Tage der Entität, wenn r sie zusätzlich trifft. Regeln, die weiter vorn gelten, behalten ihren Vorrang."""
+    werte = e["werte"]
+    # Glob-Regeln gelten weder für Zähler noch für verwaiste Entitäten (wie Aufloeser.loese)
+    greift = r["typ"] != "glob" or ((e.get("status") or "aktiv") == "aktiv" and not (e.get("state_class") or "").startswith("total"))
+    neu = {a: {"wert": r[a] if greift and r[a] and platz[r["id"]] <= platz.get(werte[a]["regel"], (math.inf,)) else werte[a]["wert"]} for a in rg.WERTE}
+    return rg.wirksame_tage(neu, pkd)[0]
 
 
 def _ohne_muster(r, muster):
@@ -229,40 +389,89 @@ def _naechste_id(regeln):
     return f"R{n + 1:02d}"
 
 
-def _vorrang_varianten(ru, rs, eids, arten, ctx):
-    """ru wird bei eids von rs (anderer, ranghöherer Typ) überstimmt. Drei Wege, ru gelten zu lassen bzw. anzugleichen."""
+def _ausnahme_variante(ru, rs, eids, ctx):
+    """entity-Regel mit den Werten von ru für eids – eine schon vom Check angelegte Ausnahme für ru wird erweitert
+    (keine fremde entity-Regel mit zufällig gleichen Werten, sonst landen Entitäten in einer thematisch anderen Regel)."""
     bestand = ctx["bestand"]
     werte = {a: ru[a] for a in rg.WERTE}
-    out = []
-    # a) Ausnahme: entity-Regel mit den Werten von ru – eine schon vom Check angelegte Ausnahme für ru wird erweitert
-    #    (keine fremde entity-Regel mit zufällig gleichen Werten, sonst landen Entitäten in einer thematisch anderen Regel)
     gleich = next((r for r in bestand["regeln"] if r["aktiv"] and r["typ"] == "entity" and r["name"].startswith(f"Ausnahme: {ru['name']}")
                    and all(r[a] == werte[a] for a in rg.WERTE)), None)
     if gleich:
-        out.append(variante(f"{ru['id']} soll gelten: {len(eids)} Entitäten in {gleich['id']} aufnehmen",
-                            {"setzen": [{**gleich, "muster": list(dict.fromkeys(gleich["muster"] + eids))}]}, ctx,
-                            f"{gleich['id']} (entity) hat dieselben Werte wie {ru['id']} und Vorrang vor {rs['id']} – keine neue Regel nötig."))
-    else:
-        rid = _naechste_id(bestand["regeln"])
-        neu = {"id": rid, "name": f"Ausnahme: {ru['name']} (vor {rs['id']})", "typ": "entity", "muster": eids, "aktiv": True,
-               "notiz": f"Regelwerk-Check: {ru['id']} gilt hier statt {rs['id']}", **werte}
-        out.append(variante(f"{ru['id']} soll gelten: neue Regel {rid} (entity) mit den Werten von {ru['id']}",
-                            {"setzen": [neu]}, ctx, f"entity hat Vorrang vor {rs['typ']} – nur diese {len(eids)} Entitäten ändern sich."))
-    # b) und c) Werte angleichen – wirkt auf alle Treffer der geänderten Regel, die Liste zeigt es
-    namen = " und ".join(WERT_NAME[a] for a in arten)
-    out.append(variante(f"{rs['id']} übernimmt {namen} von {ru['id']}", {"setzen": [{**rs, **{a: ru[a] for a in arten}}]}, ctx,
-                        f"ändert {rs['id']} für alle Entitäten, die sie bestimmt."))
-    out.append(variante(f"{ru['id']} übernimmt {namen} von {rs['id']}", {"setzen": [{**ru, **{a: rs[a] for a in arten}}]}, ctx,
-                        f"dann gibt es keinen Unterschied mehr; ändert {ru['id']} für alle Entitäten, die sie bestimmt."))
-    # d) die Entitäten aus rs herausnehmen: die Muster von rs entfernen, die diese Entitäten treffen – dann greift ru dort
-    nach_eid = {e["entity_id"]: e for e in ctx["ents"]}
+        return variante(f"{ru['id']} soll gelten: {len(eids)} Entitäten in {gleich['id']} aufnehmen",
+                        {"setzen": [{**gleich, "muster": list(dict.fromkeys(gleich["muster"] + eids))}]}, ctx,
+                        f"{gleich['id']} (entity) hat dieselben Werte wie {ru['id']} und Vorrang vor {rs['id']} – keine neue Regel nötig.")
+    rid = _naechste_id(bestand["regeln"])
+    neu = {"id": rid, "name": f"Ausnahme: {ru['name']} (vor {rs['id']})", "typ": "entity", "muster": eids, "aktiv": True,
+           "notiz": f"Regelwerk-Check: {ru['id']} gilt hier statt {rs['id']}", **werte}
+    return variante(f"{ru['id']} soll gelten: neue Regel {rid} (entity) mit den Werten von {ru['id']}",
+                    {"setzen": [neu]}, ctx, f"entity hat Vorrang vor {rs['typ']} – nur diese {len(eids)} Entitäten ändern sich.")
+
+
+def _werte_text(arten):
+    """Aufzählung der Werte in fester Reihenfolge, z. B. „Kurzzeit, Attribute und Langzeit“."""
+    namen = [WERT_NAME[a] for a in rg.WERTE if a in arten]
+    return " und ".join([", ".join(namen[:-1]), namen[-1]] if len(namen) > 1 else namen)
+
+
+def _angleichen_varianten(ru, rs, arten, ctx):
+    """Werte angleichen – wirkt auf alle Treffer der geänderten Regel, die Liste zeigt es."""
+    namen = _werte_text(arten)
+    return [variante(f"{rs['id']} übernimmt {namen} von {ru['id']}", {"setzen": [{**rs, **{a: ru[a] for a in arten}}]}, ctx,
+                     f"ändert {rs['id']} für alle Entitäten, die sie bestimmt."),
+            variante(f"{ru['id']} übernimmt {namen} von {rs['id']}", {"setzen": [{**ru, **{a: rs[a] for a in arten}}]}, ctx,
+                     f"dann gibt es keinen Unterschied mehr; ändert {ru['id']} für alle Entitäten, die sie bestimmt.")]
+
+
+def _trifft_e(r, muster, e):
+    """Trifft die Regel r mit nur diesem Muster die Entität e?"""
+    return _trifft_regel({**r, "muster": [muster]}, e)
+
+
+def _trifft_regel(r, e):
+    return bool(rg.Aufloeser._trifft(r, e["entity_id"], e["entity_id"].split(".", 1)[0], e.get("device_class") or "",
+                                     e.get("status") or "aktiv", e.get("rows_24h"), e.get("plattform") or "", e.get("device_id")))
+
+
+def _nur_eigene_muster(r, eids, ctx):
+    """Muster von r, ohne die r keine der eids mehr trifft – nur wenn sie sonst nichts treffen, sonst []."""
     weg = []
-    for m in rs["muster"]:
-        einzeln = {**rs, "muster": [m]}
-        if any(rg.Aufloeser._trifft(einzeln, eid, eid.split(".", 1)[0], nach_eid[eid].get("device_class") or "",
-                                    nach_eid[eid].get("status") or "aktiv", nach_eid[eid].get("rows_24h"),
-                                    nach_eid[eid].get("plattform") or "", nach_eid[eid].get("device_id")) for eid in eids if eid in nach_eid):
+    for m in r["muster"]:
+        treffer = {e["entity_id"] for e in ctx["ents"] if _trifft_e(r, m, e)}
+        if treffer & eids:
+            if treffer - eids:
+                return []          # das Muster trifft auch andere Entitäten
             weg.append(m)
+    return weg
+
+
+def _ueberschneidung_varianten(ru, rs, eids, arten, ctx):
+    """ru und rs (gleicher Typ) treffen beide eids, es gilt rs, weil sie weiter vorn steht. Wege, ru gelten zu lassen,
+    rs bewusst gelten zu lassen oder die Werte anzugleichen."""
+    u, s = ru["id"], rs["id"]
+    out = []
+    aus_rs, aus_ru = _nur_eigene_muster(rs, set(eids), ctx), _nur_eigene_muster(ru, set(eids), ctx)
+    if aus_rs:
+        out.append(variante(f"{u} soll gelten: {', '.join(aus_rs[:6])}{' …' if len(aus_rs) > 6 else ''} aus {s} entfernen",
+                            _ohne_muster(rs, aus_rs), ctx, f"{s} trifft damit sonst nichts."))
+    else:
+        v = variante(f"{u} soll gelten: {u} vor {s} stellen", {"vor": [u, s]}, ctx,
+                     "Gilt auch für künftige Entitäten, die beide Regeln treffen.")
+        out.append(v)
+        # Die Ausnahme nur anbieten, wenn das Umstellen auch andere Entitäten ändert – sonst wäre sie nur eine Regel mehr
+        if ru["typ"] != "entity" and v["diff"]["anzahl"] > len(eids):
+            out.append(_ausnahme_variante(ru, rs, eids, ctx))
+    if aus_ru:
+        out.append(variante(f"{s} soll gelten: {', '.join(aus_ru[:6])}{' …' if len(aus_ru) > 6 else ''} aus {u} entfernen",
+                            _ohne_muster(ru, aus_ru), ctx, f"{u} trifft damit sonst nichts."))
+    return out + _angleichen_varianten(ru, rs, arten, ctx)
+
+
+def _vorrang_varianten(ru, rs, eids, arten, ctx):
+    """ru wird bei eids von rs (anderer, ranghöherer Typ) überstimmt. Drei Wege, ru gelten zu lassen bzw. anzugleichen."""
+    out = [_ausnahme_variante(ru, rs, eids, ctx), *_angleichen_varianten(ru, rs, arten, ctx)]
+    # Die Entitäten aus rs herausnehmen: die Muster von rs entfernen, die diese Entitäten treffen – dann greift ru dort
+    nach_eid = {e["entity_id"]: e for e in ctx["ents"]}
+    weg = [m for m in rs["muster"] if any(_trifft_e(rs, m, nach_eid[eid]) for eid in eids if eid in nach_eid)]
     if weg:
         breit = any(_platzhalter(m) for m in weg)
         out.append(variante(f"{rs['id']}: {len(eids)} Entitäten herausnehmen – {len(weg)} Muster aus {rs['id']} entfernen",
@@ -338,9 +547,10 @@ def kuerzer(sieger, unterlegen):
 
 
 
-def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB):
+def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB, karten=()):
     """umbenannt: {alte ID: heutige ID} aus den Tagesständen (main._umbenennungen); None/leer = keine erkannt.
-    kaum_mb: Schwelle „kaum Volumen“ in MB, 0/None = Befund aus."""
+    kaum_mb: Schwelle „kaum Volumen“ in MB, 0/None = Befund aus.
+    karten: Verlauf, den Karten, Helfer und Abfragen brauchen (kartenbedarf.lies, abfragebedarf.lies)."""
     ents = pl.get("entitaeten", [])
     ctx = {"bestand": bestand, "ents": ents, "events": pl.get("events", []), "ignoriert": set(ignoriert),
            "pkd": int((pl.get("stand") or {}).get("purge_keep_days") or 3650),
@@ -357,7 +567,16 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     verlust = set()   # Regeln, die irgendwo von einer kürzer haltenden Regel überstimmt werden
     bewusst = {}      # Dto., aber nur durch bewusste Einzelentscheidungen bzw. als dynamische Regel → {Regel: {Sieger}}
     konflikt = {}   # (X, Y) → [Beispiele]: X wird von Y (anderer Typ) mit anderem Wert überstimmt
+    arten_je = {}   # (X, Y) → {Werte, in denen sich die beiden unterscheiden}
     ueber = {}      # (X, Y) → {Entität: Beispiel}: X wird von Y (GLEICHER Typ, anderes Muster) mit anderem Wert überstimmt
+
+    def merke(ziel, u, s, e, a, wa, wu, kurz):
+        arten_je.setdefault((u, s), set()).add(a)
+        je = ziel.setdefault((u, s), {})
+        alt = je.get(e["entity_id"])
+        if not alt or kurz and not alt[4]:    # die Tabelle zeigt einen Wert je Entität, ein kürzer gehaltener geht vor
+            je[e["entity_id"]] = (a, wa, wu, e.get("rows_24h") or 0, kurz)
+
     for e in ents:
         w = e.get("werte") or {}
         sieger = {(w.get(a) or {}).get("regel") for a in ("kurzzeit", "attribute", "langzeit")} - {None}   # Auch Attribute
@@ -393,13 +612,11 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                 rs = nach_id.get(s)
                 # Gleicher Typ, teilweise überschneidende Muster, anderer Wert – die vordere setzt sich still durch
                 if rs and rs["typ"] == ru["typ"] and wa != wu and not s.startswith("E:") and rs["typ"] not in DYNAMISCH + ("ha_standard", "schutz"):
-                    alt = ueber.setdefault((u, s), {}).get(e["entity_id"])
-                    ueber[(u, s)][e["entity_id"]] = (a, wa, wu, e.get("rows_24h") or 0, kurz or bool(alt and alt[4]))
+                    merke(ueber, u, s, e, a, wa, wu, kurz)
                 # entity-Regeln (auch Ausnahmen aus diesem Check) sind bewusste Einzelentscheidungen – kein Konflikt
                 if not rs or rs["typ"] in ("schutz", "ha_standard", "entity", "geraet") or s.startswith("E:") or rs["typ"] == ru["typ"] or wa == wu:
                     continue
-                alt = konflikt.setdefault((u, s), {}).get(e["entity_id"])
-                konflikt[(u, s)][e["entity_id"]] = (a, wa, wu, e["rows_24h"] or 0, kurz or bool(alt and alt[4]))
+                merke(konflikt, u, s, e, a, wa, wu, kurz)
     # Event-Regeln: Gewinne und Überstimmungen je Event-Typ
     for t in ctx["events"]:
         x = rg.event_regel(bestand, t["event_type"], ctx["pkd"])
@@ -495,7 +712,8 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
                            [f"{s_} und {u} (beide Typ {'integration' if rs['typ'] == 'herkunft' else rs['typ']}) treffen {n_} gemeinsam, mit "
                             f"verschiedenen Werten. Dort gilt {s_} – sie steht weiter vorn; {u} wirkt nur bei ihren übrigen Treffern.",
                             f"Bei {n_kurz} davon hält {s_} kürzer als {u} – möglicher ungewollter Datenverlust." if n_kurz else KEIN_VERLUST_TEXT,
-                            "Lösen: Muster so fassen, dass sie sich nicht überschneiden, die Reihenfolge ändern oder die Werte angleichen."],
+                            f"Soll {s_} dort gelten, „bewusst so“ wählen – sonst einen Vorschlag."],
+                           _ueberschneidung_varianten(ru, rs, [eid for eid, _x in bsp], sorted(arten_je[(u, s_)]), ctx), wahl_pflicht=True,
                            beispiele=[{"entity_id": eid, "wert": WERT_NAME[a],
                                        "gilt": wa, "statt": wu, "rows_24h": n, "kuerzer": k} for eid, (a, wa, wu, n, k) in bsp[:BEISPIELE]]))
 
@@ -519,7 +737,7 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
     for (u, s), betr in sorted(konflikt.items(), key=lambda kv: -len(kv[1])):
         ru, rs = nach_id[u], nach_id[s]
         bsp = sorted(betr.items(), key=lambda kv: (not kv[1][4], -kv[1][3]))
-        arten = sorted({a for a, *_r in betr.values()})
+        arten = sorted(arten_je[(u, s)])
         n_ = f"{len(betr)} {'Entität' if len(betr) == 1 else 'Entitäten'}"
         n_kurz = sum(1 for x in betr.values() if x[4])      # Dort hält die geltende Regel kürzer
         out.append(_befund(ctx, "vorrang", "rot" if n_kurz else "gelb", [u, s], "teilweise unwirksam",
@@ -737,6 +955,17 @@ def befunde(pl, bestand, ignoriert=(), live=None, umbenannt=None, kaum_mb=KAUM_V
         out.append(_befund(ctx, "ueberfluessig", "grau", [r["id"]], "überflüssig", f"Regel {r['id']}: überflüssig",
                            [f"gewinnt bei {gewinnt[r['id']]}, aber ohne sie gälte dort dasselbe (über die nächste Regel bzw. den Standard)"], [v]))
 
+    # 8b. Karte, Helfer oder Automation braucht mehr Verlauf, als die Regel hält. Ohne eigene Regel gilt der Standard, dann steht der Befund bei HA:standard
+    je_regel = {}
+    for rid, stellen in kartenbedarf.zu_kurz(karten, ents).items():
+        je_regel.setdefault(rid if rid in nach_id else rg.HA_STANDARD_ID, []).extend(stellen)
+    if stellen := je_regel.pop(rg.HA_STANDARD_ID, None):
+        out.append(_verlauf_befund(ctx, stellen))
+    for rid, stellen in je_regel.items():
+        for art in BEDARF_TEXT:
+            if teil := [s for s in stellen if s[0].art == art]:
+                out.append(_bedarf_befund(ctx, rid, art, teil))
+
     # 9. meist überstimmt (nur Hinweis)
     for r in aktiv:
         g, u = gewinnt[r["id"]], ueberstimmt[r["id"]]
@@ -814,10 +1043,10 @@ def zusammenfassung(liste, bestand):
             "vorher": _kennzahl(bestand["regeln"]), "nachher": _kennzahl(daten["regeln"])}
 
 
-def berechne(pl, bestand, ignoriert, schluessel, live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB):
-    """befunde() mit Zwischenspeicher je Stand (Analyse, Regeln, Ignorier-Liste, Live-Stand der Entitäten, Umbenennungen)."""
+def berechne(pl, bestand, ignoriert, schluessel, live=None, umbenannt=None, kaum_mb=KAUM_VOLUMEN_MB, karten=()):
+    """befunde() mit Zwischenspeicher je Stand (Analyse, Regeln, Ignorier-Liste, Live-Stand der Entitäten, Umbenennungen, Dashboard-Karten)."""
     if _CACHE["schl"] != schluessel:
-        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live, umbenannt, kaum_mb))
+        _CACHE.update(schl=schluessel, daten=befunde(pl, bestand, ignoriert, live, umbenannt, kaum_mb, karten))
     return _CACHE["daten"]
 
 

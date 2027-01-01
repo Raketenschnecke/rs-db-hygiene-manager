@@ -1,4 +1,6 @@
 """Prüfung der Datenbankdatei: echte, mutwillig beschädigte SQLite-Dateien."""
+import json
+from pathlib import Path
 import sqlite3
 
 import pytest
@@ -73,28 +75,104 @@ def test_abbruch(tmp_path):
         _befund(_db(tmp_path / "a.db", 200000), abbruch=lambda: True)
 
 
-def test_gutes_ergebnis_gilt_eine_weile(tmp_path, monkeypatch):
-    db, merker, gezaehlt = _db(tmp_path / "a.db"), str(tmp_path / "m.json"), []
-    echt = db_pruefung.befund
-    monkeypatch.setattr(db_pruefung, "befund", lambda *a, **k: gezaehlt.append(1) or echt(*a, **k))
-    db_pruefung.pruefe(db, merker)
-    db_pruefung.pruefe(db, merker)
-    assert len(gezaehlt) == 1
-    jetzt = db_pruefung.time.time()
-    monkeypatch.setattr(db_pruefung.time, "time", lambda: jetzt + db_pruefung.GUELTIG_S + 60)
-    db_pruefung.pruefe(db, merker)
-    assert len(gezaehlt) == 2
+def _nur_index_kaputt(pfad: str) -> None:
+    con = sqlite3.connect(pfad)
+    con.execute("PRAGMA writable_schema = 1")
+    con.execute("UPDATE sqlite_master SET sql = 'CREATE INDEX ix ON statistics (text)' WHERE name = 'ix'")
+    con.commit()
+    con.close()
 
 
-def test_schaden_wird_nie_gemerkt_und_neue_datei_neu_geprueft(tmp_path):
+def test_nur_die_vollpruefung_findet_reinen_indexschaden(tmp_path: Path) -> None:
+    db = _db(tmp_path / "a.db", 50)
+    _nur_index_kaputt(db)
+    assert _befund(db) is None and "index" in _befund(db, voll=True)
+
+
+def test_jeder_aufruf_prueft_neu(tmp_path: Path) -> None:
     db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
-    db_pruefung.pruefe(db, merker)
-    neu = _db(tmp_path / "b.db")
-    _beschaedige(neu)
-    (tmp_path / "b.db").replace(tmp_path / "a.db")
-    for _ in range(2):
-        with pytest.raises(db_pruefung.DbSchaden, match="beschädigt"):
-            db_pruefung.pruefe(db, merker)
+    db_pruefung.pruefe(db, merker, True)
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden, match="beschädigt"):
+        db_pruefung.pruefe(db, merker, False)
+
+
+def test_schaden_bleibt_bis_zur_guten_vollpruefung(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, merker, True)
+    heil = _db(tmp_path / "b.db")
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(heil, merker, False)
+    assert db_pruefung.schaden(merker)
+    db_pruefung.pruefe(heil, merker, True)
+    assert db_pruefung.schaden(merker) is None
+
+
+@pytest.mark.parametrize(("inhalt", "seit"), [
+    pytest.param('{"schaden": {"text": "x", "zeit": 2, "seit": 1}}', 1, id="mit_erstem_fund"),
+    pytest.param('{"schaden": {"text": "x", "zeit": 2}}', 2, id="merker_einer_aelteren_version"),
+])
+def test_erster_fund_bleibt_bei_erneuter_pruefung(tmp_path: Path, inhalt: str, seit: float) -> None:
+    db, merker = _db(tmp_path / "a.db"), tmp_path / "m.json"
+    merker.write_text(inhalt, encoding="utf-8")
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, str(merker), True)
+    s = db_pruefung.schaden(str(merker))
+    assert s["seit"] == seit < s["zeit"]
+
+
+def test_erster_fund_ist_keine_wiederholung(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, merker, True)
+    s = db_pruefung.schaden(merker)
+    assert s["seit"] == s["zeit"]
+
+
+def test_schaden_kommt_auch_ohne_merker_an(tmp_path: Path) -> None:
+    db = _db(tmp_path / "a.db")
+    _beschaedige(db)
+    (tmp_path / "ordner").write_text("Datei statt Ordner", encoding="utf-8")
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(db, str(tmp_path / "ordner" / "m.json"), True)
+
+
+def test_gesperrte_datei_aendert_den_merker_nicht(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db, merker = _db(tmp_path / "a.db"), tmp_path / "m.json"
+    merker.write_text('{"schaden": {"text": "x", "zeit": 1}}', encoding="utf-8")
+
+    def gesperrt(*_a: object, **_k: object) -> None:
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(db_pruefung, "befund", gesperrt)
+    with pytest.raises(sqlite3.OperationalError):
+        db_pruefung.pruefe(db, str(merker), True)
+    assert db_pruefung.schaden(str(merker)) == {"text": "x", "zeit": 1}
+
+
+@pytest.mark.parametrize(("voll", "lauf", "faellig"), [
+    pytest.param(True, True, False, id="vollpruefung_eines_loeschlaufs"),
+    pytest.param(True, False, True, id="vollpruefung_ohne_lauf"),
+    pytest.param(False, False, True, id="teilpruefung"),
+])
+def test_nachtpruefung_entfaellt_nur_nach_loeschlauf(tmp_path: Path, voll: bool, lauf: bool, faellig: bool) -> None:
+    merker = str(tmp_path / "m.json")
+    db_pruefung.pruefe(_db(tmp_path / "a.db"), merker, voll, lauf=lauf)
+    assert db_pruefung.frueherkennung_faellig(merker) is faellig
+
+
+def test_nachtpruefung_nach_einem_tag_und_bei_schaden_faellig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    merker = tmp_path / "m.json"
+    db_pruefung.pruefe(_db(tmp_path / "a.db"), str(merker), True, lauf=True)
+    jetzt = db_pruefung.time.time()
+    monkeypatch.setattr(db_pruefung.time, "time", lambda: jetzt + db_pruefung.FRUEHERKENNUNG_S + 60)
+    assert db_pruefung.frueherkennung_faellig(str(merker))
+    monkeypatch.undo()
+    merker.write_text(f'{{"lauf_voll": {jetzt}, "schaden": {{"text": "x", "zeit": 1}}}}', encoding="utf-8")
+    assert db_pruefung.frueherkennung_faellig(str(merker))
 
 
 def test_loeschlauf_startet_nicht_bei_schaden(tmp_path):
@@ -107,3 +185,88 @@ def test_loeschlauf_startet_nicht_bei_schaden(tmp_path):
     with pytest.raises(db_pruefung.DbSchaden):
         lauf.fuehre_aus()
     assert not gerufen and (lauf.prot["status"], lauf.prot["fehler"]) == ("Fehler", "Datei beschädigt")
+
+
+def test_loeschlauf_meldet_die_pruefung(tmp_path: Path) -> None:
+    gesehen: list[bool] = []
+    plan = {"nur_regel": None, "grenze": 10, "purge_keep_days": 10, "kennung": "k", "summe": {"zeilen": 0, "aufrufe": 0}, "entitaeten": [], "gruppen": []}
+    lauf = loeschen.Lauf(plan, _db(tmp_path / "a.db"), str(tmp_path / "laeufe"), "t", "manuell", dienst=lambda *a, **k: None,
+                         db_pruefung=lambda _abbruch: gesehen.append(lauf.fortschritt["prueft"]))
+    lauf.fuehre_aus()
+    assert gesehen == [True]
+    assert (lauf.fortschritt["prueft"], lauf.prot["status"]) == (False, "fertig")
+
+
+def _ha_start(pfad: str, run_id: int) -> None:
+    con = sqlite3.connect(pfad)
+    con.execute("CREATE TABLE IF NOT EXISTS recorder_runs (run_id INTEGER PRIMARY KEY, start TEXT)")
+    con.execute("INSERT INTO recorder_runs VALUES (?, ?)", (run_id, f"2026-12-27 {run_id:02d}:00:00"))
+    con.commit()
+    con.close()
+
+
+@pytest.fixture
+def geprueft(tmp_path: Path) -> tuple[str, str]:
+    """Datenbank, deren letzte Prüfung vor einer Übernahme gut war und die seitdem beschädigt ist."""
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _ha_start(db, 1)
+    db_pruefung.pruefe_uebernahme(db, merker)
+    _beschaedige(db)
+    return db, merker
+
+
+def test_gute_pruefung_gilt_fuer_weitere_uebernahmen(geprueft: tuple[str, str]) -> None:
+    db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_loeschlauf_prueft_trotzdem(geprueft: tuple[str, str]) -> None:
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe(*geprueft, False)
+
+
+def test_uebernahme_prueft_nach_neustart_von_ha(geprueft: tuple[str, str]) -> None:
+    _ha_start(geprueft[0], 2)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_uebernahme_prueft_ausgetauschte_datei(geprueft: tuple[str, str]) -> None:
+    db = Path(geprueft[0])
+    neu = db.with_name("neu.db")
+    neu.write_bytes(db.read_bytes())
+    neu.replace(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_uebernahme_prueft_nach_ablauf(geprueft: tuple[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(db_pruefung, "GUT_S", 0)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(*geprueft)
+
+
+def test_uebernahme_prueft_nach_anderer_pruefung(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    _ha_start(db, 1)
+    db_pruefung.pruefe_uebernahme(db, merker)
+    db_pruefung.pruefe(db, merker, False)
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(db, merker)
+
+
+def test_gemeldeter_schaden_sperrt_die_uebernahme(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), tmp_path / "m.json"
+    _ha_start(db, 1)
+    db_pruefung.pruefe_uebernahme(db, str(merker))
+    merker.write_text(json.dumps({"schaden": {"text": "x", "zeit": 1, "seit": 1}}), encoding="utf-8")
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(db, str(merker))
+
+
+def test_ohne_kennung_wird_immer_geprueft(tmp_path: Path) -> None:
+    db, merker = _db(tmp_path / "a.db"), str(tmp_path / "m.json")
+    db_pruefung.pruefe_uebernahme(db, merker)
+    _beschaedige(db)
+    with pytest.raises(db_pruefung.DbSchaden):
+        db_pruefung.pruefe_uebernahme(db, merker)

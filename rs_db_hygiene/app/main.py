@@ -16,11 +16,14 @@ import logging
 import os
 import re
 import shutil
+import sqlite3
 import threading
 import time
+from collections.abc import Callable
 
 from aiohttp import web
 
+import abfragebedarf
 import analyse
 import aufzeichnung
 import automatik
@@ -29,15 +32,18 @@ import bericht
 import bericht_mail
 import bestand
 import bytewerte
+import csvquelle
 import db_pruefung
 import eventsplit
 import herkunft
+import kartenbedarf
 import kompatibilitaet as kompat
 import loeschen
 import optimierung
 import probelauf
 import regelcheck
 import regeln as rg
+import rettung
 import spaltenfilter
 import struktur
 import tote
@@ -74,7 +80,7 @@ SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")
 VORLAUF_QUITT = os.path.join(DATA, "vorlauf_quittiert.json")   # Quittierte Vorlauf-Warnungen {schlüssel: Zeitpunkt}
 WIEDERHERSTELLUNG = os.path.join(DATA, "wiederherstellung.json")      # gemerkter Backup-Ordner und Protokoll der Übernahmen
 SICHERUNGEN_WH = os.path.join(DATA, "wiederherstellung_sicherungen")   # vor dem Ersetzen gesicherte Stundenwerte
-DB_PRUEFUNG = os.path.join(DATA, "db_pruefung.json")                   # letzte gute Prüfung der HA-Datenbankdatei
+DB_PRUEFUNG = os.path.join(DATA, "db_pruefung.json")                   # gemerkter Schaden der HA-Datenbankdatei, letzte Vollprüfung eines Löschlaufs
 AUSZUG = os.path.join(DATA, "wiederherstellung", "quelle.db")          # aus einem Backup herausgezogene Datenbank (nur vorübergehend)
 HA_CONFIG = "/homeassistant"
 ENTITY_REGISTRY = f"{HA_CONFIG}/.storage/core.entity_registry"
@@ -93,7 +99,10 @@ class Zustand:
     def __init__(self):
         self.job = None            # {"art", "start"}
         self.letzter_fehler = None
+        self.fehler_pruefung = False     # letzter_fehler stammt aus einer Datenbankprüfung, nicht aus Analyse oder Löschen
         self.letzter_job = None
+        self.nachtpruefung_offen = False
+        self.ha_laeufe = 0         # angenommene Läufe aus HA zwischen Aufruf und Start des Löschlaufs; Z.job ist dort zeitweise leer
         self._pl_cache = {}
         self._vl_cache = {}        # Prognose-Verlauf (Popup an den DB-Größe-Kacheln)
         self._hist = (None, None)  # (Stunde, bisherige DB-Größe)
@@ -305,13 +314,17 @@ async def starte_job(art, fn=None, zusatz=None, danach=None):
         try:
             ergebnis = await asyncio.to_thread(fn or {"analyse": _analyse_sync, "attribute": _attribut_sync, "beide": _beide_sync}[art])
             Z.letzter_job = {"art": art, "ende": time.time(), "ok": True, "ergebnis": ergebnis}
-            Z.letzter_fehler = None
-            if art in ("analyse", "attribute", "beide"):         # Statusbericht im Hintergrund vorberechnen
+            # Eine gute Datenbankprüfung sagt nichts über eine zuvor fehlgeschlagene Analyse, deren Meldung bleibt stehen
+            if art != "pruefung" or Z.fehler_pruefung:
+                Z.letzter_fehler = None
+            if art in ("analyse", "attribute", "beide") or (art == "pruefung" and ergebnis.get("aufgehoben")):         # Statusbericht im Hintergrund vorberechnen
                 _bericht_vorberechnen()
         except Exception as e:  # noqa: BLE001 – Fehler in der GUI anzeigen
             _LOG.exception("Job %s fehlgeschlagen", art)
             Z.letzter_fehler = f"{JOBNAMEN.get(art, art)}: {e}"
-            Z.letzter_job = {"art": art, "ende": time.time(), "ok": False, "schaden": isinstance(e, db_pruefung.DbSchaden)}
+            schaden = isinstance(e, db_pruefung.DbSchaden)
+            Z.fehler_pruefung = schaden or art == "pruefung"
+            Z.letzter_job = {"art": art, "ende": time.time(), "ok": False, "schaden": schaden}
         finally:
             if herz:
                 herz.cancel()
@@ -324,7 +337,7 @@ async def starte_job(art, fn=None, zusatz=None, danach=None):
 
 
 JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf",
-            "wiederherstellung": "Datenübernahme"}
+            "wiederherstellung": "Datenübernahme", "pruefung": "Datenbankprüfung"}
 
 
 BEIDE = {"zusatz": {"schritt": "analyse"}}      # Analyse und danach Attribut-Analyse als ein Job (Zustand wie beim Knopf der GUI)
@@ -333,6 +346,53 @@ BEIDE = {"zusatz": {"schritt": "analyse"}}      # Analyse und danach Attribut-An
 # Feste Uhrzeit statt App-Option analyse_uhrzeit. Kurz vor Mitternacht,
 # damit der Tagesstand (struktur.db, Sparklines) dem Stand um 24:00 möglichst nahe kommt; er zählt für den Tag des Starts.
 ANALYSE_UHRZEIT = "23:55"
+_PRUEFUNG_STOPP = threading.Event()
+
+
+async def _pruefung_weicht():
+    """Ein Löschlauf aus HA prüft selbst vollständig. Ohne Vorrang würde ihn eine lange Prüfung jede Nacht verhindern.
+    Bei gemerktem Schaden läuft er ohnehin nicht, dann bleibt die Prüfung, die die Sperre aufheben kann."""
+    if (Z.job or {}).get("art") != "pruefung" or await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG):
+        return
+    _PRUEFUNG_STOPP.set()
+    for _ in range(100):
+        if not Z.job:
+            return
+        await asyncio.sleep(0.1)
+
+
+async def _nachtpruefung():
+    """Holt die Prüfung nach, sobald nichts läuft. Sie bleibt offen, bis sie einmal durchgelaufen oder nicht mehr nötig ist.
+    Wartet auf das Ende der Analyse, statt an ihr zu hängen: Bei einer beschädigten Datenbank schlägt oft schon sie fehl."""
+    if not Z.nachtpruefung_offen or Z.job or Z.ha_laeufe:
+        return
+    if not _vollpruefung_an() or not await asyncio.to_thread(db_pruefung.frueherkennung_faellig, DB_PRUEFUNG):
+        Z.nachtpruefung_offen = False
+    elif not Z.ha_laeufe:
+        await _starte_pruefung()
+
+
+async def _pruefe_neu_begonnene() -> None:
+    """Legt HA die beschädigte Datei beiseite, gilt der gemerkte Schaden ihr und nicht der neuen Datenbank."""
+    schaden = await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG)
+    if not schaden or Z.job or Z.ha_laeufe:
+        return
+    weg = await asyncio.to_thread(backupquelle.beiseitegelegt, _db_pfad())
+    if weg and weg[0]["zeit"] > schaden["zeit"]:
+        await _starte_pruefung()
+
+
+async def _starte_pruefung(voll: bool = True) -> bool:
+    if Z.job:
+        return False
+    _PRUEFUNG_STOPP.clear()
+    return await starte_job("pruefung", lambda: _pruefung_sync(voll), danach=_analyse_nach_freigabe)
+
+
+async def _analyse_nach_freigabe() -> None:
+    """Die Zahlen stammen bis dahin aus der beschädigten Datenbank, nach einem eingespielten Backup passen sie nicht mehr."""
+    if Z.letzter_job["ok"] and Z.letzter_job["ergebnis"].get("aufgehoben"):
+        await starte_job("beide", **BEIDE)
 
 
 async def nachtlauf():
@@ -347,10 +407,13 @@ async def nachtlauf():
     while True:
         await asyncio.sleep(30)
         await asyncio.to_thread(_auszug_verfallen)
+        await _pruefe_neu_begonnene()
+        await _nachtpruefung()
         jetzt = time.localtime()
         if time.strftime("%H:%M", jetzt) == ANALYSE_UHRZEIT and zuletzt != jetzt.tm_yday:
             zuletzt = jetzt.tm_yday
             await starte_job("beide", **BEIDE)
+            Z.nachtpruefung_offen = True
 
 
 
@@ -463,6 +526,8 @@ async def status(request):
                               # Banner „Löschgrenze erreicht bald alte Daten“: ?vorlauf_warten=1 nach dem
                               # Speichern von Regeln – wartet auf die neue Rechnung statt das alte Ergebnis zu liefern
                               "vorlauf": await vorlauf_status(request.query.get("vorlauf_warten") == "1"),
+                              "db_schaden": await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG),
+                              "db_beiseite": await asyncio.to_thread(backupquelle.beiseitegelegt, _db_pfad()),
                               "kompatibilitaet": await asyncio.to_thread(_schema_befund)})     # Chip
 
 
@@ -496,6 +561,9 @@ def pkd_pruefung():
 _VORLAUF = {"schl": None, "erg": [], "task": None}
 
 
+_VORLAUF_IDS: dict[str, frozenset[str]] = {}      # Entitäten je Warnung (f_liste=vorlauf:<Schlüssel>), Stand der letzten Rechnung
+
+
 def _vorlauf_quittiert():
     d = bericht.lies_json(VORLAUF_QUITT)
     return d if isinstance(d, dict) else {}
@@ -508,12 +576,16 @@ def _vorlauf_schluessel():
 
 
 def _vorlauf_rechnen(pl=False):
-    """Warnungen aus warnungen.vorlauf_pruefung; pl=False → Probelauf (aktive Regeln, Zeitraum purge_keep_days) holen."""
+    """Warnungen aus warnungen.vorlauf_pruefung; pl=False → Probelauf (aktive Regeln, Zeitraum purge_keep_days) holen.
+    Die Entity-IDs bleiben im Server: api/status wird laufend abgefragt, die Listen können Tausende Einträge haben."""
+    global _VORLAUF_IDS
     if pl is False:
         pl = Z.probelauf(None, False)
     rec = analyse.lies_recorder(f"{HA_CONFIG}/configuration.yaml")
-    return warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert(),
-                                      erstellt=warnungen.erstellt_aus_registry(ENTITY_REGISTRY))
+    erg = warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert(),
+                                     erstellt=warnungen.erstellt_aus_registry(ENTITY_REGISTRY))
+    _VORLAUF_IDS = {w["schluessel"]: frozenset(w.pop("ids")) for w in erg}
+    return erg
 
 
 async def vorlauf_status(warten=False):
@@ -644,10 +716,10 @@ async def vorlauf_quittieren(request):
 
 async def job_starten(request):
     art = request.match_info["art"]
-    if art not in ("analyse", "attribute", "beide"):
+    if art not in ("analyse", "attribute", "beide", "pruefung"):
         raise web.HTTPNotFound()
     laufend = Z.job
-    ok = await starte_job(art, zusatz={"schritt": "analyse"} if art == "beide" else None)
+    ok = await (_starte_pruefung() if art == "pruefung" else starte_job(art, zusatz={"schritt": "analyse"} if art == "beide" else None))
     if not ok:
         return web.json_response({"gestartet": False, "job": laufend,
                                   "fehler": f"Es läuft bereits: {laufend['art'] if laufend else 'ein Job'}"}, status=409)
@@ -1040,9 +1112,14 @@ def _gefiltert(r, q, fehler_ziel=None):
     _mit_aufzeichnung(r)
     such = (q.get("q") or "").lower()
     liste_k = (q.get("f_liste") or "").strip()
-    liste = _IDLISTEN.get(liste_k) if liste_k else None
-    if liste_k and liste is None and fehler_ziel is not None:
-        fehler_ziel["liste"] = "Liste nicht mehr vorhanden, bitte „Ansehen“ erneut wählen"
+    liste = None
+    if liste_k.startswith(warnungen.LISTE_PRAEFIX):
+        # Ohne Warnung ist niemand mehr betroffen: leere Tabelle statt aller Entitäten
+        liste = _VORLAUF_IDS.get(liste_k.removeprefix(warnungen.LISTE_PRAEFIX), frozenset())
+    elif liste_k:
+        liste = _IDLISTEN.get(liste_k)
+        if liste is None and fehler_ziel is not None:
+            fehler_ziel["liste"] = "Liste nicht mehr vorhanden, bitte „Ansehen“ erneut wählen"
     domain, status_f, regel_f = q.get("domain"), q.get("status"), q.get("regel")
     neu_seit = (q.get("neu_seit") or "").strip()
     basis = _neu_basis(neu_seit) if neu_seit else None
@@ -1119,12 +1196,7 @@ async def entitaeten(request):
     fehler = {}
     liste = _gefiltert(r, request.query, fehler)
     if request.query.get("nur_ids") == "1":    # „alle N gefilterten auswählen“
-        # Dazu je Regel, wie viele der gefilterten Entitäten sie trifft – Vorschlagsliste für „Regel erweitern“
-        zaehler = {}
-        for e in liste:
-            for regel in {v["regel"] for v in (e["werte"] or {}).values() if v["regel"]}:
-                zaehler[regel] = zaehler.get(regel, 0) + 1
-        return web.json_response({"gesamt": len(liste), "ids": [e["entity_id"] for e in liste], "regeln": zaehler})
+        return web.json_response({"gesamt": len(liste), "ids": [e["entity_id"] for e in liste]})
     off =max(0, int(request.query.get("offset", 0) or 0))
     lim = int(request.query.get("limit", 100) or 0)          # 0 = alle
     seite = liste[off:off + lim] if lim > 0 else liste[off:]
@@ -1413,7 +1485,8 @@ async def idliste_ablegen(request):
 
 async def optimierung_ignorieren(request):
     body = await request.json()
-    s = await asyncio.to_thread(optimierung.setze_ignoriert, DATA, str(body.get("id") or ""), bool(body.get("ignorieren", True)))
+    ids = body["ids"] if isinstance(body.get("ids"), list) else [body.get("id") or ""]     # ids: mehrere Zeilen eines Befunds auf einmal
+    s = await asyncio.to_thread(optimierung.setze_ignoriert, DATA, [str(i) for i in ids], bool(body.get("ignorieren", True)))
     return web.json_response({"ignoriert": sorted(s)})
 
 
@@ -1427,9 +1500,10 @@ async def _regelcheck_daten():
     live = await asyncio.to_thread(tote.live_oder_none, ENTITY_REGISTRY)     # Tote Muster live prüfen (30 s Zwischenspeicher)
     umb = await asyncio.to_thread(_umbenennungen)                              # Umbenannte getrennt von toten Mustern
     kaum = _kaum_volumen_mb()
+    karten = await asyncio.to_thread(kartenbedarf.lies, HA_CONFIG) + await asyncio.to_thread(abfragebedarf.lies, HA_CONFIG)
     schl = (id(r), (r.get("stand") or {}).get("analyse_zeit"), Z.mtime(REGELN), tuple(sorted(ign)), id(live[0]) if live else None,
-            tuple(sorted(umb.items())), kaum)
-    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb, kaum)
+            tuple(sorted(umb.items())), kaum, karten)
+    return r, bestand, await asyncio.to_thread(regelcheck.berechne, r, bestand, ign, schl, live, umb, kaum, karten)
 
 
 def _kaum_volumen_mb():
@@ -1558,6 +1632,17 @@ async def regeln_entitaeten_entfernen(request):
         return web.json_response({"fehler": str(e)}, status=400)
     _LOG.info("Entitäten aus Regel %s entfernt: %d Einträge, Regel ganz entfernt: %s", regel_id, bericht["muster"], bericht["regel_entfernt"])
     return web.json_response({**json.loads(antwort.text), "bericht": bericht})
+
+
+async def regeln_passende(request):
+    """Regeln mit Entitätenliste samt Bewertung für die Auswahl („Regel erweitern“). Liest nur."""
+    body = await request.json()
+    r = await asyncio.to_thread(Z.probelauf, None, False)
+    if not r:
+        return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=404)
+    regeln = await asyncio.to_thread(regelcheck.passende_regeln, rg.lade(REGELN, VORLAGE), r["entitaeten"], [str(i) for i in body.get("ids") or []],
+                                     r["stand"]["purge_keep_days"], body.get("bedarf"))
+    return web.json_response({"regeln": regeln})
 
 
 async def regeln_entitaeten_hinzufuegen(request):
@@ -1698,7 +1783,7 @@ async def lts_loeschen(request):
     token = os.environ.get("SUPERVISOR_TOKEN")
     gruende = []
     if not frei:
-        gruende.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+        gruende.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt erst nach einem Neustart der App.")
     if Z.job:
         gruende.append(f"Es läuft bereits: {JOBNAMEN.get(Z.job.get('art'), Z.job.get('art'))}.")
     if not token:
@@ -1708,6 +1793,8 @@ async def lts_loeschen(request):
     schema = await asyncio.to_thread(_schema_befund)
     if schema.get("befund"):
         gruende.append(schema["befund"]["text"])
+    if schaden := await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG):
+        gruende.append(db_pruefung.sperrtext(schaden))
     if not gruende:
         bk = await asyncio.to_thread(loeschen.backup_laeuft, token)
         if bk[0]:
@@ -1773,8 +1860,22 @@ def _auszug_verfallen():
         _auszug_loeschen()
 
 
+def _auszug_pfad(auszug):
+    """Die Kopie im Datenordner oder, wenn für sie der Platz fehlt, die Datei des Users an ihrem Ort."""
+    return os.path.join(auszug["backup"]["ordner"], auszug["backup"]["datei"]) if auszug.get("direkt") else AUSZUG
+
+
+def _wh_arten():
+    """{Statistik: mean_type}, soweit bekannt: aus der laufenden Datenbank, für Sensoren ohne Statistik nach ihrer state_class."""
+    klassen = {"measurement": wh.ARITHMETISCH, "measurement_angle": wh.WINKELIG}
+    in_ha = loeschen.stand_in_ha(os.environ.get("SUPERVISOR_TOKEN"), ENTITY_REGISTRY) or {}
+    with contextlib.closing(_wh_oeffne("live")) as con:
+        return {**{i: klassen[e["state_class"]] for i, e in in_ha.items() if e.get("state_class") in klassen}, **wh.arten(con)}
+
+
 def _auszug_lesen(auftrag, backup, schluessel, bisher):
     """Arbeitsthread: holt die Datenbank aus dem Backup oder der Datei und schreibt den Fortschritt in auftrag (= Z.auszug).
+    Fehlt für die Kopie einer Datenbankdatei der Platz, prüft er sie nur und die App liest sie danach direkt.
 
     bisher: Stand des schon gelesenen Backups. Es bleibt, bis das neue geprüft ist (z. B. falscher Schlüssel)."""
     ersetzt = []
@@ -1782,20 +1883,53 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
     def platz_machen():
         ersetzt.append(True)
         shutil.rmtree(os.path.dirname(AUSZUG), ignore_errors=True)
-    try:
-        hole = backupquelle.kopiere_datei if auftrag["backup"]["db"] else functools.partial(backupquelle.ziehe_db, schluessel=schluessel)
-        hole(backup, ziel=AUSZUG, melde=lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), abbruch=lambda: auftrag["abbruch"], vor_schreiben=platz_machen)
-        with contextlib.closing(wh.oeffne_auszug(AUSZUG)) as con:
+
+    def hole_und_pruefe():
+        if auftrag["backup"].get("beschaedigt") and not backupquelle.wal_einarbeitbar(backup, AUSZUG):
+            raise wh.QuelleBeschaedigt("Die Datenbank ist beschädigt.")
+        if auftrag["backup"]["db"] and backupquelle.nur_direkt(backup, AUSZUG):
+            auftrag.update(direkt=True, stempel=backupquelle.stempel(backup))
+            _LOG.info("Wiederherstellung: zu wenig Platz für eine Kopie, die Datenbankdatei wird direkt gelesen")
+        else:
+            hole = backupquelle.kopiere_datei if auftrag["backup"]["db"] else functools.partial(backupquelle.ziehe_db, schluessel=schluessel)
+            hole(backup, ziel=AUSZUG, melde=lambda n: auftrag.update(gelesen=max(n, auftrag["gelesen"])), abbruch=lambda: auftrag["abbruch"], vor_schreiben=platz_machen)
+        with contextlib.closing(wh.oeffne_auszug(_auszug_pfad(auftrag))) as con:
             auftrag["prueft"] = True
             if schaden := db_pruefung.befund(con, ("statistics_meta", "statistics"), lambda: auftrag["abbruch"]):
                 _LOG.warning("Wiederherstellung: gelesene Datenbank beschädigt: %s", schaden)
-                raise wh.QuelleFehler("Diese Datenbank ist beschädigt. Bitte nimm ein anderes Backup oder eine andere Datei.")
+                raise wh.QuelleBeschaedigt("Die Datenbank ist beschädigt.")
+
+    def lies_csv():
+        """Die bisher gelesene Datenbank bleibt, bis die Datei fehlerfrei gelesen ist."""
+        auftrag["csv"] = csvquelle.lies(backup, AUSZUG, _wh_arten(), lambda n: auftrag.update(gelesen=n), lambda: auftrag["abbruch"], lambda: backupquelle.pruefe_reserve(AUSZUG))
+        ersetzt.append(True)
+        auftrag["backup"]["datum"] = datetime.datetime.fromtimestamp(auftrag["csv"]["bis"] + 3600, tz=datetime.timezone.utc).isoformat()
+
+    def rette():
+        """Aus der Kopie, sonst direkt aus der Datei des Users. Die Kopie ist besser, in ihr sind die Änderungen der -wal-Datei eingearbeitet."""
+        kopie = bool(ersetzt) and os.path.exists(AUSZUG)
+        quelle = AUSZUG if kopie else backup
+        if not isinstance(quelle, str):
+            raise wh.QuelleFehler("Dieses Backup ist beschädigt. Bitte nimm ein anderes Backup oder eine andere Datei.")
+        auftrag.update(rettet=True, prueft=False, direkt=False, gelesen=0, bytes=os.path.getsize(quelle))
+        _LOG.warning("Wiederherstellung: Datenbank beschädigt, die Langzeitdaten werden einzeln herausgelesen")
+        os.makedirs(os.path.dirname(AUSZUG), exist_ok=True)
+        erg = rettung.rette(quelle, AUSZUG, lambda n: auftrag.update(gelesen=n), lambda: auftrag["abbruch"], lambda: backupquelle.pruefe_reserve(AUSZUG))
+        auftrag["rettung"] = {**erg, "ohne_wal": not kopie and auftrag["backup"]["db"] and bool(backupquelle.stempel(quelle)[2])}
+        auftrag["backup"]["datum"] = datetime.datetime.fromtimestamp(erg["bis"] + 3600, tz=datetime.timezone.utc).isoformat()
+    try:
+        try:
+            lies_csv() if auftrag["backup"].get("csv") else hole_und_pruefe()
+        except (wh.QuelleBeschaedigt, backupquelle.DateiBeschaedigt):
+            rette()
+        if auftrag.get("direkt"):
+            platz_machen()      # die Kopie eines früher gelesenen Backups braucht niemand mehr
         auftrag.update(status="bereit", zeit=time.time())
         _LOG.info("Wiederherstellung: Datenbank bereit (%s)", loeschen.dauer_text(time.time() - auftrag["start"]))
         return
-    except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen):
+    except (backupquelle.Abgebrochen, db_pruefung.Abgebrochen, rettung.Abgebrochen, csvquelle.Abgebrochen):
         fehler = None
-    except (backupquelle.BackupFehler, wh.QuelleFehler) as e:
+    except (backupquelle.BackupFehler, wh.QuelleFehler, rettung.NichtRettbar, csvquelle.CsvFehler) as e:
         fehler = str(e)
         _LOG.warning("Wiederherstellung: Importquelle nicht lesbar: %s", e)
     except Exception:  # noqa: BLE001 – der Stand bliebe sonst dauerhaft auf „liest“
@@ -1816,7 +1950,29 @@ def _wh_oeffne(art):
     if Z.auszug["status"] != "bereit":
         raise wh.QuelleFehler("Die gelesene Datenbank ist nicht mehr da. Bitte lies die Importquelle noch einmal.")
     Z.auszug["zeit"] = time.time()
-    return wh.oeffne_auszug(AUSZUG)
+    pfad = _auszug_pfad(Z.auszug)
+    if Z.auszug.get("direkt"):
+        try:
+            jetzt = backupquelle.stempel(pfad)
+        except OSError as e:
+            raise wh.QuelleFehler("Die Datenbankdatei ist nicht erreichbar. Bitte prüfe, ob der Netzwerkspeicher verbunden ist.") from e
+        if jetzt != Z.auszug["stempel"]:
+            Z.auszug = {"status": "leer"}
+            raise wh.QuelleFehler("Die Datenbankdatei hat sich seit dem Lesen geändert. Bitte lies die Importquelle noch einmal.")
+    return wh.oeffne_auszug(pfad)
+
+
+@contextlib.contextmanager
+def _wh_quelle(art):
+    """Wie _wh_oeffne, schließt danach. Beim direkten Lesen kann mittendrin die Verbindung zum Netzwerkspeicher abreißen."""
+    with contextlib.closing(_wh_oeffne(art)) as con:
+        try:
+            yield con
+        except sqlite3.OperationalError as e:
+            if art != "backup" or not Z.auszug.get("direkt"):
+                raise
+            _LOG.warning("Wiederherstellung: Datenbankdatei nicht lesbar: %s", e)
+            raise wh.QuelleFehler("Die Datenbankdatei ließ sich nicht lesen. Bitte prüfe, ob der Netzwerkspeicher verbunden ist, und versuche es noch einmal.") from e
 
 
 async def wh_stand(_request):
@@ -1833,11 +1989,11 @@ async def wh_backups(_request):
     def vom_supervisor():
         backupquelle.lies_neu_ein(token)
         return backupquelle.finde_ha(token)
-    ha, frei = await asyncio.gather(asyncio.to_thread(vom_supervisor), asyncio.to_thread(backupquelle.finde))
+    ha, frei = await asyncio.gather(asyncio.to_thread(vom_supervisor), asyncio.to_thread(backupquelle.finde, db=_db_pfad()))
     ordner = {**(ha or {}), **frei}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     gemerkt = stand["ordner"]
-    wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ("grund" not in ordner[o][0], ordner[o][0]["datum"]), default=None)
+    wahl = gemerkt if gemerkt in ordner else max(ordner, key=lambda o: ("grund" not in ordner[o][0], "csv" not in ordner[o][0], ordner[o][0]["datum"]), default=None)
     return web.json_response({"ordner": [{"pfad": o, "backups": b} for o, b in ordner.items()], "gewaehlt": wahl, "datei": stand.get("datei") if wahl == gemerkt else None, "supervisor": ha is not None,
                               "gemerkt_fehlt": gemerkt if gemerkt and gemerkt not in ordner else None,
                               "platz": await asyncio.to_thread(backupquelle.freier_platz, AUSZUG)})
@@ -1854,7 +2010,7 @@ async def wh_lesen(request):
         return web.json_response({"bereit": True})
     # Nur Backups aus der eigenen Suche, nie ein frei genannter Pfad
     vom_ha = ort.startswith(backupquelle.HA)
-    gefunden = await (asyncio.to_thread(backupquelle.finde_ha, token) if vom_ha else asyncio.to_thread(backupquelle.finde))
+    gefunden = await (asyncio.to_thread(backupquelle.finde_ha, token) if vom_ha else asyncio.to_thread(backupquelle.finde, db=_db_pfad()))
     b = next((x for x in (gefunden or {}).get(ort, []) if x["datei"] == datei), None)
     if b is None:
         return web.json_response({"fehler": "Dieses Backup ist nicht mehr da. Bitte neu auswählen."}, status=404)
@@ -1867,7 +2023,7 @@ async def wh_lesen(request):
     if Z.auszug["status"] == "liest":        # zweite Anfrage während der Suche
         return web.json_response({"fehler": "Es wird gerade ein Backup gelesen oder übernommen."}, status=409)
     bisher = Z.auszug if Z.auszug["status"] == "bereit" else None
-    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei, "db": bool(b.get("db"))}, "start": time.time(), "gelesen": 0,
+    auftrag = Z.auszug = {"status": "liest", "backup": {"name": b["name"], "datum": b["datum"], "ordner": ort, "datei": datei, "db": bool(b.get("db")), "beschaedigt": bool(b.get("beschaedigt")), "csv": bool(b.get("csv"))}, "start": time.time(), "gelesen": 0,
                           "bytes": b["bytes"], "abbruch": False}
     stand = await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG)
     await asyncio.to_thread(bericht.schreibe_json, WIEDERHERSTELLUNG, {**stand, "ordner": ort, "datei": datei})
@@ -1907,6 +2063,11 @@ def _wh_in_ha():
     return in_ha
 
 
+def _wh_winkel():
+    """Fragt erst bei Bedarf und je Anfrage nur einmal, ob die Integration Winkel übernehmen kann."""
+    return functools.cache(lambda: wh.AKTION_WINKEL in loeschen.integration_dienste(os.environ.get("SUPERVISOR_TOKEN")))
+
+
 async def wh_ziele(request):
     """Body {ids}: welche der angehakten Entitäten von vornherein ausscheiden, mit Grund; fehlen = gibt es in HA nicht."""
     ids = (await request.json()).get("ids")
@@ -1916,9 +2077,21 @@ async def wh_ziele(request):
     def pruefe():
         in_ha = _wh_in_ha()
         with contextlib.closing(_wh_oeffne("live")) as con:
-            return {"sperren": wh.ziele(con, ids, in_ha, aufzeichnung.lade(AUFZEICHNUNG)), "fehlen": [i for i in ids if i not in in_ha]}
+            return {"sperren": wh.ziele(con, ids, in_ha, aufzeichnung.lade(AUFZEICHNUNG), _wh_winkel()), "fehlen": [i for i in ids if i not in in_ha]}
     try:
         return web.json_response(await asyncio.to_thread(pruefe))
+    except wh.QuelleFehler as e:
+        return web.json_response({"fehler": str(e)}, status=409)
+
+
+async def wh_weitere(request):
+    """Statistiken der gelesenen Importquelle, zu denen es in HA keine Entität gibt."""
+    def suche():
+        in_ha = _wh_in_ha()
+        with _wh_quelle("backup") as q:
+            return {"weitere": wh.nur_in_quelle(q, in_ha)}
+    try:
+        return web.json_response(await asyncio.to_thread(suche))
     except wh.QuelleFehler as e:
         return web.json_response({"fehler": str(e)}, status=409)
 
@@ -1929,7 +2102,7 @@ async def wh_suche(request):
 
     def suche():
         klassen = _wh_entitaeten()[1]
-        with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+        with _wh_quelle(art) as q, contextlib.closing(_wh_oeffne("live")) as z:
             ha = None if wh.hat_statistik(z, ziel) else _wh_in_ha().get(ziel)
             return wh.quellen(q, z, ziel, text, klassen, art == "backup", ha)
     try:
@@ -1942,13 +2115,13 @@ def _wh_vergleiche(art, paare):
     """Paare {ziel, quelle, von?, bis?, ersetzen?} gegen die laufende Datenbank, HA und die geltenden Regeln prüfen."""
     ents, klassen = _wh_entitaeten()
     in_ha, ausgeschlossen = _wh_in_ha(), aufzeichnung.lade(AUFZEICHNUNG)
-    out = []
-    with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+    out, winkel = [], _wh_winkel()
+    with _wh_quelle(art) as q, contextlib.closing(_wh_oeffne("live")) as z:
         for p in paare:
             lz = ((ents.get(p["ziel"]) or {}).get("werte") or {}).get("langzeit") or {}
             tage = None if lz.get("wert") in (None, "unbegrenzt") else 0 if lz["wert"] == "keine" else rg.in_tagen(lz["wert"])
             grenze = None if tage is None else loeschen.mitternacht(tage)
-            erg = wh.vergleiche(q, z, p, in_ha.get(p["ziel"]), grenze, klassen, time.time(), p["ziel"] not in ausgeschlossen)
+            erg = wh.vergleiche(q, z, p, in_ha.get(p["ziel"]), grenze, klassen, time.time(), p["ziel"] not in ausgeschlossen, winkel)
             if art == "backup" and erg["q"] is None and len(paare) <= AEHNLICH_MAX:
                 erg["aehnlich"] = wh.aehnliche(q, z, p["ziel"], in_ha.get(p["ziel"]))
             out.append({**erg, "regel": None if tage is None else {"id": lz.get("regel"), "wert": rg.anzeige(lz["wert"])}})
@@ -1985,7 +2158,7 @@ async def wh_vorschau(request):
         erg = _wh_vergleiche(art, paare[:1])[0]
         if not erg["rahmen"]:
             return {"paar": erg}
-        with contextlib.closing(_wh_oeffne(art)) as q, contextlib.closing(_wh_oeffne("live")) as z:
+        with _wh_quelle(art) as q, contextlib.closing(_wh_oeffne("live")) as z:
             return {"paar": erg, "chart": wh.vorschau(q, z, erg, ausschnitt)}
     try:
         body = await request.json()
@@ -2005,6 +2178,8 @@ async def _wh_hindernis(token):
     schema = await asyncio.to_thread(_schema_befund)
     if schema["befund"]:
         gruende.append(schema["befund"]["text"])
+    if schaden := await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG):
+        gruende.append(db_pruefung.sperrtext(schaden))
     bk = await asyncio.to_thread(loeschen.backup_laeuft, token)
     if bk[0]:
         gruende.append(f"Backup läuft ({bk[1]}) – bitte danach erneut versuchen.")
@@ -2027,7 +2202,37 @@ def _db_pfad():
 
 
 def _pruefe_db(abbruch):
-    db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, abbruch)
+    """Teilprüfung vor Löschläufen, die jemand in der Oberfläche startet und auf die er wartet."""
+    db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, False, abbruch)
+
+
+def _pruefe_db_uebernahme(abbruch: Callable[[], bool]) -> None:
+    db_pruefung.pruefe_uebernahme(_db_pfad(), DB_PRUEFUNG, abbruch)
+
+
+def _vollpruefung_an() -> bool:
+    """Auf schwachen Systemen darf der User die von selbst startenden Vollprüfungen abschalten."""
+    return bool(optionen().get("vollpruefung", True))
+
+
+def _pruefe_db_ha(abbruch):
+    """Prüfung vor Löschläufen aus HA, bei denen niemand zusieht: Vollprüfung, wenn der User sie nicht abgeschaltet hat."""
+    voll = _vollpruefung_an()
+    db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, voll, abbruch, lauf=voll)
+
+
+def _pruefung_sync(voll: bool = True) -> dict[str, bool]:
+    """Prüfung als eigener Job. Ein Schaden ist ihr Ergebnis, kein Fehler des Jobs; er steht im Merker."""
+    vorher, Z.nachtpruefung_offen = db_pruefung.schaden(DB_PRUEFUNG), False
+    try:
+        db_pruefung.pruefe(_db_pfad(), DB_PRUEFUNG, voll, _PRUEFUNG_STOPP.is_set)
+    except db_pruefung.DbSchaden:
+        return {"schaden": True}
+    except db_pruefung.Abgebrochen:
+        _LOG.info("Datenbankprüfung beendet, ein Löschlauf aus HA hat Vorrang und prüft selbst")
+        Z.nachtpruefung_offen = True        # falls der Lauf endet, ohne selbst zu prüfen
+        return {"abgebrochen": True}
+    return {"schaden": False, "aufgehoben": bool(vorher)}
 
 
 async def wh_start(request):
@@ -2046,7 +2251,7 @@ async def wh_start(request):
     if offen := [p["ziel"] for p in geprueft if p["klassen"] and p["ziel"] not in (body.get("klasse_bestaetigt") or [])]:
         return web.json_response({"fehler": "Abweichende Geräteklasse, bitte eigens bestätigen: " + ", ".join(offen[:5])}, status=409)
     return await _wh_job(wh.Uebernahme(geprueft, lambda: _wh_oeffne(art), _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token,
-                                       {"art": art, "backup": Z.auszug.get("backup") if art == "backup" else None}, _pruefe_db))
+                                       {"art": art, "backup": Z.auszug.get("backup") if art == "backup" else None}, _pruefe_db_uebernahme))
 
 
 async def wh_rueckgaengig(request):
@@ -2058,7 +2263,7 @@ async def wh_rueckgaengig(request):
     eintrag = wh.finde_eintrag(await asyncio.to_thread(wh.lade, WIEDERHERSTELLUNG), body.get("start"), body.get("ziel"))
     if eintrag is None:
         return web.json_response({"fehler": "Zu dieser Übernahme gibt es keine gesicherten Werte mehr."}, status=404)
-    return await _wh_job(await asyncio.to_thread(wh.Rueckgaengig, body["start"], eintrag, _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token, _pruefe_db))
+    return await _wh_job(await asyncio.to_thread(wh.Rueckgaengig, body["start"], eintrag, _db_pfad(), WIEDERHERSTELLUNG, SICHERUNGEN_WH, token, _pruefe_db_uebernahme))
 
 
 def _loesch_optionen():
@@ -2091,7 +2296,7 @@ async def _loesch_plan(request_or_regel, ausnahme=None):
     regel = request_or_regel if isinstance(request_or_regel, (str, type(None))) else (request_or_regel.query.get("regel") or None)
     if ausnahme is None:   # Einmalige Ausnahme über der Obergrenze, vom Nutzer bestätigt
         ausnahme = not isinstance(request_or_regel, (str, type(None))) and request_or_regel.query.get("ausnahme") == "1"
-    schl = (regel, bool(ausnahme), Z.mtime(CACHE), Z.mtime(ATTR), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD), (Z.job or {}).get("art"), bool(Z.lauf))
+    schl = (regel, bool(ausnahme), Z.mtime(CACHE), Z.mtime(ATTR), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD), Z.mtime(DB_PRUEFUNG), (Z.job or {}).get("art"), bool(Z.lauf))
     laufend = _PLAN_LAUFEND.get(schl)
     if laufend is not None:
         laufend["mit"] += 1
@@ -2128,12 +2333,15 @@ async def _loesch_plan_rechnen(regel, ausnahme):
     pkd = await asyncio.to_thread(_aktuelle_pkd)
     p["sperren"] = loeschen.sperren(p, frei, Z.job, os.environ.get("SUPERVISOR_TOKEN"), pkd)
     # Läufe aus HA analysieren bei altem Stand vorher selbst – dafür keine Sperre wegen der Analyse
-    p["sperren_auto"] = loeschen.sperren(p, frei, Z.job, os.environ.get("SUPERVISOR_TOKEN"), pkd, analyse_pruefen=False)
+    p["sperren_auto"] = loeschen.sperren(p, frei, _job_fuer_ha(), os.environ.get("SUPERVISOR_TOKEN"), pkd, analyse_pruefen=False)
     # Recorder-Schema nicht freigegeben → jeder Löschlauf gesperrt (manuell, aus HA, Nachtlauf), Analysen laufen weiter
     p["schema"] = await asyncio.to_thread(_schema_befund)
     if p["schema"]["befund"]:
         p["sperren"].insert(0, p["schema"]["befund"]["text"])
         p["sperren_auto"].insert(0, p["schema"]["befund"]["text"])
+    if schaden := await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG):
+        p["sperren"].insert(0, db_pruefung.sperrtext(schaden))
+        p["sperren_auto"].insert(0, db_pruefung.sperrtext(schaden))
     uhr("Recorder-Schema prüfen")
     # Mit Grenze lokale Mitternacht (exakt) gilt auch eine Analyse vom Vortag als veraltet
     p["analyse_veraltet"] = loeschen.analyse_veraltet(p["analyse_zeit"], p["purge_keep_days"], pkd, loeschen.ANALYSE_FRISCH_S, exakt=p.get("exakt", False))
@@ -2204,7 +2412,8 @@ def _sperre_meta(ktx):
 async def _starte_lauf(p, ausgeloest):
     db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
     lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE,
-                         in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY), db_pruefung=_pruefe_db)
+                         in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY),
+                         db_pruefung=_pruefe_db_ha if ausgeloest == "automatik" else _pruefe_db)
 
     async def danach():   # danach Protokoll aufräumen und frische Zahlen für Kacheln und Löschpotenzial
         Z.lauf = None
@@ -2267,7 +2476,7 @@ async def _auto_plan():
     Wartet die Abfrage nie auf die Neuberechnung: Ist der Stand älter als 15 s oder haben sich
     Analyse, Regeln, Optionen oder der Job geändert, rechnet ein Hintergrund-Task nach; geantwortet wird sofort mit dem
     letzten Stand. Nur ganz ohne Stand (erste Abfrage nach dem Start) wird gewartet."""
-    schl = (Z.mtime(CACHE), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD), (Z.job or {}).get("art"))
+    schl = (Z.mtime(CACHE), Z.mtime(REGELN), Z.mtime(OPTIONEN_PFAD), Z.mtime(DB_PRUEFUNG), (Z.job or {}).get("art"))
     if _AUTO["p"] is None:
         await _auto_plan_rechnen(schl)
     elif _AUTO["schl"] != schl or time.time() - _AUTO["zeit"] > 15:
@@ -2289,6 +2498,11 @@ def _info(pfad):
         con.close()
 
 
+def _job_fuer_ha():
+    """Eine Datenbankprüfung hält Läufe aus HA nicht auf (sie weicht ihnen) und zählt für HA deshalb nicht als laufender Job."""
+    return None if (Z.job or {}).get("art") == "pruefung" else Z.job
+
+
 async def auto_status(request):
     _integration_kopf(request)
     uhr = _Stoppuhr("Status für HA")
@@ -2302,8 +2516,12 @@ async def auto_status(request):
     laeufe = await asyncio.to_thread(loeschen.protokolle, LAEUFE, 1, Z.lauf.start if Z.lauf else None)
     uhr("Löschprotokoll")
     repack = await asyncio.to_thread(struktur.repack_potenzial, STRUKTUR)
-    st = automatik.status(p, Z.job, Z.letzter_fehler, info, db_bytes, (p or {}).get("prognose_bytes"),
-                          optionen(), laeufe, _info(ATTR), (p or {}).get("prognose_tage"), _bericht_zaehler(), repack)
+    schaden = await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG)
+    zaehler = _bericht_zaehler()
+    if schaden:         # der Bericht wird erst mit der nächsten Analyse neu gerechnet
+        zaehler = {**(zaehler or {}), "ampel": "rot"}
+    st = automatik.status(p, _job_fuer_ha(), Z.letzter_fehler, info, db_bytes, (p or {}).get("prognose_bytes"),
+                          optionen(), laeufe, _info(ATTR), (p or {}).get("prognose_tage"), zaehler, repack, schaden)
     st["stand_alter_s"] = round(time.time() - _AUTO["zeit"], 1) if _AUTO["zeit"] else None
     return web.json_response(st)
 
@@ -2481,12 +2699,15 @@ async def _bericht_eingabe(pl, vorschlaege=None, frisch=False, zeitraum=None, mo
     async def vorlauf_f():         # Vorlauf der Löschgrenzen (quittierte zählen nicht für die Ampel)
         return await asyncio.to_thread(_vorlauf_rechnen, pl)
 
+    async def schaden_f():
+        return await asyncio.to_thread(db_pruefung.schaden, DB_PRUEFUNG)
+
     async def prog_t():
         return (pl.get("stand") or {}).get("ziel_tage")
 
     for name, fn in (("regelcheck", regelcheck_f), ("tote", tote_f), ("umbenannt", umbenannt_f), ("db_bytes", _db_bytes_bericht), ("laeufe", laeufe_f),
                      ("registry", registry_f), ("regeln", regeln_f), ("lts_ohne", lts_f), ("stichtag", stichtag_f),
-                     ("prognose_bytes", prog_b), ("prognose_tage", prog_t), ("vorlauf", vorlauf_f)):
+                     ("prognose_bytes", prog_b), ("prognose_tage", prog_t), ("vorlauf", vorlauf_f), ("db_schaden", schaden_f)):
         await baustein(name, fn)
     return e
 
@@ -2696,7 +2917,19 @@ async def auto_loeschlauf(request):
         body = {}
     if not optionen().get("automatik_freigegeben"):
         return web.json_response({"gestartet": False, "sperren": [automatik.AUTOMATIK_AUS]}, status=409)
-    regel = body.get("regel") or None
+    Z.ha_laeufe += 1
+    angenommen = False
+    try:
+        antwort = await _auto_lauf_annehmen(body.get("regel") or None)
+        angenommen = antwort.status == 202
+    finally:
+        if not angenommen:
+            Z.ha_laeufe -= 1
+    return antwort
+
+
+async def _auto_lauf_annehmen(regel):
+    await _pruefung_weicht()
     p = await _loesch_plan(regel, False)
     if p is None:
         return web.json_response({"gestartet": False, "sperren": ["Noch keine Analyse vorhanden."]}, status=409)
@@ -2714,6 +2947,13 @@ async def auto_loeschlauf(request):
 
 
 async def _auto_lauf_nach_analyse(regel, grund):
+    try:
+        await _auto_lauf_starten(regel, grund)
+    finally:
+        Z.ha_laeufe -= 1
+
+
+async def _auto_lauf_starten(regel, grund):
     """Nach der vorgeschalteten Analyse den Lauf mit frischem Plan starten. Darf er nicht starten, steht das im
     Löschprotokoll (Status „nicht gestartet“) – die Integration meldet dann trotzdem rs_db_hygiene_lauf_beendet."""
     _AUTO["zeit"] = 0
@@ -2734,6 +2974,8 @@ async def _auto_lauf_nach_analyse(regel, grund):
     _LOG.warning("Lauf aus HA nach der Analyse (%s) nicht gestartet: %s", grund, " ".join(gruende))
     await asyncio.to_thread(loeschen.protokoll_nicht_gestartet, LAEUFE, "automatik", gruende, p)
     _AUTO["zeit"] = 0
+    if not Z.letzter_job["ok"]:         # ein Schaden kann der Grund sein, und der Lauf hat ihn noch nicht geprüft
+        await _starte_pruefung(_vollpruefung_an())
 
 
 async def auto_analyse(_request):
@@ -2978,6 +3220,7 @@ def erstelle_app():
         web.post("/api/regeln/tote/entfernen", regeln_tote_entfernen),
         web.post("/api/regeln/tote/ersetzen", regeln_tote_ersetzen),
         web.post("/api/regeln/entitaeten_entfernen", regeln_entitaeten_entfernen),
+        web.post("/api/regeln/passende", regeln_passende),
         web.post("/api/regeln/entitaeten_hinzufuegen", regeln_entitaeten_hinzufuegen),
         web.post("/api/muster/verdichten", muster_verdichten),
         web.get("/api/entitaet_liste", entitaet_liste),
@@ -2999,6 +3242,7 @@ def erstelle_app():
         web.post("/api/wiederherstellung/abbrechen", wh_abbrechen),
         web.post("/api/wiederherstellung/fertig", wh_fertig),
         web.post("/api/wiederherstellung/ziele", wh_ziele),
+        web.get("/api/wiederherstellung/weitere", wh_weitere),
         web.get("/api/wiederherstellung/suche", wh_suche),
         web.post("/api/wiederherstellung/vergleich", wh_vergleich),
         web.post("/api/wiederherstellung/vorschau", wh_vorschau),
