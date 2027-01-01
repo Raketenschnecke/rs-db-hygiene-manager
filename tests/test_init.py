@@ -1,17 +1,20 @@
 """Aktionen, Laden und Entladen des Eintrags."""
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.rs_db_hygiene import DOMAIN, SERVICE, SERVICE_STATES, async_unload_entry
-from custom_components.rs_db_hygiene.coordinator import DbhDaten
+from custom_components.rs_db_hygiene import DOMAIN, SERVICE, SERVICE_STATES, SERVICE_WINKEL, async_unload_entry
+from custom_components.rs_db_hygiene.coordinator import ISSUE_SCHADEN, DbhCoordinator, DbhDaten
 
-ALLE = (SERVICE, SERVICE_STATES, "loeschlauf_starten", "analyse_starten", "attribut_analyse_starten", "bericht_erstellen")
+ALLE = (SERVICE, SERVICE_STATES, SERVICE_WINKEL, "loeschlauf_starten", "analyse_starten", "attribut_analyse_starten", "bericht_erstellen")
 
 
 async def test_aktionen_ohne_eintrag(hass):
@@ -60,3 +63,13 @@ async def test_unload(hass, ok):
     with patch.object(hass.config_entries, "async_unload_platforms", AsyncMock(return_value=ok)):
         assert await async_unload_entry(hass, e) is ok
     assert all(hass.services.has_service(DOMAIN, s) for s in ALLE)
+
+
+async def test_reparaturmeldung_bei_schaden(hass: HomeAssistant) -> None:
+    """Die Meldung kommt mit dem Schaden und geht mit ihm; eine ältere App ohne das Feld liefert None."""
+    ziel, registry = SimpleNamespace(hass=hass), ir.async_get(hass)
+    DbhCoordinator._melde_schaden(ziel, {"text": "Tree 5 page 7", "zeit": 1.0})
+    issue = registry.async_get_issue(DOMAIN, ISSUE_SCHADEN)
+    assert issue.severity is ir.IssueSeverity.CRITICAL and issue.translation_placeholders == {"meldung": "Tree 5 page 7"}
+    DbhCoordinator._melde_schaden(ziel, None)
+    assert registry.async_get_issue(DOMAIN, ISSUE_SCHADEN) is None

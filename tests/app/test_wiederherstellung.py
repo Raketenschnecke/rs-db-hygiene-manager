@@ -51,16 +51,15 @@ def test_die_letzten_beiden_stunden_bleiben_ha(tmp_path):
     assert _vergleiche(con, con)["bis"] == T0 + 98 * H
 
 
-def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
+def test_stunden_vor_der_regelgrenze_kommen_mit_hinweis_mit(tmp_path):
     con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(50)), "sensor.neu": _reihe(range(50, 90))})
     erg = _vergleiche(con, con, grenze=T0 + 30 * H)
-    assert (erg["sperre"], erg["fehlend"], erg["zu_alt"], erg["von"]) == (None, 20, 30, T0 + 30 * H)
+    assert (erg["sperre"], erg["fehlend"], erg["zu_alt"], erg["von"]) == (None, 50, 30, T0)
     alles = _vergleiche(con, con, grenze=T0 + 60 * H)
-    assert alles["zu_alt"] == 50 and "älter, als die Regel" in alles["sperre"]
+    assert (alles["sperre"], alles["fehlend"], alles["zu_alt"]) == (None, 50, 50)
 
 
 @pytest.mark.parametrize(("quelle", "ziel", "ziel_da", "text"), [
-    (_reihe(range(9)), _reihe(range(20, 30)), False, "gibt es in Home Assistant nicht"),
     (None, _reihe(range(20, 30)), True, "kommt in der Importquelle nicht vor"),
     (_reihe([]), _reihe(range(20, 30)), True, "hat aber keine Stundenwerte"),
     (_reihe(range(9), art=0), _reihe(range(20, 30)), True, "ohne Mittelwerte"),
@@ -69,9 +68,8 @@ def test_stunden_vor_der_regelgrenze_bleiben_weg(tmp_path):
     (("°C", 1, 0, {3: None}), _reihe(range(20, 30)), True, "keine Mittelwerte, die sich"),
     (_reihe(range(9), art=0, zaehler=1), _reihe(range(20, 30)), True, "Zähler"),
     (_reihe(range(9)), _reihe(range(20, 30), art=0, zaehler=1), True, "Zähler"),
-    (_reihe(range(9), art=2), _reihe(range(20, 30)), True, "Winkel wie die Windrichtung"),
-    (_reihe(range(9), art=2), _reihe(range(20, 30), art=2), True, "Winkel wie die Windrichtung"),
-    (_reihe(range(9), einheit="°F"), _reihe(range(20, 30)), True, "Importquelle °F, Ziel °C"),
+    (_reihe(range(9), art=2), _reihe(range(20, 30)), True, "Winkel und normale Mittelwerte"),
+    (_reihe(range(9), einheit="hPa"), _reihe(range(20, 30)), True, "Importquelle hPa, Ziel °C"),
     (_reihe(range(9), einheit=None), _reihe(range(20, 30)), True, "Importquelle ohne, Ziel °C"),
     (_reihe(range(9)), _reihe(range(30)), True, "Es fehlt nichts"),
 ])
@@ -117,9 +115,9 @@ def _namen(con, ziel, text="", klassen=None, selbst=False):
 def test_vorschlaege_nur_was_passt(tmp_path):
     con = _db(tmp_path / "a.db", {
         "sensor.neu_temp": _reihe(range(3)), "sensor.a_temp": _reihe(range(3)), "sensor.leer_temp": _reihe([]), "sensor.zaehler_temp": _reihe(range(3), zaehler=1),
-        "sensor.richtung_temp": _reihe(range(3), art=2), "sensor.f_temp": _reihe(range(3), einheit="°F")})
+        "sensor.richtung_temp": _reihe(range(3), art=2), "sensor.f_temp": _reihe(range(3), einheit="hPa")})
     assert wh.quellen(con, con, "sensor.neu_temp", "", {}, False) == {
-        "treffer": [{"entity_id": "sensor.a_temp", "von": T0, "bis": T0 + 2 * H}], "mehr": False, "einheit": "°C"}
+        "treffer": [{"entity_id": "sensor.a_temp", "von": T0, "bis": T0 + 2 * H, "einheit": "°C"}], "mehr": False, "einheit": "°C"}
     assert _namen(con, "sensor.neu_temp", selbst=True) == ["sensor.neu_temp", "sensor.a_temp"]
     assert wh.quellen(con, con, "switch.ohne", "", {}, False)["treffer"] == []
 
@@ -139,7 +137,7 @@ def test_vorschlaege_sagen_wenn_es_mehr_gibt(tmp_path):
 
 
 def test_anderer_name_im_backup(tmp_path):
-    q = _db(tmp_path / "q.db", {"sensor.rs_db_hygiene_db_grosse": _reihe(range(9), einheit="GB"), "sensor.rs_db_hygiene_db_grosze": _reihe(range(9), einheit="MB"),
+    q = _db(tmp_path / "q.db", {"sensor.rs_db_hygiene_db_grosse": _reihe(range(9), einheit="GB"), "sensor.rs_db_hygiene_db_grosze": _reihe(range(9), einheit="%"),
                                 "sensor.ganz_was_anderes": _reihe(range(9), einheit="GB")})
     z = _db(tmp_path / "z.db", {"sensor.rs_db_hygiene_db_groesse": _reihe(range(20, 30), einheit="GB")})
     assert wh.aehnliche(q, z, "sensor.rs_db_hygiene_db_groesse") == ["sensor.rs_db_hygiene_db_grosse"]
@@ -152,7 +150,6 @@ def test_anderer_name_im_backup(tmp_path):
     ("switch.neu", {"zustand": "on", "state_class": None}, "nur bei Sensoren mit Messwerten"),
     ("switch.neu", {"zustand": None, "state_class": None}, "nur bei Sensoren mit Messwerten"),
     ("sensor.neu", {"zustand": "unknown", "state_class": "total_increasing"}, "Zähler"),
-    ("sensor.neu", {"state_class": "measurement_angle"}, "Winkel"),
 ])
 def test_grund_ohne_langzeitdaten(tmp_path, ziel, ha, text):
     con = _db(tmp_path / "a.db", {"sensor.alt": _reihe(range(9))})
@@ -211,11 +208,12 @@ def test_stand_in_ha(tmp_path, monkeypatch):
 
 
 def test_ungeeignete_ziele(tmp_path):
-    con = _db(tmp_path / "a.db", {"sensor.gut": _reihe(range(3)), "sensor.zaehler": _reihe(range(3), art=0, zaehler=1), "sensor.wind": _reihe(range(3), art=2),
+    con = _db(tmp_path / "a.db", {"sensor.gut": _reihe(range(3)), "sensor.ohne": _reihe(range(3), art=0), "sensor.wind": _reihe(range(3), art=2),
                                   "sensor.weg": _reihe(range(3))})
-    sperren = wh.ziele(con, ["sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.zaehler", "sensor.wind", "sensor.ampel"), {**HA, "state_class": None}))
+    sperren = wh.ziele(con, ["sensor.gut", "sensor.ohne", "sensor.wind", "sensor.weg", "sensor.ampel"], dict.fromkeys(("sensor.gut", "sensor.ohne", "sensor.wind", "sensor.ampel"), {**HA, "state_class": None}))
     assert sperren["sensor.gut"] is None
-    assert [t in sperren[f"sensor.{i}"] for i, t in (("zaehler", "Zähler"), ("wind", "Winkel"), ("weg", "gibt es in Home Assistant nicht"), ("ampel", "nur bei Sensoren mit Messwerten"))] == [True] * 4
+    assert [t in sperren[f"sensor.{i}"] for i, t in (("ohne", "ohne Mittelwerte"), ("ampel", "nur bei Sensoren mit Messwerten"))] == [True] * 2
+    assert sperren["sensor.wind"] is None and sperren["sensor.weg"] is None
 
 
 def test_vorschau_mit_uebergang(tmp_path):
@@ -372,7 +370,7 @@ def test_ersetzen_auch_wenn_nichts_fehlt(tmp_path):
     mit = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "ersetzen": True})
     assert (mit["sperre"], mit["fehlend"], mit["ersetzt"]) == (None, 0, 50)
     alt = _vergleiche(con, con, {"ziel": "sensor.neu", "quelle": "sensor.alt", "ersetzen": True}, grenze=T0 + 30 * H)
-    assert (alt["ersetzt"], alt["zu_alt"], alt["von"]) == (20, 0, T0 + 30 * H)
+    assert (alt["ersetzt"], alt["zu_alt"], alt["von"]) == (50, 30, T0)
 
 
 def _werte_neu(pfad):

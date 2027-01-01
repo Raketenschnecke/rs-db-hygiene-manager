@@ -4,6 +4,116 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6 – App und Integration 0.7.6
+Release mit den Betas 0.7.6b1 bis 0.7.6b13; Einzelheiten in deren Abschnitten unten. App und Integration zusammen aktualisieren, danach Home Assistant neu starten.
+- **Neu: Datenbank auf Schäden prüfen.** Vor jedem Löschlauf, vor Übernahmen und nachts. Bei einem Schaden sind Löschläufe und Übernahmen gesperrt, die App zeigt ein rotes Banner, Home Assistant eine Meldung unter Reparaturen. Die App repariert nichts.
+- **Wiederherstellung kann viel mehr:** Zähler für Strom, Gas und Wasser, Winkel wie die Windrichtung, gelöschte Entitäten und externe Statistiken. Verschiedene Einheiten rechnet die App um.
+- **Neu: Langzeitdaten aus beschädigten Datenbanken retten.** Die App holt heraus, was noch lesbar ist, auch aus einer Datenbank, die Home Assistant selbst umbenannt hat.
+- **Neu: Eigene Langzeitdaten per CSV importieren,** in einem festen Format mit Vorlage, auch aus der Zeit vor Home Assistant.
+- **Regelwerk-Check:** warnt, wenn Karten, Helfer oder Automationen mehr Verlauf brauchen, als eine Regel oder HA-Standard hält, und bietet bei Überschneidungen Lösungen zum Übernehmen an. HA-Standard steht jetzt in der Regeltabelle.
+- **Achtung, Löschläufe aus Home Assistant können länger dauern:** Sie machen vorher eine Vollprüfung der Datenbank. Auf schwachen Systemen lässt sie sich mit der App-Option „Vollprüfung der Datenbank“ abschalten; manche Schäden an einem Index bleiben dann unentdeckt.
+- **Achtung bei eigenen Repack-Automationen:** Die neue Bedingung aus `docs/example_automation_repack.yaml` selbst ergänzen, sonst läuft der Repack auch bei einem Schaden.
+- **Achtung bei Übernahmen:** Die App übernimmt jetzt auch Stunden, die älter sind, als die Regel der Entität erlaubt. Der nächste Löschlauf entfernt sie wieder; wer sie behalten will, ändert vorher die Regel.
+- Nicht wiederherstellbar: Kurzzeitdaten und was auf zerstörten Seiten stand. Übersicht in `DOCS.md`.
+- Recorder-Schema 53, geprüft bis HA 2026.12.4.
+
+## 0.7.6b13 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Hilfsskript `nachtrag.py` entfernt (Punkt 578):** Das Skript trug alte Tage aus einer Datenbankkopie in die Zuwachs-Statistik nach und ließ sich nur von Hand im Container starten. Bereits nachgetragene Werte bleiben erhalten, und Lücken erscheinen in den Charts weiterhin als Lücke, nicht als 0.
+
+## 0.7.6b12 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Verständlichere Fehlermeldungen beim CSV-Import (Punkt 576):** Jede Meldung beginnt mit „Fehler in Zeile …“ und nennt die betroffene Spalte. Mehrere Texte sind klarer formuliert, zum Beispiel bei Zeitpunkten, die nicht auf der vollen Stunde liegen.
+
+## 0.7.6b11 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Eigene Langzeitdaten per CSV importieren (Punkt 576):** Die Wiederherstellung liest jetzt auch CSV-Dateien aus dem Ordner „share“, zum Beispiel mit alten Zählerdaten aus der Zeit vor Home Assistant. Es gibt genau ein Format mit den Spaltennamen der Langzeitstatistik. Möglich ist alles, was auch aus einem Backup geht: Messwerte, Zähler, Winkel, gelöschte Entitäten und externe Statistiken.
+- **Vorlage und Hilfe:** Eine Vorlage mit Beispielen lässt sich in der App herunterladen. Die Hilfe erklärt jede Spalte und welcher Zeitpunkt in „start“ gehört: immer der Beginn der Stunde.
+- **Klarer, was geprüft wird:** Vor einer Übernahme steht jetzt „Zielsystem wird geprüft“ mit der laufenden Zeit da. Gemeint ist die Datenbank von Home Assistant, nicht die Importquelle.
+- **Fehler mit Zeilennummer:** Passt eine Zeile nicht, liest die App nichts ein und nennt die Stellen.
+
+## 0.7.6b10 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **HA-Standard steht jetzt in der Regeltabelle (Punkt 582):** Die Zeile bleibt immer ganz oben, unabhängig von Sortierung, Filter und Scrollen, und zählt in den Summen nicht mit. Bisher zählte der Regelwerk-Check Hinweise zu HA-Standard zwar mit, zeigte sie aber nirgends an.
+- **Neuer Hinweis „Verlauf zu kurz“ bei HA-Standard:** Ein Klick öffnet alle Entitäten ohne eigene Regel, für die eine Karte, ein Helfer oder eine Automation mehr Verlauf braucht, mit Gerät, Integration, Bedarf und Link zur Quelle. Aus einer Auswahl legst du eine neue Regel an oder erweiterst eine bestehende. Danach geht es mit den übrigen Entitäten weiter. „Bewusst so“ blendet einzelne Entitäten aus.
+- **Regel erweitern zeigt, was passiert:** Die Auswahl der Regel ist jetzt überall gleich, ob aus „Verlauf zu kurz“ oder aus der Entitätentabelle. Sie nennt aktive und passive Regeln mit Status und Vorhaltezeiten und warnt, wenn eine Regel Kurzzeit, Attribute oder Langzeit der ausgewählten Entitäten verkürzt. „Weiter“ öffnet die Regel mit den ergänzten Einträgen zum Ansehen, gespeichert wird erst dort. Auch „In … aufnehmen“ im Reiter Empfehlungen öffnet jetzt die Regel statt einer Rückfrage. „Aus Regel entfernen“ zeigt dieselben Spalten.
+
+## 0.7.6b9 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Überschneidung von Regeln direkt auflösen (Punkt 581):** Treffen zwei Regeln desselben Typs dieselbe Entität mit verschiedenen Werten, bietet der Regelwerk-Check jetzt fertige Lösungen zum Übernehmen an: die Reihenfolge ändern, einen Eintrag aus einer Regel entfernen, eine Ausnahme-Regel anlegen oder die Werte angleichen. Es erscheinen nur die Wege, die im konkreten Fall passen. Vor dem Übernehmen siehst du, welche Entitäten sich ändern. Soll es bleiben, wie es ist, wählst du „Bewusst so“.
+- **Werte angleichen vollständig:** Unterscheiden sich zwei Regeln in mehreren Werten, gleicht der Vorschlag jetzt alle an, nicht nur einen. Die Tabelle zeigt je Entität den Wert, der kürzer gehalten wird.
+- **Löschwarnung und Tabelle passen zusammen (Punkt 580):** Der Knopf „Betroffene Entitäten“ zeigt jetzt genau die Entitäten, die das Banner zählt. Bisher standen dort auch ältere Entitäten, deren Daten schon regelmäßig gelöscht werden. Der Text im Banner nennt klarer, wie viele Entitäten als Nächstes und wie viele in den nächsten 14 Tagen betroffen sind und für wie viele die Regel gilt.
+- **Englische Oberfläche:** Bei Ausnahme-Regeln steht jetzt „before R82“ statt „R82 ago“.
+
+## 0.7.6b8 (Beta) – nur App, Integration bleibt 0.7.6b7
+- **Regelwerk-Check warnt, wenn Home Assistant mehr Verlauf braucht (Punkt 517):** Der Check vergleicht die Vorhaltezeiten jetzt mit dem, was Home Assistant tatsächlich nutzt. Hält eine Regel zu kurz, steht an ihr ein grauer Hinweis:
+  - „Karte zeigt mehr“ bei Verlaufs-, Statistik- und Logbuch-Karten und bei Trendlinien in Kacheln. Karten von Drittanbietern meldet er als „evtl.“, wenn Entität und Zeitraum in ihrer Konfiguration stehen.
+  - „Helfer braucht mehr“ bei Helfern mit festem Zeitfenster: Statistik, Verlaufsstatistik und Filter.
+  - „Automation liest mehr“ bei Automationen und Skripten, die mit `recorder.get_statistics` oder `recorder.get_history` alte Werte lesen.
+- **Direkt nach Home Assistant:** Jede Fundstelle hat einen Link, der das Dashboard, den Helfer oder die Automation in einem neuen Tab öffnet. Mit „Regel bearbeiten“ geht es im selben Fenster zur Regel.
+- **Trend-Helfer:** Für Quellen von Trend-Helfern warnt die App nicht mehr. Sie rechnen mit laufenden Änderungen und brauchen keinen Verlauf aus der Datenbank.
+- **Besser lesbar (Punkt 573):** Schriften auf Knöpfen, Chips, Reitern und Gruppenüberschriften haben in beiden Designs mehr Kontrast, hell und dunkel. In rs-aura unterscheiden sich die Graustufen der Diagramme und Legenden deutlicher.
+
+## 0.7.6b7 (Beta) – App und Integration
+Nach dem Update der Integration Home Assistant neu starten. Ohne neue Integration fehlt nur die Übernahme von Winkeln.
+- **Winkel wiederherstellen:** Langzeitdaten der Windrichtung lassen sich jetzt übernehmen, mit ihrer Gewichtung, damit Tages- und Monatsmittel stimmen. Dafür hat die Integration die neue Aktion `rs_db_hygiene.winkel_importieren`.
+- **Einheiten umrechnen:** Haben Importquelle und Ziel verschiedene Einheiten, rechnet die App um, zum Beispiel von Wh in kWh oder von °F in °C. Es gelten dieselben Faktoren wie in Home Assistant.
+- **Externe Statistiken und gelöschte Entitäten:** „Ohne Entität in HA …“ zeigt alle Statistiken der Importquelle, zu denen es in Home Assistant keine Entität gibt. Du kannst sie auswählen und wieder anlegen lassen. Ausgewählte Entitäten, die es nicht mehr gibt, sind in der Liste nicht vorgewählt. Nach der Übernahme sagt ein rotes Pop-up, wo die Daten stehen: im Reiter „Statistik ohne Entität“.
+- **Stunden ohne passenden Wert:** War eine Entität früher ein Messwert und ist heute ein Zähler, nennt die Liste jetzt, wie viele Stunden deshalb nicht übernommen werden.
+- **Zähler für Strom, Gas und Wasser wiederherstellen (Punkt 575):** Die App ergänzt fehlende Stunden jetzt auch bei Zählern. Der Verbrauch je Stunde bleibt dabei erhalten. Hat die Statistik neu begonnen, etwa nach einem Gerätetausch, hebt Home Assistant die späteren Summen um einen festen Betrag an, damit im Energie-Dashboard kein negativer Balken entsteht. Vorhandene Stunden lassen sich wie bei Messwerten ersetzen und das Ersetzen rückgängig machen, zum Beispiel nach dem Import von einer falschen Entität. Kosten rechnet Home Assistant nicht nach, die Kosten-Entität muss mit übernommen werden.
+- **Langzeitdaten aus beschädigten Datenbanken (Punkt 544):** Sind die Langzeittabellen, ihre Indizes oder der Dateianfang beschädigt, lehnt die App die Importquelle nicht mehr ab. Sie liest die Datei Seite für Seite und holt heraus, was noch lesbar ist. Danach geht es weiter wie bei einem Backup: Auswahl, Vorschau, Übernahme. Was auf zerstörten Seiten stand, ist verloren.
+- **Kürzere Wartezeit bei mehreren Übernahmen:** Ist die Datenbank von Home Assistant vor einer Übernahme geprüft und in Ordnung, gilt das eine Stunde lang auch für weitere Übernahmen und fürs Rückgängigmachen. Nach einem Neustart von Home Assistant oder der App, nach einem Austausch der Datenbankdatei und nach einem Löschlauf prüft die App neu. Vor Löschläufen prüft sie weiterhin immer.
+- **Prüfung vor dem Löschen sichtbar:** Solange ein Löschlauf noch die Datenbank prüft, steht oben „Datenbank wird vor dem Löschen geprüft“ statt „0 von … Zeilen gelöscht“.
+- **Import ohne Regelsperre:** Übernommen werden jetzt auch Stunden, die älter sind, als die Regel der Entität erlaubt. Die Liste weist darauf hin, dass der nächste Löschlauf sie wieder entfernt.
+- **Vorschau zeigt, was bleibt:** Reicht der gewählte Zeitraum über vorhandene Werte, ist dieser Bereich jetzt grau als „schon vorhanden, wird nicht importiert“ markiert. Mit dem Häkchen „Vorhandene Werte in diesem Zeitraum ersetzen“ erscheint er in der Warnfarbe als „wird ersetzt“. Fehlt das Häkchen, wird es rot hervorgehoben, sobald du den Zeitraum über vorhandene Werte ziehst.
+- **„Daten von“ ohne Widerspruch:** Hat die Importquelle nichts von einer Entität, steht ihr Name nicht mehr im Feld „Daten von“. Es bleibt leer, damit du dort die alte Entität auswählen kannst. Der Filter „Ergebnis“ hat dafür den eigenen Eintrag „keine Daten in der Importquelle“.
+- **Bearbeitete Zeilen bleiben sichtbar:** Passt eine Zeile durch deine Änderung nicht mehr zum gesetzten Filter, verschwindet sie nicht mehr. Sie bleibt mit einem Hinweis stehen, bis du den Filter änderst.
+- **Bisherige Übernahmen:** Die Überschrift ist jetzt deutlich hervorgehoben. Statt „nicht fertig“ steht dort der Grund, zum Beispiel „vom Benutzer abgebrochen“. Ein Tooltip am Knopf „Rückgängig …“ erklärt, was er zurückschreibt.
+
+## 0.7.6b6 (Beta) – nur App, Integration bleibt 0.7.6b4
+- **Neu begonnene Datenbank:** Bei manchen Schäden benennt Home Assistant die Datenbank selbst um und beginnt mit einer leeren. Die App weist jetzt darauf hin und bietet die alte Datei in der Wiederherstellung als Importquelle an. War schon ein Schaden gemeldet, prüft sie die neue Datenbank gleich und hebt die Sperre auf, wenn diese in Ordnung ist.
+- **Hilfe:** Eine „-wal“-Datei neben der Datenbank immer mitkopieren, sie kann auch bei gestopptem Home Assistant noch Änderungen enthalten.
+
+## 0.7.6b5 (Beta) – nur App, Integration bleibt 0.7.6b4
+- **Wiederherstellung auch bei wenig Speicherplatz:** Reicht der Platz nicht für eine Kopie, liest die App eine einzelne Datenbankdatei jetzt direkt aus ihrem Ordner, statt abzubrechen. Je nach Netzwerk dauert das länger; die Prüfung zeigt die Laufzeit und lässt sich abbrechen.
+- **Backup zu groß zum Entpacken:** Die App erklärt jetzt, wie du trotzdem an die Daten kommst.
+
+## 0.7.6b4 (Beta) – App und Integration
+Nach dem Update der Integration Home Assistant neu starten.
+- **Klarere Schritte bei einem Schaden (Punkt 574):** Die Meldung unter Reparaturen nennt jetzt die Datei, die du vor dem Einspielen des Backups am besten kopierst, und den Knopf „Datenbank erneut prüfen“ im roten Banner. Banner und Hilfe der App empfehlen die Kopie ebenfalls.
+- **Info zur Vollprüfung in der Hilfe:** Ein ⓘ erklärt, was sie macht und wo du sie an- und abschaltest.
+- **Übersicht der getesteten Schadensfälle** in Hilfe und README. Diese Fälle sind getestet. Die Schäden sind absichtlich erzeugt, bis auf den aus dem Produktivsystem:
+
+| Schadensfall | Teilprüfung | Vollprüfung | Als Importquelle |
+|---|---|---|---|
+| Index zeigt auf falsche Zeilen | **nicht erkannt** | erkannt | abgelehnt |
+| Indexseiten zerstört | erkannt | erkannt | abgelehnt |
+| Datenseiten zerstört | erkannt | erkannt | abgelehnt |
+| Dateianfang zerstört | erkannt | erkannt | abgelehnt |
+| Datei abgeschnitten | erkannt | erkannt | abgelehnt |
+| Datei im laufenden Betrieb kopiert, dadurch in sich widersprüchlich | erkannt | erkannt | abgelehnt |
+| Beschädigte Datenbank aus einem Produktivsystem | erkannt | erkannt | angenommen |
+| Intakte SQLite-Datenbank | kein Schaden | kein Schaden | angenommen |
+
+Datenbank aus dem Produktivsystem: Eine 33 GB große Datenbank aus einem Home Assistant im täglichen Betrieb. Der Schaden ist dort von selbst entstanden. Beschädigt sind der Verlauf (States), die 5-Minuten-Statistik und einige Indizes. Die Langzeitdaten sind heil, deshalb kann die Datei noch als Importquelle dienen.
+
+Als Importquelle prüft die App nur die Langzeitdaten, denn nur die liest sie daraus. Deshalb nimmt sie eine Datei an, deren Schäden woanders liegen. Andere Schäden als die getesteten sind möglich, eine Garantie ist die Prüfung nicht.
+
+## 0.7.6b3 (Beta) – nur App, Integration bleibt 0.7.6b1
+- **Knopf „Datenbank prüfen“ entfällt in der Kopfzeile (Punkt 574):** Die App prüft vor jedem Löschlauf und nachts von selbst. Nur wenn sie einen Schaden gefunden hat, steht im roten Banner der Knopf „Datenbank erneut prüfen“. Er macht immer eine Vollprüfung, auch wenn die Vollprüfung in den App-Optionen abgeschaltet ist.
+- **Banner bei einem Schaden:** Es sagt jetzt, wie es nach der Reparatur weitergeht. Besteht der Schaden nach einer weiteren Prüfung noch, steht das mit Uhrzeit dabei.
+- **Nach der Freigabe neue Analyse:** Findet die Prüfung keinen Schaden mehr, liest die App die Zahlen gleich neu ein. Bisher blieben die Zahlen aus der beschädigten Datenbank bis zur nächsten Analyse stehen.
+- **Integration:** Ihre Versionsnummer steht wieder auf 0.7.6b1. Die 0.7.6b2 war ein Versehen, geändert hatte sich nichts.
+
+## 0.7.6b2 (Beta) – App; Integration nur neue Versionsnummer
+- **Vollprüfung abschaltbar (Punkt 574):** Die neue App-Option „Vollprüfung der Datenbank“ (`vollpruefung`, Vorgabe an) ist für schwache Systeme und große Datenbanken gedacht. Ausgeschaltet machen Löschläufe aus Home Assistant nur die Teilprüfung, und die Prüfung in der Nacht entfällt. Schäden, die nur einen Index betreffen, bleiben dann unentdeckt. Der Knopf „Datenbank prüfen“ macht weiter eine Vollprüfung.
+- **Repack-Beispiel berichtigt:** Die Bedingung aus 0.7.6b1 ließ den Repack zu, wenn die App nicht erreichbar war. Jetzt läuft er nur, wenn sie ausdrücklich keinen Schaden meldet. Wer die Bedingung schon übernommen hat, bitte ersetzen: `{{ state_attr('sensor.rs_db_hygiene_status', 'datenbank_beschaedigt') is false }}`
+- **Hinweise zu den App-Optionen berichtigt:** Geänderte Optionen wirken erst nach einem Neustart der App, auch das Ausschalten von „Löschen freigegeben“. Die Oberfläche sagte bisher „sofort, ohne Neustart“.
+
+## 0.7.6b1 (Beta) – App und Integration
+Nach dem Update der Integration Home Assistant neu starten.
+- **Datenbank gründlicher auf Schäden prüfen (Punkt 574):** Jeder Löschlauf prüft die Datenbank vorher selbst, ein früheres Ergebnis gilt nicht mehr. Startet Home Assistant den Lauf, ist es eine Vollprüfung, in der App eine schnellere Teilprüfung. Übernahmen aus der Wiederherstellung und ihr „Rückgängig“ machen ebenfalls jedes Mal die Teilprüfung.
+- **Neuer Knopf „Datenbank prüfen“** oben neben „Analyse starten“: Vollprüfung auf Wunsch, nur lesend.
+- **Prüfung in der Nacht:** Nach der Analyse um 23:55 folgt eine Vollprüfung, außer ein Löschlauf hat die Datenbank in den letzten 24 Stunden schon voll geprüft.
+- **Bei einem Schaden sind Löschläufe und Übernahmen gesperrt,** auch nach einem Neustart der App, bis eine Vollprüfung ohne Befund endet. Die App zeigt ein rotes Banner und meldet den Schaden im Statusbericht. Sie repariert nichts: Spiel ein Backup von vor dem Schaden ein und prüf danach erneut.
+- **Meldung in Home Assistant (Integration):** Ein Schaden steht unter Einstellungen → System → Reparaturen. Der Statussensor hat das neue Attribut `datenbank_beschaedigt`.
+- **Achtung bei eigenen Repack-Automationen:** Das Beispiel `docs/example_automation_repack.yaml` läuft bei einem Schaden nicht mehr. Wer es schon übernommen hat, muss die neue Bedingung selbst ergänzen.
+
 ## 0.7.5 – App und Integration 0.7.5
 Release mit den Betas 0.7.5b1 bis 0.7.5b13; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer; nach ihrem Update Home Assistant neu starten.
 - **Neu: Langzeitdaten wiederherstellen.** Im Reiter Entitäten anhaken, „Wiederherstellung …“ wählen: Die App ergänzt fehlende Stundenwerte aus einem Backup (auch verschlüsselt) oder aus einer einzelnen Datenbankdatei. Eine Vorschau zeigt vorher, was dazukommt. Vorhandene Werte bleiben, außer sie sollen ersetzt werden; das lässt sich rückgängig machen.

@@ -140,6 +140,7 @@
  "{n} Entität": "{n} entity",
  "{n} Entität(en) schreiben mehr als {n}-mal so oft wie im Zeitraum davor.": "{n} entity(ies) write more than {n} times as often as in the previous period.",
  "{n} Entitäten": "{n} entities",
+ "Die Datenbank ist beschädigt. Löschläufe und Übernahmen sind gestoppt. Spiel ein Backup von vor dem Schaden ein und klick danach in der App auf „Datenbank erneut prüfen“.": "The database is damaged. Deletion runs and restores are stopped. Restore a backup from before the damage, then click “Check database again” in the app.",
  "{n} Löschlauf/-läufe mit Fehler im Zeitraum.": "{n} deletion run(s) with errors in the period.",
  "{n} neue Entität(en) aus {n} Gerät(en) bzw. Integration(en) fallen auf HA:standard (Kurzzeit {n} Tage) – erste Löschung ab {x}. In der App je Gerät eine Geräteregel anlegen oder „Standard passt“ wählen.": "{n} new entities from {n} devices or integrations fall to HA:standard (short-term {n} days) – first deletion from {x}. In the app, create a device rule for each device or choose “Default is fine”.",
  "{n} Regel entfernt": "{n} rule removed",

@@ -52,6 +52,30 @@ purge_states:
           min: 0
           max: 9999999999
           mode: box
+winkel_importieren:
+  fields:
+    statistic_id:
+      required: true
+      example: "sensor.wind_direction"
+      selector:
+        statistic:
+    name:
+      required: true
+      selector:
+        text:
+    unit_class:
+      required: true
+      selector:
+        text:
+    unit_of_measurement:
+      required: true
+      example: "°"
+      selector:
+        text:
+    stats:
+      required: true
+      selector:
+        object:
 loeschlauf_starten:
   fields:
     regel:

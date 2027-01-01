@@ -44,7 +44,7 @@ They are installed in different places: the app from the App Store, the integrat
 
 **Open the interactive module map:** [English](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.html) · [Deutsch](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.de.html)
 
-It shows which module uses which, where the app, the integration and Home Assistant meet, and the main processes step by step. The map shows the current beta version, which can be ahead of the latest release.
+It shows which module uses which, where the app, the integration and Home Assistant meet, and the main processes step by step.
 
 ## Screenshots
 
@@ -191,18 +191,44 @@ Example YAML: [`docs/example_automation_repack.yaml`](docs/example_automation_re
 
 ## Restore and move long-term data
 
-New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? The app adds the missing hours without restoring the whole backup.
+New in 0.7.5, extended in 0.7.6 (meters, angles, damaged databases, CSV files). Deleted too much, replaced a sensor, or a gap in the statistics? The app adds the missing hours without restoring the whole backup.
 
 <a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif" alt="Restore in six steps: select entities, read a backup, check the missing hours, preview, add the data, done" width="800"></a>
 
-- **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system.
+- **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system. If it is damaged, the app extracts what is still readable.
+- **Import your own data:** long-term data from any other source as a CSV file in a fixed format, even from before your Home Assistant installation. The app offers a template, its help explains the columns.
 - **Move to a new sensor:** the new sensor takes over the long-term data of the old one. If that data is still in Home Assistant, no backup is needed.
 - **Replace faulty values:** existing values stay unchanged unless you choose to replace them for a period in the preview. The app saves the old values first, so you can undo this for the last 20 restores.
 - **Check before changes:** before every deletion run and every restore the app checks the database for damage. If it finds any, it changes nothing and tells you.
 
-**What it cannot do:** meters (energy, gas, water), angles such as wind direction, and short-term data such as “light on/off”. It restores the hourly values (mean, minimum, maximum) of sensors with measurements. The entity must exist in Home Assistant. Added hours cannot be undone, so make a backup first.
+**What it covers:** the hourly values of sensors with measurements, of meters (energy, gas, water), of angles such as wind direction (needs the integration), and external statistics that an integration writes itself. Different units are converted. Data of deleted entities can be restored too if you select it explicitly.
+
+**What it cannot do:** short-term data such as “light on/off”. Added hours cannot be undone, so make a backup first. Overview: [What can be restored, and what cannot](rs_db_hygiene/DOCS.md#what-can-be-restored-and-what-cannot).
 
 The app needs access to your backups for this, see [Security and permissions](#security-and-permissions). Details: [documentation of the app](rs_db_hygiene/DOCS.md#restore-and-move-long-term-data).
+
+## Check for a damaged database
+
+New in 0.7.6. Before every deletion run and every restore the app checks the Home Assistant database file for damage, read-only. If it finds any, it stops deletion runs and restores, shows a red banner and, with the integration, a message under Settings → System → Repairs. It does not repair the database.
+
+We tested these cases. The damage was created on purpose, except for the one from the production system:
+
+| Type of damage | Quick check | Full check | As import source |
+|---|---|---|---|
+| Index points to wrong rows | **not detected** | detected | rest readable |
+| Index pages destroyed | detected | detected | rest readable |
+| Data pages destroyed | detected | detected | rest readable |
+| Start of the file destroyed | detected | detected | rest readable |
+| File cut off | detected | detected | rest readable |
+| File copied while in use and therefore inconsistent | detected | detected | rest readable |
+| Damaged database from a production system | detected | detected | accepted |
+| Intact SQLite database | no damage | no damage | accepted |
+
+Database from the production system: A 33 GB database from a Home Assistant system in daily use. The damage occurred there by itself; we did not create it. The history (states), the 5-minute statistics and some indexes are damaged. The long-term data is intact, so the file can still serve as an import source.
+
+For an import source the app checks only the long-term data, because that is all it reads from it. Damage elsewhere does not matter. “Rest readable” means the app extracts every hour that was not on a destroyed page. Other kinds of damage than those tested are possible; the check is no guarantee.
+
+The quick check runs before deletion runs and restores started in the app. The full check runs before deletion runs started from Home Assistant, and at night if there was no such run in the last 24 hours; it can be switched off on weak hardware. Details: [documentation of the app](rs_db_hygiene/DOCS.md#check-for-a-damaged-database).
 
 ## Status report (weekly mail)
 
@@ -227,6 +253,7 @@ The integration provides these actions. All of them require an administrator; au
 | `rs_db_hygiene.bericht_erstellen` | Returns the status report as response data, see [Status report](#status-report-weekly-mail). |
 | `rs_db_hygiene.purge` | Deletes rows of the 5-minute statistics, the long-term statistics or events for the names given in `namen`. Called by the app during a deletion run. |
 | `rs_db_hygiene.purge_states` | Deletes the states of the given entities before an exact point in time (`vor_ts`). Called by the app during a deletion run. |
+| `rs_db_hygiene.winkel_importieren` | Imports hourly long-term statistics of angles, including their weight, and overwrites existing hours. Called by the app during a restore. |
 
 > **Caution:** `purge` and `purge_states` delete immediately and permanently, without the rules, limits and locks of the app. Calling them yourself is not needed for normal use; with `purge`, `nur_zaehlen: true` only counts the rows.
 
@@ -290,7 +317,7 @@ This project is released under the MIT license, so forks are permitted. Derived 
 | Supervisor API (`hassio_api`) | Information about the system, running backups and the app itself; connection to the integration |
 | Supervisor role `backup` (from 0.7.5) | List your backups and read the one you select, for restoring long-term data |
 | Home Assistant configuration folder, read-only | The database, the entity list and the check where entities are used |
-| `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files to restore from |
+| `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files or CSV files to import from |
 
 **About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list (including a refresh of the list), details and download are blocked in the code, and an automatic test checks this with every change.
 

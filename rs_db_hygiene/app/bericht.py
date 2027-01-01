@@ -1054,6 +1054,8 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
             v["hinweis"] = T("Prognose nicht verglichen: Der Prognosezeitraum wurde seit dem Vergleichsstand geändert.")
         v["fazit"] = _fazit(v, sp)
 
+    if e.get("db_schaden"):
+        rot.append(T("Die Datenbank ist beschädigt. Löschläufe und Übernahmen sind gestoppt. Spiel ein Backup von vor dem Schaden ein und klick danach in der App auf „Datenbank erneut prüfen“."))
     if pl is None:
         gr.append(T("Kein Probelauf verfügbar – Abdeckung, Wirkung und Ampel nicht berechnet."))
     for name, fn in ((t_("Abdeckung"), abdeckung if pl is not None else None), (t_("Tote Muster"), tote),
@@ -1067,7 +1069,7 @@ def baue(e, zeitraum_tage=7, top_n=5, details="zahlen", schwellen=None, jetzt=No
         except Exception:  # noqa: BLE001 – ein defekter Block darf den Bericht nicht verhindern
             gr.append(T("{x}: Berechnung fehlgeschlagen (Eingabedaten unbrauchbar).", T(name)))
 
-    out["ampel"] = None if pl is None else "rot" if rot else "gelb" if gelb else "gruen"
+    out["ampel"] = "rot" if e.get("db_schaden") else None if pl is None else "rot" if rot else "gelb" if gelb else "gruen"
     out["ampel_gruende"] = rot + gelb + gr
     out["ampel_stufen"] = ["rot"] * len(rot) + ["gelb"] * len(gelb) + ["grau"] * len(gr)   # Marker je Grund in der Mail
     out["datenlage"] = list(gr)     # Die Hinweise zur Datenlage am Ende von ampel_gruende (Mail zeigt sie getrennt)

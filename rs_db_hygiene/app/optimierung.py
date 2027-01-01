@@ -1162,9 +1162,9 @@ def lies_ignoriert(daten_ordner):
     return set(d) if isinstance(d, list) else set()
 
 
-def setze_ignoriert(daten_ordner, vid, an):
+def setze_ignoriert(daten_ordner, vids, an):
     s = lies_ignoriert(daten_ordner)
-    (s.add if an else s.discard)(vid)
+    (s.update if an else s.difference_update)(vids)
     pfad = os.path.join(daten_ordner, IGNORIERT_DATEI)
     with open(pfad + ".tmp", "w", encoding="utf-8") as f:
         json.dump(sorted(s), f, ensure_ascii=False, indent=1)
