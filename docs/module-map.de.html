@@ -135,13 +135,13 @@ svg.no-imp .e.imp:not(.on),svg.no-http .e.http:not(.on),svg.no-dat .e.dat:not(.o
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">RS DB Hygiene Manager · Version 0.7.6b13 · <a href="module-map.html" hreflang="en" lang="en">English</a></div>
+  <div class="eyebrow">RS DB Hygiene Manager · Version 0.7.6 · <a href="module-map.html" hreflang="en" lang="en">English</a></div>
   <h1>Modulkarte: wer nutzt wen, und wo App und Home Assistant sich berühren</h1>
   <p class="lead">Drei Farben, drei Blöcke: Blau ist die App, Grün die Integration, Violett Home Assistant selbst. Jedes Kästchen der App und der Integration ist eine Datei aus <code>rs_db_hygiene/app</code> oder <code>custom_components/rs_db_hygiene</code>; gestrichelte Kästchen sind Datendateien der App oder Werkzeuge, die nicht im laufenden Betrieb gebraucht werden. Pfeile zeigen vom Nutzer zum Genutzten. Klick auf ein Modul zeigt seine Verbindungen und Details rechts; Klick auf einen Ablauf unten hebt den ganzen Weg hervor. Klick auf leere Fläche setzt zurück. Unter der Karte zeigen sechs <a href="#prozesse">Prozesse</a> Schritt für Schritt, was du, die App, die Integration und Home Assistant dabei tun.</p>
   <div class="stats">
     <div><b>34</b><span>Python-Module der App (17.425 Zeilen)</span></div>
     <div><b>11</b><span>Module der Integration (1.092 Zeilen)</span></div>
-    <div><b>457</b><span>automatische Tests (403 App, 14 Integration, 10 Import in HA, 30 Einheiten)</span></div>
+    <div><b>458</b><span>automatische Tests (404 App, 14 Integration, 10 Import in HA, 30 Einheiten)</span></div>
     <div><b>75</b><span>HTTP-Routen in main.py (66 GUI-API, 6 Integration, 3 Dateien)</span></div>
     <div><b>7</b><span>HA-Dienste der Integration</span></div><div><b>15</b><span>Sensoren der Integration</span></div>
     <div><b>4.904</b><span>englische Einträge in i18n/en.json, dazu 183 in bericht_en.json</span></div>
@@ -197,7 +197,7 @@ svg.no-imp .e.imp:not(.on),svg.no-http .e.http:not(.on),svg.no-dat .e.dat:not(.o
   </section>
 </div>
 
-<p class="quelle">Stand: Version 0.7.6b13. Die HA-Automationen in der Karte sind die drei Beispiele aus <code>docs/example_automation_*.yaml</code>.</p>
+<p class="quelle">Stand: Version 0.7.6. Die HA-Automationen in der Karte sind die drei Beispiele aus <code>docs/example_automation_*.yaml</code>.</p>
 </div>
 
 <script>
@@ -284,7 +284,7 @@ const N={
  entitaet:{l:"entity.py",s:"Basis, Gerät, feste IDs",g:"int",x:1415,y:274,w:195,h:44,z:42,f:I+"entity.py",d:"Gemeinsame Basis: ein Gerät „RS DB Hygiene Manager“, Daten aus dem Coordinator, Attribute nicht im Recorder. Setzt entity_id = <plattform>.rs_db_hygiene_<schlüssel> als Vorschlag; bestehende Registry-Einträge behalten ihre ID."},
  kern:{l:"kern.py",s:"Lösch-SQL, paketweise",g:"int",x:1200,y:350,w:195,h:44,z:190,f:I+"kern.py",d:"Reines SQL ohne HA-Abhängigkeit: löscht statistics, statistics_short_term, events (danach freie event_data) und trennt states_attribute, je 5.000 Zeilen mit Commit. Läuft innerhalb der Recorder-Session."},
  kompat_i:{l:"kompatibilitaet.py",s:"Schema-Freigabe (Int.)",g:"int",x:1415,y:350,w:195,h:44,z:38,f:I+"kompatibilitaet.py",d:"Lädt kompatibilitaet.json der Integration (identisch mit der App-Datei) und schickt den freigegebenen Bereich als Header X-DBH-Integration-Schema an die App."},
- tests:{l:"tests/ (457 Tests)",s:"CI: Test integration",g:"int",cli:1,x:1200,y:410,w:195,h:44,f:"tests/test_init.py, test_config_flow.py, test_import.py, tests/app/, .github/workflows/tests.yml",d:"457 Tests in der GitHub-Aktion „Test integration“ mit fest eingestellter HA-Version (tests/requirements.txt). 14 für die Integration (Einrichtung, Discovery, Entladen, Wiederanlauf, Reparaturmeldung), 10 in test_import.py gegen den echten Import von HA samt Winkeln, 30 in test_einheiten.py gegen die Umrechnungstabellen von HA und 354 unter tests/app/ für Wiederherstellung, Backups, Rettung, Zähler, Datenbankprüfung, RecEx und Zeiträume von Karten, Helfern und Automationen. Nicht im Image und nicht in der Integration. Die Tests der Integration laufen nicht unter Windows (fcntl)."},
+ tests:{l:"tests/ (458 Tests)",s:"CI: Test integration",g:"int",cli:1,x:1200,y:410,w:195,h:44,f:"tests/test_init.py, test_config_flow.py, test_import.py, tests/app/, .github/workflows/tests.yml",d:"458 Tests in der GitHub-Aktion „Test integration“ mit fest eingestellter HA-Version (tests/requirements.txt). 14 für die Integration (Einrichtung, Discovery, Entladen, Wiederanlauf, Reparaturmeldung), 10 in test_import.py gegen den echten Import von HA samt Winkeln, 30 in test_einheiten.py gegen die Umrechnungstabellen von HA und 354 unter tests/app/ für Wiederherstellung, Backups, Rettung, Zähler, Datenbankprüfung, RecEx und Zeiträume von Karten, Helfern und Automationen. Nicht im Image und nicht in der Integration. Die Tests der Integration laufen nicht unter Windows (fcntl)."},
  qscale:{l:"quality_scale.yaml",s:"Bronze erfüllt",g:"int",cli:1,x:1415,y:410,w:195,h:44,f:I+"quality_scale.yaml",d:"Stand der HA Integration Quality Scale je Regel. Bronze: alle 20 Regeln erfüllt („Einschätzung auf Basis der HA-Prüfkriterien“). Silver und Gold werden derzeit nicht angestrebt."},
  recorder:{l:"Recorder",s:"Warteschlange · purge · repack",g:"ha",x:1200,y:774,w:410,h:52,f:"homeassistant.components.recorder",d:"HAs Recorder. Führt PurgeTask (kern) und PurgeEntitiesTask (purge_states) in seiner eigenen Warteschlange aus, dazu recorder.purge mit repack aus der Automation. Er schreibt auch die Stundenwerte, die die App übergibt, und trägt die Gewichtung von Winkeln nach."},
  ha_db:{l:"home-assistant_v2.db",s:"SQLite · Schema 53",g:"ha",x:1200,y:844,w:195,h:52,f:"/homeassistant/home-assistant_v2.db",d:"Die Recorder-Datenbank. Die App liest sie nur (mode=ro, Mount ro); geschrieben wird nur durch den Recorder. Die App prüft die Datei vor Löschläufen, vor Übernahmen und nachts auf Schäden. Bei manchen Schäden benennt HA sie selbst um (….corrupt.<Zeit>) und beginnt mit einer leeren; die App weist darauf hin und bietet die alte Datei als Importquelle an."},

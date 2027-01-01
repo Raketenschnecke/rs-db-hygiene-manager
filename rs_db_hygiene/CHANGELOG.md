@@ -4,6 +4,19 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6 – App und Integration 0.7.6
+Release mit den Betas 0.7.6b1 bis 0.7.6b13; Einzelheiten in deren Abschnitten unten. App und Integration zusammen aktualisieren, danach Home Assistant neu starten.
+- **Neu: Datenbank auf Schäden prüfen.** Vor jedem Löschlauf, vor Übernahmen und nachts. Bei einem Schaden sind Löschläufe und Übernahmen gesperrt, die App zeigt ein rotes Banner, Home Assistant eine Meldung unter Reparaturen. Die App repariert nichts.
+- **Wiederherstellung kann viel mehr:** Zähler für Strom, Gas und Wasser, Winkel wie die Windrichtung, gelöschte Entitäten und externe Statistiken. Verschiedene Einheiten rechnet die App um.
+- **Neu: Langzeitdaten aus beschädigten Datenbanken retten.** Die App holt heraus, was noch lesbar ist, auch aus einer Datenbank, die Home Assistant selbst umbenannt hat.
+- **Neu: Eigene Langzeitdaten per CSV importieren,** in einem festen Format mit Vorlage, auch aus der Zeit vor Home Assistant.
+- **Regelwerk-Check:** warnt, wenn Karten, Helfer oder Automationen mehr Verlauf brauchen, als eine Regel oder HA-Standard hält, und bietet bei Überschneidungen Lösungen zum Übernehmen an. HA-Standard steht jetzt in der Regeltabelle.
+- **Achtung, Löschläufe aus Home Assistant können länger dauern:** Sie machen vorher eine Vollprüfung der Datenbank. Auf schwachen Systemen lässt sie sich mit der App-Option „Vollprüfung der Datenbank“ abschalten; manche Schäden an einem Index bleiben dann unentdeckt.
+- **Achtung bei eigenen Repack-Automationen:** Die neue Bedingung aus `docs/example_automation_repack.yaml` selbst ergänzen, sonst läuft der Repack auch bei einem Schaden.
+- **Achtung bei Übernahmen:** Die App übernimmt jetzt auch Stunden, die älter sind, als die Regel der Entität erlaubt. Der nächste Löschlauf entfernt sie wieder; wer sie behalten will, ändert vorher die Regel.
+- Nicht wiederherstellbar: Kurzzeitdaten und was auf zerstörten Seiten stand. Übersicht in `DOCS.md`.
+- Recorder-Schema 53, geprüft bis HA 2026.12.4.
+
 ## 0.7.6b13 (Beta) – nur App, Integration bleibt 0.7.6b7
 - **Hilfsskript `nachtrag.py` entfernt (Punkt 578):** Das Skript trug alte Tage aus einer Datenbankkopie in die Zuwachs-Statistik nach und ließ sich nur von Hand im Container starten. Bereits nachgetragene Werte bleiben erhalten, und Lücken erscheinen in den Charts weiterhin als Lücke, nicht als 0.
 
@@ -64,7 +77,7 @@ Nach dem Update der Integration Home Assistant neu starten. Ohne neue Integratio
 Nach dem Update der Integration Home Assistant neu starten.
 - **Klarere Schritte bei einem Schaden (Punkt 574):** Die Meldung unter Reparaturen nennt jetzt die Datei, die du vor dem Einspielen des Backups am besten kopierst, und den Knopf „Datenbank erneut prüfen“ im roten Banner. Banner und Hilfe der App empfehlen die Kopie ebenfalls.
 - **Info zur Vollprüfung in der Hilfe:** Ein ⓘ erklärt, was sie macht und wo du sie an- und abschaltest.
-- **Übersicht der getesteten Schadensfälle** in Hilfe und README. Diese Fälle haben wir getestet. Die Schäden sind absichtlich erzeugt, bis auf den aus dem Produktivsystem:
+- **Übersicht der getesteten Schadensfälle** in Hilfe und README. Diese Fälle sind getestet. Die Schäden sind absichtlich erzeugt, bis auf den aus dem Produktivsystem:
 
 | Schadensfall | Teilprüfung | Vollprüfung | Als Importquelle |
 |---|---|---|---|
@@ -77,7 +90,7 @@ Nach dem Update der Integration Home Assistant neu starten.
 | Beschädigte Datenbank aus einem Produktivsystem | erkannt | erkannt | angenommen |
 | Intakte SQLite-Datenbank | kein Schaden | kein Schaden | angenommen |
 
-Datenbank aus dem Produktivsystem: Eine 33 GB große Datenbank aus einem Home Assistant im täglichen Betrieb. Der Schaden ist dort von selbst entstanden, wir haben ihn nicht erzeugt. Beschädigt sind der Verlauf (States), die 5-Minuten-Statistik und einige Indizes. Die Langzeitdaten sind heil, deshalb kann die Datei noch als Importquelle dienen.
+Datenbank aus dem Produktivsystem: Eine 33 GB große Datenbank aus einem Home Assistant im täglichen Betrieb. Der Schaden ist dort von selbst entstanden. Beschädigt sind der Verlauf (States), die 5-Minuten-Statistik und einige Indizes. Die Langzeitdaten sind heil, deshalb kann die Datei noch als Importquelle dienen.
 
 Als Importquelle prüft die App nur die Langzeitdaten, denn nur die liest sie daraus. Deshalb nimmt sie eine Datei an, deren Schäden woanders liegen. Andere Schäden als die getesteten sind möglich, eine Garantie ist die Prüfung nicht.
 

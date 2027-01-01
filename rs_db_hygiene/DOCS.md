@@ -70,7 +70,7 @@ Home Assistant writes the values itself; the app only hands them over.
   `state`, `sum`, `delta`, `last_reset` for meters. `start` is always the start of the hour: 14:00 stands for 14:00 to 15:00, and a meter reading is the one at the end of that hour. The app offers a template for
   download, its help explains every column. If a line is wrong, nothing is imported from the file and the errors are listed with their line numbers.
 - **Database started anew:** with some kinds of damage Home Assistant renames the database itself (`home-assistant_v2.db.corrupt.<time>`) and starts with an empty one.
-  The app shows a note and lists the old file as an import source, as long as its long-term data is intact. If damage had already been reported, it checks the new database right away and lifts the lock if that one is fine.
+  The app shows a note and lists the old file as an import source. If its long-term data is damaged too, the app extracts what is still readable. If damage had already been reported, it checks the new database right away and lifts the lock if that one is fine.
 - **Disk space:** the app puts a copy of the database into its data folder. This needs as much free space as the database is large plus 1 GB; in a
   backup the database is larger than the packed file. If the space is clearly not enough, the selection says so. If Home Assistant runs in a VM, the easiest way is to enlarge its disk.
   Otherwise a single database file is
@@ -84,6 +84,21 @@ Home Assistant writes the values itself; the app only hands them over.
   first; “Undo …” writes them back: in the message after the restore, or later under “Previous restores and undo” (the last 20).
 - If the app stops during a restore, the hours already added stay. Just repeat the restore; only the missing hours are added.
 - Added hours cannot be undone. Make a backup first.
+
+### What can be restored, and what cannot
+
+| Data | Can be restored? |
+|---|---|
+| Hourly values of measurements (mean, minimum, maximum) | yes |
+| Meters: energy, gas, water | yes, once the meter has been running in Home Assistant for about five minutes |
+| Angles such as wind direction | yes, with the integration 0.7.6 or newer |
+| Deleted entities, external statistics | yes, the long-term data, but not the entity itself |
+| Disabled entity without long-term data | only after you enable it |
+| Short-term data: single states, attributes, events, 5-minute values | no |
+| Hours on destroyed pages of a damaged database | no, the app extracts only what is still readable |
+
+Possible sources: a Home Assistant backup, a single database file (from Home Assistant 2023.3), a damaged database file, a CSV file, or another entity in the running database.
+While the running database itself is damaged, all restores are locked. The app cannot tell whether readable values are correct, so check the preview.
 
 ## Check for a damaged database
 
@@ -113,8 +128,8 @@ cannot be switched off. The button “Check database again” in the damage bann
 - The Home Assistant configuration folder is mounted read-only; the app deletes only through the recorder of Home Assistant.
 - The app has the Supervisor role `backup` to list and read your backups. This role would also allow deleting and restoring them; Home Assistant
   offers no read-only role. The app only uses the list (and has it refreshed), the details and the download, and an automatic test guards this.
-- `/share` is mounted read-only, only for restoring data. The app opens `.tar` files and SQLite files there to find
-  backups and databases of the recorder.
+- `/share` is mounted read-only, only for restoring data. The app opens `.tar`, SQLite and CSV files there to find
+  backups, databases of the recorder and your own data.
 
 ## Removal
 

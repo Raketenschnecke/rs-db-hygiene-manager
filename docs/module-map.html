@@ -135,13 +135,13 @@ svg.no-imp .e.imp:not(.on),svg.no-http .e.http:not(.on),svg.no-dat .e.dat:not(.o
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">RS DB Hygiene Manager · Version 0.7.6b13 · <a href="module-map.de.html" hreflang="de" lang="de">Deutsch</a></div>
+  <div class="eyebrow">RS DB Hygiene Manager · Version 0.7.6 · <a href="module-map.de.html" hreflang="de" lang="de">Deutsch</a></div>
   <h1>Module map: what uses what, and where the app and Home Assistant meet</h1>
   <p class="lead">Three colours, three blocks: blue is the app, green the integration, violet Home Assistant itself. Every box of the app and the integration is a file from <code>rs_db_hygiene/app</code> or <code>custom_components/rs_db_hygiene</code>; dashed boxes are data files of the app or tools that are not needed during normal operation. Arrows point from the user to what is used. Click a module to see its connections and details on the right; click a workflow below to highlight the whole path. Click an empty area to reset. Below the map, six <a href="#prozesse">processes</a> show step by step what you, the app, the integration and Home Assistant do. Many names in the code are German, they are shown here as they are.</p>
   <div class="stats">
     <div><b>34</b><span>Python modules of the app (17,425 lines)</span></div>
     <div><b>11</b><span>modules of the integration (1,092 lines)</span></div>
-    <div><b>457</b><span>automated tests (403 app, 14 integration, 10 import in HA, 30 units)</span></div>
+    <div><b>458</b><span>automated tests (404 app, 14 integration, 10 import in HA, 30 units)</span></div>
     <div><b>75</b><span>HTTP routes in main.py (66 GUI API, 6 integration, 3 files)</span></div>
     <div><b>7</b><span>HA services of the integration</span></div><div><b>15</b><span>sensors of the integration</span></div>
     <div><b>4,904</b><span>English entries in i18n/en.json, plus 183 in bericht_en.json</span></div>
@@ -197,7 +197,7 @@ svg.no-imp .e.imp:not(.on),svg.no-http .e.http:not(.on),svg.no-dat .e.dat:not(.o
   </section>
 </div>
 
-<p class="quelle">As of version 0.7.6b13. The HA automations in the map are the three examples from <code>docs/example_automation_*.yaml</code>.</p>
+<p class="quelle">As of version 0.7.6. The HA automations in the map are the three examples from <code>docs/example_automation_*.yaml</code>.</p>
 </div>
 
 <script>
@@ -284,7 +284,7 @@ const N={
  entitaet:{l:"entity.py",s:"Base, device, fixed IDs",g:"int",x:1415,y:274,w:195,h:44,z:42,f:I+"entity.py",d:"Common base: one device “RS DB Hygiene Manager”, data from the coordinator, attributes not in the recorder. Sets entity_id = <platform>.rs_db_hygiene_<key> as a suggestion; existing registry entries keep their ID."},
  kern:{l:"kern.py",s:"Deletion SQL, in batches",g:"int",x:1200,y:350,w:195,h:44,z:190,f:I+"kern.py",d:"Pure SQL without an HA dependency: deletes statistics, statistics_short_term, events (then unreferenced event_data) and detaches states_attribute, 5,000 rows at a time with a commit. Runs within the recorder session."},
  kompat_i:{l:"kompatibilitaet.py",s:"Schema approval (int.)",g:"int",x:1415,y:350,w:195,h:44,z:38,f:I+"kompatibilitaet.py",d:"Loads kompatibilitaet.json of the integration (identical to the app's file) and sends the approved range as the header X-DBH-Integration-Schema to the app."},
- tests:{l:"tests/ (457 Tests)",s:"CI: Test integration",g:"int",cli:1,x:1200,y:410,w:195,h:44,f:"tests/test_init.py, test_config_flow.py, test_import.py, tests/app/, .github/workflows/tests.yml",d:"457 tests in the GitHub Action “Test integration” with a pinned HA version (tests/requirements.txt). 14 for the integration (setup, discovery, unloading, recovery, repair issue), 10 in test_import.py against the real HA import including angles, 30 in test_einheiten.py against the conversion tables of HA and 354 under tests/app/ for restore, backups, rescue, counters, database check, RecEx and time ranges of cards, helpers and automations. Not in the image and not in the integration. The integration tests do not run on Windows (fcntl)."},
+ tests:{l:"tests/ (458 Tests)",s:"CI: Test integration",g:"int",cli:1,x:1200,y:410,w:195,h:44,f:"tests/test_init.py, test_config_flow.py, test_import.py, tests/app/, .github/workflows/tests.yml",d:"458 tests in the GitHub Action “Test integration” with a pinned HA version (tests/requirements.txt). 14 for the integration (setup, discovery, unloading, recovery, repair issue), 10 in test_import.py against the real HA import including angles, 30 in test_einheiten.py against the conversion tables of HA and 354 under tests/app/ for restore, backups, rescue, counters, database check, RecEx and time ranges of cards, helpers and automations. Not in the image and not in the integration. The integration tests do not run on Windows (fcntl)."},
  qscale:{l:"quality_scale.yaml",s:"Bronze achieved",g:"int",cli:1,x:1415,y:410,w:195,h:44,f:I+"quality_scale.yaml",d:"Status of the HA Integration Quality Scale per rule. Bronze: all 20 rules met (“assessment based on the HA criteria”). Silver and Gold are not currently being pursued."},
  recorder:{l:"Recorder",s:"Queue · purge · repack",g:"ha",x:1200,y:774,w:410,h:52,f:"homeassistant.components.recorder",d:"HA's recorder. Runs PurgeTask (kern) and PurgeEntitiesTask (purge_states) in its own queue, plus recorder.purge with repack from the automation. It also writes the hourly values passed by the app and adds the weighting of angles."},
  ha_db:{l:"home-assistant_v2.db",s:"SQLite · Schema 53",g:"ha",x:1200,y:844,w:195,h:52,f:"/homeassistant/home-assistant_v2.db",d:"The recorder database. The app only reads it (mode=ro, mount ro); only the recorder writes to it. The app checks the file for damage before deletion runs, before restores and at night. With some kinds of damage HA renames it itself (….corrupt.<time>) and starts with an empty one; the app points this out and offers the old file as an import source."},

@@ -191,11 +191,11 @@ Example YAML: [`docs/example_automation_repack.yaml`](docs/example_automation_re
 
 ## Restore and move long-term data
 
-New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? The app adds the missing hours without restoring the whole backup.
+New in 0.7.5, extended in 0.7.6 (meters, angles, damaged databases, CSV files). Deleted too much, replaced a sensor, or a gap in the statistics? The app adds the missing hours without restoring the whole backup.
 
 <a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif" alt="Restore in six steps: select entities, read a backup, check the missing hours, preview, add the data, done" width="800"></a>
 
-- **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system.
+- **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system. If it is damaged, the app extracts what is still readable.
 - **Import your own data:** long-term data from any other source as a CSV file in a fixed format, even from before your Home Assistant installation. The app offers a template, its help explains the columns.
 - **Move to a new sensor:** the new sensor takes over the long-term data of the old one. If that data is still in Home Assistant, no backup is needed.
 - **Replace faulty values:** existing values stay unchanged unless you choose to replace them for a period in the preview. The app saves the old values first, so you can undo this for the last 20 restores.
@@ -203,7 +203,7 @@ New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? T
 
 **What it covers:** the hourly values of sensors with measurements, of meters (energy, gas, water), of angles such as wind direction (needs the integration), and external statistics that an integration writes itself. Different units are converted. Data of deleted entities can be restored too if you select it explicitly.
 
-**What it cannot do:** short-term data such as “light on/off”. Added hours cannot be undone, so make a backup first.
+**What it cannot do:** short-term data such as “light on/off”. Added hours cannot be undone, so make a backup first. Overview: [What can be restored, and what cannot](rs_db_hygiene/DOCS.md#what-can-be-restored-and-what-cannot).
 
 The app needs access to your backups for this, see [Security and permissions](#security-and-permissions). Details: [documentation of the app](rs_db_hygiene/DOCS.md#restore-and-move-long-term-data).
 
