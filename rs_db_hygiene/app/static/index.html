@@ -5224,7 +5224,7 @@ const whFehler = text => {
   const f = $("#dlgFehler"); if (!f) return;
   f.innerHTML = String(text ?? "").split("\n").map(z => {
     const [, nr, vor, wert, rest] = /^Fehler in Zeile (\d+): (?:(Der Wert |Der Zeitpunkt )?„(.*?)“(?=:? ))?(.*)$/.exec(z) || [];
-    return nr ? `<span>Fehler in Zeile ${nr}:</span> ${vor ? `<span>${vor.trim()}</span> ` : ""}${wert === undefined ? "" : `<span class="mono" data-no-i18n>"${esc(wert)}"</span>`}<span>${esc(rest)}</span>` : esc(z);
+    return nr ? `<span>Fehler in Zeile ${esc(nr)}:</span> ${vor ? `<span>${esc(vor.trim())}</span> ` : ""}${wert === undefined ? "" : `<span class="mono" data-no-i18n>"${esc(wert)}"</span>`}<span>${esc(rest)}</span>` : esc(z);
   }).join("<br>");
 };
 
